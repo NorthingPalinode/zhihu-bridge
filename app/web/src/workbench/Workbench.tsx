@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import { DEMO_TAG, DEV_TAG, hasStage, stepSummary } from "./copy";
+import { hasStage, stepSummary } from "./copy";
 import { useWb, type Step } from "./context";
-import { Icon, ProductTile, Ring } from "./icons";
+import { Icon, Ring } from "./icons";
 import { ExportDrawer } from "./PosterExport";
 import { Content } from "./steps/Content";
 import { Insights } from "./steps/Insights";
@@ -56,66 +56,66 @@ export function Workbench({ onHome, onDemo }: { onHome: () => void; onDemo: () =
   return (
     <div>
       <TopNav onHome={onHome} onNew={onHome} onRecent={onHome} onDemo={onDemo} current="project" />
-      <main className="page">
-        <nav className="crumbs" aria-label="位置">
-          <button type="button" onClick={onHome}><Icon name="home" />首页</button><Icon name="chev" small />
-          <button type="button" onClick={onHome}>项目</button><Icon name="chev" small />
-          <b>{ws.name}</b><Icon name="chev" small />
-          <span className="chip-now">{STEPS.find(([s]) => s === step)?.[1]}</span>
-        </nav>
-
-        <section className="glass phead phead-compact">
-          <ProductTile size="sm" />
-          <div className="phead-main">
-            <div className="pname">
+      <main className="page page-v2">
+        <section className="glass phead-v2">
+          <div className="phead-v2-top">
+            <button type="button" className="btn btn-ghost btn-sm back-btn" onClick={onHome} title="返回项目看板">
+              <Icon name="left" small />项目看板
+            </button>
+            <div className="phead-v2-id">
               <h1>{ws.name}</h1>
               <span className={`tag ${!reviewed ? "t-info" : open.length ? "t-need" : "t-ok"}`}>
-                <span className="dot-i" />{!reviewed ? "分步体验中" : open.length ? "进行中" : "可以导出"}
+                <span className="dot-i" />{!reviewed ? `落地中 · ${ws.completed_stages?.length ?? 1}/5` : open.length ? `待拍板 ${open.length} 件` : "可导出"}
               </span>
-              {ws.is_demo && <span className="tag t-demo">{DEMO_TAG}</span>}
-              {ws.llm_mode === "fake" && <span className="tag t-demo">{DEV_TAG}</span>}
+              {ws.is_demo && <span className="tag t-demo">示例</span>}
             </div>
+            <span className="grow" />
+            <div className="pstats">
+              <Ring value={progressRatio} label={reviewed ? `已决定 ${decided}/${total}` : `流程进度 ${Math.round(progressRatio * 100)}%`} />
+              {!reviewed ? (
+                <button type="button" className="btn btn-primary" onClick={() => goStep(nextMissingStep())}>
+                  <Icon name="play" small />推进下一步
+                </button>
+              ) : (
+                <button type="button" className={`btn ${open.length ? "btn-primary" : "btn-primary btn-celebrate"}`} onClick={open.length ? toNext : () => setDrawer("export")}>
+                  {open.length ? <><Icon name="hand" small />去拍板 {open.length} 件事</> : <><Icon name="download" small />导出宣传物料</>}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="phead-v2-bar">
             <SettingsRow />
           </div>
-          <div className="pstats">
-            <Ring value={progressRatio} label={reviewed ? `已决定 ${decided}/${total}` : `流程进度 ${Math.round(progressRatio * 100)}%`} />
-            {reviewed ? (
-              <div className="pstat"><b>{decided}/{total}</b><small>你的决定</small></div>
-            ) : (
-              <div className="pstat"><b>{ws.completed_stages?.length ?? 1}/5</b><small>流程阶段</small></div>
-            )}
-            {!reviewed ? (
-              <button type="button" className="btn btn-primary" onClick={() => goStep(nextMissingStep())}>
-                <Icon name="play" small />继续下一步
-              </button>
-            ) : (
-              <button type="button" className={`btn ${open.length ? "btn-outline-glow" : "btn-primary"}`} onClick={open.length ? toNext : () => setDrawer("export")}>
-                {open.length ? <><Icon name="hand" small />还需你决定 {open.length} 件</> : <><Icon name="download" small />导出宣传物料</>}
-              </button>
-            )}
+
+          <div className="steps-v2" role="tablist" aria-label="工作台步骤" onKeyDown={onStepKey}>
+            {STEPS.map(([s, label, icon], i) => {
+              const st = stepState(s);
+              const sum = stepSummary(ws, s);
+              const isSelected = step === s;
+              return (
+                <span key={s} style={{ display: "contents" }}>
+                  {i > 0 && <span className={`step-line${stepState(STEPS[i - 1][0]) === "done" ? "" : " dim"}`} />}
+                  <button type="button" className={`step-v2 ${st}${isSelected ? " is-on" : ""}`} role="tab" id={`t-${s}`} aria-selected={isSelected} tabIndex={isSelected ? 0 : -1} onClick={() => goStep(s)}>
+                    <span className="num">{st === "done" && !isSelected ? <Icon name="check" small /> : <Icon name={icon} small />}</span>
+                    <span className="step-v2-txt">
+                      <b>{label}</b>
+                      <small>{sum.tail ? <span className={sum.tone}>{sum.tail}</span> : sum.text}</small>
+                    </span>
+                  </button>
+                </span>
+              );
+            })}
+            <span className={`step-line${reviewed ? "" : " dim"}`} />
+            <button type="button" className="step-v2" onClick={() => setDrawer("export")}>
+              <span className="num"><Icon name="download" small /></span>
+              <span className="step-v2-txt">
+                <b>导出交付</b>
+                <small>{!hasContent ? "待生成内容" : open.length ? "可先导出草稿" : "海报 · 落地页"}</small>
+              </span>
+            </button>
           </div>
         </section>
-
-        <div className="glass steps" role="tablist" aria-label="工作台步骤" onKeyDown={onStepKey}>
-          {STEPS.map(([s, label, icon], i) => {
-            const st = stepState(s);
-            const sum = stepSummary(ws, s);
-            return (
-              <span key={s} style={{ display: "contents" }}>
-                {i > 0 && <span className={`step-line${stepState(STEPS[i - 1][0]) === "done" ? "" : " dim"}`} />}
-                <button type="button" className={`step ${st}`} role="tab" id={`t-${s}`} aria-selected={step === s} tabIndex={step === s ? 0 : -1} onClick={() => goStep(s)}>
-                  <span className="num">{st === "done" && step !== s ? <Icon name="check" /> : <Icon name={icon} />}</span>
-                  <span><b>{label}</b><small>{sum.text}{sum.tail && <span className={sum.tone}>{sum.tail}</span>}</small></span>
-                </button>
-              </span>
-            );
-          })}
-          <span className={`step-line${reviewed ? "" : " dim"}`} />
-          <button type="button" className="step" onClick={() => setDrawer("export")}>
-            <span className="num"><Icon name="download" /></span>
-            <span><b>导出交付</b><small>{!hasContent ? "生成内容后可导出海报" : open.length ? "可导出海报 / 未定处标 [待确认]" : "海报 · 落地页 · 社媒 · MD"}</small></span>
-          </button>
-        </div>
 
         <section key={step} className="tab-panel-anim" role="tabpanel" aria-labelledby={`t-${step}`}>
           {step === "materials" && <Materials />}

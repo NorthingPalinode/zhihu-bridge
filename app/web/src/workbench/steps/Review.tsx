@@ -137,26 +137,11 @@ export function Review({ onExport }: { onExport: (tab?: "poster" | "landing" | "
             <div style={{ padding: "0 20px 20px" }}>
               <div className={`verdict${ws.summary.ready ? "" : " need"}`}>
                 <Icon name={ws.summary.ready ? "shield" : "hand"} large />
-                <div><b>{ws.summary.ready ? "整体评估：可以进入发布准备" : `还需你决定 ${ws.summary.open_decisions.length} 件`}</b>
-                  <small>{ws.summary.ready ? (count("kept") ? `你保留了 ${count("kept")} 处原句，审校报告里会写明` : "系统修改都可在内容里查看、撤销") : "决定后自动复查，不需要再点“复检”"}</small></div>
+                <div><b>{ws.summary.ready ? "可以发布了" : `还需你决定 ${ws.summary.open_decisions.length} 件`}</b>
+                  <small>{ws.summary.ready ? (count("kept") ? `保留了 ${count("kept")} 处原句，报告里已注明` : "全部已核对，可直接导出") : "选完自动复查，无需手动重检"}</small></div>
               </div>
             </div>
           </section>
-
-          {ws.is_demo && (
-            <section className="glass">
-              <div className="ph-head"><span className="itile violet"><Icon name="scale" /></span><h3>普通翻译 vs Zhihu Bridge</h3></div>
-              <div className="ph-body">
-                <table className="cmp-table">
-                  <thead><tr><th>对比维度</th><th>普通翻译</th><th className="zb">Zhihu Bridge<br /><small className="muted">知识增强</small></th></tr></thead>
-                  <tbody>
-                    <tr><td>准确与可信</td><td className="muted">直译出 stacking motherboard，夸大说法原样保留</td><td className="zb"><Icon name="check" small className="ok-ic" /> 识别夸大风险，补边界与依据</td></tr>
-                    <tr><td>海外读者理解</td><td className="muted">保留“堆料”“极限压榨”等中文思维</td><td className="zb"><Icon name="check" small className="ok-ic" /> 结合知乎语境改写成工程事实</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
         </div>
 
         <section className="glass">

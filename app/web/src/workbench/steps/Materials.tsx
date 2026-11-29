@@ -65,14 +65,14 @@ export function Materials() {
       <div className="stack">
         <section className="glass">
           <div className="ph-head">
-            <span className="itile"><Icon name="file" /></span>
-            <h2>产品资料 <small>/ Product Materials</small></h2>
+            <span className="itile sm"><Icon name="file" /></span>
+            <h2>原始资料 <small>（{parsed} 份）</small></h2>
             <span className="grow" />
             {ws.is_demo && (
               <>
                 <input ref={fileRef} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; void uploadExtra(fs); }} />
                 <button type="button" className="btn btn-outline-glow btn-sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
-                  {uploading ? <span className="spin" /> : <Icon name="upload" small />}补充资料 (.pdf/.docx/...)
+                  {uploading ? <span className="spin" /> : <Icon name="upload" small />}补充文件
                 </button>
               </>
             )}
@@ -81,31 +81,33 @@ export function Materials() {
             <ul className="files">
               {ws.sources.map((s) => {
                 const expanded = openFile === s.filename;
+                const canPreview = s.status === "parsed" && Boolean(s.preview);
                 return (
-                  <li key={s.filename} className="glass-inner file-item">
-                    <div className="file">
+                  <li key={s.filename} className={`glass-inner file-item${expanded ? " is-open" : ""}`}>
+                    <button
+                      type="button"
+                      className="file file-btn"
+                      disabled={!canPreview}
+                      onClick={() => canPreview && setOpenFile(expanded ? null : s.filename)}
+                    >
                       <span className={`ftype ${ftype(s.filename)}`}>{ftype(s.filename) === "other" ? "FILE" : ftype(s.filename).toUpperCase()}</span>
                       <div>
                         <b>{s.filename}</b>
                         <small>{s.status === "parsed" ? s.size : s.note}</small>
-                        {s.status === "parsed" && s.preview && (
-                          <div className="acts">
-                            <button type="button" className="link" onClick={() => setOpenFile(expanded ? null : s.filename)}>
-                              {expanded ? "收起原文" : "查看原文"}
-                            </button>
-                          </div>
-                        )}
                       </div>
-                      <span className="st">{s.status === "parsed" ? <><Icon name="checkCircle" className="ok-ic" />已解析</> : <><Icon name="info" className="need-ic" />未使用</>}</span>
-                    </div>
-                    {expanded && s.preview && <pre className="file-preview">{s.preview}</pre>}
+                      <span className="st">
+                        {s.status === "parsed" ? (
+                          <>{canPreview && <span className="file-chev">{expanded ? "收起" : "预览"}</span>}<Icon name={expanded ? "down" : "chev"} small /></>
+                        ) : (
+                          <><Icon name="info" className="need-ic" />未使用</>
+                        )}
+                      </span>
+                    </button>
+                    {expanded && s.preview && <pre className="file-preview file-preview-anim">{s.preview}</pre>}
                   </li>
                 );
               })}
             </ul>
-            <p className="muted" style={{ margin: "12px 2px 0", fontSize: 12.5 }}>
-              已支持 .txt · .md · .csv · .docx · .pdf ｜ {parsed} 份已解析{ws.sources.length > parsed ? ` · ${ws.sources.length - parsed} 份读不出文字，没有用作依据` : ""}
-            </p>
           </div>
         </section>
 
@@ -146,17 +148,10 @@ export function Materials() {
         {!factsDone ? (
           <section className="glass stage-gate">
             <span className="itile lg"><Icon name="sparkle" /></span>
-            <h3>产品资料已就绪，开始提取产品事实档案</h3>
-            <p>
-              已为你预载 <b>{parsed} 份</b>基于中国真实智能硬件（RingConn Gen 2 / StarV Ring 2）公开规格改编的产品资料，涵盖 Markdown、CSV、TXT、Word 与 PDF 认证清单。可先在左侧点击「查看原文」审阅或补充上传你自己的文件，确认无误后点击下方按钮开始提取事实。
-            </p>
-            <div className="meta-row">
-              <span className="tag t-info">自动核对原文定位</span>
-              <span className="tag t-need">识别跨文档参数冲突</span>
-              <span className="tag t-risk">自动拦截无依据医疗/认证声称</span>
-            </div>
+            <h3>提取产品事实档案</h3>
+            <p>已就绪 <b>{parsed} 份</b>产品资料。点击左侧任意文件可展开预览，确认后点击下方开始提取事实与冲突。</p>
             <button type="button" className="btn btn-primary btn-lg" disabled={extracting} onClick={runExtract}>
-              {extracting ? <><span className="spin" />正在提取产品事实…</> : <><Icon name="sparkle" />开始提取产品事实档案 <Icon name="right" /></>}
+              {extracting ? <><span className="spin" />正在提取事实…</> : <><Icon name="sparkle" />开始提取事实 <Icon name="right" /></>}
             </button>
           </section>
         ) : (

@@ -78,9 +78,17 @@ export function Content() {
       <div className="cols cols-content-2">
         <section className="glass content-doc" style={{ paddingBottom: 10 }}>
           <div className="doc-head">
-            <h2>海外内容 <small>/ Global Launch Content</small></h2>
-            <span className="grow" />
+            <h2>英文上市页</h2>
             <span className="tag t-info">美式英语 · {ws.settings_options.channel.find((o) => o[0] === ws.settings.channel)?.[1]}</span>
+            <span className="grow" />
+            {ws.summary.sections_need.length > 0 && (
+              <button type="button" className="btn btn-sm btn-outline-glow" onClick={() => {
+                const ph = document.querySelector<HTMLElement>(".content-doc .ph");
+                if (ph) { ph.scrollIntoView({ behavior: "smooth", block: "center" }); ph.click(); }
+              }}>
+                <Icon name="hand" small />定位下一处待拍板
+              </button>
+            )}
           </div>
           <nav className="mod-strip" aria-label="内容模块导航">
             {ws.assets.map((a) => (
@@ -91,7 +99,7 @@ export function Content() {
               </button>
             ))}
           </nav>
-          <div className="legend"><span><i className="sw" />系统改过，点开可看原句、可撤销</span><span><i className="sw need" />等你决定，点开直接选</span><span className="muted">· 悬停或点击卖点可联动高亮右侧依据</span></div>
+          <div className="legend"><span><i className="sw" />绿虚线：系统改写（点开可撤销）</span><span><i className="sw need" />琥珀块：等你拍板</span></div>
           {ws.assets.map((a) => (
             <Module key={a.id} asset={a} active={a.id === current.id} activeItemId={activeItem?.id ?? null} reviewed={reviewed}
               onFocus={() => setActiveMod(a.id)} onPick={(it) => { setActiveMod(a.id); setActiveItem(it); }} onHoverItem={setHoveredItem} />
