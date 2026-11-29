@@ -64,9 +64,9 @@ export function Workbench({ onHome, onDemo }: { onHome: () => void; onDemo: () =
           <span className="chip-now">{STEPS.find(([s]) => s === step)?.[1]}</span>
         </nav>
 
-        <section className="glass phead">
-          <ProductTile size="lg" />
-          <div>
+        <section className="glass phead phead-compact">
+          <ProductTile size="sm" />
+          <div className="phead-main">
             <div className="pname">
               <h1>{ws.name}</h1>
               <span className={`tag ${!reviewed ? "t-info" : open.length ? "t-need" : "t-ok"}`}>
@@ -117,7 +117,7 @@ export function Workbench({ onHome, onDemo }: { onHome: () => void; onDemo: () =
           </button>
         </div>
 
-        <section role="tabpanel" aria-labelledby={`t-${step}`}>
+        <section key={step} className="tab-panel-anim" role="tabpanel" aria-labelledby={`t-${step}`}>
           {step === "materials" && <Materials />}
           {step === "insights" && <Insights />}
           {step === "content" && <Content />}
@@ -150,7 +150,7 @@ function SettingsRow() {
     const opts = ws.settings_options[key];
     const current = opts.find((o) => o[0] === ws.settings[key])?.[1];
     return (
-      <button type="button" className="mchip" aria-label={`${label}：${current}，点击修改`} onClick={(e) => openPop(e.currentTarget, (
+      <button type="button" className="mchip mchip-btn" aria-label={`${label}：${current}，点击修改`} onClick={(e) => openPop(e.currentTarget, (
         <div className="menu-list" role="menu">
           <div className="mhint">改了会自动重写受影响的段落</div>
           {opts.map(([v, l]) => (
@@ -158,14 +158,14 @@ function SettingsRow() {
               onClick={() => { closePop(); if (ws.settings[key] !== v) void run(() => api.setting(ws.id, key, v), key === "channel" ? ws.assets.map((a) => a.id) : ["headline"]); }}>{l}</button>
           ))}
         </div>), "menu-pop")}>
-        <Icon name={icon} /><span><b>{current}</b><small>{label} · 可改</small></span><Icon name="down" className="caret" />
+        <Icon name={icon} small /><span className="mchip-lbl">{label}</span><b>{current}</b><Icon name="down" className="caret" />
       </button>
     );
   };
   return (
-    <div className="pmeta">
-      <span className="mchip" title="当前版本只支持美国市场"><Icon name="map" /><span><b>美国市场</b><small>U.S. Market</small></span></span>
-      <span className="mchip"><Icon name="type" /><span><b>英文</b><small>English (US)</small></span></span>
+    <div className="pmeta pmeta-compact">
+      <span className="mchip-static" title="当前版本聚焦美国英文市场"><Icon name="map" small />美国市场 · 英文</span>
+      <span className="pmeta-sep" aria-hidden="true" />
       {chip("channel", "box", "渠道")}{chip("audience", "users", "受众")}{chip("tone", "megaphone", "语气")}
     </div>
   );

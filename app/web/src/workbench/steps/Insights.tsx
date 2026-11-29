@@ -37,16 +37,21 @@ export function Insights() {
 
   return (
     <>
-      <section className="ins-hero">
-        <div>
-          <h1>{ws.name}</h1>
-          <p>基于知乎社区的认知洞察，把中国用户与工程师的真实讨论，转化为可执行的跨文化出海写法。</p>
-          <div className="ins-flow" style={{ marginTop: 16 }}>
-            <span className="node"><span className="itile sm zhi">知</span><span><b>知乎知识</b><small>{live ? "实时检索 · 原文可查" : "示例数据 · 未实时检索"}</small></span></span>
-            <span className="chev">»</span>
-            <span className="node"><span className="itile sm"><Icon name="sparkle" /></span><span><b>结构化洞察</b><small>风险 · 机会 · 语境</small></span></span>
-            <span className="chev">»</span>
-            <span className="node"><span className="itile sm teal"><Icon name="globe" /></span><span><b>跨文化行动</b><small>本地化写法 · 内容指引</small></span></span>
+      <section className="glass ins-hero-compact">
+        <div className="ins-hero-text">
+          <div className="ins-hero-title">
+            <span className="itile sm zhi">知</span>
+            <div>
+              <h2>知乎社区认知洞察</h2>
+              <p>把中文工程黑话与真实社区讨论，转译成海外读者看得懂、不误解的本地化表达。</p>
+            </div>
+          </div>
+          <div className="ins-flow">
+            <span className="node"><span className="tag t-info">{live ? "实时检索 · 原文可查" : "示例数据 · 未实时检索"}</span></span>
+            <span className="chev">→</span>
+            <span className="node"><small>识别直译误读风险</small></span>
+            <span className="chev">→</span>
+            <span className="node"><small>生成本地化写法与 Brief</small></span>
           </div>
         </div>
         <img className="ins-mascot" src={reducedMotion() ? kanshanStill : kanshanLaptop} alt="" />
@@ -84,36 +89,53 @@ export function Insights() {
       ) : (
         <div className="cols cols-ins main-first">
           <div className="stack main">
-            <div className="key-h"><Icon name="sparkle" />核心洞察：从知乎讨论中提炼的出海关键认知</div>
-            <div className="ins-grid">
+            <div className="key-h"><Icon name="sparkle" />核心洞察（{ws.insights.length} 条）<small className="muted" style={{ fontSize: 13, fontWeight: 500 }}>每条可随时开关，英文页会自动同步更新</small></div>
+            <div className="ins-grid ins-grid-wide">
               {ws.insights.map((i) => {
                 const [cat, catIcon, tone2] = CATEGORY[i.strategy] ?? ["跨文化洞察", "layers", ""];
                 return (
-                  <article key={i.id} className={`glass icard${i.enabled ? "" : " off"}`}>
-                    <div className="icard-cat"><span className={`itile sm${tone2 ? " " + tone2 : ""}`}><Icon name={catIcon} /></span>{cat}<span className="muted" style={{ fontWeight: 500, fontSize: 12.5 }}>· {i.strategy}</span></div>
-                    <div className="icard-main">
-                      <div className="icard-art"><Icon name={factIcon(`${i.concept} ${facts[i.fact]?.text ?? ""}`)} /></div>
-                      <div>
-                        <h3>{i.concept}</h3>
-                        <div className="lbl"><Icon name="chat" small />知乎讨论摘要</div>
-                        <p className="sum">{i.zhihu}</p>
+                  <article key={i.id} className={`glass icard icard-wide${i.enabled ? "" : " off"}`}>
+                    <div className="icard-top">
+                      <span className={`itile sm${tone2 ? " " + tone2 : ""}`}><Icon name={factIcon(`${i.concept} ${facts[i.fact]?.text ?? ""}`)} /></span>
+                      <div className="icard-title-wrap">
+                        <div className="icard-title-row">
+                          <h3>{i.concept}</h3>
+                          <span className="tag t-muted"><Icon name={catIcon} small />{cat} · {i.strategy}</span>
+                        </div>
                       </div>
-                      <div className="callout"><b><Icon name="target" small />关键洞察 / 风险</b>{i.risk}</div>
-                    </div>
-                    <div className="loc-bar">
-                      <span className="k"><Icon name="globe" small />英文本地化策略</span>
-                      <b className="en">{i.localized}</b>
-                      <small>{i.action}</small>
-                    </div>
-                    <div className="cmp-line"><span className="k">直译</span><del className="en">{i.literal}</del></div>
-                    <div className="icard-foot">
-                      <span><Icon name="chat" small /> {i.zhihu_url ? <a href={i.zhihu_url} target="_blank" rel="noopener noreferrer">{i.zhihu_cite}</a> : i.zhihu_cite}</span>
-                      <span><span className={`ly ${LAYER_CLASS[i.english.layer]}`}>{i.english.label}</span> {i.english.url ? <a href={i.english.url} target="_blank" rel="noopener noreferrer">{i.english.cite}</a> : <span>{i.english.mode}</span>}</span>
                       <label className="switch">
                         <input type="checkbox" role="switch" checked={i.enabled} aria-label={`${i.concept} 这条建议`}
                           onChange={(e) => run(() => api.toggleInsight(ws.id, i.id, e.target.checked), ["features", "story", "faq"])} />
-                        {i.enabled ? "在用" : "没用"}
+                        <span>{i.enabled ? "在用" : "已停用"}</span>
                       </label>
+                    </div>
+
+                    <div className="loc-bar loc-bar-hero">
+                      <div className="loc-rec">
+                        <span className="loc-k"><Icon name="globe" small />推荐英文写法</span>
+                        <b className="en">{i.localized}</b>
+                        <small>{i.action}</small>
+                      </div>
+                      <div className="loc-avoid">
+                        <span className="loc-k avoid">避免直译</span>
+                        <del className="en">{i.literal}</del>
+                      </div>
+                    </div>
+
+                    <div className="icard-reading">
+                      <div className="icard-col">
+                        <div className="lbl"><Icon name="chat" small />知乎讨论摘要</div>
+                        <p className="sum">{i.zhihu}</p>
+                      </div>
+                      <div className="callout">
+                        <b><Icon name="target" small />关键洞察 / 误读风险</b>
+                        <p>{i.risk}</p>
+                      </div>
+                    </div>
+
+                    <div className="icard-foot">
+                      <span><Icon name="chat" small /> {i.zhihu_url ? <a href={i.zhihu_url} target="_blank" rel="noopener noreferrer">{i.zhihu_cite}</a> : i.zhihu_cite}</span>
+                      <span><span className={`ly ${LAYER_CLASS[i.english.layer]}`}>{i.english.label}</span> {i.english.url ? <a href={i.english.url} target="_blank" rel="noopener noreferrer">{i.english.cite}</a> : <span>{i.english.mode}</span>}</span>
                     </div>
                   </article>
                 );

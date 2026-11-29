@@ -17,6 +17,7 @@ export function Content() {
   const reviewed = hasStage(ws, "review");
   const [activeMod, setActiveMod] = useState<string>(ws.assets[0]?.id ?? "headline");
   const [activeItem, setActiveItem] = useState<Item | null>(null);
+  const [hoveredItem, setHoveredItem] = useState<Item | null>(null);
 
   const trigger = async () => {
     setGenerating(true);
@@ -74,31 +75,30 @@ export function Content() {
           <button type="button" className="btn btn-sm btn-primary" onClick={() => goStep("review")}>去执行审校</button>
         </div>
       )}
-      <div className="cols cols-content">
-        <nav className="glass mod-nav" aria-label="内容模块">
-          <h3><span className="itile sm"><Icon name="layers" /></span>内容模块</h3>
-          {ws.assets.map((a) => (
-            <button key={a.id} type="button" className={`mod-btn${a.id === current.id ? " on" : ""}`} aria-current={a.id === current.id ? "true" : undefined} onClick={() => pickMod(a.id)}>
-              <Icon name={MOD_ICON[a.id] ?? "doc"} />{a.title}
-              <span className="badge">{a.need ? <span className="tag t-need">{a.need}</span> : <Icon name="chev" small />}</span>
-            </button>
-          ))}
-        </nav>
-
-        <section className="glass" style={{ paddingBottom: 6 }}>
+      <div className="cols cols-content-2">
+        <section className="glass content-doc" style={{ paddingBottom: 10 }}>
           <div className="doc-head">
             <h2>海外内容 <small>/ Global Launch Content</small></h2>
             <span className="grow" />
             <span className="tag t-info">美式英语 · {ws.settings_options.channel.find((o) => o[0] === ws.settings.channel)?.[1]}</span>
           </div>
-          <div className="legend"><span><i className="sw" />系统改过，点开可看原句、可撤销</span><span><i className="sw need" />等你决定，点开直接选</span></div>
+          <nav className="mod-strip" aria-label="内容模块导航">
+            {ws.assets.map((a) => (
+              <button key={a.id} type="button" className={`mod-pill${a.id === current.id ? " on" : ""}`} aria-current={a.id === current.id ? "true" : undefined} onClick={() => pickMod(a.id)}>
+                <Icon name={MOD_ICON[a.id] ?? "doc"} small />
+                <span>{a.title}</span>
+                {a.need > 0 && <span className="tag t-need">{a.need}</span>}
+              </button>
+            ))}
+          </nav>
+          <div className="legend"><span><i className="sw" />系统改过，点开可看原句、可撤销</span><span><i className="sw need" />等你决定，点开直接选</span><span className="muted">· 悬停或点击卖点可联动高亮右侧依据</span></div>
           {ws.assets.map((a) => (
             <Module key={a.id} asset={a} active={a.id === current.id} activeItemId={activeItem?.id ?? null} reviewed={reviewed}
-              onFocus={() => setActiveMod(a.id)} onPick={(it) => { setActiveMod(a.id); setActiveItem(it); }} />
+              onFocus={() => setActiveMod(a.id)} onPick={(it) => { setActiveMod(a.id); setActiveItem(it); }} onHoverItem={setHoveredItem} />
           ))}
         </section>
 
-        <aside className="links-col"><LinksPanel asset={current} item={activeItem} /></aside>
+        <aside className="links-col links-sticky"><LinksPanel asset={current} item={activeItem} hovered={hoveredItem} /></aside>
       </div>
 
       <div className="bottom-actions">
@@ -110,25 +110,27 @@ export function Content() {
   );
 }
 
-function LinksPanel({ asset, item }: { asset: Asset; item: Item | null }) {
+function LinksPanel({ asset, item, hovered }: { asset: Asset; item: Item | null; hovered: Item | null }) {
   const { ws } = useWb();
   const facts = Object.fromEntries(ws.facts.map((f) => [f.id, f]));
-  const scope = item ? [item] : asset.items;
+  const focusItem = hovered ?? item;
+  const scope = focusItem ? [focusItem] : asset.items;
   const factIds = [...new Set(scope.flatMap((i) => i.facts))].filter((id) => facts[id]);
   const insIds = [...new Set(scope.flatMap((i) => i.insights))];
   const insights = ws.insights.filter((i) => insIds.includes(i.id));
   const pendingDecisions = ws.decisions.filter((d) => d.kind !== "confirm_facts" && d.value === null &&
     scope.some((i) => i.parts.some((p) => p.type === "ph" && p.decision === d.id)));
+  const isLinked = Boolean(hovered);
   return (
     <section className="glass links-panel">
       <div className="ph-head"><span className="itile"><Icon name="link" /></span><h2>依据与关联 <small>/ Fact & Insight Links</small></h2></div>
       <div className="ph-body">
-        <div className="glass-inner sel"><span className="muted">当前内容模块：</span><span className="itile sm"><Icon name={MOD_ICON[asset.id] ?? "doc"} /></span><b>{item ? "这一条" : asset.title}</b></div>
+        <div className="glass-inner sel"><span className="muted">{hovered ? "悬停定位：" : "当前模块："}</span><span className="itile sm"><Icon name={MOD_ICON[asset.id] ?? "doc"} /></span><b>{focusItem ? "当前选中条" : asset.title}</b></div>
         <h4><span className="itile sm"><Icon name="box" /></span>关联的产品资料 <small>(Product Facts)</small></h4>
         <div className="hash-list">
           {factIds.length === 0 && pendingDecisions.length === 0 && <span className="muted" style={{ fontSize: 13 }}>这一段没有直接引用的事实。</span>}
-          {factIds.map((id) => <span key={id} className={`hash${facts[id].user_decision === "rejected" ? " off" : ""}`}># {facts[id].user_text ?? facts[id].short}</span>)}
-          {pendingDecisions.map((d) => <span key={d.id} className="hash need"># {d.subject ?? "待决定"}（等你决定）</span>)}
+          {factIds.map((id) => <span key={id} className={`hash${facts[id].user_decision === "rejected" ? " off" : ""}${isLinked ? " linked" : ""}`}># {facts[id].user_text ?? facts[id].short}</span>)}
+          {pendingDecisions.map((d) => <span key={d.id} className={`hash need${isLinked ? " linked" : ""}`}># {d.subject ?? "待决定"}（等你决定）</span>)}
         </div>
         {factIds.length > 0 && (
           <div className="glass-inner support" style={{ marginBottom: 16 }}>
@@ -139,7 +141,7 @@ function LinksPanel({ asset, item }: { asset: Asset; item: Item | null }) {
         <h4><span className="itile sm"><Icon name="layers" /></span>关联的知乎洞察 <small>(Zhihu Insights)</small></h4>
         <div className="hash-list">
           {insights.length === 0 && <span className="muted" style={{ fontSize: 13 }}>这一段没有用到知乎建议。</span>}
-          {insights.map((i) => <span key={i.id} className={`hash${i.enabled ? "" : " off"}`}># {i.concept}</span>)}
+          {insights.map((i) => <span key={i.id} className={`hash${i.enabled ? "" : " off"}${isLinked ? " linked" : ""}`}># {i.concept}</span>)}
         </div>
         {insights.length > 0 && (
           <div className="glass-inner support">
@@ -160,7 +162,7 @@ function LinksPanel({ asset, item }: { asset: Asset; item: Item | null }) {
   );
 }
 
-function Module({ asset, active, activeItemId, reviewed, onFocus, onPick }: { asset: Asset; active: boolean; activeItemId: string | null; reviewed: boolean; onFocus: () => void; onPick: (i: Item) => void }) {
+function Module({ asset, active, activeItemId, reviewed, onFocus, onPick, onHoverItem }: { asset: Asset; active: boolean; activeItemId: string | null; reviewed: boolean; onFocus: () => void; onPick: (i: Item) => void; onHoverItem: (i: Item | null) => void }) {
   const { ws, busy, editing, setEditing, run, openPop, closePop, toast } = useWb();
   const refs = useRef<Record<string, HTMLElement | null>>({});
   const isEditing = editing === asset.id;
@@ -225,6 +227,7 @@ function Module({ asset, active, activeItemId, reviewed, onFocus, onPick }: { as
           <ul className="feat-grid">
             {asset.items.map((it) => (
               <li key={it.id} className={`feat${activeItemId === it.id ? " is-active" : ""}`} tabIndex={0}
+                onMouseEnter={() => onHoverItem(it)} onMouseLeave={() => onHoverItem(null)}
                 onClick={(e) => { if (!isEditing && !(e.target as HTMLElement).closest(".fx,.kept,.ph,mark")) onPick(it); }}
                 onKeyDown={(e) => { if (!isEditing && (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); onPick(it); } }}>
                 <span className="itile sm"><Icon name={factIcon(plainText(it.parts) + " " + it.facts.map((f) => ws.facts.find((x) => x.id === f)?.text ?? "").join(" "))} /></span>

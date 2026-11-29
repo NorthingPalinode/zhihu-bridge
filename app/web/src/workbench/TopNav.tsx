@@ -15,9 +15,8 @@ export function TopNav({ onHome, onNew, onRecent, onDemo, current }: {
       <nav className="nav-links" aria-label="主导航">
         <button type="button" className="btn btn-primary" onClick={onNew}><Icon name="plus" small /><span>新建项目</span></button>
         <button type="button" className="nav-link" aria-current={current === "home" ? "page" : undefined} onClick={onRecent}><Icon name="folder" /><span>最近项目</span></button>
-        <button type="button" className="nav-link" onClick={onDemo}><Icon name="play" /><span>Demo</span></button>
+        <button type="button" className="nav-link nav-demo" onClick={onDemo}><Icon name="play" /><span>示例 Demo</span></button>
       </nav>
-      <span className="avatar" aria-hidden="true"><Icon name="user" small /></span>
     </header>
   );
 }

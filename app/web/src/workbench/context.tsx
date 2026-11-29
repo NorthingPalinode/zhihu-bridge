@@ -115,7 +115,7 @@ export function WbProvider({ initial, step, goStep, children }: { initial: Works
 /** 弹层：空间不够时向上翻；默认焦点只落在推荐选项 / “好的” / 关闭上，永不落在风险动作（DESIGN.md §9）。 */
 function Popover({ anchor, onClose, className, children }: { anchor: HTMLElement; onClose: () => void; className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; placement: "top" | "bottom" } | null>(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -123,11 +123,15 @@ function Popover({ anchor, onClose, className, children }: { anchor: HTMLElement
     const r = anchor.getBoundingClientRect();
     const w = el.offsetWidth, h = el.offsetHeight;
     const vw = document.documentElement.clientWidth;
-    let left = Math.min(r.left + window.scrollX, window.scrollX + vw - w - 12);
-    left = Math.max(window.scrollX + 12, left);
-    let top = r.bottom + window.scrollY + 8;
-    if (r.bottom + h + 16 > window.innerHeight && r.top > h + 16) top = r.top + window.scrollY - h - 8;
-    setPos({ left, top });
+    let left = Math.min(r.left + window.scrollX, window.scrollX + vw - w - 16);
+    left = Math.max(window.scrollX + 16, left);
+    let top = r.bottom + window.scrollY + 12;
+    let placement: "top" | "bottom" = "bottom";
+    if (r.bottom + h + 20 > window.innerHeight && r.top > h + 20) {
+      top = r.top + window.scrollY - h - 12;
+      placement = "top";
+    }
+    setPos({ left, top, placement });
     anchor.classList.add("on");
     return () => anchor.classList.remove("on");
   }, [anchor]);
@@ -151,7 +155,7 @@ function Popover({ anchor, onClose, className, children }: { anchor: HTMLElement
   }, [anchor, onClose]);
 
   return (
-    <div className={"pop" + (className ? " " + className : "")} role="dialog" ref={ref} style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}>
+    <div className={"pop" + (className ? " " + className : "") + (pos ? " pop-ready" : "")} data-placement={pos?.placement ?? "bottom"} role="dialog" ref={ref} style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}>
       {children}
     </div>
   );

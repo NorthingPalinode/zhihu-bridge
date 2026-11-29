@@ -175,7 +175,7 @@ export function Review({ onExport }: { onExport: (tab?: "poster" | "landing" | "
         </section>
 
         <aside className="glass detail-col review-detail" aria-live="polite">
-          {sel && <Detail rowKey={sel.key} num={sel.issue ? numbers[sel.issue] : undefined} />}
+          {sel && <div key={sel.key} className="detail-anim"><Detail rowKey={sel.key} num={sel.issue ? numbers[sel.issue] : undefined} /></div>}
         </aside>
       </div>
 
@@ -280,7 +280,14 @@ function Detail({ rowKey, num }: { rowKey: string; num?: number }) {
       <div className="ph-body">
         <Sec icon="file" h="问题原因"><p>{reason}</p>{t.sub && <p className="muted" style={{ marginTop: 6, fontSize: 12.5 }}>在英文页里：{t.sub}</p>}</Sec>
         <Sec icon="layers" h="事实依据"><BasisList basis={basis} /></Sec>
-        <Sec icon="pencil" h={open ? "选一个" : "你的决定"} tone="teal"><DecisionCard dkey={rowKey} onDecided={next} /></Sec>
+        <Sec icon="pencil" h={open ? "选一个" : "你的决定"} tone="teal">
+          <DecisionCard dkey={rowKey} onDecided={next} />
+          {!rowKey.startsWith("x:") && ws.decisions.find((x) => x.id === rowKey)?.kind === "confirm_facts" && (
+            <div style={{ marginTop: 10 }}>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => goStep("materials")}><Icon name="pencil" small />去「产品资料」逐条核对或修改</button>
+            </div>
+          )}
+        </Sec>
       </div>
     </>
   );

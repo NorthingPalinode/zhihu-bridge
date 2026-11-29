@@ -77,10 +77,16 @@ export function Home({ onOpen, onRun }: { onOpen: (id: string, toastMsg?: string
                 <h1><span className="nw">让知乎知识，</span><br /><span className="nw">成为出海内容的<span className="hl">认知桥梁</span></span></h1>
                 <div className="bar" />
                 <p className="lead">连接产品资料、知乎洞察、海外内容生成与发布前审校，帮助中国智能硬件品牌高效准备面向美国市场的英文上市内容。</p>
-                <button type="button" className="btn btn-primary btn-xl" disabled={working} onClick={pick}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>{working ? <span className="spin" /> : null}创建新品出海项目 <Icon name="right" /></span>
-                  <small>上传资料就开始 · Create a New Global Launch Project</small>
-                </button>
+                <div className="hero-actions">
+                  <button type="button" className="btn btn-primary btn-xl" disabled={working} onClick={pick}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>{working ? <span className="spin" /> : null}创建新品出海项目 <Icon name="right" /></span>
+                    <small>上传资料就开始 · 支持多文件拖拽</small>
+                  </button>
+                  <button type="button" className="btn btn-demo-hero" disabled={working} onClick={openDemo}>
+                    <Icon name="play" small />
+                    <span><b>先体验示例项目</b><small>预载 PulseRing X1 资料包</small></span>
+                  </button>
+                </div>
                 <input ref={input} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) void start(fs); }} />
                 <p className="hero-hint">支持 .txt · .md · .csv · .docx · .pdf，可以一次放多份，也可以直接拖到这里，或 <button type="button" className="link" onClick={() => setPasting((v) => !v)}>粘贴文字</button>。不用填表。</p>
                 {pasting && (
@@ -107,8 +113,10 @@ export function Home({ onOpen, onRun }: { onOpen: (id: string, toastMsg?: string
               {caps.map(([icon, tone, zh, en, desc]) => (
                 <div key={zh} className="glass cap">
                   <span className={`itile${tone ? " " + tone : ""}`}><Icon name={icon} /></span>
-                  <b>{zh}</b><Icon name="right" />
-                  <span className="en-sub">{en}</span>
+                  <div className="cap-head">
+                    <b>{zh}</b>
+                    <span className="en-sub">{en}</span>
+                  </div>
                   <p>{desc}</p>
                 </div>
               ))}
@@ -119,7 +127,15 @@ export function Home({ onOpen, onRun }: { onOpen: (id: string, toastMsg?: string
             </div>
             <div className="proj-grid">
               {projects === null && <div className="glass empty-card">正在读取…</div>}
-              {projects?.length === 0 && <div className="glass empty-card">还没有项目。上传资料，或者先打开示例项目看看。</div>}
+              {projects?.length === 0 && (
+                <div className="glass empty-card empty-cta">
+                  <p>还没有项目。你可以直接上传产品资料，或先打开示例项目体验完整流程。</p>
+                  <div className="empty-actions">
+                    <button type="button" className="btn btn-primary btn-sm" disabled={working} onClick={openDemo}><Icon name="play" small />打开 PulseRing X1 示例项目</button>
+                    <button type="button" className="btn btn-sm" disabled={working} onClick={pick}><Icon name="plus" small />上传我的资料</button>
+                  </div>
+                </div>
+              )}
               {projects?.map((p) => (
                 <button key={p.id} type="button" className="glass proj" onClick={() => onOpen(p.id)}>
                   <ProductTile />
