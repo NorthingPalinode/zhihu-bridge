@@ -74,9 +74,9 @@ export function GradDefs() {
   return (
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
       <defs>
-        <linearGradient id="arcGrad" x1="0" x2="1"><stop offset="0" stopColor="#38E1FF" stopOpacity=".1" /><stop offset=".5" stopColor="#7FEAFF" /><stop offset="1" stopColor="#3AA0FF" stopOpacity=".2" /></linearGradient>
-        <linearGradient id="ringGrad" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#45E6FF" /><stop offset="1" stopColor="#34D399" /></linearGradient>
-        <linearGradient id="logoGrad" x1="0" x2="1"><stop offset="0" stopColor="#45E6FF" /><stop offset="1" stopColor="#3AA0FF" /></linearGradient>
+        <linearGradient id="arcGrad" x1="0" x2="1"><stop offset="0" stopColor="#0066FF" stopOpacity=".12" /><stop offset=".5" stopColor="#0066FF" stopOpacity=".65" /><stop offset="1" stopColor="#0EA5E9" stopOpacity=".2" /></linearGradient>
+        <linearGradient id="ringGrad" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#0066FF" /><stop offset="1" stopColor="#10B981" /></linearGradient>
+        <linearGradient id="logoGrad" x1="0" x2="1"><stop offset="0" stopColor="#0066FF" /><stop offset="1" stopColor="#2563EB" /></linearGradient>
       </defs>
     </svg>
   );
