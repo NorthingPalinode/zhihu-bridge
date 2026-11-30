@@ -38,88 +38,66 @@ export function renderLanding(): string {
             <span class="font-medium text-foreground">跨文化出海认知转译协议</span>
           </div>
 
-          <!-- Centerpiece 2-Act Animated Stage (Human-Scale Minimalist Proportions):
-               Left: Small floating smartphone-scale rectangle (English subtitle stream)
-               Center: 3-Frame Animated Liu Kanshan
-               Right: Small floating cuboid product box with materializing Zhihu-Blue label -->
+          <!-- Centerpiece 2-Act Animated Stage (Abstract Micro-Props Within Arm's Reach, Zero Text) -->
           <div
             id="hero-story-stage"
             data-hero-act="left"
-            class="relative mx-auto my-6 sm:my-8 zhihu-stepped-field rounded-2xl px-4 py-6 sm:py-8"
+            class="relative mx-auto my-6 sm:my-8 zhihu-stepped-field rounded-2xl py-6 sm:py-8 flex items-center justify-center"
           >
-            <div class="mx-auto flex max-w-[540px] items-center justify-center gap-3 sm:gap-6">
-              <!-- LEFT: Small Floating Phone-Scale Rectangle -->
-              <div class="shrink-0">
-                <div class="zb-left-screen relative w-[112px] sm:w-[132px] h-[148px] sm:h-[164px] overflow-hidden rounded-xl border border-border bg-card/92 backdrop-blur-md transition-all duration-300 flex flex-col justify-between p-2.5">
-                  <div class="flex items-center justify-between text-[8px] font-mono text-muted-foreground">
-                    <span class="size-1.5 rounded-full bg-primary"></span>
-                    <span>SRT · EN</span>
+            <div class="relative h-52 w-[276px] sm:h-60 sm:w-[312px] flex items-center justify-center">
+              <!-- LEFT: Tiny Handheld Phone Silhouette right at Liu Kanshan's left paw (zero text, pure subtitle-bar motion) -->
+              <div class="absolute left-3 sm:left-4 top-[42%] -translate-y-1/2 z-10">
+                <div class="zb-left-screen relative w-[44px] h-[68px] sm:w-[48px] sm:h-[74px] overflow-hidden rounded-lg border border-border bg-card/95 backdrop-blur-sm transition-all duration-300 flex flex-col justify-between p-1.5 shadow-xs">
+                  <div class="mx-auto h-0.5 w-3 rounded-full bg-border"></div>
+                  <div class="space-y-1 my-auto">
+                    <div class="zb-sub-line zb-sub-line-1 h-1 w-full rounded-full bg-primary/80"></div>
+                    <div class="zb-sub-line zb-sub-line-2 h-1 w-4/5 rounded-full bg-primary/60"></div>
+                    <div class="zb-sub-line zb-sub-line-3 h-1 w-3/5 rounded-full bg-primary"></div>
                   </div>
-                  <div class="space-y-1.5 my-auto">
-                    <div class="zb-sub-line zb-sub-line-1 rounded bg-secondary/80 px-2 py-1 text-[9px] font-medium text-foreground leading-tight truncate">
-                      Three years are up.
-                    </div>
-                    <div class="zb-sub-line zb-sub-line-2 rounded bg-secondary/80 px-2 py-1 text-[9px] font-medium text-foreground leading-tight truncate">
-                      Drop the act now.
-                    </div>
-                    <div class="zb-sub-line zb-sub-line-3 rounded bg-secondary/80 px-2 py-1 text-[9px] font-medium text-primary leading-tight truncate">
-                      The trust is mine.
-                    </div>
-                  </div>
-                  <div class="h-1 w-8 mx-auto rounded-full bg-border"></div>
+                  <div class="mx-auto h-0.5 w-2.5 rounded-full bg-border"></div>
                 </div>
               </div>
 
-              <!-- CENTER: 3-Keyframe Animated Liu Kanshan -->
-              <div class="relative h-48 w-44 sm:h-60 sm:w-56 shrink-0 flex items-center justify-center">
-                <span id="hero-tap-ripple" class="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 size-6 rounded-full border-2 border-primary/60 animate-ping"></span>
+              <!-- Tap ripple right where left paw touches the tiny phone -->
+              <span id="hero-tap-ripple" class="pointer-events-none absolute left-[52px] sm:left-[58px] top-[44%] -translate-y-1/2 z-20 size-5 rounded-full border-2 border-primary/60 animate-ping"></span>
 
+              <!-- CENTER: 3-Keyframe Animated Liu Kanshan -->
+              <div class="relative h-52 w-48 sm:h-60 sm:w-56 flex items-center justify-center">
                 <img
                   id="kanshan-f-left"
                   src="/assets/kanshan-frame-left.png"
                   alt="刘看山点击左侧悬浮屏"
-                  class="zb-kanshan-left absolute inset-0 m-auto h-48 w-44 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-100"
+                  class="zb-kanshan-left absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-100"
                 />
                 <img
                   id="kanshan-f-center"
                   src="/assets/kanshan-frame-center.png"
                   alt="刘看山居中正视"
-                  class="absolute inset-0 m-auto h-48 w-44 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-0"
+                  class="absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-0"
                 />
                 <img
                   id="kanshan-f-right"
                   src="/assets/kanshan-frame-right.png"
                   alt="刘看山给右侧产品盒贴新标签"
-                  class="zb-kanshan-right absolute inset-0 m-auto h-48 w-44 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-0"
+                  class="zb-kanshan-right absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-0"
                 />
               </div>
 
-              <!-- RIGHT: Small Floating Cuboid Product Box + Materializing Zhihu-Blue Tag -->
-              <div class="shrink-0">
-                <div class="w-[106px] sm:w-[124px]">
-                  <!-- Subtle cuboid top lid -->
-                  <div class="mx-2 h-2.5 rounded-t border-x border-t border-border bg-muted/90"></div>
-                  <!-- Compact cuboid front face -->
-                  <div class="zb-right-box relative overflow-hidden rounded-lg border border-border bg-card h-[126px] sm:h-[140px] p-2.5 flex flex-col justify-between transition-all duration-300">
-                    <div class="flex items-center justify-between text-[8px] font-mono text-muted-foreground">
-                      <span>BOX</span>
-                      <span>X1</span>
-                    </div>
-
-                    <div class="h-1.5 w-10 rounded-full bg-muted mx-auto"></div>
-
-                    <!-- Materializing Compact Zhihu-Blue Label -->
-                    <div class="zb-magic-label relative overflow-hidden rounded-md bg-primary px-2 py-1.5 text-primary-foreground shadow-sm">
-                      <div class="zb-label-sheen pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/30"></div>
-                      <div class="text-[8px] font-mono opacity-85">EN · SAFE ✓</div>
-                      <div class="text-[9px] font-semibold leading-tight mt-0.5 truncate">6-Layer PCB</div>
+              <!-- RIGHT: Tiny Handheld Cuboid Product Box right at Liu Kanshan's right paws (zero text, pure label-slap motion) -->
+              <div class="absolute right-2 sm:right-3 top-[50%] -translate-y-1/2 z-10">
+                <div class="w-[48px] sm:w-[52px]">
+                  <div class="mx-1 h-1.5 rounded-t-[3px] border-x border-t border-border bg-muted/90"></div>
+                  <div class="zb-right-box relative overflow-hidden rounded-[6px] border border-border bg-card h-[52px] sm:h-[58px] p-1.5 flex flex-col justify-between transition-all duration-300 shadow-xs">
+                    <div class="h-0.5 w-4 rounded-full bg-border"></div>
+                    <!-- Materializing Tiny Zhihu-Blue Sticker Tag -->
+                    <div class="zb-magic-label relative overflow-hidden rounded-[3px] bg-primary h-4 w-full flex items-center justify-center gap-0.5 px-1 shadow-xs">
+                      <div class="zb-label-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-white/40"></div>
+                      <span class="h-0.5 w-3 rounded-full bg-white/90"></span>
+                      <span class="size-1 rounded-full bg-white"></span>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-            <div id="hero-act-caption" class="mt-3 text-center text-[11px] font-medium text-primary">
-              点击左侧空中屏幕 · 英文短剧字幕序列自动流入
             </div>
           </div>
 

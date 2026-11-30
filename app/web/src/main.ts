@@ -479,11 +479,11 @@ document.getElementById("modal-root")?.addEventListener("click", (e) => {
 
 // Continuous 2-Act Liu Kanshan Hero Animation Loop:
 // left (tap screen -> English subtitle stream) -> center -> right (stick new English label on box) -> center
-const HERO_STORY_SEQUENCE: { act: "left" | "center" | "right"; duration: number; caption: string }[] = [
-  { act: "left", duration: 3600, caption: "点击左侧空中屏幕 · 英文短剧字幕序列自动流入" },
-  { act: "center", duration: 900, caption: "知乎语境 × 四大市场双引擎协同" },
-  { act: "right", duration: 3600, caption: "转向右侧产品包装 · 凭空贴上合规英文新标签" },
-  { act: "center", duration: 900, caption: "知乎语境 × 四大市场双引擎协同" },
+const HERO_STORY_SEQUENCE: { act: "left" | "center" | "right"; duration: number }[] = [
+  { act: "left", duration: 3400 },
+  { act: "center", duration: 850 },
+  { act: "right", duration: 3400 },
+  { act: "center", duration: 850 },
 ];
 
 let storyStep = 0;
@@ -497,13 +497,11 @@ function tickHeroStory(): void {
     const fCenter = document.getElementById("kanshan-f-center");
     const fRight = document.getElementById("kanshan-f-right");
     const ripple = document.getElementById("hero-tap-ripple");
-    const caption = document.getElementById("hero-act-caption");
 
     if (fLeft) fLeft.style.opacity = cur.act === "left" ? "1" : "0";
     if (fCenter) fCenter.style.opacity = cur.act === "center" ? "1" : "0";
     if (fRight) fRight.style.opacity = cur.act === "right" ? "1" : "0";
     if (ripple) ripple.style.display = cur.act === "left" ? "block" : "none";
-    if (caption) caption.textContent = cur.caption;
   }
   storyStep = (storyStep + 1) % HERO_STORY_SEQUENCE.length;
   window.setTimeout(tickHeroStory, cur.duration);
