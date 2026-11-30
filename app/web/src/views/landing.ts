@@ -28,7 +28,7 @@ export function renderLanding(): string {
 
   return `
     <div class="w-full overflow-hidden">
-      <!-- 1. Tars.pro-Inspired Architectural Centerpiece Hero -->
+      <!-- 1. Tars.pro-Inspired Architectural Hero with Liu Kanshan + Swiping Bilingual Screen -->
       <section class="relative border-b border-border arch-grid">
         <div class="mx-auto max-w-5xl border-x border-border px-6 pt-10 pb-14 sm:px-10 sm:pt-12 sm:pb-16 relative">
           <!-- Top Eyebrow -->
@@ -38,13 +38,86 @@ export function renderLanding(): string {
             <span class="font-medium text-foreground">跨文化出海认知转译协议</span>
           </div>
 
-          <!-- Centerpiece 3D Sculpture over Stepped Zhihu-Blue Field -->
-          <div class="relative mx-auto my-6 sm:my-8 flex items-center justify-center zhihu-stepped-field py-4 sm:py-6 rounded-2xl">
-            <img
-              src="/assets/hero-bridge-3d.png"
-              alt="Zhihu Bridge 3D 跨文化认知桥梁雕塑"
-              class="w-56 h-56 sm:w-72 sm:h-72 object-contain select-none drop-shadow-[0_18px_36px_rgba(5,109,232,0.18)]"
-            />
+          <!-- Centerpiece Stage: Liu Kanshan Operating Floating Screen + Live English Subtitle Motion -->
+          <div class="relative mx-auto my-7 sm:my-9 zhihu-stepped-field rounded-2xl px-4 py-6 sm:px-8 sm:py-8">
+            <div class="grid gap-6 md:grid-cols-12 items-center">
+              <!-- Left: Liu Kanshan Animated Character (with 3-View Reference Toggle) -->
+              <div class="md:col-span-5 flex flex-col items-center justify-center gap-3">
+                <div class="relative flex items-center justify-center">
+                  <img
+                    id="hero-kanshan-media"
+                    src="/assets/kanshan-screen.gif"
+                    alt="知乎刘看山操作屏幕动态形象"
+                    class="h-52 w-52 sm:h-60 sm:w-60 object-contain select-none drop-shadow-[0_14px_26px_rgba(5,109,232,0.16)]"
+                  />
+                </div>
+                <div class="inline-flex items-center rounded-lg border border-border bg-card/90 p-0.5 text-[11px] shadow-xs">
+                  <button
+                    type="button"
+                    data-kanshan-mode="gif"
+                    onclick="window.zbSwitchKanshan?.('gif')"
+                    class="px-2.5 py-1 rounded-md font-medium bg-secondary text-secondary-foreground cursor-pointer transition-colors"
+                  >看山滑屏</button>
+                  <button
+                    type="button"
+                    data-kanshan-mode="3view"
+                    onclick="window.zbSwitchKanshan?.('3view')"
+                    class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                  >看山三视图</button>
+                </div>
+              </div>
+
+              <!-- Right: Floating Swiping Screen + Live Bilingual Subtitle Motion -->
+              <div class="md:col-span-7">
+                <div class="relative overflow-hidden rounded-2xl border border-primary/25 bg-card/92 backdrop-blur-md shadow-[0_16px_40px_-20px_rgba(5,109,232,0.28)]">
+                  <!-- Subtle animated Zhihu-Blue swipe scan beam along top edge -->
+                  <div class="relative h-0.5 w-full overflow-hidden bg-muted">
+                    <div class="zb-scan-beam h-full w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent"></div>
+                  </div>
+
+                  <!-- Screen Chrome -->
+                  <div class="flex items-center justify-between border-b border-border px-4 py-2.5 text-[11px] text-muted-foreground">
+                    <div class="flex items-center gap-2">
+                      <span class="size-2 rounded-full bg-primary animate-pulse"></span>
+                      <span class="font-mono font-medium text-foreground">LIVE LOCALIZATION SCREEN</span>
+                    </div>
+                    <span id="hero-sub-badge" class="badge" data-variant="secondary">AI 短剧 · 00:00:01</span>
+                  </div>
+
+                  <!-- Swiping Subtitle & Copy Preview Body -->
+                  <div id="hero-swipe-stage" class="p-5 sm:p-6 space-y-4 min-h-[176px] flex flex-col justify-between">
+                    <div class="zb-swipe-card space-y-3.5">
+                      <div class="space-y-1">
+                        <div class="text-[11px] text-muted-foreground">中文原句 / 素材</div>
+                        <div id="hero-sub-zh" class="text-sm text-muted-foreground line-through decoration-muted-foreground/50">
+                          三年之期已到，恭迎大小姐回府！
+                        </div>
+                      </div>
+
+                      <div class="rounded-xl border border-primary/25 bg-secondary/55 px-4 py-3.5 space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                          <span class="font-medium text-primary">ENGLISH SUBTITLE · 实时转译</span>
+                          <span id="hero-sub-meta" class="font-mono text-muted-foreground">15.7 字/秒 · 达标</span>
+                        </div>
+                        <div id="hero-sub-en" class="zb-sub-en text-base sm:text-lg font-semibold tracking-[-0.01em] text-foreground leading-snug">
+                          Three years are up. The estate is hers again.
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Swipe Indicator Controls -->
+                    <div class="flex items-center justify-between pt-1">
+                      <span id="hero-sub-note" class="text-xs text-muted-foreground">北美短剧语境适配 · 附知乎原回答依据</span>
+                      <div class="flex items-center gap-1.5" role="tablist" aria-label="切换屏幕字幕示例">
+                        <button type="button" data-hero-dot="0" onclick="window.zbSetHeroSlide?.(0)" class="h-1.5 w-5 rounded-full bg-primary transition-all cursor-pointer" aria-label="示例 1"></button>
+                        <button type="button" data-hero-dot="1" onclick="window.zbSetHeroSlide?.(1)" class="h-1.5 w-1.5 rounded-full bg-border hover:bg-primary/50 transition-all cursor-pointer" aria-label="示例 2"></button>
+                        <button type="button" data-hero-dot="2" onclick="window.zbSetHeroSlide?.(2)" class="h-1.5 w-1.5 rounded-full bg-border hover:bg-primary/50 transition-all cursor-pointer" aria-label="示例 3"></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Asymmetric Flanking Editorial Copy + Centered Primary CTA (Tars.pro Signature Layout) -->
@@ -108,7 +181,7 @@ export function renderLanding(): string {
           </p>
         </section>
 
-        <!-- 3. Feature Split Row 1: Product Ad Copy & Poster -->
+        <!-- 3. Feature Split Row 1: Functional Product Poster Illustration -->
         <section class="grid md:grid-cols-2 border-b border-border">
           <div class="p-8 sm:p-12 flex flex-col justify-center space-y-5 border-b md:border-b-0 md:border-r border-border">
             <span class="text-xs font-mono font-semibold text-primary">SCENARIO 01 · 产品广告与海报</span>
@@ -143,20 +216,20 @@ export function renderLanding(): string {
           </div>
           <div class="p-8 sm:p-10 flex items-center justify-center bg-muted/25">
             <img
-              src="/assets/feature-poster-3d.png"
-              alt="产品广告与英文海报模块 3D 示意"
-              class="w-60 h-60 sm:w-72 sm:h-72 object-contain drop-shadow-[0_12px_28px_rgba(5,109,232,0.12)]"
+              src="/assets/feature-poster-func.png"
+              alt="中文规格表转化为英文智能戒指海报与合规核验功能示意"
+              class="w-72 sm:w-80 h-auto object-contain drop-shadow-[0_14px_28px_rgba(5,109,232,0.14)]"
             />
           </div>
         </section>
 
-        <!-- 4. Feature Split Row 2: AI Short Drama Subtitles -->
+        <!-- 4. Feature Split Row 2: Functional AI Short Drama Subtitle Illustration -->
         <section class="grid md:grid-cols-2 border-b border-border">
           <div class="order-2 md:order-1 p-8 sm:p-10 flex items-center justify-center bg-muted/25 border-t md:border-t-0 md:border-r border-border">
             <img
-              src="/assets/feature-drama-3d.png"
-              alt="AI 短剧双语字幕时间轴 3D 示意"
-              class="w-60 h-60 sm:w-72 sm:h-72 object-contain drop-shadow-[0_12px_28px_rgba(5,109,232,0.12)]"
+              src="/assets/feature-drama-func.png"
+              alt="竖屏 AI 短剧画面、双语 SRT 字幕时间轴与礼节合规盾牌功能示意"
+              class="w-72 sm:w-80 h-auto object-contain drop-shadow-[0_14px_28px_rgba(5,109,232,0.14)]"
             />
           </div>
           <div class="order-1 md:order-2 p-8 sm:p-12 flex flex-col justify-center space-y-5">

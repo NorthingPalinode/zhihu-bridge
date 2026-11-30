@@ -155,7 +155,7 @@
     </div>
   `}function renderLanding(){return`
     <div class="w-full overflow-hidden">
-      <!-- 1. Tars.pro-Inspired Architectural Centerpiece Hero -->
+      <!-- 1. Tars.pro-Inspired Architectural Hero with Liu Kanshan + Swiping Bilingual Screen -->
       <section class="relative border-b border-border arch-grid">
         <div class="mx-auto max-w-5xl border-x border-border px-6 pt-10 pb-14 sm:px-10 sm:pt-12 sm:pb-16 relative">
           <!-- Top Eyebrow -->
@@ -165,13 +165,86 @@
             <span class="font-medium text-foreground">跨文化出海认知转译协议</span>
           </div>
 
-          <!-- Centerpiece 3D Sculpture over Stepped Zhihu-Blue Field -->
-          <div class="relative mx-auto my-6 sm:my-8 flex items-center justify-center zhihu-stepped-field py-4 sm:py-6 rounded-2xl">
-            <img
-              src="/assets/hero-bridge-3d.png"
-              alt="Zhihu Bridge 3D 跨文化认知桥梁雕塑"
-              class="w-56 h-56 sm:w-72 sm:h-72 object-contain select-none drop-shadow-[0_18px_36px_rgba(5,109,232,0.18)]"
-            />
+          <!-- Centerpiece Stage: Liu Kanshan Operating Floating Screen + Live English Subtitle Motion -->
+          <div class="relative mx-auto my-7 sm:my-9 zhihu-stepped-field rounded-2xl px-4 py-6 sm:px-8 sm:py-8">
+            <div class="grid gap-6 md:grid-cols-12 items-center">
+              <!-- Left: Liu Kanshan Animated Character (with 3-View Reference Toggle) -->
+              <div class="md:col-span-5 flex flex-col items-center justify-center gap-3">
+                <div class="relative flex items-center justify-center">
+                  <img
+                    id="hero-kanshan-media"
+                    src="/assets/kanshan-screen.gif"
+                    alt="知乎刘看山操作屏幕动态形象"
+                    class="h-52 w-52 sm:h-60 sm:w-60 object-contain select-none drop-shadow-[0_14px_26px_rgba(5,109,232,0.16)]"
+                  />
+                </div>
+                <div class="inline-flex items-center rounded-lg border border-border bg-card/90 p-0.5 text-[11px] shadow-xs">
+                  <button
+                    type="button"
+                    data-kanshan-mode="gif"
+                    onclick="window.zbSwitchKanshan?.('gif')"
+                    class="px-2.5 py-1 rounded-md font-medium bg-secondary text-secondary-foreground cursor-pointer transition-colors"
+                  >看山滑屏</button>
+                  <button
+                    type="button"
+                    data-kanshan-mode="3view"
+                    onclick="window.zbSwitchKanshan?.('3view')"
+                    class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                  >看山三视图</button>
+                </div>
+              </div>
+
+              <!-- Right: Floating Swiping Screen + Live Bilingual Subtitle Motion -->
+              <div class="md:col-span-7">
+                <div class="relative overflow-hidden rounded-2xl border border-primary/25 bg-card/92 backdrop-blur-md shadow-[0_16px_40px_-20px_rgba(5,109,232,0.28)]">
+                  <!-- Subtle animated Zhihu-Blue swipe scan beam along top edge -->
+                  <div class="relative h-0.5 w-full overflow-hidden bg-muted">
+                    <div class="zb-scan-beam h-full w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent"></div>
+                  </div>
+
+                  <!-- Screen Chrome -->
+                  <div class="flex items-center justify-between border-b border-border px-4 py-2.5 text-[11px] text-muted-foreground">
+                    <div class="flex items-center gap-2">
+                      <span class="size-2 rounded-full bg-primary animate-pulse"></span>
+                      <span class="font-mono font-medium text-foreground">LIVE LOCALIZATION SCREEN</span>
+                    </div>
+                    <span id="hero-sub-badge" class="badge" data-variant="secondary">AI 短剧 · 00:00:01</span>
+                  </div>
+
+                  <!-- Swiping Subtitle & Copy Preview Body -->
+                  <div id="hero-swipe-stage" class="p-5 sm:p-6 space-y-4 min-h-[176px] flex flex-col justify-between">
+                    <div class="zb-swipe-card space-y-3.5">
+                      <div class="space-y-1">
+                        <div class="text-[11px] text-muted-foreground">中文原句 / 素材</div>
+                        <div id="hero-sub-zh" class="text-sm text-muted-foreground line-through decoration-muted-foreground/50">
+                          三年之期已到，恭迎大小姐回府！
+                        </div>
+                      </div>
+
+                      <div class="rounded-xl border border-primary/25 bg-secondary/55 px-4 py-3.5 space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                          <span class="font-medium text-primary">ENGLISH SUBTITLE · 实时转译</span>
+                          <span id="hero-sub-meta" class="font-mono text-muted-foreground">15.7 字/秒 · 达标</span>
+                        </div>
+                        <div id="hero-sub-en" class="zb-sub-en text-base sm:text-lg font-semibold tracking-[-0.01em] text-foreground leading-snug">
+                          Three years are up. The estate is hers again.
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Swipe Indicator Controls -->
+                    <div class="flex items-center justify-between pt-1">
+                      <span id="hero-sub-note" class="text-xs text-muted-foreground">北美短剧语境适配 · 附知乎原回答依据</span>
+                      <div class="flex items-center gap-1.5" role="tablist" aria-label="切换屏幕字幕示例">
+                        <button type="button" data-hero-dot="0" onclick="window.zbSetHeroSlide?.(0)" class="h-1.5 w-5 rounded-full bg-primary transition-all cursor-pointer" aria-label="示例 1"></button>
+                        <button type="button" data-hero-dot="1" onclick="window.zbSetHeroSlide?.(1)" class="h-1.5 w-1.5 rounded-full bg-border hover:bg-primary/50 transition-all cursor-pointer" aria-label="示例 2"></button>
+                        <button type="button" data-hero-dot="2" onclick="window.zbSetHeroSlide?.(2)" class="h-1.5 w-1.5 rounded-full bg-border hover:bg-primary/50 transition-all cursor-pointer" aria-label="示例 3"></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Asymmetric Flanking Editorial Copy + Centered Primary CTA (Tars.pro Signature Layout) -->
@@ -235,7 +308,7 @@
           </p>
         </section>
 
-        <!-- 3. Feature Split Row 1: Product Ad Copy & Poster -->
+        <!-- 3. Feature Split Row 1: Functional Product Poster Illustration -->
         <section class="grid md:grid-cols-2 border-b border-border">
           <div class="p-8 sm:p-12 flex flex-col justify-center space-y-5 border-b md:border-b-0 md:border-r border-border">
             <span class="text-xs font-mono font-semibold text-primary">SCENARIO 01 · 产品广告与海报</span>
@@ -270,20 +343,20 @@
           </div>
           <div class="p-8 sm:p-10 flex items-center justify-center bg-muted/25">
             <img
-              src="/assets/feature-poster-3d.png"
-              alt="产品广告与英文海报模块 3D 示意"
-              class="w-60 h-60 sm:w-72 sm:h-72 object-contain drop-shadow-[0_12px_28px_rgba(5,109,232,0.12)]"
+              src="/assets/feature-poster-func.png"
+              alt="中文规格表转化为英文智能戒指海报与合规核验功能示意"
+              class="w-72 sm:w-80 h-auto object-contain drop-shadow-[0_14px_28px_rgba(5,109,232,0.14)]"
             />
           </div>
         </section>
 
-        <!-- 4. Feature Split Row 2: AI Short Drama Subtitles -->
+        <!-- 4. Feature Split Row 2: Functional AI Short Drama Subtitle Illustration -->
         <section class="grid md:grid-cols-2 border-b border-border">
           <div class="order-2 md:order-1 p-8 sm:p-10 flex items-center justify-center bg-muted/25 border-t md:border-t-0 md:border-r border-border">
             <img
-              src="/assets/feature-drama-3d.png"
-              alt="AI 短剧双语字幕时间轴 3D 示意"
-              class="w-60 h-60 sm:w-72 sm:h-72 object-contain drop-shadow-[0_12px_28px_rgba(5,109,232,0.12)]"
+              src="/assets/feature-drama-func.png"
+              alt="竖屏 AI 短剧画面、双语 SRT 字幕时间轴与礼节合规盾牌功能示意"
+              class="w-72 sm:w-80 h-auto object-contain drop-shadow-[0_14px_28px_rgba(5,109,232,0.14)]"
             />
           </div>
           <div class="order-1 md:order-2 p-8 sm:p-12 flex flex-col justify-center space-y-5">
@@ -1372,4 +1445,4 @@
 
 `);e&&(a.value=e.slice(0,1e4))}e.value=``,showToast(`已读取 ${t.length} 份文件（共 ${s.length} 份）`)},window.zbAppendProjectFiles=async(e,t)=>{if(!t.files||t.files.length===0)return;let n=await readFilesAsPayloads(t.files);store.appendSources(e,n),t.value=``,htmx.ajax(`get`,`/hx/workbench/${e}/materials`,{target:`#main-view`,swap:`innerHTML`}),showToast(`已追加 ${n.length} 份素材并提取新事实`)},window.zbAdvanceStep=async(e,t)=>{let n=store.get(e),r={materials:{title:`正在整理项目素材与事实…`,stages:[`读取已上传文件`,`提取结构化核心设定`,`准备核验清单`]},insights:{title:`正在分析知乎跨文化语境…`,stages:[`汇总已核验事实与原始素材`,`匹配知乎高赞海外踩坑经验`,`生成本地化转译策略`]},content:{title:n.scenario===`drama`?`正在生成海外双语 SRT 字幕…`:`正在生成英文广告文案与海报…`,stages:n.scenario===`drama`?[`应用启用中的知乎语境规则`,`优化海外台词节奏与 CPS 语速`,`装配双语时间轴字幕`]:[`融合已确认事实与转译规则`,`撰写目标市场英文广告文案`,`实时渲染高清宣传海报`]},review:{title:`正在执行 ${MARKET_META[n.market].short} 双引擎合规排查…`,stages:[`加载 ${MARKET_META[n.market].short} 当地广告法条款`,`执行 5 维礼节与风俗禁忌扫描`,`生成可一键应用的改写方案`]}}[t],i=``;await runWithAiTransition(r.title,r.stages,async()=>{if(t===`insights`){let t=(await searchZhihuInternal(`${n.name} ${MARKET_META[n.market].short} 出海 翻译 避坑`))[0];if(hasLiveLlm())try{let r=await callLlmChat(`Give 1 concise cultural localization tip in JSON {"term":"...","localized":"...","reason":"..."} (Chinese reason <= 25 chars) for ${MARKET_META[n.market].label}.`,`Project: ${n.name}, Facts: ${n.facts.map(e=>e.value).join(`; `).slice(0,240)}`,160);if(r){let n=JSON.parse(r.match(/\{[\s\S]*\}/)?.[0]??r);n.term&&n.localized&&(store.addInsight(e,n.term,n.term,n.localized,n.reason??`实时 AI 语境洞察`,t?.title??`知乎跨文化转译讨论`,t?.url),i=`（已调用 Codex + 知乎站内检索）`)}}catch{}if(t){for(let e of n.insights)e.zhihuUrl||=t.url;store.save()}}else if(t===`review`){store.rescanProject(e);let t=await searchZhihuInternal(`${n.name} ${MARKET_META[n.market].short} 广告法 合规 风俗 避坑`);t[0]&&(store.attachZhihuToFindings(e,t[0].title,t[0].url),i=`（已配合知乎站内检索标注高风险依据）`)}else if(t===`content`&&n.scenario===`product`&&n.productCopy&&hasLiveLlm())try{let t=await callLlmChat(`Return ONLY JSON {"headline":"...","cta":"..."} for ${MARKET_META[n.market].label}. Keep headline concise (<55 chars).`,`Refine compliant headline for ${n.name}: ${n.productCopy.headline}`,140);if(t){let r=JSON.parse(t.match(/\{[\s\S]*\}/)?.[0]??t);r.headline&&(store.updateProductCopy(e,{headline:r.headline,cta:r.cta||n.productCopy.cta}),i=`（已由 Codex Agent 生成最终合规标题）`)}}catch{}store.unlockStep(e,t)}),htmx.ajax(`get`,`/hx/workbench/${e}/${t}`,{target:`#main-view`,swap:`innerHTML`}),showToast(`已进入下一步${i}`)},window.zbRescanWithAi=async(e,t)=>{await runWithAiTransition(`正在按 ${MARKET_META[store.get(e).market].short} 规则重新扫描…`,[`读取当前最新文案与字幕`,`校验当地广告法条款红线`,`更新 5 维礼节习俗排查清单`],async()=>{store.rescanProject(e)}),htmx.ajax(`get`,`/hx/workbench/${e}/review?tab=${t}`,{target:`#main-view`,swap:`innerHTML`}),showToast(`已完成最新内容合规与礼节扫描`)},window.zbAiRewriteProduct=async e=>{let t=store.get(e);if(!t.productCopy)return;let n=!1;await runWithAiTransition(`正在润色英文广告与海报文案…`,[`读取已核验产品事实`,`优化英文表达节奏与转化力`,`重绘宣传海报预览`],async()=>{if(hasLiveLlm())try{let r=await callLlmChat(`You are a senior cross-border copywriter for ${MARKET_META[t.market].label}. Return ONLY valid JSON with keys: headline, subheadline, cta.`,`Polish this product ad copy so it complies with ${MARKET_META[t.market].lawFramework}:\nHeadline: ${t.productCopy.headline}\nSubheadline: ${t.productCopy.subheadline}\nCTA: ${t.productCopy.cta}`,240);if(r){let i=JSON.parse(r.match(/\{[\s\S]*\}/)?.[0]??r);store.updateProductCopy(e,{headline:i.headline||t.productCopy.headline,subheadline:i.subheadline||t.productCopy.subheadline,cta:i.cta||t.productCopy.cta}),n=!0;return}}catch{}store.updateProductCopy(e,{headline:localTranslateLine(t.productCopy.headline),subheadline:localTranslateLine(t.productCopy.subheadline)})}),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),showToast(n?`实时 AI 润色完成并已刷新海报`:`已由本地规则引擎优化文案（可在顶栏「API 配置」接入 Gemini）`)},window.zbAiTranslateDrama=async e=>{let t=store.get(e);if(!t.dramaCues||t.dramaCues.length===0)return;let n=!1;await runWithAiTransition(`正在重译 AI 短剧双语字幕…`,[`解析角色语气与情绪冲突`,`按海外观众习惯重构台词`,`校验每条字幕 CPS 阅读速率`],async()=>{if(hasLiveLlm())try{let e=t.dramaCues.map(e=>`${e.index}. ${e.zh}`).join(`
 `),r=await callLlmChat(`You are a top short-drama subtitle localizer for ${MARKET_META[t.market].label}. Keep each subtitle punchy (<45 chars). Return one translated English line per input line without numbering.`,e,320);if(r){let e=r.split(`
-`).map(e=>e.replace(/^\d+[\.\)]\s*/,``).trim()).filter(Boolean);t.dramaCues.forEach((t,n)=>{e[n]&&(t.en=e[n],t.note=`已由实时 AI 重译`)}),store.save(),n=!0;return}}catch{}t.dramaCues.forEach(e=>{e.en=localTranslateLine(e.zh),e.note=`已由本地语境规则重译`}),store.save()}),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),showToast(n?`实时 AI 字幕重译完成`:`已由本地规则引擎重译字幕（可在顶栏「API 配置」接入 Gemini）`)};function updateNavActive(e){let t=new URL(e,window.location.origin).pathname,n=t.startsWith(`/hx/workbench/`)?`workbench`:t.startsWith(`/hx/projects`)?`projects`:`landing`;document.querySelectorAll(`[data-nav-key]`).forEach(e=>{e.dataset.active=String(e.dataset.navKey===n)}),document.querySelectorAll(`[data-mobile-nav-key]`).forEach(e=>{e.setAttribute(`data-variant`,e.dataset.mobileNavKey===n?`secondary`:`ghost`)})}function hashToHxUrl(e){let t=e.replace(/^#\/?/,``);return t.startsWith(`workbench/`)?`/hx/${t}`:t.startsWith(`projects`)?`/hx/projects`:`/hx/landing`}function hxUrlToHash(e){let t=new URL(e,window.location.origin).pathname;if(t===`/hx/landing`||t===`/hx/home`)return`#/landing`;if(t===`/hx/projects`)return`#/projects`;let n=t.match(/^\/hx\/(workbench\/[^/]+\/[^/]+)$/);return n?`#/${n[1]}`:null}var suppressHashChange=!1;installHtmxMockAdapter({onToast:showToast,onCloseModal:()=>{let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)},onNavigate:e=>{let t=hxUrlToHash(e);t&&(updateNavActive(e),window.location.hash!==t&&(suppressHashChange=!0,window.location.hash=t,queueMicrotask(()=>{suppressHashChange=!1})))}}),window.addEventListener(`hashchange`,()=>{if(suppressHashChange)return;let e=hashToHxUrl(window.location.hash);updateNavActive(e),htmx.ajax(`get`,e,{target:`#main-view`,swap:`innerHTML`})}),document.getElementById(`theme-toggle`)?.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);try{localStorage.setItem(`zb-theme`,e?`dark`:`light`)}catch{}});var mobileBtn=document.getElementById(`mobile-menu-toggle`),mobileNav=document.getElementById(`mobile-nav`);mobileBtn?.addEventListener(`click`,()=>{if(!mobileNav)return;let e=!mobileNav.classList.toggle(`hidden`);mobileBtn.setAttribute(`aria-expanded`,String(e))}),mobileNav?.addEventListener(`click`,e=>{e.target.closest(`[data-close-mobile-nav]`)&&(mobileNav.classList.add(`hidden`),mobileBtn?.setAttribute(`aria-expanded`,`false`))}),window.addEventListener(`keydown`,e=>{if(e.key===`Escape`){let e=document.getElementById(`modal-root`);e&&e.innerHTML&&(e.innerHTML=``)}}),document.getElementById(`modal-root`)?.addEventListener(`click`,e=>{if(e.target.hasAttribute(`data-modal-backdrop`)){let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)}});var initialUrl=hashToHxUrl(window.location.hash);updateNavActive(initialUrl),htmx.ajax(`get`,initialUrl,{target:`#main-view`,swap:`innerHTML`});
+`).map(e=>e.replace(/^\d+[\.\)]\s*/,``).trim()).filter(Boolean);t.dramaCues.forEach((t,n)=>{e[n]&&(t.en=e[n],t.note=`已由实时 AI 重译`)}),store.save(),n=!0;return}}catch{}t.dramaCues.forEach(e=>{e.en=localTranslateLine(e.zh),e.note=`已由本地语境规则重译`}),store.save()}),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),showToast(n?`实时 AI 字幕重译完成`:`已由本地规则引擎重译字幕（可在顶栏「API 配置」接入 Gemini）`)};function updateNavActive(e){let t=new URL(e,window.location.origin).pathname,n=t.startsWith(`/hx/workbench/`)?`workbench`:t.startsWith(`/hx/projects`)?`projects`:`landing`;document.querySelectorAll(`[data-nav-key]`).forEach(e=>{e.dataset.active=String(e.dataset.navKey===n)}),document.querySelectorAll(`[data-mobile-nav-key]`).forEach(e=>{e.setAttribute(`data-variant`,e.dataset.mobileNavKey===n?`secondary`:`ghost`)})}function hashToHxUrl(e){let t=e.replace(/^#\/?/,``);return t.startsWith(`workbench/`)?`/hx/${t}`:t.startsWith(`projects`)?`/hx/projects`:`/hx/landing`}function hxUrlToHash(e){let t=new URL(e,window.location.origin).pathname;if(t===`/hx/landing`||t===`/hx/home`)return`#/landing`;if(t===`/hx/projects`)return`#/projects`;let n=t.match(/^\/hx\/(workbench\/[^/]+\/[^/]+)$/);return n?`#/${n[1]}`:null}var suppressHashChange=!1;installHtmxMockAdapter({onToast:showToast,onCloseModal:()=>{let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)},onNavigate:e=>{let t=hxUrlToHash(e);t&&(updateNavActive(e),window.location.hash!==t&&(suppressHashChange=!0,window.location.hash=t,queueMicrotask(()=>{suppressHashChange=!1})))}}),window.addEventListener(`hashchange`,()=>{if(suppressHashChange)return;let e=hashToHxUrl(window.location.hash);updateNavActive(e),htmx.ajax(`get`,e,{target:`#main-view`,swap:`innerHTML`})}),document.getElementById(`theme-toggle`)?.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);try{localStorage.setItem(`zb-theme`,e?`dark`:`light`)}catch{}});var mobileBtn=document.getElementById(`mobile-menu-toggle`),mobileNav=document.getElementById(`mobile-nav`);mobileBtn?.addEventListener(`click`,()=>{if(!mobileNav)return;let e=!mobileNav.classList.toggle(`hidden`);mobileBtn.setAttribute(`aria-expanded`,String(e))}),mobileNav?.addEventListener(`click`,e=>{e.target.closest(`[data-close-mobile-nav]`)&&(mobileNav.classList.add(`hidden`),mobileBtn?.setAttribute(`aria-expanded`,`false`))}),window.addEventListener(`keydown`,e=>{if(e.key===`Escape`){let e=document.getElementById(`modal-root`);e&&e.innerHTML&&(e.innerHTML=``)}}),document.getElementById(`modal-root`)?.addEventListener(`click`,e=>{if(e.target.hasAttribute(`data-modal-backdrop`)){let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)}});var HERO_SLIDES=[{badge:`AI 短剧 · 00:00:01`,zh:`三年之期已到，恭迎大小姐回府！`,en:`Three years are up. The estate is hers again.`,meta:`15.7 字/秒 · 达标`,note:`北美短剧语境适配 · 附知乎原回答依据`},{badge:`产品海报 · US FTC 合规`,zh:`高密度堆料主板 · 全天候医疗级心电预警`,en:`Custom 6-layer PCB · Daily Wellness Insights`,meta:`已拦截 FDA 红线`,note:`自动过滤越界医疗宣称 · 一键导出 PNG 海报`},{badge:`AI 短剧 · 中东 GCC 礼节`,zh:`大家举起香槟庆祝，今晚不醉不归！`,en:`Raise your glasses to tonight's milestone.`,meta:`中东禁忌已规避`,note:`替换酒精与暴露画面 · 符合 UAE 媒体准则`}],heroSlideIdx=0;function applyHeroSlide(e){let t=document.getElementById(`hero-swipe-stage`);if(!t)return;heroSlideIdx=e%HERO_SLIDES.length;let n=HERO_SLIDES[heroSlideIdx],r=document.getElementById(`hero-sub-badge`),i=document.getElementById(`hero-sub-zh`),a=document.getElementById(`hero-sub-en`),o=document.getElementById(`hero-sub-meta`),s=document.getElementById(`hero-sub-note`),c=t.querySelector(`.zb-swipe-card`);r&&(r.textContent=n.badge),i&&(i.textContent=n.zh),a&&(a.textContent=n.en),o&&(o.textContent=n.meta),s&&(s.textContent=n.note),c&&(c.classList.remove(`zb-swipe-card`),c.offsetWidth,c.classList.add(`zb-swipe-card`)),a&&(a.classList.remove(`zb-sub-en`),a.offsetWidth,a.classList.add(`zb-sub-en`)),document.querySelectorAll(`[data-hero-dot]`).forEach(e=>{e.className=Number(e.dataset.heroDot)===heroSlideIdx?`h-1.5 w-5 rounded-full bg-primary transition-all cursor-pointer`:`h-1.5 w-1.5 rounded-full bg-border hover:bg-primary/50 transition-all cursor-pointer`})}window.zbSetHeroSlide=applyHeroSlide,window.zbSwitchKanshan=e=>{let t=document.getElementById(`hero-kanshan-media`);t&&(e===`3view`?(t.src=`/assets/kanshan-3view.jpg`,t.className=`h-48 w-full max-w-[280px] rounded-xl border border-border object-cover select-none shadow-sm`):(t.src=`/assets/kanshan-screen.gif`,t.className=`h-52 w-52 sm:h-60 sm:w-60 object-contain select-none drop-shadow-[0_14px_26px_rgba(5,109,232,0.16)]`)),document.querySelectorAll(`[data-kanshan-mode]`).forEach(t=>{t.className=t.dataset.kanshanMode===e?`px-2.5 py-1 rounded-md font-medium bg-secondary text-secondary-foreground cursor-pointer transition-colors`:`px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors`})},window.setInterval(()=>{document.getElementById(`hero-swipe-stage`)&&applyHeroSlide(heroSlideIdx+1)},3400);var initialUrl=hashToHxUrl(window.location.hash);updateNavActive(initialUrl),htmx.ajax(`get`,initialUrl,{target:`#main-view`,swap:`innerHTML`});

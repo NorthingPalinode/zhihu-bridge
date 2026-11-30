@@ -18,6 +18,8 @@ declare global {
     zbRescanWithAi: (projectId: string, reviewTab: ReviewTab) => Promise<void>;
     zbAiRewriteProduct: (projectId: string) => Promise<void>;
     zbAiTranslateDrama: (projectId: string) => Promise<void>;
+    zbSetHeroSlide: (idx: number) => void;
+    zbSwitchKanshan: (mode: "gif" | "3view") => void;
   }
 }
 
@@ -476,6 +478,97 @@ document.getElementById("modal-root")?.addEventListener("click", (e) => {
     if (modalRoot) modalRoot.innerHTML = "";
   }
 });
+
+// Hero Liu Kanshan Screen-Swipe & Bilingual Subtitle Motion Controller
+const HERO_SLIDES = [
+  {
+    badge: "AI 短剧 · 00:00:01",
+    zh: "三年之期已到，恭迎大小姐回府！",
+    en: "Three years are up. The estate is hers again.",
+    meta: "15.7 字/秒 · 达标",
+    note: "北美短剧语境适配 · 附知乎原回答依据",
+  },
+  {
+    badge: "产品海报 · US FTC 合规",
+    zh: "高密度堆料主板 · 全天候医疗级心电预警",
+    en: "Custom 6-layer PCB · Daily Wellness Insights",
+    meta: "已拦截 FDA 红线",
+    note: "自动过滤越界医疗宣称 · 一键导出 PNG 海报",
+  },
+  {
+    badge: "AI 短剧 · 中东 GCC 礼节",
+    zh: "大家举起香槟庆祝，今晚不醉不归！",
+    en: "Raise your glasses to tonight's milestone.",
+    meta: "中东禁忌已规避",
+    note: "替换酒精与暴露画面 · 符合 UAE 媒体准则",
+  },
+];
+
+let heroSlideIdx = 0;
+
+function applyHeroSlide(idx: number): void {
+  const stage = document.getElementById("hero-swipe-stage");
+  if (!stage) return;
+  heroSlideIdx = idx % HERO_SLIDES.length;
+  const s = HERO_SLIDES[heroSlideIdx];
+  const badge = document.getElementById("hero-sub-badge");
+  const zh = document.getElementById("hero-sub-zh");
+  const en = document.getElementById("hero-sub-en");
+  const meta = document.getElementById("hero-sub-meta");
+  const note = document.getElementById("hero-sub-note");
+  const card = stage.querySelector<HTMLElement>(".zb-swipe-card");
+
+  if (badge) badge.textContent = s.badge;
+  if (zh) zh.textContent = s.zh;
+  if (en) en.textContent = s.en;
+  if (meta) meta.textContent = s.meta;
+  if (note) note.textContent = s.note;
+
+  if (card) {
+    card.classList.remove("zb-swipe-card");
+    void card.offsetWidth;
+    card.classList.add("zb-swipe-card");
+  }
+  if (en) {
+    en.classList.remove("zb-sub-en");
+    void en.offsetWidth;
+    en.classList.add("zb-sub-en");
+  }
+
+  document.querySelectorAll<HTMLElement>("[data-hero-dot]").forEach((dot) => {
+    const on = Number(dot.dataset.heroDot) === heroSlideIdx;
+    dot.className = on
+      ? "h-1.5 w-5 rounded-full bg-primary transition-all cursor-pointer"
+      : "h-1.5 w-1.5 rounded-full bg-border hover:bg-primary/50 transition-all cursor-pointer";
+  });
+}
+
+window.zbSetHeroSlide = applyHeroSlide;
+
+window.zbSwitchKanshan = (mode: "gif" | "3view") => {
+  const img = document.getElementById("hero-kanshan-media") as HTMLImageElement | null;
+  if (img) {
+    if (mode === "3view") {
+      img.src = "/assets/kanshan-3view.jpg";
+      img.className = "h-48 w-full max-w-[280px] rounded-xl border border-border object-cover select-none shadow-sm";
+    } else {
+      img.src = "/assets/kanshan-screen.gif";
+      img.className = "h-52 w-52 sm:h-60 sm:w-60 object-contain select-none drop-shadow-[0_14px_26px_rgba(5,109,232,0.16)]";
+    }
+  }
+  document.querySelectorAll<HTMLElement>("[data-kanshan-mode]").forEach((btn) => {
+    const on = btn.dataset.kanshanMode === mode;
+    btn.className = on
+      ? "px-2.5 py-1 rounded-md font-medium bg-secondary text-secondary-foreground cursor-pointer transition-colors"
+      : "px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors";
+  });
+};
+
+window.setInterval(() => {
+  if (document.getElementById("hero-swipe-stage")) {
+    applyHeroSlide(heroSlideIdx + 1);
+  }
+}, 3400);
 
 const initialUrl = hashToHxUrl(window.location.hash);
 updateNavActive(initialUrl);
