@@ -1,13 +1,183 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="./assets/zhihu-bridge-mark.svg?v=2">
-<title>Zhihu Bridge · 智能硬件出海内容工作台</title>
-</head>
-<body>
-<div id="root"></div>
-<script type="module" src="./src/workbench/main.tsx"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zhihu Bridge · 知乎跨文化认知转译舱</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23056DE8'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='18' font-family='sans-serif' font-weight='700'%3E知%3C/text%3E%3C/svg%3E" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("zb-theme");
+          var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          if (saved === "dark" || (!saved && prefersDark)) {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (_) {}
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
+    <div id="app" class="min-h-screen flex flex-col">
+      <!-- Top Navigation Bar -->
+      <header class="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-md">
+        <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div class="flex items-center gap-6 min-w-0">
+            <a
+              href="#/home"
+              hx-get="/hx/home"
+              hx-target="#main-view"
+              hx-swap="innerHTML"
+              class="flex items-center gap-2.5 font-semibold tracking-tight text-foreground hover:opacity-90 transition-opacity shrink-0"
+            >
+              <span class="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground text-sm font-bold">知</span>
+              <span class="text-[15px]">Zhihu Bridge</span>
+              <span class="hidden sm:inline-block text-xs font-normal text-muted-foreground border-l border-border pl-2.5">跨文化认知转译舱</span>
+            </a>
+
+            <nav class="hidden md:flex items-center" aria-label="主导航">
+              <button
+                type="button"
+                data-nav-key="home"
+                data-active="true"
+                hx-get="/hx/home"
+                hx-target="#main-view"
+                hx-swap="innerHTML"
+                class="nav-link cursor-pointer"
+              >项目看板</button>
+              <button
+                type="button"
+                data-nav-key="workbench"
+                data-active="false"
+                hx-get="/hx/workbench/heir-ep01/content"
+                hx-target="#main-view"
+                hx-swap="innerHTML"
+                class="nav-link cursor-pointer"
+              >示例工作台</button>
+              <button
+                type="button"
+                hx-get="/hx/modal/architecture"
+                hx-target="#modal-root"
+                hx-swap="innerHTML"
+                class="nav-link cursor-pointer"
+              >架构说明</button>
+            </nav>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              hx-get="/hx/modal/api-settings"
+              hx-target="#modal-root"
+              hx-swap="innerHTML"
+              class="btn hidden sm:inline-flex"
+              data-variant="ghost"
+              data-size="sm"
+              title="配置实时大模型 API（可选）"
+            >
+              <span>API 配置</span>
+            </button>
+
+            <button
+              type="button"
+              id="theme-toggle"
+              class="btn"
+              data-variant="ghost"
+              data-size="icon-sm"
+              aria-label="切换深浅色模式"
+              title="切换深浅色模式"
+            >
+              <svg class="size-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+              <svg class="size-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            </button>
+
+            <!-- Outline button in navbar to preserve single solid primary CTA per page -->
+            <button
+              type="button"
+              hx-get="/hx/modal/new-project"
+              hx-target="#modal-root"
+              hx-swap="innerHTML"
+              class="btn"
+              data-variant="outline"
+              data-size="sm"
+            >
+              <svg class="size-3.5 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              <span>新建项目</span>
+            </button>
+
+            <!-- Mobile Menu Button -->
+            <button
+              type="button"
+              id="mobile-menu-toggle"
+              class="btn md:hidden"
+              data-variant="ghost"
+              data-size="icon-sm"
+              aria-label="打开导航菜单"
+              aria-expanded="false"
+            >
+              <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile Collapsible Navigation -->
+        <nav id="mobile-nav" class="hidden md:hidden border-t border-border bg-card px-4 py-2.5" aria-label="移动端导航">
+          <div class="flex flex-col gap-1">
+            <button
+              type="button"
+              data-mobile-nav-key="home"
+              hx-get="/hx/home"
+              hx-target="#main-view"
+              hx-swap="innerHTML"
+              class="btn justify-start"
+              data-variant="ghost"
+              data-size="sm"
+              data-close-mobile-nav
+            >项目看板</button>
+            <button
+              type="button"
+              data-mobile-nav-key="workbench"
+              hx-get="/hx/workbench/heir-ep01/content"
+              hx-target="#main-view"
+              hx-swap="innerHTML"
+              class="btn justify-start"
+              data-variant="ghost"
+              data-size="sm"
+              data-close-mobile-nav
+            >示例工作台</button>
+            <button
+              type="button"
+              hx-get="/hx/modal/architecture"
+              hx-target="#modal-root"
+              hx-swap="innerHTML"
+              class="btn justify-start"
+              data-variant="ghost"
+              data-size="sm"
+              data-close-mobile-nav
+            >架构说明</button>
+          </div>
+        </nav>
+      </header>
+
+      <!-- Main HTMX View Container -->
+      <main id="main-view" class="flex-1 mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        <!-- Initial view loaded via HTMX -->
+      </main>
+
+      <!-- Compact Footer -->
+      <footer class="border-t border-border/70 py-5 text-xs text-muted-foreground">
+        <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
+          <span>Zhihu Bridge · 面向内容出海的跨文化转译工作台</span>
+          <span>Vite + HTMX + Basecoat (shadcn/ui) · Mock 数据演示模式</span>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Modal, AI Processing Overlay & Single-Slot Toast Portals -->
+    <div id="modal-root"></div>
+    <div id="ai-loader-root"></div>
+    <div id="toast-root" class="fixed bottom-5 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-5 z-50 pointer-events-none"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>
