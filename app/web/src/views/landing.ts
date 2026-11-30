@@ -1,60 +1,166 @@
 import { icon } from "../ui/icons";
 
 function renderCurvedSteppedArcSvg(): string {
-  // Exact tars.pro-inspired curved panoramic arc + symmetric stepped staircase silhouette (pure Zhihu Blue)
+  // Authentic tars.pro-inspired panoramic barrel-curved grid (viewBox 1350x560)
+  // with 27 individually animated curved tiles + drifting Zhihu-Blue atmospheric field underneath.
+  const cols = [1, 121, 243, 365, 489, 613, 737, 861, 985, 1107, 1229, 1349];
+  const rows: { cy: number; bend: number; colStart: number; colEnd: number }[] = [
+    { cy: 96, bend: -76, colStart: 1, colEnd: 10 }, // Row 0 (top concave sweep)
+    { cy: 184, bend: -38, colStart: 2, colEnd: 9 }, // Row 1
+    { cy: 270, bend: -8, colStart: 3, colEnd: 8 },  // Row 2 (equator)
+    { cy: 356, bend: 7, colStart: 4, colEnd: 7 },   // Row 3 (subtle upward arch)
+    { cy: 440, bend: 12, colStart: 5, colEnd: 6 },  // Row 4 (center foot)
+    { cy: 524, bend: 6, colStart: 5, colEnd: 6 },   // Bottom edge of center foot
+  ];
+
+  const yAt = (rowIdx: number, x: number): number => {
+    const u = (x - 675) / 674;
+    return +(rows[rowIdx].cy + rows[rowIdx].bend * u * u).toFixed(1);
+  };
+
+  // Build curved SVG path for a single grid cell between row r and r+1, col c and c+1
+  const cellPath = (r: number, c: number): { d: string; cx: number; cy: number } => {
+    const x0 = cols[c];
+    const x1 = cols[c + 1];
+    const xm = (x0 + x1) / 2;
+    const yt0 = yAt(r, x0);
+    const ytm = yAt(r, xm);
+    const yt1 = yAt(r, x1);
+    const yb0 = yAt(r + 1, x0);
+    const ybm = yAt(r + 1, xm);
+    const yb1 = yAt(r + 1, x1);
+    // Quadratic control point so curve passes through midpoint (xm, ytm)
+    const cty = +(2 * ytm - 0.5 * (yt0 + yt1)).toFixed(1);
+    const cby = +(2 * ybm - 0.5 * (yb0 + yb1)).toFixed(1);
+    const d = `M${x0} ${yt0} Q${xm} ${cty} ${x1} ${yt1} L${x1} ${yb1} Q${xm} ${cby} ${x0} ${yb0} Z`;
+    return { d, cx: Math.round(xm), cy: Math.round((ytm + ybm) / 2) };
+  };
+
+  // Build each curved tile <path>
+  const tiles: string[] = [];
+  const rowRanges: [number, number][] = [
+    [1, 10], // 9 tiles
+    [2, 9],  // 7 tiles
+    [3, 8],  // 5 tiles
+    [4, 7],  // 3 tiles
+    [5, 6],  // 1 tile
+  ];
+  let tileIdx = 0;
+  rowRanges.forEach(([cStart, cEnd], r) => {
+    for (let c = cStart; c < cEnd; c++) {
+      const { d, cx, cy } = cellPath(r, c);
+      const isOuter = c === cStart || c === cEnd - 1 || r === 0;
+      const delay = ((tileIdx * 137) % 900);
+      tiles.push(
+        `<path d="${d}" data-tile-idx="${tileIdx}" data-cx="${cx}" data-cy="${cy}" data-outer="${isOuter ? "1" : "0"}" class="zb-grid-tile${isOuter ? " zb-grid-tile-outer" : ""}" style="transition-delay:${delay % 180}ms" />`
+      );
+      tileIdx++;
+    }
+  });
+
+  // Build sweeping panoramic horizontal arc lines
+  const hLines: string[] = [];
+  const lineSpans: [number, number][] = [
+    [0, 11],
+    [1, 10],
+    [2, 9],
+    [3, 8],
+    [4, 7],
+    [5, 6],
+  ];
+  lineSpans.forEach(([cStart, cEnd], r) => {
+    const x0 = cols[cStart];
+    const x1 = cols[cEnd];
+    const xm = (x0 + x1) / 2;
+    const y0 = yAt(r, x0);
+    const ym = yAt(r, xm);
+    const y1 = yAt(r, x1);
+    const cyCtrl = +(2 * ym - 0.5 * (y0 + y1)).toFixed(1);
+    hLines.push(`<path d="M${x0} ${y0} Q${xm} ${cyCtrl} ${x1} ${y1}" />`);
+  });
+
+  // Build vertical perspective column dividers aligned to stepped rows
+  const vLines: string[] = [];
+  const colMaxRow = [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0];
+  for (let c = 1; c <= 10; c++) {
+    const x = cols[c];
+    const yTop = yAt(0, x);
+    const yBot = yAt(colMaxRow[c], x);
+    vLines.push(`<line x1="${x}" y1="${yTop}" x2="${x}" y2="${yBot}" />`);
+  }
+
+  // Exact curved stepped silhouette path for clipping the drifting Zhihu-Blue light field
+  const topArc = `M${cols[1]} ${yAt(0, cols[1])} Q675 ${+(2 * yAt(0, 675) - 0.5 * (yAt(0, cols[1]) + yAt(0, cols[10]))).toFixed(1)} ${cols[10]} ${yAt(0, cols[10])}`;
+  const silhouettePath = [
+    topArc,
+    `L${cols[10]} ${yAt(1, cols[10])}`,
+    `L${cols[9]} ${yAt(1, cols[9])}`,
+    `L${cols[9]} ${yAt(2, cols[9])}`,
+    `L${cols[8]} ${yAt(2, cols[8])}`,
+    `L${cols[8]} ${yAt(3, cols[8])}`,
+    `L${cols[7]} ${yAt(3, cols[7])}`,
+    `L${cols[7]} ${yAt(4, cols[7])}`,
+    `L${cols[6]} ${yAt(4, cols[6])}`,
+    `L${cols[6]} ${yAt(5, cols[6])}`,
+    `L${cols[5]} ${yAt(5, cols[5])}`,
+    `L${cols[5]} ${yAt(4, cols[5])}`,
+    `L${cols[4]} ${yAt(4, cols[4])}`,
+    `L${cols[4]} ${yAt(3, cols[4])}`,
+    `L${cols[3]} ${yAt(3, cols[3])}`,
+    `L${cols[3]} ${yAt(2, cols[3])}`,
+    `L${cols[2]} ${yAt(2, cols[2])}`,
+    `L${cols[2]} ${yAt(1, cols[2])}`,
+    `L${cols[1]} ${yAt(1, cols[1])}`,
+    "Z",
+  ].join(" ");
+
   return `
     <svg
-      class="pointer-events-none absolute inset-x-0 top-0 mx-auto w-full max-w-[1240px] h-[470px] sm:h-[520px] select-none"
-      viewBox="0 0 1200 500"
+      id="hero-curved-grid"
+      class="pointer-events-none absolute inset-x-0 top-0 mx-auto w-full max-w-[1350px] h-[490px] sm:h-[550px] select-none"
+      viewBox="0 0 1350 560"
       fill="none"
       preserveAspectRatio="xMidYMin slice"
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="zbArcGrad" x1="600" y1="40" x2="600" y2="465" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#056DE8" stop-opacity="0.03" />
-          <stop offset="52%" stop-color="#056DE8" stop-opacity="0.14" />
-          <stop offset="100%" stop-color="#056DE8" stop-opacity="0.28" />
+        <linearGradient id="zbArcGrad" x1="675" y1="60" x2="675" y2="525" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#056DE8" stop-opacity="0.06" />
+          <stop offset="50%" stop-color="#056DE8" stop-opacity="0.18" />
+          <stop offset="100%" stop-color="#056DE8" stop-opacity="0.34" />
         </linearGradient>
+        <radialGradient id="zbFlowOrb1" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#056DE8" stop-opacity="0.38" />
+          <stop offset="65%" stop-color="#3B8BFF" stop-opacity="0.12" />
+          <stop offset="100%" stop-color="#056DE8" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="zbFlowOrb2" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#3B8BFF" stop-opacity="0.30" />
+          <stop offset="70%" stop-color="#056DE8" stop-opacity="0.08" />
+          <stop offset="100%" stop-color="#056DE8" stop-opacity="0" />
+        </radialGradient>
         <clipPath id="zbSteppedClip">
-          <!-- Symmetric stepped V-staircase silhouette matching tars.pro -->
-          <path d="M 40 0 H 1160 V 145 H 1040 V 218 H 920 V 292 H 800 V 366 H 660 V 448 H 540 V 366 H 400 V 292 H 280 V 218 H 160 V 145 H 40 Z" />
+          <path d="${silhouettePath}" />
         </clipPath>
       </defs>
 
-      <!-- Soft Zhihu-Blue stepped light-field inside the staircase -->
-      <rect x="40" y="0" width="1120" height="450" fill="url(#zbArcGrad)" clip-path="url(#zbSteppedClip)" />
-
-      <!-- Crisp Curved Horizontal Panoramic Arc Lines -->
-      <g stroke="currentColor" class="text-border" stroke-width="1" clip-path="url(#zbSteppedClip)">
-        <path d="M 40 62 Q 600 112 1160 62" />
-        <path d="M 40 138 Q 600 188 1160 138" />
-        <path d="M 160 214 Q 600 260 1040 214" />
-        <path d="M 280 290 Q 600 330 920 290" />
-        <path d="M 400 364 Q 600 394 800 364" />
-        <path d="M 540 444 Q 600 452 660 444" />
-
-        <!-- Vertical Perspective Column Lines -->
-        <line x1="40" y1="0" x2="40" y2="145" />
-        <line x1="160" y1="0" x2="160" y2="218" />
-        <line x1="280" y1="0" x2="280" y2="292" />
-        <line x1="400" y1="0" x2="400" y2="366" />
-        <line x1="540" y1="0" x2="540" y2="448" />
-        <line x1="660" y1="0" x2="660" y2="448" />
-        <line x1="800" y1="0" x2="800" y2="366" />
-        <line x1="920" y1="0" x2="920" y2="292" />
-        <line x1="1040" y1="0" x2="1040" y2="218" />
-        <line x1="1160" y1="0" x2="1160" y2="145" />
+      <!-- Live Drifting Zhihu-Blue Atmospheric Field clipped to the curved V-staircase -->
+      <g clip-path="url(#zbSteppedClip)">
+        <rect x="0" y="0" width="1350" height="560" fill="url(#zbArcGrad)" />
+        <ellipse id="hero-flow-orb-1" class="zb-flow-orb-1" cx="460" cy="240" rx="340" ry="180" fill="url(#zbFlowOrb1)" />
+        <ellipse id="hero-flow-orb-2" class="zb-flow-orb-2" cx="890" cy="310" rx="320" ry="190" fill="url(#zbFlowOrb2)" />
       </g>
 
-      <!-- Subtle Outer Stepped Contour -->
-      <path
-        d="M 40 0 V 145 H 160 V 218 H 280 V 292 H 400 V 366 H 540 V 448 H 660 V 366 H 800 V 292 H 920 V 218 H 1040 V 145 H 1160 V 0"
-        stroke="currentColor"
-        class="text-border/80"
-        stroke-width="1"
-        fill="none"
-      />
+      <!-- 25 Interactive Curved Grid Tiles (staggered shutter reveal + hover wave, matching tars.pro) -->
+      <g id="hero-grid-tiles">
+        ${tiles.join("\n        ")}
+      </g>
+
+      <!-- Crisp Curved Panoramic Grid Lines -->
+      <g stroke="currentColor" class="text-border/90" stroke-width="1">
+        ${hLines.join("\n        ")}
+        ${vLines.join("\n        ")}
+      </g>
     </svg>
   `;
 }

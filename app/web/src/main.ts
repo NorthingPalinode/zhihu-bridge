@@ -518,7 +518,79 @@ function tickHeroStory(): void {
 
 window.setTimeout(tickHeroStory, 300);
 
-// Delegated mouse-tracking on the Hero zone: smooth 3D tilt + gaze-following Liu Kanshan
+// Delegated mouse-tracking on the Hero zone: smooth 3D tilt + gaze-following Liu Kanshan + curved grid shutter wave
+function updateHeroGridForPointer(clientX: number | null, clientY: number | null): void {
+  const svg = document.getElementById("hero-curved-grid");
+  if (!svg) return;
+  const tiles = svg.querySelectorAll<SVGPathElement>(".zb-grid-tile");
+  if (!tiles.length) return;
+
+  if (clientX === null || clientY === null) {
+    tiles.forEach((tile) => {
+      tile.classList.remove("is-lit");
+      if (tile.dataset.outer === "1" && tile.dataset.ambient !== "1") {
+        tile.classList.remove("is-open");
+      }
+    });
+    return;
+  }
+
+  const rect = svg.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const svgX = ((clientX - rect.left) / rect.width) * 1350;
+  const svgY = ((clientY - rect.top) / rect.height) * 560;
+
+  tiles.forEach((tile) => {
+    const cx = Number(tile.dataset.cx || 675);
+    const cy = Number(tile.dataset.cy || 260);
+    const dist = Math.hypot(svgX - cx, svgY - cy);
+
+    if (dist < 135) {
+      tile.classList.add("is-lit");
+      tile.classList.remove("is-open");
+    } else if (dist < 270 || tile.dataset.outer === "1") {
+      tile.classList.remove("is-lit");
+      tile.classList.add("is-open");
+    } else if (tile.dataset.ambient !== "1") {
+      tile.classList.remove("is-lit", "is-open");
+    }
+  });
+}
+
+// Ambient staggered tile-shutter ripple (exact tars.pro-inspired living grid motion)
+function tickAmbientGridTiles(): void {
+  const svg = document.getElementById("hero-curved-grid");
+  if (svg) {
+    const tiles = Array.from(svg.querySelectorAll<SVGPathElement>(".zb-grid-tile"));
+    if (tiles.length > 0) {
+      // Pick 6–8 tiles to gently open/breathe with staggered random delays
+      const openCount = 7;
+      const chosen = new Set<number>();
+      while (chosen.size < Math.min(openCount, tiles.length)) {
+        chosen.add(Math.floor(Math.random() * tiles.length));
+      }
+      tiles.forEach((tile, idx) => {
+        const shouldOpen = chosen.has(idx);
+        const delay = Math.floor(Math.random() * 480);
+        window.setTimeout(() => {
+          tile.dataset.ambient = shouldOpen ? "1" : "0";
+          if (!heroPointerActive) {
+            if (shouldOpen) {
+              tile.classList.add(idx % 3 === 0 ? "is-lit" : "is-open");
+              if (idx % 3 === 0) tile.classList.remove("is-open");
+              else tile.classList.remove("is-lit");
+            } else {
+              tile.classList.remove("is-open", "is-lit");
+            }
+          }
+        }, delay);
+      });
+    }
+  }
+  window.setTimeout(tickAmbientGridTiles, 1650);
+}
+window.setTimeout(tickAmbientGridTiles, 260);
+
 window.addEventListener("pointermove", (e) => {
   const zone = document.getElementById("hero-interactive-zone");
   if (!zone) {
@@ -529,6 +601,7 @@ window.addEventListener("pointermove", (e) => {
   const inside =
     e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
   if (!inside) {
+    if (heroPointerActive) updateHeroGridForPointer(null, null);
     heroPointerActive = false;
     targetNx = 0;
     targetNy = 0;
@@ -541,6 +614,8 @@ window.addEventListener("pointermove", (e) => {
   if (targetNx < -0.22) setHeroAct("left");
   else if (targetNx > 0.22) setHeroAct("right");
   else setHeroAct("center");
+
+  updateHeroGridForPointer(e.clientX, e.clientY);
 });
 
 function animateHeroParallax(): void {
