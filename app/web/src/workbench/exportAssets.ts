@@ -1,4 +1,4 @@
-import { hasStage, plainText } from "./copy";
+import { hasStage, publishableText } from "./copy";
 import type { Workspace } from "./types";
 
 export type PosterFormat = "portrait" | "landscape" | "square";
@@ -93,18 +93,16 @@ export function extractPromoData(ws: Workspace): PromoData {
   const byId = Object.fromEntries(ws.assets.map((a) => [a.id, a]));
   const titleItem = byId.headline?.items.find((i) => i.kind === "title");
   const tagItem = byId.headline?.items.find((i) => i.kind === "tagline");
-  const headline = titleItem ? plainText(titleItem.parts) : `${ws.name} — Global Launch`;
-  const tagline = tagItem ? plainText(tagItem.parts) : "Engineered with verified product specs and cross-cultural clarity.";
-  const features = (byId.features?.items ?? []).map((i) => plainText(i.parts)).filter(Boolean);
-  const story = (byId.story?.items ?? []).map((i) => plainText(i.parts)).filter(Boolean);
-  const specs = (byId.specs?.items ?? []).map((i) => ({ label: i.label ?? "Spec", value: plainText(i.parts) })).filter((s) => s.value);
-  const faq = (byId.faq?.items ?? []).map((i) => ({ q: i.label ?? "", a: plainText(i.parts) })).filter((x) => x.q && x.a);
+  const headline = titleItem ? publishableText(titleItem.parts) : `${ws.name} — Global Launch`;
+  const tagline = tagItem ? publishableText(tagItem.parts) : "Engineered with verified product specs and cross-cultural clarity.";
+  const features = (byId.features?.items ?? []).map((i) => publishableText(i.parts)).filter(Boolean);
+  const story = (byId.story?.items ?? []).map((i) => publishableText(i.parts)).filter(Boolean);
+  const specs = (byId.specs?.items ?? []).map((i) => ({ label: i.label ?? "Spec", value: publishableText(i.parts) })).filter((s) => s.value);
+  const faq = (byId.faq?.items ?? []).map((i) => ({ q: i.label ?? "", a: publishableText(i.parts) })).filter((x) => x.q && x.a);
   const isKs = ws.settings.channel === "ks";
   const reviewed = hasStage(ws, "review");
   const allText = [headline, tagline, ...features, ...story, ...specs.map((s) => s.value)].join(" ");
-  const faqText = faq.map((x) => `${x.q} ${x.a}`).join(" ");
   const isRingProduct = ws.is_demo || /\bring\b|指环|戒指/i.test(`${ws.name} ${headline}`);
-  const hasMedicalDisclaimer = ws.is_demo || /medical device|diagnose/i.test(faqText);
 
   const specPills = specs
     .map((s) => shortPill(s.value))
@@ -112,11 +110,12 @@ export function extractPromoData(ws: Workspace): PromoData {
   const badge1 = (specPills[0] ?? (reviewed ? "VERIFIED SPECS" : "DRAFT PREVIEW")).toUpperCase();
   const badge2 = (specPills[1] ?? (isKs ? "U.S. LAUNCH" : "GLOBAL EDITION")).toUpperCase();
 
+  const hasUnresolved = allText.includes("[待确认]") || faq.some(({ a }) => a.includes("[待确认]")) || ws.summary.open_decisions.length > 0;
   const disclaimer = !reviewed
-    ? "UNREVIEWED DRAFT — Complete pre-publish compliance review before external distribution."
-    : hasMedicalDisclaimer
-      ? "General wellness product. Not a medical device. Specifications reflect verified product documentation."
-      : "Prepared with Zhihu Bridge. Specifications and claims are derived strictly from verified product documentation.";
+    ? "UNREVIEWED DRAFT — Complete pre-publish review before external distribution."
+    : hasUnresolved
+      ? "DRAFT · Pending verification [待确认]"
+      : "Prepared from the product materials with Zhihu Bridge.";
 
   return {
     brand: ws.name,
@@ -136,7 +135,7 @@ export function extractPromoData(ws: Workspace): PromoData {
     visualBadges: [badge1, badge2],
     disclaimer,
     isRingProduct,
-    hasUnresolved: allText.includes("[待确认]") || ws.summary.open_decisions.length > 0,
+    hasUnresolved,
     openCount: ws.summary.open_decisions.length,
     reviewed,
     isDemo: ws.is_demo,
@@ -572,12 +571,13 @@ function clampTweet(text: string, max = 280): string {
 
 export function buildSocialKit(data: PromoData): SocialPost[] {
   const hashtags = data.isRingProduct ? "#SmartRing #Hardware" : "#Hardware #ProductLaunch";
+  const status = !data.reviewed || data.hasUnresolved ? "DRAFT [待确认]\n\n" : "";
   const topFeats = data.features.slice(0, 3).map((f) => `• ${f}`).join("\n");
   const topSpecs = data.specs.slice(0, 4).map((s) => `${s.label}: ${s.value}`).join("\n");
 
   const tweets = [
     clampTweet(`1/4 ${data.headline}\n\n${data.tagline}`),
-    clampTweet(`2/4 Key verified highlights:\n${topFeats || "• Derived directly from product documentation"}`),
+    clampTweet(`2/4 Product highlights:\n${topFeats || "• Derived directly from product documentation"}`),
     clampTweet(`3/4 Technical specs:\n${topSpecs || "• See full specification sheet"}`),
     clampTweet(`4/4 Launching transparently for the U.S. market. Ask us anything about the specs or testing details below. ${hashtags}`),
   ];
@@ -612,8 +612,8 @@ export function buildSocialKit(data: PromoData): SocialPost[] {
   ].join("\n");
 
   return [
-    { id: "x", platform: "X (Twitter) 首发串推 Thread", subtitle: "每条均严格 ≤ 280 字符，支持逐条一键复制", content: tweets.join("\n\n"), tweets },
-    { id: "reddit", platform: "Reddit 科技社区首发帖", subtitle: `适配 ${redditCommunity} 工程克制语境`, content: redditPost },
-    { id: "ks", platform: "众筹 / 邮件预热卡片", subtitle: "适合众筹预热页、EDM 与海外 KOL Brief", content: ksBlurb },
+    { id: "x", platform: "X (Twitter) 首发串推 Thread", subtitle: "每条均严格 ≤ 280 字符，支持逐条一键复制", content: status + tweets.join("\n\n"), tweets },
+    { id: "reddit", platform: "Reddit 科技社区首发帖", subtitle: `适配 ${redditCommunity} 工程克制语境`, content: status + redditPost },
+    { id: "ks", platform: "众筹 / 邮件预热卡片", subtitle: "适合众筹预热页、EDM 与海外 KOL Brief", content: status + ksBlurb },
   ];
 }

@@ -180,6 +180,17 @@ def test_pdf_diagnostics_distinguish_corrupt_and_scanned():
     assert scanned.status == "unsupported" and "扫描件" in scanned.note
 
 
+def test_pdf_source_returns_the_real_page_as_png(client):
+    pid = client.post("/api/projects", json={"demo": True, "staged": False}).json()["id"]
+    workspace = client.get(f"/api/projects/{pid}/workspace").json()
+    fact = next(f for f in workspace["facts"] if f["source"]["file"].endswith(".pdf"))
+    source = client.get(f"/api/projects/{pid}/facts/{fact['id']}/source").json()
+    response = client.get(source["page_url"])
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    assert response.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+
 def test_conflict_keeps_both_sides_recommends_but_never_picks(client, demo):
     pid, w = demo
     a, b = (next(f for f in w["facts"] if f["id"] == k) for k in ("F04a", "F04b"))

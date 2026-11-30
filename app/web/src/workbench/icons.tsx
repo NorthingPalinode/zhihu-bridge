@@ -57,6 +57,8 @@ const PATHS: Record<string, string> = {
   save: "M5 3h11l3 3v15H5zM8 3v5h7M8 21v-7h8v7",
   bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
   ring: "M12 6c-4.4 0-8 2.7-8 6s3.6 6 8 6 8-2.7 8-6-3.6-6-8-6zM12 9c-2.8 0-5 1.3-5 3s2.2 3 5 3 5-1.3 5-3-2.2-3-5-3z",
+  sun: "M12 3v2M12 19v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M3 12h2M19 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  moon: "M20.35 15.35A8.5 8.5 0 0 1 8.65 3.65a8.5 8.5 0 1 0 11.7 11.7z",
 };
 
 export type IconName = keyof typeof PATHS;
@@ -69,14 +71,12 @@ export function Icon({ name, small, large, className, style }: { name: string; s
   );
 }
 
-/** 全局 SVG 渐变（地球连线、环形进度共用）。挂在 App 根部一次。 */
+/** 全局 SVG 渐变（环形进度共用）。挂在 App 根部一次。 */
 export function GradDefs() {
   return (
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
       <defs>
-        <linearGradient id="arcGrad" x1="0" x2="1"><stop offset="0" stopColor="#38E1FF" stopOpacity=".1" /><stop offset=".5" stopColor="#7FEAFF" /><stop offset="1" stopColor="#3AA0FF" stopOpacity=".2" /></linearGradient>
-        <linearGradient id="ringGrad" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#45E6FF" /><stop offset="1" stopColor="#34D399" /></linearGradient>
-        <linearGradient id="logoGrad" x1="0" x2="1"><stop offset="0" stopColor="#45E6FF" /><stop offset="1" stopColor="#3AA0FF" /></linearGradient>
+        <linearGradient id="ringGrad" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#056DE8" /><stop offset="1" stopColor="#3B8BFF" /></linearGradient>
       </defs>
     </svg>
   );
@@ -85,10 +85,8 @@ export function GradDefs() {
 export function Logo({ onClick }: { onClick?: () => void }) {
   const inner = (
     <>
-      <svg viewBox="0 0 44 28" aria-hidden="true">
-        <path d="M2 24h40M8 24V13M36 24V13M22 24V8M2 15c6-11 34-11 40 0M14 24v-7M30 24v-7" fill="none" stroke="url(#logoGrad)" strokeWidth="2.6" strokeLinecap="round" />
-      </svg>
-      <b>Zhihu Bridge</b>
+      <span className="logo-mark" aria-hidden="true">知</span>
+      <span className="logo-word">ZHIHU BRIDGE</span>
     </>
   );
   return onClick ? <button type="button" className="logo" onClick={onClick} aria-label="Zhihu Bridge 首页">{inner}</button> : <span className="logo">{inner}</span>;

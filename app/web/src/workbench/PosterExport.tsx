@@ -16,12 +16,13 @@ import {
 import { Icon } from "./icons";
 import type { ExportPack } from "./types";
 
-type ExportTab = "poster" | "landing" | "social" | "docs";
+type ExportTab = "srt" | "poster" | "landing" | "social" | "docs";
 
 export function ExportDrawer({ onClose, onDecide, onGoReview, initialTab = "poster" }: {
   onClose: () => void; onDecide: () => void; onGoReview: () => void; initialTab?: ExportTab;
 }) {
   const { ws, toast } = useWb();
+  const isDrama = ws.scenario === "drama";
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -34,24 +35,40 @@ export function ExportDrawer({ onClose, onDecide, onGoReview, initialTab = "post
     return () => d.removeEventListener("close", close);
   }, []);
 
-  const [tab, setTab] = useState<ExportTab>(initialTab);
+  const [tab, setTab] = useState<ExportTab>(isDrama && initialTab === "poster" ? "srt" : initialTab);
   const [format, setFormat] = useState<PosterFormat>("portrait");
   const [theme, setTheme] = useState<PosterTheme>("nebula");
   const [rendering, setRendering] = useState(false);
   const [pack, setPack] = useState<ExportPack | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [editedDraft, setEditedDraft] = useState<string | null>(null);
 
   useEffect(() => {
-    api.exportPack(ws.id).then(setPack, () => toast("导出内容没有生成成功，请再试一次"));
-  }, [ws.id, toast]);
+    let active = true;
+    api.exportPack(ws.id).then((value) => { if (active) setPack(value); },
+      () => { if (active) toast("导出内容没有生成成功，请再试一次"); });
+    return () => { active = false; };
+  }, [ws, toast]);
 
   const promo = useMemo(() => extractPromoData(ws), [ws]);
-  const posterSvg = useMemo(() => buildPosterSvg(promo, format, theme), [promo, format, theme]);
+  const fallbackPoster = useMemo(() => buildPosterSvg(promo, format, theme), [promo, format, theme]);
+  const [typeset, setTypeset] = useState<{ promo: typeof promo; format: PosterFormat; theme: PosterTheme; svg: string } | null>(null);
+  useEffect(() => {
+    if (tab !== "poster") return;
+    let active = true;
+    void import("./posterLayout").then((layout) => layout.renderTypesetPoster(promo, format, theme)).then(
+      (svg) => { if (active) setTypeset({ promo, format, theme, svg }); },
+      () => { if (active) setTypeset(null); },
+    );
+    return () => { active = false; };
+  }, [tab, promo, format, theme]);
+  const typesetSvg = typeset?.promo === promo && typeset.format === format && typeset.theme === theme ? typeset.svg : null;
+  const posterSvg = typesetSvg ?? fallbackPoster;
   const landingHtml = useMemo(() => buildLandingPageHtml(promo, theme), [promo, theme]);
   const socialPosts = useMemo(() => buildSocialKit(promo), [promo]);
   const slug = promo.shortBrand.replace(/[^a-zA-Z0-9-_]/g, "") || "zhihu-bridge";
   const reviewed = hasStage(ws, "review") && (pack ? pack.reviewed !== false : true);
-  const draftSuffix = reviewed ? "" : "-draft";
+  const draftSuffix = reviewed && !promo.hasUnresolved ? "" : "-draft";
 
   const copy = (key: string, text: string) =>
     navigator.clipboard?.writeText(text).then(
@@ -63,7 +80,9 @@ export function ExportDrawer({ onClose, onDecide, onGoReview, initialTab = "post
     setRendering(true);
     try {
       const { w, h } = FORMAT_META[format];
-      const blob = await svgToPngBlob(posterSvg, w, h);
+      const blob = typesetSvg
+        ? await import("./posterLayout").then((layout) => layout.rasterizeTypesetPoster(typesetSvg)).catch(() => svgToPngBlob(posterSvg, w, h))
+        : await svgToPngBlob(posterSvg, w, h);
       downloadBlob(`${slug}-poster-${format}-${theme}${draftSuffix}.png`, blob);
       toast(reviewed ? `已导出高清宣传海报 PNG（${w}×${h}）` : `已导出未审校初稿海报 PNG（${w}×${h}）`);
     } catch (e) {
@@ -110,6 +129,9 @@ export function ExportDrawer({ onClose, onDecide, onGoReview, initialTab = "post
       </div>
 
       <div className="exp-tabs" role="tablist" aria-label="导出格式">
+        {isDrama && (
+          <button type="button" role="tab" aria-selected={tab === "srt"} onClick={() => setTab("srt")}><Icon name="file" small />双语 SRT 字幕包 (.srt)</button>
+        )}
         <button type="button" role="tab" aria-selected={tab === "poster"} onClick={() => setTab("poster")}><Icon name="sparkle" small />宣传海报 (PNG/SVG)</button>
         <button type="button" role="tab" aria-selected={tab === "landing"} onClick={() => setTab("landing")}><Icon name="globe" small />独立站落地页 (HTML)</button>
         <button type="button" role="tab" aria-selected={tab === "social"} onClick={() => setTab("social")}><Icon name="megaphone" small />海外社媒文案包</button>
@@ -130,17 +152,28 @@ export function ExportDrawer({ onClose, onDecide, onGoReview, initialTab = "post
                 <span className="grow">尚未执行第 4 步「发布前合规审校」。当前内容为<b>未审校初稿</b>（可能仍含未改写的夸大或风险说法），建议先完成审校再正式对外发布。</span>
                 <button type="button" className="btn btn-sm btn-primary" onClick={onGoReview}>去执行审校</button>
               </div>
-            ) : open > 0 ? (
+            ) : promo.hasUnresolved ? (
               <div className="state need">
                 <Icon name="hand" />
-                <span className="grow">还有 {open} 件事没决定。现在导出也可以，未确认数值会显示为 <b>[待确认]</b>；决定后海报和落地页会自动更新。</span>
-                <button type="button" className="btn btn-sm" onClick={onDecide}>先去决定</button>
+                <span className="grow">{open > 0 ? "还有 " + open + " 件事没决定。" : "有保留的说法待核对。"}导出中这些位置会显示为 <b>[待确认]</b>。</span>
+                {open > 0 && <button type="button" className="btn btn-sm" onClick={onDecide}>先去决定</button>}
               </div>
             ) : (
               <div className="state ok">
                 <Icon name="checkCircle" />
                 <span className="grow">已完成发布前审校且所有事项均已确认，以下宣传海报、独立站页面、社媒文案与审校报告均可直接用于发布。</span>
               </div>
+            )}
+
+            {tab === "srt" && (
+              !pack ? <p className="muted">正在整理双语字幕…</p> : (
+                <div className="stack" style={{ gap: 12 }}>
+                  <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                    标准双语 `.srt` 格式（上英下中，已同步你在工作台编辑的台词与礼节/投流合规改写），可直接导入剪映、Premiere 或 ReelShort 平台。
+                  </p>
+                  <pre className="md" style={{ maxHeight: 420 }}>{pack.bilingual_srt || "当前项目暂无 SRT 时间轴字幕"}</pre>
+                </div>
+              )
             )}
 
             {tab === "poster" && (
@@ -172,7 +205,7 @@ export function ExportDrawer({ onClose, onDecide, onGoReview, initialTab = "post
                   当前画幅：{FORMAT_META[format].desc} · 海报内容与你在工作台确认的重量、卖点及合规改写实时同步。
                 </p>
                 <div className={`poster-stage ${format}`}>
-                  <div className="poster-frame" dangerouslySetInnerHTML={{ __html: posterSvg }} />
+                  <div className="poster-frame" data-layout={typesetSvg ? "typeset" : "fallback"} dangerouslySetInnerHTML={{ __html: posterSvg }} />
                 </div>
               </div>
             )}
@@ -258,13 +291,14 @@ export function ExportDrawer({ onClose, onDecide, onGoReview, initialTab = "post
                       {pack.draft && <li><details><summary><span className="itile sm zhi">知</span><span><b>知乎知识回流草稿</b><small>Zhihu Knowledge Feedback Draft · 系统不会替你发布</small></span><Icon name="down" /></summary>
                         <div className="inner draft">
                           <h4>{pack.draft.title}</h4><p className="muted" style={{ margin: 0, fontSize: 13 }}>{pack.draft.meta}</p>
-                          <ol>{pack.draft.outline.map((o) => <li key={o}>{o}</li>)}</ol>
+                          <textarea className="file-preview" aria-label="编辑知乎回流草稿" rows={6}
+                            value={editedDraft ?? draftText} onChange={(e) => setEditedDraft(e.target.value)} />
                           <ul className="checks">{pack.draft.checks.map(([c, who], i) => who === "system"
                             ? <li key={c}><Icon name="check" small />{c}（系统已查）</li>
                             : <li key={c}><input type="checkbox" id={`ck${i}`} /><label htmlFor={`ck${i}`}>{c}（只有你能确认）</label></li>)}</ul>
                           <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-                            <button type="button" className="btn btn-sm" onClick={() => copy("draft", draftText)}><Icon name={copied === "draft" ? "check" : "copy"} small />{copied === "draft" ? "已复制" : "复制草稿"}</button>
-                            <a className="btn btn-sm" href="https://www.zhihu.com/" target="_blank" rel="noopener noreferrer"><Icon name="external" small />打开知乎，自己决定是否发布</a>
+                            <button type="button" className="btn btn-sm" onClick={() => copy("draft", editedDraft ?? draftText)}><Icon name={copied === "draft" ? "check" : "copy"} small />{copied === "draft" ? "已复制" : "复制草稿"}</button>
+                            <a className="btn btn-sm" href={pack.draft.url || "https://www.zhihu.com/"} target="_blank" rel="noopener noreferrer"><Icon name="external" small />打开知乎</a>
                           </div>
                         </div></details></li>}
                     </ul>
@@ -277,6 +311,18 @@ export function ExportDrawer({ onClose, onDecide, onGoReview, initialTab = "post
       </div>
 
       <div className="dlg-f">
+        {tab === "srt" && (
+          <>
+            <button type="button" className="btn" disabled={!pack?.bilingual_srt} onClick={() => pack?.bilingual_srt && copy("srt", pack.bilingual_srt)}>
+              <Icon name={copied === "srt" ? "check" : "copy"} small />{copied === "srt" ? "已复制" : "复制 SRT 内容"}
+            </button>
+            <button type="button" className="btn btn-primary" disabled={!pack?.bilingual_srt} onClick={() => {
+              if (!pack?.bilingual_srt) return;
+              downloadText(`${slug}-bilingual${draftSuffix}.srt`, pack.bilingual_srt, "text/plain;charset=utf-8");
+              toast("已下载双语字幕文件 (.srt)");
+            }}><Icon name="download" small />下载双语 SRT 字幕 (.srt)</button>
+          </>
+        )}
         {tab === "poster" && (
           <>
             <button type="button" className="btn" disabled={!hasContent} onClick={downloadSvg}><Icon name="download" small />导出矢量 SVG{reviewed ? "" : "（初稿）"}</button>

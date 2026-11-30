@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, fileToBase64 } from "../api";
 import { hasStage } from "../copy";
 import { useWb } from "../context";
@@ -6,7 +6,7 @@ import { DecisionCard } from "../Decision";
 import { Icon } from "../icons";
 import type { Fact } from "../types";
 
-const ACCEPT = ".txt,.md,.csv,.docx,.pdf";
+const ACCEPT = ".txt,.md,.csv,.docx,.pdf,.srt";
 
 /** 事实的图标按内容推断（只是视觉提示，不改变任何判定）。 */
 export function factIcon(text: string): string {
@@ -23,15 +23,22 @@ export function factIcon(text: string): string {
 
 const ftype = (name: string) => {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
-  return ["pdf", "docx", "csv", "md", "txt"].includes(ext) ? ext : "other";
+  return ["pdf", "docx", "csv", "md", "txt", "srt"].includes(ext) ? ext : "other";
 };
 
 export function Materials() {
-  const { ws, run, goStep, toast } = useWb();
+  const { ws, run, goStep, toast, passage } = useWb();
   const [openFile, setOpenFile] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const highlightRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (passage && highlightRef.current) {
+      highlightRef.current.scrollIntoView({ block: "center" });
+      highlightRef.current.focus({ preventScroll: true });
+    }
+  }, [passage]);
 
   const parsed = ws.sources.filter((s) => s.status === "parsed").length;
   const factsDone = hasStage(ws, "facts");
@@ -98,6 +105,13 @@ export function Materials() {
                       </div>
                       <span className="st">{s.status === "parsed" ? <><Icon name="checkCircle" className="ok-ic" />已解析</> : <><Icon name="info" className="need-ic" />未使用</>}</span>
                     </div>
+                    {passage?.file === s.filename && <div className="file-preview">
+                      <b>{passage.locator}{passage.alignment === "approximate" ? " · 近似匹配" : ""}</b>
+                      <p>{passage.before}<mark ref={highlightRef} tabIndex={-1}>{passage.quote}</mark>{passage.after}</p>
+                      {passage.page_url && <details><summary>展开 PDF 原页</summary>
+                        <img src={passage.page_url} alt={"PDF 原页 · " + passage.locator} loading="lazy" className="source-page" />
+                      </details>}
+                    </div>}
                     {expanded && s.preview && <pre className="file-preview">{s.preview}</pre>}
                   </li>
                 );

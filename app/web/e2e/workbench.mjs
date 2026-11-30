@@ -24,19 +24,31 @@ const pill = async () => (await page.locator(".pstats .btn").innerText()).replac
 const settle = () => page.waitForTimeout(750);
 
 try {
-  // ---- 1. 首页 → 示例项目 → 运行进度 → 自动进入第 1 步
+  // ---- 1. 首页 → 示例卖点 → 切换、撤销、定位资料
   await page.goto(base + "/");
   await page.getByRole("heading", { level: 1 }).waitFor();
   await shot("01-home");
-  await click(page.locator(".nav-links").getByRole("button", { name: "Demo" }));
-  await page.locator(".runlist").waitFor();
+  await click(page.getByRole("button", { name: "看看一句卖点怎么改" }));
+  await page.waitForURL(/#\/p\/.+\/content/);
+  const firstFeature = page.locator(".feat").first();
+  await firstFeature.click();
+  const original = await firstFeature.locator(".ftxt").innerText();
+  await page.getByRole("button", { name: "切换为普通写法" }).first().click();
+  await page.getByRole("button", { name: "切换为建议写法" }).first().waitFor();
+  assert.notEqual(await firstFeature.locator(".ftxt").innerText(), original);
+  await page.locator(".toast").getByRole("button", { name: "撤销" }).click();
+  await page.getByRole("button", { name: "切换为普通写法" }).first().waitFor();
+  assert.equal(await firstFeature.locator(".ftxt").innerText(), original);
+  await page.locator(".links-panel .support button").first().click();
+  await page.getByRole("button", { name: "在资料中查看" }).click();
   await page.waitForURL(/#\/p\/.+\/materials/, { timeout: 15000 });
+  await page.locator(".file-preview mark").waitFor();
   assert.equal(await pill(), "还需你决定 3 件");
   await page.waitForTimeout(300);
   await shot("02-materials");
 
   // ---- 2. 撤销覆盖：决定 → Toast 撤销；再决定 → Ctrl+Z
-  await page.getByRole("button", { name: /3\.6 g（9 号指围）/ }).first().click();
+  await page.getByRole("button", { name: /3\.6 g/ }).first().click();
   await settle();
   assert.equal(await pill(), "还需你决定 2 件");
   await page.locator(".toast").getByRole("button", { name: "撤销" }).click();
@@ -44,20 +56,20 @@ try {
   assert.equal(await pill(), "还需你决定 3 件", "Toast 撤销应还原");
 
   // ---- 3. 主路径：3 次判断（第 1 步决定区）
-  await click(page.getByRole("button", { name: /3\.6 g（9 号指围）/ }).first());
+  await click(page.getByRole("button", { name: /3\.6 g/ }).first());
   await settle();
   await click(page.getByRole("button", { name: /照实写：上市可导出/ }).first());
   await settle();
-  await click(page.getByRole("button", { name: /都对，确认这 4 条/ }).first());
+  await click(page.getByRole("button", { name: /都对，确认这 \d+ 条/ }).first());
   await settle();
-  assert.equal(await pill(), "导出交付");
+  assert.match(await pill(), /导出(?:交付|宣传物料)/);
   await page.keyboard.press("Control+z");
   await settle();
   assert.equal(await pill(), "还需你决定 1 件", "Ctrl+Z 应撤销最近一次决定");
   await page.keyboard.press("Control+y"); // 无副作用
-  await page.getByRole("button", { name: /都对，确认这 4 条/ }).first().click();
+  await page.getByRole("button", { name: /都对，确认这 \d+ 条/ }).first().click();
   await settle();
-  assert.equal(await pill(), "导出交付");
+  assert.match(await pill(), /导出(?:交付|宣传物料)/);
 
   // ---- 4. 第 2 步：桥接卡与开关
   await page.locator("#t-insights").click();
@@ -84,7 +96,7 @@ try {
   await faq.locator("mark.risk").click();
   await page.locator(".pop .opt.primary").click();
   await settle();
-  assert.equal(await pill(), "导出交付");
+  assert.match(await pill(), /导出(?:交付|宣传物料)/);
 
   // ---- 6. 第 4 步：高风险恢复必须选理由
   await page.locator("#t-review").click();
@@ -100,6 +112,10 @@ try {
 
   // ---- 7. 导出：全部决定后不含 [待确认]
   await click(page.locator(".pstats .btn"));
+  await page.locator('.poster-frame[data-layout="typeset"]').waitFor({ timeout: 10000 });
+  const [poster] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /下载高清宣传海报/ }).click()]);
+  assert.match(poster.suggestedFilename(), /\.png$/);
+  await page.getByRole("tab", { name: /Markdown 与审校报告/ }).click();
   await page.locator("dialog pre.md").first().waitFor();
   const md = await page.locator("dialog pre.md").first().innerText();
   assert.ok(!md.includes("[待确认]"), "全部决定后导出不应有占位");
@@ -129,7 +145,13 @@ try {
   assert.ok(order.doc < order.index, "手机上英文正文应排在依据与关联之前");
   await shot("07-mobile-content");
 
-  // ---- 9. 旧页面仍可访问
+  // ---- 9. 旧页面仍可访问，讲解入口支持分步
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(base + "/");
+  await page.locator(".nav-links").getByRole("button", { name: "Demo" }).click();
+  await page.getByRole("button", { name: /开始提取产品事实档案/ }).waitFor();
+  await page.getByRole("button", { name: /开始提取产品事实档案/ }).click();
+  await page.getByRole("button", { name: /都对，确认这 \d+ 条/ }).waitFor();
   const legacy = await page.goto(base + "/legacy.html");
   assert.equal(legacy?.status(), 200);
 

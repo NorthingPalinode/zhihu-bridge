@@ -109,6 +109,58 @@ class OpenAICompatibleLLM:
         """通用 JSON 任务（V1.4 工作台流水线：事实提取 / 知乎洞察 / 英文页生成）。"""
         return await self._json(self.main, system, user, max_tokens)
 
+    async def stream_task_json(self, system: str, user: str, max_tokens: int, on_partial) -> dict:
+        import time
+
+        from pydantic_core import from_json
+
+        body = {**self._body(self.main, system, user, max_tokens), "stream": True}
+        buffer, last_sent = "", 0.0
+        try:
+            async with self._client.stream("POST", "/chat/completions", json=body,
+                                           headers=self._request_headers()) as response:
+                if response.status_code in {400, 405, 406, 415, 422}:
+                    raise LLMError("unsupported_stream", "模型接口未接受 JSON 流式请求")
+                if response.status_code >= 400:
+                    raise LLMError("upstream", f"模型返回 HTTP {response.status_code}")
+                if "text/event-stream" not in response.headers.get("content-type", ""):
+                    raise LLMError("unsupported_stream", "模型接口未返回流式响应")
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        choices = json.loads(data).get("choices") or []
+                        chunk = choices[0].get("delta", {}).get("content") if choices else None
+                    except (ValueError, AttributeError, TypeError):
+                        continue
+                    if not isinstance(chunk, str):
+                        continue
+                    buffer += chunk
+                    if len(buffer) > 150_000:
+                        raise LLMError("bad_output", "模型输出超过工作台接收上限")
+                    if time.monotonic() - last_sent >= 0.15:
+                        last_sent = time.monotonic()
+                        try:
+                            partial = from_json(buffer, allow_partial=True)
+                        except ValueError:
+                            continue
+                        if isinstance(partial, dict):
+                            await on_partial(partial)
+        except httpx.TimeoutException as exc:
+            raise LLMError("timeout", "模型请求超时") from exc
+        except httpx.HTTPError as exc:
+            raise LLMError("upstream", "流式连接中断") from exc
+        try:
+            result = self._decode_content(buffer)
+            if isinstance(result, dict):
+                return result
+        except (ValueError, TypeError):
+            pass
+        raise LLMError("bad_output", "模型输出不是完整 JSON")
+
     async def extract_terms(self, text: str) -> dict:
         return await self._json(self.light, prompts.TERMS_SYSTEM, prompts.terms_user(text), 600)
 

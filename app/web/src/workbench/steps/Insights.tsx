@@ -3,6 +3,7 @@ import { api } from "../api";
 import { LAYER_CLASS, hasStage, plainText } from "../copy";
 import { useWb } from "../context";
 import { Icon } from "../icons";
+import type { CopyFinding } from "../types";
 import { factIcon } from "./Materials";
 import kanshanLaptop from "../assets/kanshan-laptop.gif";
 import kanshanStill from "../assets/kanshan-still.png";
@@ -15,16 +16,37 @@ const CATEGORY: Record<string, [string, string, string]> = {
 };
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
+function AssessedWording({ label, text, findings }: { label: string; text: string; findings?: CopyFinding[] }) {
+  const ordered = (findings ?? []).map((issue) => ({ issue, start: text.indexOf(issue.span) }))
+    .filter((entry) => entry.start >= 0).sort((a, b) => a.start - b.start);
+  let offset = 0;
+  const marked = ordered.map(({ issue, start }) => {
+    if (start < offset) return null;
+    const before = text.slice(offset, start);
+    offset = start + issue.span.length;
+    return <span key={start}>{before}<mark className="risk">{issue.span}</mark></span>;
+  });
+  return <div>
+    <h5>{label}</h5>
+    <p lang="en">{marked}{text.slice(offset)}</p>
+    {findings && (ordered.length ? <ul>{ordered.map(({ issue, start }, index) => <li key={start + ":" + index}>
+      {issue.severity === "major" ? "重点核对" : "可优化"} · <q>{issue.span}</q> {issue.why}{issue.fix ? " · " + issue.fix : ""}
+    </li>)}</ul> : <p>本轮未标出问题。</p>)}
+  </div>;
+}
+
 export function Insights() {
   const { ws, run, goStep } = useWb();
   const [running, setRunning] = useState(false);
   const insightsDone = hasStage(ws, "insights");
   const factsDone = hasStage(ws, "facts");
   const facts = Object.fromEntries(ws.facts.map((f) => [f.id, f]));
+  const factText = (id: string | null) => id ? facts[id]?.text ?? "" : "";
   const audience = ws.settings_options.audience.find((o) => o[0] === ws.settings.audience)?.[1];
   const tone = ws.settings_options.tone.find((o) => o[0] === ws.settings.tone)?.[1];
   const headline = ws.assets.find((a) => a.id === "headline")?.items.find((i) => i.kind === "tagline");
-  const live = ws.retrieval_mode === "live";
+  const sourceLabel = ({ live: "实时检索 · 原文可查", cache: "缓存 · 原文可查", mixed: "实时与缓存 · 逐条标注",
+    curated_demo: "示例数据 · 未实时检索", none: "未采用外部来源" } as Record<string, string>)[ws.retrieval_mode] || "来源待核对";
 
   const trigger = async () => {
     setRunning(true);
@@ -42,7 +64,7 @@ export function Insights() {
           <h1>{ws.name}</h1>
           <p>基于知乎社区的认知洞察，把中国用户与工程师的真实讨论，转化为可执行的跨文化出海写法。</p>
           <div className="ins-flow" style={{ marginTop: 16 }}>
-            <span className="node"><span className="itile sm zhi">知</span><span><b>知乎知识</b><small>{live ? "实时检索 · 原文可查" : "示例数据 · 未实时检索"}</small></span></span>
+            <span className="node"><span className="itile sm zhi">知</span><span><b>知乎知识</b><small>{sourceLabel}</small></span></span>
             <span className="chev">»</span>
             <span className="node"><span className="itile sm"><Icon name="sparkle" /></span><span><b>结构化洞察</b><small>风险 · 机会 · 语境</small></span></span>
             <span className="chev">»</span>
@@ -92,10 +114,10 @@ export function Insights() {
                   <article key={i.id} className={`glass icard${i.enabled ? "" : " off"}`}>
                     <div className="icard-cat"><span className={`itile sm${tone2 ? " " + tone2 : ""}`}><Icon name={catIcon} /></span>{cat}<span className="muted" style={{ fontWeight: 500, fontSize: 12.5 }}>· {i.strategy}</span></div>
                     <div className="icard-main">
-                      <div className="icard-art"><Icon name={factIcon(`${i.concept} ${facts[i.fact]?.text ?? ""}`)} /></div>
+                      <div className="icard-art"><Icon name={factIcon(`${i.concept} ${factText(i.fact)}`)} /></div>
                       <div>
                         <h3>{i.concept}</h3>
-                        <div className="lbl"><Icon name="chat" small />知乎讨论摘要</div>
+                        <div className="lbl"><Icon name="chat" small />{i.zhihu_mode || "知乎讨论摘要"}</div>
                         <p className="sum">{i.zhihu}</p>
                       </div>
                       <div className="callout"><b><Icon name="target" small />关键洞察 / 风险</b>{i.risk}</div>
@@ -106,8 +128,29 @@ export function Insights() {
                       <small>{i.action}</small>
                     </div>
                     <div className="cmp-line"><span className="k">直译</span><del className="en">{i.literal}</del></div>
+                    {i.assessment && <details className="evidence-quotes">
+                      <summary>比较两种写法 · 模型评估</summary>
+                      <AssessedWording label="直译" text={i.literal} findings={i.assessment.literal} />
+                      <AssessedWording label="本地化" text={i.localized} findings={i.assessment.localized} />
+                    </details>}
+                    {(i.zhihu_evidence || i.english.evidence) && <details className="evidence-quotes">
+                      <summary>查看实际引用的片段</summary>
+                      {[i.zhihu_evidence, i.english.evidence].map((e, index) => e && <blockquote key={index}>
+                        <a href={e.url} target="_blank" rel="noreferrer">{e.title}</a> · {e.mode}<br /><q>{e.excerpt}</q>
+                      </blockquote>)}
+                    </details>}
                     <div className="icard-foot">
-                      <span><Icon name="chat" small /> {i.zhihu_url ? <a href={i.zhihu_url} target="_blank" rel="noopener noreferrer">{i.zhihu_cite}</a> : i.zhihu_cite}</span>
+                      <span>
+                        <Icon name="chat" small />{" "}
+                        <a
+                          href={i.zhihu_url || `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(i.concept)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={i.zhihu_url ? "打开知乎原文" : `在知乎站内检索「${i.concept}」`}
+                        >
+                          {i.zhihu_cite} <Icon name="external" small style={{ verticalAlign: "-2px" }} />
+                        </a>
+                      </span>
                       <span><span className={`ly ${LAYER_CLASS[i.english.layer]}`}>{i.english.label}</span> {i.english.url ? <a href={i.english.url} target="_blank" rel="noopener noreferrer">{i.english.cite}</a> : <span>{i.english.mode}</span>}</span>
                       <label className="switch">
                         <input type="checkbox" role="switch" checked={i.enabled} aria-label={`${i.concept} 这条建议`}

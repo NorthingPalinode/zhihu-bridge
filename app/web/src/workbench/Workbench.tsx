@@ -69,6 +69,9 @@ export function Workbench({ onHome, onDemo }: { onHome: () => void; onDemo: () =
           <div>
             <div className="pname">
               <h1>{ws.name}</h1>
+              <span className={`tag ${ws.scenario === "drama" ? "t-info" : "t-muted"}`}>
+                {ws.scenario === "drama" ? "AI 短剧字幕" : "产品广告与海报"}
+              </span>
               <span className={`tag ${!reviewed ? "t-info" : open.length ? "t-need" : "t-ok"}`}>
                 <span className="dot-i" />{!reviewed ? "分步体验中" : open.length ? "进行中" : "可以导出"}
               </span>
@@ -113,7 +116,7 @@ export function Workbench({ onHome, onDemo }: { onHome: () => void; onDemo: () =
           <span className={`step-line${reviewed ? "" : " dim"}`} />
           <button type="button" className="step" onClick={() => setDrawer("export")}>
             <span className="num"><Icon name="download" /></span>
-            <span><b>导出交付</b><small>{!hasContent ? "生成内容后可导出海报" : open.length ? "可导出海报 / 未定处标 [待确认]" : "海报 · 落地页 · 社媒 · MD"}</small></span>
+            <span><b>导出交付</b><small>{!hasContent ? (ws.scenario === "drama" ? "生成字幕后可导出 SRT" : "生成内容后可导出海报") : open.length ? "未定处标 [待确认]" : ws.scenario === "drama" ? "双语 SRT · 审校报告 · MD" : "海报 · 落地页 · 社媒 · MD"}</small></span>
           </button>
         </div>
 
@@ -187,10 +190,14 @@ function useDialog(onClose: () => void) {
 }
 
 function TraceDrawer({ onClose }: { onClose: () => void }) {
-  const { ws, toast } = useWb();
+  const { ws, toast, run } = useWb();
   const ref = useDialog(onClose);
   const [trace, setTrace] = useState<Trace | null>(null);
-  useEffect(() => { api.trace(ws.id).then(setTrace, () => toast("生成记录读取失败")); }, [ws.id, toast]);
+  useEffect(() => {
+    let active = true;
+    api.trace(ws.id).then((data) => { if (active) setTrace(data); }, () => { if (active) toast("生成记录读取失败"); });
+    return () => { active = false; };
+  }, [ws, toast]);
   return (
     <dialog className="drawer" ref={ref} aria-labelledby="traceTitle" onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
       <div className="dlg-h"><h2 id="traceTitle">生成记录与数据来源</h2><button type="button" className="btn btn-ghost btn-sm" aria-label="关闭" onClick={() => ref.current?.close()}><Icon name="x" /></button></div>
@@ -199,9 +206,20 @@ function TraceDrawer({ onClose }: { onClose: () => void }) {
         <table className="tbl"><thead><tr><th>步骤</th><th>生成方式</th><th>数据来源</th><th>知乎额度</th></tr></thead>
           <tbody>{trace?.steps.map((s) => <tr key={s.step}><td>{s.step}</td><td><span className="tag t-muted">{s.llm_mode}</span></td><td>{s.data}</td><td className="mono">{s.quota}</td></tr>)}</tbody></table>
         <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>知乎额度由系统管理：优先用缓存，额度不够时自动改用缓存或示例数据，并在相关依据旁标明，不会冒充实时结果。</p>
+        {trace?.timings && <p className="muted">
+          {trace.timings.first_fact_ms !== null && <>首条已核对事实 {(trace.timings.first_fact_ms / 1000).toFixed(1)} 秒 · </>}
+          {trace.timings.first_page_ms !== null && <>首段可审稿 {(trace.timings.first_page_ms / 1000).toFixed(1)} 秒 · </>}
+          检索 {(trace.timings.retrieval_ms / 1000).toFixed(1)} 秒 · 总计 {(trace.timings.total_ms / 1000).toFixed(1)} 秒
+        </p>}
         {trace && trace.actions.length > 0 && (<>
           <h4 style={{ margin: "8px 0 0", fontSize: 14 }}>最近的操作</h4>
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "var(--text-secondary)" }}>{trace.actions.map((a) => <li key={a.id} style={a.undone ? { color: "var(--text-muted)", textDecoration: "line-through" } : undefined}>{a.label}</li>)}</ul>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "var(--text-secondary)" }}>
+            {trace.actions.map((a) => <li key={a.id}>
+              {a.label}{a.undone && " · 已撤销"}
+              {["asset.edit", "decision", "version.restore"].includes(a.type) && <button type="button" className="link"
+                onClick={() => run(() => api.restoreVersion(ws.id, a.id))}>恢复到操作前</button>}
+            </li>)}
+          </ul>
         </>)}
       </div>
     </dialog>

@@ -2,16 +2,18 @@
 export type Layer = "company" | "zhihu" | "global" | "rule" | "ai";
 export type Basis = [Layer, string, string, string]; // 层, 标签, 获取方式/定位, 内容
 export type Stage = "materials" | "facts" | "insights" | "content" | "review";
+export type Scenario = "product" | "drama";
 
 export interface Source {
   filename: string; kind: string; status: "parsed" | "unsupported" | "failed";
   size: string; note: string; preview?: string;
 }
+export interface SourcePassage { file: string; locator: string; alignment: string; before: string; quote: string; after: string; page_url?: string | null }
 
 export interface Fact {
   id: string; short: string; text: string;
   evidence_status: "supported" | "needs_confirmation" | "conflicting" | "unsupported";
-  source: { file: string; locator: string; quote: string };
+  source: { file: string; locator: string; quote: string; alignment?: string };
   user_decision: "pending" | "confirmed" | "edited" | "rejected";
   decided_via: string | null; user_text: string | null;
   group?: string; value?: string; render?: string;
@@ -24,19 +26,24 @@ export interface Decision {
   fact_ids?: string[]; options?: DecisionOption[]; allow_custom?: boolean;
 }
 
+export interface Evidence { id: string; title: string; url: string; excerpt: string; mode: string }
+export interface CopyFinding { span: string; severity: "major" | "minor"; category: string; why: string; fix: string }
+export interface ReaderTest { label: string; readers: { persona: string; version: string; text: string | null; points: { title: string; verdict: "hit" | "missing" | "contradicted" }[] }[] }
 export interface Insight {
-  id: string; concept: string; fact: string; strategy: string; used_in: string; enabled: boolean;
+  id: string; concept: string; fact: string | null; strategy: string; used_in: string; enabled: boolean;
   zhihu: string; zhihu_cite: string; zhihu_mode?: string; zhihu_url?: string | null;
-  english: { layer: Layer; label: string; mode: string; text: string; cite: string; url?: string | null };
+  zhihu_evidence?: Evidence | null;
+  english: { layer: Layer; label: string; mode: string; text: string; cite: string; url?: string | null; evidence?: Evidence | null };
   risk: string; action: string; literal: string; localized: string;
+  assessment?: Partial<Record<"literal" | "localized", CopyFinding[]>>;
 }
 
 export type Part =
   | { type: "text"; text: string }
-  | { type: "fix" | "kept" | "risk"; issue: string; text: string }
+  | { type: "fix" | "kept" | "risk"; issue: string; text: string; blocked?: boolean }
   | { type: "ph"; decision: string; text: string };
 
-export interface Item { id: string; kind: "title" | "tagline" | "li" | "p" | "row" | "qa"; label: string | null; note: string | null; facts: string[]; insights: string[]; user_edited: boolean; parts: Part[] }
+export interface Item { id: string; kind: "title" | "tagline" | "li" | "p" | "row" | "qa" | "cue"; label: string | null; note: string | null; facts: string[]; insights: string[]; user_edited: boolean; parts: Part[]; comparisons?: Record<string, { ordinary: string; recommended: string }>; model_review?: { before: string; reason: string } | null; concern?: Evidence | null }
 export interface Asset { id: string; title: string; items: Item[]; need: number; stale: boolean }
 
 export interface Issue {
@@ -44,7 +51,7 @@ export interface Issue {
   fix_kind: string; status: "auto_applied" | "kept" | "open" | "resolved";
   title: string; loc: string; why: string; keep_reason?: string | null;
   original?: string; applied?: string; basis?: Basis[];
-  term?: string; suggestion?: string;
+  term?: string; suggestion?: string; requires_evidence?: boolean;
 }
 
 export interface Blocked { id: string; title: string; short: string; why: string; quote: { file: string; locator: string; quote: string }; basis: Basis[] }
@@ -55,7 +62,7 @@ export interface Summary {
 }
 
 export interface Workspace {
-  id: string; name: string; is_demo: boolean; llm_mode: string; retrieval_mode: string;
+  id: string; name: string; is_demo: boolean; scenario?: Scenario; llm_mode: string; retrieval_mode: string;
   completed_stages: Stage[];
   settings: { channel: string; audience: string; tone: string; source: Record<string, string> };
   settings_options: Record<"channel" | "audience" | "tone", [string, string][]>;
@@ -67,12 +74,17 @@ export interface Workspace {
 
 export interface Mutation { workspace: Workspace; toast: string; undoable: boolean }
 export interface ProjectRow {
-  id: string; name: string; is_demo: boolean; channel: string; open: number;
+  id: string; name: string; is_demo: boolean; scenario?: Scenario; channel: string; open: number;
   staged?: boolean; completed_stages?: Stage[]; updated_at: number;
 }
 export interface ExportPack {
   markdown: string; report: string; glossary: string;
-  draft: { title: string; meta: string; outline: string[]; checks: [string, "system" | "user"][] } | null;
+  bilingual_srt?: string | null;
+  draft: { title: string; meta: string; outline: string[]; checks: [string, "system" | "user"][]; url?: string } | null;
   open: string[]; reviewed?: boolean; ready?: boolean; is_demo: boolean;
 }
-export interface Trace { steps: { step: string; llm_mode: string; data: string; quota: number }[]; actions: { id: number; label: string; undone: boolean }[] }
+export interface Trace {
+  steps: { step: string; llm_mode: string; data: string; quota: number }[];
+  actions: { id: number; label: string; undone: boolean; type: string }[];
+  timings?: { first_fact_ms: number | null; retrieval_ms: number; first_page_ms: number | null; total_ms: number } | null;
+}

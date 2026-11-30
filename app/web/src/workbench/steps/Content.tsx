@@ -1,14 +1,15 @@
-import { useRef, useState, type ReactNode } from "react";
-import { api } from "../api";
-import { SECTION_NAMES, hasStage, plainText } from "../copy";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { diffWords } from "diff";
+import { ApiError, api, type RewriteMode } from "../api";
+import { SECTION_NAMES, hasStage, plainText, publishableText } from "../copy";
 import { useWb } from "../context";
 import { DecisionPop, FixPop } from "../Decision";
 import { Icon } from "../icons";
-import type { Asset, Item, Part } from "../types";
+import type { Asset, Fact, Item, Part, ReaderTest, SourcePassage } from "../types";
 import { factIcon } from "./Materials";
 
-const MOD_ICON: Record<string, string> = { headline: "type", features: "star", story: "doc", specs: "gear", faq: "help" };
-const MOD_EN: Record<string, string> = { headline: "Headline", features: "Core Features", story: "Product Story", specs: "Technical Specs", faq: "FAQ" };
+const MOD_ICON: Record<string, string> = { headline: "type", features: "star", story: "doc", specs: "gear", faq: "help", subtitles: "file" };
+const MOD_EN: Record<string, string> = { headline: "Headline", features: "Core Features", story: "Product Story", specs: "Technical Specs", faq: "FAQ", subtitles: "Bilingual SRT Timeline" };
 
 export function Content() {
   const { ws, goStep, run } = useWb();
@@ -16,7 +17,7 @@ export function Content() {
   const contentDone = hasStage(ws, "content") && ws.assets.length > 0;
   const reviewed = hasStage(ws, "review");
   const [activeMod, setActiveMod] = useState<string>(ws.assets[0]?.id ?? "headline");
-  const [activeItem, setActiveItem] = useState<Item | null>(null);
+  const [activeItemId, setActiveItem] = useState<string | null>(null);
 
   const trigger = async () => {
     setGenerating(true);
@@ -65,6 +66,7 @@ export function Content() {
     if (scroll) document.getElementById(`m-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const current = ws.assets.find((a) => a.id === activeMod) ?? ws.assets[0];
+  const activeItem = current.items.find((item) => item.id === activeItemId) ?? null;
   return (
     <>
       {!reviewed && (
@@ -94,7 +96,7 @@ export function Content() {
           <div className="legend"><span><i className="sw" />系统改过，点开可看原句、可撤销</span><span><i className="sw need" />等你决定，点开直接选</span></div>
           {ws.assets.map((a) => (
             <Module key={a.id} asset={a} active={a.id === current.id} activeItemId={activeItem?.id ?? null} reviewed={reviewed}
-              onFocus={() => setActiveMod(a.id)} onPick={(it) => { setActiveMod(a.id); setActiveItem(it); }} />
+              onFocus={() => setActiveMod(a.id)} onPick={(it) => { setActiveMod(a.id); setActiveItem(it.id); }} />
           ))}
         </section>
 
@@ -111,7 +113,7 @@ export function Content() {
 }
 
 function LinksPanel({ asset, item }: { asset: Asset; item: Item | null }) {
-  const { ws } = useWb();
+  const { ws, run, busy, openPop } = useWb();
   const facts = Object.fromEntries(ws.facts.map((f) => [f.id, f]));
   const scope = item ? [item] : asset.items;
   const factIds = [...new Set(scope.flatMap((i) => i.facts))].filter((id) => facts[id]);
@@ -133,7 +135,11 @@ function LinksPanel({ asset, item }: { asset: Asset; item: Item | null }) {
         {factIds.length > 0 && (
           <div className="glass-inner support" style={{ marginBottom: 16 }}>
             <b><Icon name="checkCircle" small />支持说明</b>
-            {factIds.slice(0, 3).map((id) => <div key={id}>· {facts[id].user_text ?? facts[id].text}<span className="muted">（{facts[id].source.file} · {facts[id].source.locator}）</span></div>)}
+            {factIds.slice(0, 3).map((id) => {
+              const fact = facts[id];
+              return <div key={id}>· {fact.user_text ?? fact.text} <button type="button" className="link" onClick={(e) =>
+                openPop(e.currentTarget, <SourceQuote fact={fact} />)}>{fact.source.file} · {fact.source.locator}</button></div>;
+            })}
           </div>
         )}
         <h4><span className="itile sm"><Icon name="layers" /></span>关联的知乎洞察 <small>(Zhihu Insights)</small></h4>
@@ -147,17 +153,94 @@ function LinksPanel({ asset, item }: { asset: Asset; item: Item | null }) {
             {insights.map((i) => <div key={i.id}>· {i.concept} → <span className="en">{i.localized}</span>{i.enabled ? "" : "（已关掉）"}</div>)}
           </div>
         )}
-        {ws.is_demo && (
-          <div className="change-card" style={{ marginTop: 16 }}>
-            <h4><span className="itile sm violet"><Icon name="scale" /></span>洞察带来的改变</h4>
-            <div className="row"><span className="k"><b>中文原句</b>工程笔记 · 第 1 段</span><span>自研高密度堆料主板，极限压榨功耗，支持底层协议调试。</span></div>
-            <div className="row"><span className="k"><b>普通直译</b>同一模型直接翻译</span><span className="lit en">Self-developed high-density stacking motherboard, extreme power squeezing, supports low-level protocol debugging.</span></div>
-            <div className="row"><span className="k"><b>Zhihu Bridge</b>资料事实 + 知乎建议</span><span className="en">A custom 6-layer PCB with high-grade component selection<sup>堆料</sup>, power-optimized firmware<sup>功耗</sup>, and low-level UART/BLE protocol debugging via the charging dock — firmware is not open source<sup>调试</sup>.</span></div>
-          </div>
-        )}
+        {insights.map((i) => {
+          const changed = scope.find((entry) => entry.comparisons?.[i.id]);
+          const comparison = changed?.comparisons?.[i.id];
+          const chosen = i.enabled ? comparison?.recommended : comparison?.ordinary;
+          const source = i.fact ? facts[i.fact]?.source : undefined;
+          return <div key={i.id} className="change-card" style={{ marginTop: 16 }}>
+            <h4><span className="itile sm violet"><Icon name="scale" /></span>洞察带来的改变 · {i.concept}</h4>
+            {source && <div className="row"><span className="k"><b>资料原文</b></span><span>{source.quote}</span></div>}
+            <div className="row"><span className="k"><b>{comparison ? "普通写法" : "术语直译"}</b></span><span className="en">{comparison?.ordinary || i.literal}</span></div>
+            <div className="row"><span className="k"><b>{comparison ? "采用建议" : "推荐说法"}</b></span>
+              <span className="en">{comparison ? <CopyDiff before={comparison.ordinary} after={comparison.recommended} /> : i.localized}</span></div>
+            <div className="row"><span className="k"><b>为什么改</b></span><span>{i.action || i.risk}</span></div>
+            <div className="row"><span className="k"><b>{i.zhihu_mode || (ws.is_demo ? "示例数据" : "来源待核对")}</b></span>
+              <span>{i.zhihu_evidence ? <><q>{i.zhihu_evidence.excerpt}</q>{" "}<a href={i.zhihu_evidence.url} target="_blank" rel="noreferrer">{i.zhihu_evidence.title}</a></> : i.zhihu_cite}</span>
+            </div>
+            {comparison && comparison.ordinary !== comparison.recommended && (
+              <div className="row"><span className="k"><b>正文写法</b></span><span>
+                <button type="button" className="btn btn-sm" aria-pressed={i.enabled} disabled={busy.has(asset.id)}
+                  onClick={() => run(() => api.toggleInsight(ws.id, i.id, !i.enabled), [asset.id])}>
+                  {i.enabled ? "切换为普通写法" : "切换为建议写法"}
+                </button>
+                {changed?.user_edited && chosen && !chosen.includes("[待确认]") && chosen !== plainText(changed.parts) && <>
+                  <p className="muted">你编辑过这句。可比较后应用所选写法。</p>
+                  <button type="button" className="btn btn-sm" disabled={busy.has(asset.id)}
+                    onClick={() => run(() => api.editContent(ws.id, asset.id, { [changed.id]: chosen }), [asset.id])}>应用所选写法</button>
+                </>}
+              </span></div>
+            )}
+            {changed?.model_review && <details>
+              <summary>模型审稿改动</summary>
+              <p>{changed.model_review.reason}</p>
+              <p lang="en"><CopyDiff before={changed.model_review.before} after={comparison?.recommended || plainText(changed.parts)} /></p>
+            </details>}
+            {changed && ws.llm_mode === "live" && comparison && <ReaderPanel key={changed.id + chosen} assetId={asset.id} item={changed} />}
+          </div>;
+        })}
       </div>
     </section>
   );
+}
+
+function ReaderPanel({ assetId, item }: { assetId: string; item: Item }) {
+  const { ws } = useWb();
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<ReaderTest | null>(null);
+  const [error, setError] = useState("");
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const read = async () => {
+    setPending(true);
+    setError("");
+    try {
+      const result = await api.readerTest(ws.id, assetId, item.id);
+      if (active.current) setResult(result);
+    } catch (error) {
+      if (active.current) setError(error instanceof ApiError ? error.message : "本次复述没有完成");
+    } finally {
+      if (active.current) setPending(false);
+    }
+  };
+  const verdicts = { hit: "读懂", missing: "未复述", contradicted: "理解有出入" };
+  return <details>
+    <summary>模拟读者复述</summary>
+    <button type="button" className="btn btn-sm" disabled={pending} onClick={read}>{pending ? "正在复述…" : "测试两种写法"}</button>
+    {error && <p role="alert">{error}</p>}
+    {result?.readers.map((r) => <article key={r.persona + r.version}>
+      <b>{r.persona} · {r.version === "literal" ? "普通写法" : "本地化写法"}</b>
+      <p lang="en">{r.text || "本次未返回复述"}</p>
+      {r.points.length > 0 && <ul>{r.points.map((p) => <li key={p.title}>{p.title} · {verdicts[p.verdict]}</li>)}</ul>}
+    </article>)}
+  </details>;
+}
+
+function SourceQuote({ fact }: { fact: Fact }) {
+  const { ws, closePop, locateSource } = useWb();
+  const [source, setSource] = useState<SourcePassage | null>(null);
+  useEffect(() => {
+    let active = true;
+    void api.factSource(ws.id, fact.id).then((data) => { if (active) setSource(data); }, () => {});
+    return () => { active = false; };
+  }, [ws.id, fact.id]);
+  return <div className="pop-b">
+    <h3>{fact.source.file}</h3>
+    <p className="muted">{fact.source.locator}{fact.source.alignment === "approximate" ? " · 近似匹配" : ""}</p>
+    <blockquote>{source?.before}<mark>{source?.quote ?? fact.source.quote}</mark>{source?.after}</blockquote>
+    {source && <button type="button" className="btn btn-sm" onClick={() => locateSource(source)}>在资料中查看</button>}
+    <button type="button" className="btn btn-sm" data-primary onClick={closePop}>关闭</button>
+  </div>;
 }
 
 function Module({ asset, active, activeItemId, reviewed, onFocus, onPick }: { asset: Asset; active: boolean; activeItemId: string | null; reviewed: boolean; onFocus: () => void; onPick: (i: Item) => void }) {
@@ -184,7 +267,7 @@ function Module({ asset, active, activeItemId, reviewed, onFocus, onPick }: { as
       <button type="button" role="menuitem" onClick={() => { closePop(); void run(() => api.regenerate(ws.id, asset.id), [asset.id]); }}>重新写这一段</button>
       <button type="button" role="menuitem" onClick={() => {
         closePop();
-        const t = asset.items.map((i) => (i.label ? `${i.label}: ` : "") + plainText(i.parts)).join("\n");
+        const t = asset.items.map((i) => (i.label ? `${i.label}: ` : "") + publishableText(i.parts)).join("\n");
         void navigator.clipboard?.writeText(t).then(() => toast(`已复制「${SECTION_NAMES[asset.id] ?? asset.title}」`), () => toast("浏览器不允许复制，请手动选择文字"));
       }}>复制这一段</button>
     </div>), "menu-pop");
@@ -198,7 +281,18 @@ function Module({ asset, active, activeItemId, reviewed, onFocus, onPick }: { as
         {plainText(it.parts)}</span>);
     }
     refs.current[it.id] = null;
-    return wrap(<span title={isEditing && hasPh ? "这句还在等你决定，决定后才能编辑" : undefined}><Parts parts={it.parts} /></span>);
+    const choose = (target: HTMLElement) => {
+      if (isEditing || hasPh || ws.llm_mode !== "live") return;
+      const selection = window.getSelection();
+      const selected = selection?.toString().trim();
+      if (!selected || selected.length < 3 || !selection?.anchorNode || !selection.focusNode ||
+          !target.contains(selection.anchorNode) || !target.contains(selection.focusNode)) return;
+      openPop(target, <RewriteSelection assetId={asset.id} item={it} selection={selected} />);
+    };
+    return wrap(<span title={isEditing && hasPh ? "这句还在等你决定，决定后才能编辑" : undefined}
+      onMouseUp={(event) => choose(event.currentTarget)} onKeyUp={(event) => { if (event.shiftKey) choose(event.currentTarget); }}>
+      <Parts parts={it.parts} />
+    </span>);
   };
 
   const n = asset.need;
@@ -239,8 +333,51 @@ function Module({ asset, active, activeItemId, reviewed, onFocus, onPick }: { as
               <div key={it.id} className="spec-cell"><span className="k">{it.label}</span><span>{body(it, (c) => c)}{it.note && !isEditing && <span className="note">（{it.note}）</span>}</span></div>
             ))}
           </div>
+        ) : asset.id === "subtitles" ? (
+          <div className="cue-list">
+            {asset.items.map((it, idx) => {
+              const [speaker = "角色", durRaw = "3.2", zh = ""] = (it.note ?? "").split("|");
+              const dur = Math.max(1, Number(durRaw) || 3.2);
+              const enPlain = plainText(it.parts);
+              const cps = +(enPlain.length / dur).toFixed(1);
+              const cpsOk = cps <= 17;
+              return (
+                <div
+                  key={it.id}
+                  className={`cue-card${activeItemId === it.id ? " is-active" : ""}`}
+                  onClick={(e) => { if (!isEditing && !(e.target as HTMLElement).closest(".fx,.kept,.ph,mark")) onPick(it); }}
+                >
+                  <div className="cue-head">
+                    <span className="cue-num mono">#{String(idx + 1).padStart(2, "0")}</span>
+                    <span className="cue-tc mono">{it.label}</span>
+                    <span className="tag t-muted">{speaker}</span>
+                    <span className="grow" />
+                    <span className={`tag ${cpsOk ? "t-info" : "t-risk"}`}>
+                      {cps} 字/秒 · {cpsOk ? "CPS 达标" : "偏长 >17"}
+                    </span>
+                  </div>
+                  <div className="cue-grid">
+                    {zh && (
+                      <div className="cue-zh">
+                        <span className="cue-lbl">中文原台词</span>
+                        <div>{zh}</div>
+                      </div>
+                    )}
+                    <div className="cue-en">
+                      <span className="cue-lbl">海外英文字幕</span>
+                      <div>{body(it, (c) => c)}</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         ) : asset.id === "faq" ? (
-          <dl className="faq">{asset.items.map((it) => <div key={it.id}><dt>{it.label}</dt><dd>{body(it, (c) => c)}</dd></div>)}</dl>
+          <dl className="faq">{asset.items.map((it) => <div key={it.id}><dt>{it.label}</dt><dd>{body(it, (c) => c)}
+            {it.concern && !isEditing && <details><summary>同类讨论 · {it.concern.mode}</summary>
+              <q>{it.concern.excerpt}</q> <a href={it.concern.url} target="_blank" rel="noreferrer">{it.concern.title}</a>
+            </details>}
+          </dd></div>)}</dl>
         ) : (
           asset.items.map((it) => (
             <p key={it.id} className={it.kind === "title" ? "headline-t" : it.kind === "tagline" ? "tagline-t" : undefined}>{body(it, (c) => c)}</p>
@@ -249,6 +386,53 @@ function Module({ asset, active, activeItemId, reviewed, onFocus, onPick }: { as
       </div>
     </article>
   );
+}
+
+function CopyDiff({ before, after }: { before: string; after: string }) {
+  const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "word" }) : undefined;
+  return <>{diffWords(before, after, { intlSegmenter: segmenter }).map((change, index) =>
+    change.added ? <ins key={index}>{change.value}</ins> : change.removed ? <del key={index}>{change.value}</del> : <span key={index}>{change.value}</span>
+  )}</>;
+}
+
+function RewriteSelection({ assetId, item, selection }: { assetId: string; item: Item; selection: string }) {
+  const { ws, run, closePop } = useWb();
+  const [preview, setPreview] = useState<{ before: string; after: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const modes: [RewriteMode, string][] = [["restrained", "更克制"], ["shorter", "更短"], ["boundary", "补边界说明"]];
+  const request = async (mode: RewriteMode) => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api.rewritePreview(ws.id, assetId, item.id, selection, plainText(item.parts), mode);
+      if (active.current) setPreview(result);
+    } catch (error) {
+      if (active.current) setError(error instanceof ApiError ? error.message : "改写没有完成，请再试一次");
+    } finally {
+      if (active.current) setBusy(false);
+    }
+  };
+  const apply = async () => {
+    if (!preview) return;
+    const result = await run(() => api.editContent(ws.id, assetId, { [item.id]: preview.after }, { [item.id]: preview.before }), [assetId]);
+    if (result) closePop();
+  };
+  return <div className="pop-b rewrite-preview">
+    <h3>划词改写</h3>
+    {!preview ? <>
+      <q>{selection}</q>
+      {modes.map(([value, label]) => <button type="button" className="btn btn-sm" key={value} disabled={busy} onClick={() => request(value)}>{label}</button>)}
+      {busy && <p role="status">正在比较写法…</p>}
+      {error && <p role="alert">{error}</p>}
+    </> : <>
+      <p lang="en"><CopyDiff before={preview.before} after={preview.after} /></p>
+      <button type="button" className="btn btn-primary btn-sm" autoFocus onClick={apply}>接受改写</button>
+    </>}
+    <button type="button" className="btn btn-sm" data-primary onClick={closePop}>放弃</button>
+  </div>;
 }
 
 /** 正文片段：绿色虚线 = 系统改过；红底 = 你保留的原句；琥珀 = 等你决定；红框 = 你新写的风险说法。 */

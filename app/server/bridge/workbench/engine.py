@@ -8,10 +8,13 @@
 """
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 from typing import Any, Optional
+
+import yaml
+
+from .verification import claim_problems
 
 AUTO_FIX_KINDS = {"remove_claim", "soften_claim", "terminology", "unit_boundary"}
 KEEP_REASONS = {"has_data_later": "已有实测数据，稍后补上", "owner_approved": "负责人确认保留", "will_revise": "上线前会再改"}
@@ -25,13 +28,19 @@ class WorkbenchError(Exception):
 
 
 def load_rules(fixtures_dir: Path) -> list[dict]:
-    path = fixtures_dir / "workbench" / "claim_rules.json"
-    return json.loads(path.read_text(encoding="utf-8"))["rules"]
+    path = fixtures_dir / "workbench" / "claim_rules.yaml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["rules"]
 
 
 def load_zh_claims(fixtures_dir: Path) -> list[dict]:
-    path = fixtures_dir / "workbench" / "claim_rules.json"
-    return json.loads(path.read_text(encoding="utf-8")).get("zh_claims", [])
+    path = fixtures_dir / "workbench" / "claim_rules.yaml"
+    return yaml.safe_load(path.read_text(encoding="utf-8")).get("zh_claims", [])
+
+
+def select_rules(rules: list[dict], product: str, channel: str) -> list[dict]:
+    category = "hardware" if re.search(r"PCB|主板|硬件|指环|穿戴|传感器|firmware|smart ring|hardware|sensor|device", product, re.I) else "general"
+    return [r for r in rules if channel in r.get("channels", [channel])
+            and {"all", category}.intersection(r.get("categories", ["all"]))]
 
 
 # ---------------------------------------------------------------- lookups
@@ -77,8 +86,30 @@ def render_item(state: dict, item: dict) -> list[dict]:
     """把条目渲染成前端可直接显示的片段：text / fix / kept / ph / risk。"""
     if item.get("text") is not None:
         return _risk_parts(state, item, item["text"])
+    alternatives = item.get("alternatives", {})
+    segs = next((segs for iid, segs in alternatives.items() if not insight_on(state, iid)), item["segs"])
+    return _render_segments(state, segs)
+
+
+def item_comparison(state: dict, item: dict) -> dict[str, dict]:
+    comparisons = {
+        iid: {"ordinary": plain(_render_segments(state, segs)),
+              "recommended": plain(_render_segments(state, item["segs"]))}
+        for iid, segs in item.get("alternatives", {}).items()
+    }
+    for iid in item.get("insights", []):
+        if iid in comparisons or not any(seg.get("ins") == iid or iid in seg.get("alt", {}) for seg in item["segs"]):
+            continue
+        def wording(enabled: bool) -> str:
+            context = {**state, "insights": [{**i, "enabled": enabled} if i["id"] == iid else i for i in state["insights"]]}
+            return plain(_render_segments(context, item["segs"]))
+        comparisons[iid] = {"ordinary": wording(False), "recommended": wording(True)}
+    return comparisons
+
+
+def _render_segments(state: dict, segs: list[dict]) -> list[dict]:
     parts: list[dict] = []
-    for seg in item["segs"]:
+    for seg in segs:
         if "t" in seg:
             parts.append({"type": "text", "text": seg["t"]})
         elif "set" in seg:
@@ -88,6 +119,12 @@ def render_item(state: dict, item: dict) -> list[dict]:
         elif "slot" in seg:
             text = _slot_text(state, seg)
             parts.append({"type": "ph", "decision": seg["slot"], "text": seg["ph"]} if text is None else {"type": "text", "text": text})
+        elif "verify" in seg:
+            iss = issue(state, seg["verify"])
+            if iss and iss["status"] == "open":
+                parts.append({"type": "risk", "issue": iss["id"], "text": iss["term"], "blocked": True})
+            elif iss:
+                parts.append({"type": "text", "text": iss["suggestion"]})
         elif "fix" in seg:
             iss = issue(state, seg["fix"])
             if iss is None:
@@ -95,7 +132,7 @@ def render_item(state: dict, item: dict) -> list[dict]:
             if iss["status"] == "pending_review":
                 parts.append({"type": "text", "text": iss["original"]})
             elif iss["status"] == "kept":
-                parts.append({"type": "kept", "issue": iss["id"], "text": iss["original"]})
+                parts.append({"type": "kept", "issue": iss["id"], "text": iss["original"], "blocked": iss["severity"] == "high"})
             else:
                 text = iss["applied"]
                 for ins_id, alt in seg.get("alt", {}).items():
@@ -110,17 +147,17 @@ def _risk_parts(state: dict, item: dict, text: str) -> list[dict]:
     for iss in state["issues"]:
         if iss["fix_kind"] != "user_introduced" or iss["item"] != item["id"] or iss["status"] not in ("open", "kept"):
             continue
-        pos = text.lower().find(iss["term"].lower())
-        if pos >= 0:
-            marks.append((pos, pos + len(iss["term"]), iss))
-    marks.sort(key=lambda m: m[0])
+        for match in re.finditer(re.escape(iss["term"]), text, re.I):
+            marks.append((match.start(), match.end(), iss))
+    marks.sort(key=lambda m: (m[0], not m[2].get("requires_evidence"), -m[1]))
     parts, cur = [], 0
     for start, end, iss in marks:
         if start < cur:
             continue
         if start > cur:
             parts.append({"type": "text", "text": text[cur:start]})
-        parts.append({"type": "risk" if iss["status"] == "open" else "kept", "issue": iss["id"], "text": text[start:end]})
+        parts.append({"type": "risk" if iss["status"] == "open" else "kept", "issue": iss["id"],
+                      "text": text[start:end], "blocked": bool(iss.get("requires_evidence"))})
         cur = end
     if cur < len(text):
         parts.append({"type": "text", "text": text[cur:]})
@@ -135,14 +172,16 @@ def item_hidden(state: dict, item: dict) -> bool:
     return bool(d and d["value"] == cond[1])
 
 
-def plain(parts: list[dict], placeholder: str = "[待确认]") -> str:
-    return "".join(placeholder if p["type"] == "ph" else p["text"] for p in parts)
+def plain(parts: list[dict], placeholder: str = "[待确认]", *, hide_unverified: bool = True) -> str:
+    return "".join(placeholder if p["type"] == "ph" or (hide_unverified and p.get("blocked")) else p["text"] for p in parts)
 
 
 # ---------------------------------------------------------------- derived summary
 def open_decisions(state: dict) -> list[str]:
     out = [d["id"] for d in state["decisions"] if d["value"] is None]
-    out += [f"x:{i['id']}" for i in state["issues"] if i["fix_kind"] == "user_introduced" and i["status"] == "open"]
+    open_issues = {p["issue"] for a in state["assets"] for item in a["items"] if not item_hidden(state, item)
+                   for p in render_item(state, item) if p["type"] == "risk"}
+    out += [f"x:{i['id']}" for i in state["issues"] if i["id"] in open_issues]
     return out
 
 
@@ -152,7 +191,7 @@ def section_need(state: dict, aid: str) -> int:
     for item in a["items"]:
         if item_hidden(state, item):
             continue
-        n += sum(1 for p in render_item(state, item) if p["type"] in ("ph", "risk"))
+        n += sum(1 for p in render_item(state, item) if p["type"] in ("ph", "risk") or p.get("blocked"))
     return n
 
 
@@ -162,17 +201,18 @@ def summary(state: dict) -> dict:
     facts_need = sum(1 for d in state["decisions"] if d["value"] is None)
     auto = [i for i in state["issues"] if i["status"] == "auto_applied" or (i["fix_kind"] == "user_introduced" and i["status"] == "resolved")]
     kept = [i for i in state["issues"] if i["status"] == "kept"]
+    sections_need = [a["id"] for a in state["assets"] if section_need(state, a["id"])]
     return {
         "open_decisions": od,
         "facts_total": len(state["facts"]),
         "facts_need": facts_need,
         "insights_total": len(state["insights"]),
         "insights_on": sum(1 for i in state["insights"] if i["enabled"]),
-        "sections_need": [a["id"] for a in state["assets"] if section_need(state, a["id"])],
+        "sections_need": sections_need,
         "auto_fixed": len(auto),
         "kept": len(kept),
         "blocked": len(state["blocked"]),
-        "ready": ("review" in completed) and not od,
+        "ready": ("review" in completed) and not od and not sections_need,
     }
 
 
@@ -244,11 +284,16 @@ def _decide_extra(state: dict, iid: str, value: Optional[str], reason: Optional[
     item = _find(asset(state, iss["asset"])["items"], "id", iss["item"])
     if value == "fix":
         if item.get("text") is not None:
-            item["text"] = re.sub(re.escape(iss["term"]), iss["suggestion"], item["text"], count=1, flags=re.I)
+            replacement = "pending verification" if iss.get("requires_evidence") else iss["suggestion"]
+            item["text"] = re.sub(re.escape(iss["term"]), lambda _: replacement, item["text"], flags=re.I)
+        elif iss.get("requires_evidence"):
+            iss["suggestion"] = "Details pending verification."
         iss["status"] = "resolved"
         _bump(state, iss["asset"])
         return f"已换成 “{iss['suggestion']}”"
     if value == "keep":
+        if iss.get("requires_evidence"):
+            raise WorkbenchError("请先用有依据的说法修改正文，再重新检查", 422)
         if reason not in KEEP_REASONS:
             raise WorkbenchError("请先选一个保留的理由")
         iss.update(status="kept", keep_reason=KEEP_REASONS[reason])
@@ -304,8 +349,9 @@ def edit_items(state: dict, aid: str, texts: dict[str, str], rules: list[dict]) 
             raise WorkbenchError("不能把一句话改成空的；不需要的话可以改写成别的说法")
         if len(new_text) > 1200:
             raise WorkbenchError("这一句太长了")
-        if new_text == plain(render_item(state, item)):
+        if new_text == plain(render_item(state, item), hide_unverified=False):
             continue
+        item.setdefault("edit_origin", plain(render_item(state, item)))
         item["text"] = new_text
         item["user_edited"] = True
         changed += 1
@@ -321,17 +367,33 @@ def edit_items(state: dict, aid: str, texts: dict[str, str], rules: list[dict]) 
 def recheck(state: dict, aid: str, rules: list[dict]) -> int:
     """对用户改写过的句子跑规则检查。已有问题若原文里已不存在则作废。"""
     a = asset(state, aid)
+    product = state.get("name", "") + " " + " ".join(f["text"] for f in state["facts"])
+    applicable = select_rules(rules, product, state["settings"]["channel"])
     found = 0
     seq = max([int(i["id"][1:]) for i in state["issues"] if i["id"].startswith("X")] or [0])
     for item in a["items"]:
         text = item.get("text")
         tracked = [i for i in state["issues"] if i["fix_kind"] == "user_introduced" and i["item"] == item["id"] and i["status"] in ("open", "kept")]
-        for iss in tracked:
-            if text is None or iss["term"].lower() not in text.lower():
-                iss["status"] = "superseded"
         if text is None:
             continue
-        for rule in rules:
+        cited = [f for f in state["facts"] if f["id"] in item.get("facts", [])]
+        roadmap = [f for f in state["facts"] if f.get("roadmap")]
+        findings = claim_problems(text, cited, roadmap, item.get("label") or "")
+        active = {f["term"].lower() for f in findings}
+        for iss in tracked:
+            if (iss.get("requires_evidence") and iss["term"].lower() not in active) or iss["term"].lower() not in text.lower():
+                iss["status"] = "superseded"
+        for finding in findings:
+            term = finding["term"]
+            if any(i.get("requires_evidence") and i["term"].lower() == term.lower() and i["status"] == "open" for i in tracked):
+                continue
+            seq += 1
+            state["issues"].append({"id": f"X{seq}", "asset": aid, "item": item["id"], "type": finding["category"],
+                                    "severity": "high", "fix_kind": "user_introduced", "status": "open",
+                                    "requires_evidence": True, "term": term, "suggestion": "pending verification",
+                                    "why": finding["why"], "title": f"「{term}」需要核对", "loc": ASSET_NAMES.get(aid, a["title"])})
+            found += 1
+        for rule in applicable:
             m = re.search(rule["pattern"], text, flags=re.I)
             if not m:
                 continue
@@ -367,11 +429,23 @@ def set_insight(state: dict, iid: str, enabled: bool) -> str:
     i = _find(state["insights"], "id", iid)
     if i is None:
         raise WorkbenchError("找不到这条知乎建议", 404)
+    if i["enabled"] == enabled:
+        return f"「{i['concept']}」的使用状态未变"
+    before = {item["id"]: render_item(state, item) for a in state["assets"] for item in a["items"]
+              if iid in item.get("insights", []) and not item_hidden(state, item)}
     i["enabled"] = bool(enabled)
+    changed = 0
+    manual = False
     for a in state["assets"]:
-        if any(iid in (item.get("insights") or []) for item in a["items"]):
+        count = sum(1 for item in a["items"] if item["id"] in before and before[item["id"]] != render_item(state, item))
+        if count:
             _bump(state, a["id"])
-    return f"已重新用上“{i['concept']}”的建议" if enabled else f"已关掉“{i['concept']}”的建议，相关句子改回普通写法"
+            changed += count
+        manual |= any(item["id"] in before and item.get("user_edited") for item in a["items"])
+    msg = f"已{'启用' if enabled else '关掉'}「{i['concept']}」建议"
+    if changed:
+        return f"{msg}，已切换 {changed} 处写法"
+    return msg + ("。可在正文比较你改过的句子" if manual else "。正文保持当前写法")
 
 
 def set_setting(state: dict, key: str, value: str, options: dict) -> str:
@@ -475,3 +549,21 @@ DRAFT = {
     "outline": ["为什么“堆料”这个词翻不出去：从 6 层 PCB 说起", "“极限压榨功耗”背后是什么，以及为什么我们不写续航数字", "调试接口和开源固件不是一回事", "众筹页上我们主动删掉的三句话"],
     "checks": [["没有续航、认证等无依据说法", "system"], ["没有资料以外的参数", "system"], ["引用的知乎回答已注明作者，并获得转载许可", "user"]],
 }
+
+
+def flowback_draft(state: dict) -> dict | None:
+    sources = {i["id"]: i["zhihu_evidence"] for i in state["insights"] if i.get("zhihu_evidence")}
+    for group in state["assets"]:
+        for item in group["items"]:
+            after = plain(render_item(state, item))
+            before = item.get("edit_origin")
+            if not before or before == after or "[待确认]" in after or item_hidden(state, item):
+                continue
+            links = [sources[i] for i in item.get("insights", []) if i in sources]
+            outline = [f"原句：{before}", f"改法：{after}", "想请教：这处表达保留了哪些工程边界？在你的实际项目中还会怎样写？"]
+            outline += [f"已有讨论：{e['title']}（{e['url']}）" for e in links]
+            return {"title": f"{state['name']} 出海文案中的这句话，怎样写清工程边界？",
+                    "meta": "根据你在英文正文里的修改整理，可自行编辑后提交。",
+                    "outline": outline, "checks": [["发布前核对涉及产品资料的公开范围", "user"]],
+                    "url": links[0]["url"] if links else "https://www.zhihu.com/"}
+    return None

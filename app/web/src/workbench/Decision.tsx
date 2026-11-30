@@ -27,11 +27,11 @@ export function DecisionCard({ dkey, onDecided }: { dkey: string; onDecided?: ()
     }
     return (
       <div className="dcard">
-        <h4>你刚写的 “{iss.term}” 没有依据</h4>
+        <h4>{iss.requires_evidence ? "这处说法需要核对" : '你刚写的 “' + iss.term + '” 没有依据'}</h4>
         <p>{iss.why}。在「{iss.loc}」里。</p>
         <div className="opts">
-          <button type="button" className="opt primary" onClick={() => decide("fix", {}, [iss.asset])}><b>换成 “{iss.suggestion}”</b><span className="rec">推荐</span></button>
-          <button type="button" className="opt" onClick={() => setKeeping(true)}><b>仍然保留</b><span /><small>需要选一个理由，会写进检查报告</small></button>
+          <button type="button" className="opt primary" onClick={() => decide("fix", {}, [iss.asset])}><b>{iss.requires_evidence ? "移除这处无依据的说法" : '换成 “' + iss.suggestion + '”'}</b><span className="rec">推荐</span></button>
+          {!iss.requires_evidence && <button type="button" className="opt" onClick={() => setKeeping(true)}><b>仍然保留</b><span /><small>需要选一个理由，会写进检查报告</small></button>}
         </div>
         {keeping && <Reasons onPick={(r) => decide("keep", { reason: r })} />}
       </div>

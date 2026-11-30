@@ -61,7 +61,7 @@ export function App() {
 
   let view: React.ReactNode;
   if (route.view === "home") {
-    view = <Home onOpen={(id, msg) => { if (msg) setArrivalToast(msg); setWs(null); go(`#/p/${id}/materials`); }} onRun={(id, names) => { setRunNames(names); go(`#/run/${id}`); }} />;
+    view = <Home onOpen={(id, msg, step = "materials") => { if (msg) setArrivalToast(msg); setWs(null); go(`#/p/${id}/${step}`); }} onRun={(id, names) => { setRunNames(names); go(`#/run/${id}`); }} />;
   } else if (route.view === "run") {
     view = <Run id={route.id} names={runNames.length ? runNames : ["你的资料"]} onHome={() => go("#/")} onDemo={openDemo} onDone={onDone} />;
   } else if (loadError) {

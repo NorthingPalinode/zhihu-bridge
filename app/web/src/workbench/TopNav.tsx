@@ -1,23 +1,80 @@
+import { useEffect, useState } from "react";
 import { Icon, Logo } from "./icons";
 
-/** 顶部导航（复刻参考素材方案一）：只放真正可用的入口——新建项目、最近项目、示例项目。 */
+const THEME_KEY = "zb-wb-theme";
+type ThemeMode = "light" | "dark";
+
+function readInitialTheme(): ThemeMode {
+  if (typeof window === "undefined") return "light";
+  try {
+    const saved = window.localStorage.getItem(THEME_KEY);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch {
+    // ignore storage access errors
+  }
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+/** Tars.pro 风格极简顶栏：居中悬浮胶囊导航 + 极简知乎白默认主题 + 暗色切换 + 高对比主按钮 */
 export function TopNav({ onHome, onNew, onRecent, onDemo, current }: {
   onHome: () => void; onNew: () => void; onRecent: () => void; onDemo: () => void; current?: "home" | "project";
 }) {
+  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === "light" ? "dark" : "light"));
+
   return (
     <header className="nav">
-      <Logo onClick={onHome} />
-      <div className="nav-sub">
-        <b>知乎知识增强的出海内容本地化与跨文化适配工作台</b>
-        <small>A Zhihu-Knowledge-Powered Workbench for Global Content Localization</small>
+      <div className="nav-inner">
+        <Logo onClick={onHome} />
+
+        <nav className="nav-links" aria-label="主导航">
+          <button
+            type="button"
+            className="nav-link"
+            aria-current={current === "home" ? "page" : undefined}
+            onClick={onHome}
+          >
+            <span>产品概览</span>
+          </button>
+          <button type="button" className="nav-link" onClick={onRecent}>
+            <span>最近项目</span>
+          </button>
+          <button
+            type="button"
+            className="nav-link"
+            aria-current={current === "project" ? "page" : undefined}
+            onClick={onDemo}
+          >
+            <span>Demo</span>
+          </button>
+        </nav>
+
+        <div className="nav-right">
+          <button
+            type="button"
+            className="theme-btn"
+            onClick={toggleTheme}
+            title={theme === "light" ? "切换至深色模式" : "切换至浅色模式"}
+            aria-label={theme === "light" ? "切换至深色模式" : "切换至浅色模式"}
+          >
+            <Icon name={theme === "light" ? "moon" : "sun"} small />
+          </button>
+          <button type="button" className="btn btn-ink btn-sm" onClick={onNew}>
+            <span>新建项目</span>
+            <Icon name="right" small />
+          </button>
+        </div>
       </div>
-      <span className="grow" />
-      <nav className="nav-links" aria-label="主导航">
-        <button type="button" className="btn btn-primary" onClick={onNew}><Icon name="plus" small /><span>新建项目</span></button>
-        <button type="button" className="nav-link" aria-current={current === "home" ? "page" : undefined} onClick={onRecent}><Icon name="folder" /><span>最近项目</span></button>
-        <button type="button" className="nav-link" onClick={onDemo}><Icon name="play" /><span>Demo</span></button>
-      </nav>
-      <span className="avatar" aria-hidden="true"><Icon name="user" small /></span>
     </header>
   );
 }

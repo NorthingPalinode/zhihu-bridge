@@ -9,6 +9,8 @@ export const DEMO_TAG = "示例产品 · 真实硬件改编";
 export const DEV_TAG = "开发占位 · 非真实运行";
 
 export const plainText = (parts: Part[]) => parts.map((p) => (p.type === "ph" ? "[待确认]" : p.text)).join("");
+export const publishableText = (parts: Part[]) => parts.map((p) =>
+  p.type === "ph" || ((p.type === "risk" || p.type === "kept") && p.blocked) ? "[待确认]" : p.text).join("");
 
 export const hasStage = (ws: Workspace, stage: Stage): boolean => {
   const stages = ws.completed_stages;

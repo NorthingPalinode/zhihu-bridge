@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, api } from "./api";
-import type { Mutation, Workspace } from "./types";
+import type { Mutation, SourcePassage, Workspace } from "./types";
 
 export type Step = "materials" | "insights" | "content" | "review";
 
@@ -22,6 +22,8 @@ export interface WbCtx {
   setReviewSel: (k: string | null) => void;
   editing: string | null;
   setEditing: (k: string | null) => void;
+  passage: SourcePassage | null;
+  locateSource: (source: SourcePassage) => void;
 }
 
 const Ctx = createContext<WbCtx | null>(null);
@@ -40,6 +42,7 @@ export function WbProvider({ initial, step, goStep, children }: { initial: Works
   const [pop, setPop] = useState<PopState | null>(null);
   const [reviewSel, setReviewSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [passage, setPassage] = useState<SourcePassage | null>(null);
   const timer = useRef<number>(0);
 
   useEffect(() => setWs(initial), [initial]);
@@ -95,8 +98,13 @@ export function WbProvider({ initial, step, goStep, children }: { initial: Works
 
   const openPop = useCallback((anchor: HTMLElement, node: ReactNode, className?: string) => setPop({ anchor, node, key: Date.now(), className }), []);
   const closePop = useCallback(() => setPop(null), []);
+  const locateSource = (source: SourcePassage) => {
+    setPassage(source);
+    closePop();
+    goStep("materials");
+  };
 
-  const value: WbCtx = { ws, busy, run, undo, toast, openPop, closePop, step, goStep, reviewSel, setReviewSel, editing, setEditing };
+  const value: WbCtx = { ws, busy, run, undo, toast, openPop, closePop, step, goStep, reviewSel, setReviewSel, editing, setEditing, passage, locateSource };
   return (
     <Ctx.Provider value={value}>
       {children}
