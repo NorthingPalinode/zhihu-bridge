@@ -64,6 +64,7 @@ export interface InsightItem {
   localized: string;
   reason: string;
   zhihuCite: string;
+  zhihuUrl?: string;
   enabled: boolean;
 }
 
@@ -104,6 +105,8 @@ export interface AdLawFinding {
   location: string;
   excerpt: string;
   reason: string;
+  zhihuCite?: string;
+  zhihuUrl?: string;
   options: ComplianceOption[];
   selectedOption: string | null;
 }
@@ -118,6 +121,7 @@ export interface CulturalFinding {
   excerpt: string;
   reason: string;
   zhihuCite: string;
+  zhihuUrl?: string;
   options: ComplianceOption[];
   selectedOption: string | null;
 }
@@ -131,6 +135,7 @@ export interface ProjectData {
   tone: string;
   updatedAt: string;
   isDemo?: boolean;
+  unlockedSteps?: StepKey[];
   sources: SourceFile[];
   facts: FactItem[];
   insights: InsightItem[];
@@ -140,7 +145,7 @@ export interface ProjectData {
   culturalFindings: CulturalFinding[];
 }
 
-const STORAGE_KEY = "zb-projects-v4";
+const STORAGE_KEY = "zb-projects-v5";
 
 const INITIAL_PROJECTS: ProjectData[] = [
   {
@@ -466,7 +471,45 @@ class ProjectStore {
     return Math.round((done / total) * 100);
   }
 
-  // --- Fact CRUD ---
+  // --- Step Unlock & Fact CRUD ---
+  isStepUnlocked(p: ProjectData, step: StepKey): boolean {
+    if (p.isDemo) return true;
+    const list = p.unlockedSteps ?? ["materials"];
+    return list.includes(step);
+  }
+
+  unlockStep(projectId: string, step: StepKey): ProjectData {
+    const p = this.get(projectId);
+    if (!p.unlockedSteps) p.unlockedSteps = ["materials"];
+    if (!p.unlockedSteps.includes(step)) p.unlockedSteps.push(step);
+    this.save();
+    return p;
+  }
+
+  confirmAllFacts(projectId: string): ProjectData {
+    const p = this.get(projectId);
+    for (const f of p.facts) f.status = "confirmed";
+    p.updatedAt = "已一键确认全部事实";
+    this.save();
+    return p;
+  }
+
+  attachZhihuToFindings(projectId: string, cite: string, url: string): void {
+    const p = this.get(projectId);
+    for (const f of this.getAdLawFindings(p)) {
+      if (!f.zhihuUrl) {
+        f.zhihuCite = cite;
+        f.zhihuUrl = url;
+      }
+    }
+    for (const c of this.getCulturalFindings(p)) {
+      if (!c.zhihuUrl) {
+        c.zhihuUrl = url;
+      }
+    }
+    this.save();
+  }
+
   toggleFact(projectId: string, factId: string): ProjectData {
     const p = this.get(projectId);
     const f = p.facts.find((x) => x.id === factId);
@@ -507,7 +550,15 @@ class ProjectStore {
     return p;
   }
 
-  addInsight(projectId: string, term: string, literal: string, localized: string, reason: string): ProjectData {
+  addInsight(
+    projectId: string,
+    term: string,
+    literal: string,
+    localized: string,
+    reason: string,
+    zhihuCite?: string,
+    zhihuUrl?: string
+  ): ProjectData {
     const p = this.get(projectId);
     if (term.trim() && localized.trim()) {
       p.insights.unshift({
@@ -516,7 +567,8 @@ class ProjectStore {
         literal: literal.trim() || term.trim(),
         localized: localized.trim(),
         reason: reason.trim() || "自定义本地化表达规则",
-        zhihuCite: "团队自定义术语库",
+        zhihuCite: zhihuCite || "知乎跨文化转译讨论",
+        zhihuUrl: zhihuUrl || `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(term.trim() + " 出海 翻译")}`,
         enabled: true,
       });
       this.save();
@@ -715,6 +767,7 @@ class ProjectStore {
       channel: meta.defaultChannel,
       tone: scenario === "drama" ? "强冲突快节奏" : "克制专业",
       updatedAt: "刚刚创建",
+      unlockedSteps: ["materials"],
       sources,
       facts: extractedFacts,
       insights: [

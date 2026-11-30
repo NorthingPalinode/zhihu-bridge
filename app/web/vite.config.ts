@@ -109,6 +109,87 @@ function attachLocalAgentMiddleware(server: ViteDevServer | PreviewServer): void
       return;
     }
 
+    if (req.url === "/api/zhihu-search" && req.method === "POST") {
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      try {
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf-8")) as {
+          query?: string;
+          accessSecret?: string;
+        };
+        const q = (body.query ?? "").trim();
+        const secret = (body.accessSecret || process.env.ZHIHU_ACCESS_SECRET || "").trim();
+
+        // 1. Live Zhihu Open Platform internal search API if Access Secret is provided
+        if (secret && q) {
+          const apiResp = await fetch(
+            `https://developer.zhihu.com/api/v1/content/zhihu_search?query=${encodeURIComponent(q)}&count=3`,
+            {
+              headers: {
+                Authorization: `Bearer ${secret}`,
+                "X-Zhihu-Access-Secret": secret,
+              },
+            }
+          );
+          if (apiResp.ok) {
+            const data = (await apiResp.json()) as { data?: { items?: { title?: string; url?: string; content?: string }[] } };
+            const items = (data.data?.items ?? [])
+              .filter((x) => x.url)
+              .slice(0, 3)
+              .map((x) => ({
+                title: x.title || `知乎搜索：${q}`,
+                url: x.url!,
+                excerpt: (x.content || "").slice(0, 120),
+                source: "zhihu_open_api",
+              }));
+            if (items.length > 0) {
+              res.end(JSON.stringify({ ok: true, mode: "live", items }));
+              return;
+            }
+          }
+        }
+
+        // 2. Fallback: Curated Zhihu answers & direct Zhihu search URL (always clickable!)
+        const searchUrl = `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(q || "出海 本地化 广告合规")}`;
+        const curated = [
+          {
+            match: /硬件|主板|PCB|戒指|耳机|FDA|医疗|众筹|Kickstarter/i,
+            title: "知乎高赞回答：硬件出海 Kickstarter 与 FDA 合规避坑指南",
+            url: "https://www.zhihu.com/question/660654857/answer/3557939752",
+            excerpt: "海外众筹与欧美硬件推广中，必须区分一般健康追踪（Wellness）与医疗器械宣称。",
+          },
+          {
+            match: /精华|美妆|护肤|脸黄|淡纹|Meta|TikTok|广告/i,
+            title: "知乎高赞回答：出海美妆投放 Meta/TikTok 常见拒审与广告法红线",
+            url: "https://www.zhihu.com/question/12738104656/answer/1890340978193314383",
+            excerpt: "避免直接断言用户外貌缺陷（Personal Attributes），以及无临床依据的速效承诺。",
+          },
+          {
+            match: /短剧|字幕|跪下|磕头|彩礼|中东|香槟|晚宴|仙侠/i,
+            title: "知乎高赞回答：中国短剧出海欧美与中东的文化梗改写与礼节雷区",
+            url: "https://www.zhihu.com/question/656480787/answer/2056415269065643594",
+            excerpt: "欧美观众反感下跪羞辱桥段，中东市场严禁酒精与暴露镜头，需按目标市场重构冲突。",
+          },
+        ];
+        const hit = curated.find((c) => c.match.test(q));
+        const items = [
+          ...(hit ? [{ ...hit, source: "zhihu_seed" }] : []),
+          {
+            title: `在知乎站内检索「${q.slice(0, 24) || "出海合规"}」相关回答`,
+            url: searchUrl,
+            excerpt: "点击直接跳转知乎搜索页查看最新高赞讨论与避坑案例。",
+            source: "zhihu_search_link",
+          },
+        ];
+        res.end(JSON.stringify({ ok: true, mode: "seed", items }));
+      } catch (err) {
+        res.statusCode = 500;
+        res.end(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : "Zhihu search error" }));
+      }
+      return;
+    }
+
     next();
   });
 }

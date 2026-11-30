@@ -15,9 +15,14 @@ import { escapeHtml } from "./home";
 const STEPS: { key: StepKey; num: string; label: string }[] = [
   { key: "materials", num: "01", label: "资料与设定" },
   { key: "insights", num: "02", label: "知乎转译" },
-  { key: "content", num: "03", label: "成品工作台" },
-  { key: "review", num: "04", label: "法规与礼节排查" },
+  { key: "review", num: "03", label: "法规与礼节排查" },
+  { key: "content", num: "04", label: "成品工作台" },
 ];
+
+function zhihuLinkHref(url: string | undefined, fallbackQuery: string): string {
+  if (url && /^https?:\/\//.test(url)) return url;
+  return `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(fallbackQuery)}`;
+}
 
 const MARKETS: MarketKey[] = ["US", "GCC", "JP", "EU"];
 const TONES = ["克制专业", "强冲突快节奏", "高转化口播", "自然生活化"];
@@ -64,9 +69,27 @@ function renderMaterialsStep(p: ProjectData): string {
       </aside>
 
       <section class="lg:col-span-8 space-y-4">
-        <div class="flex items-center justify-between px-0.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <h2 class="text-sm font-semibold text-foreground">核心事实与设定核验</h2>
-          <span class="text-xs text-muted-foreground">已确认 ${confirmed}/${p.facts.length}</span>
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs text-muted-foreground">已确认 ${confirmed}/${p.facts.length}</span>
+            ${
+              confirmed < p.facts.length
+                ? `<button
+                    type="button"
+                    hx-post="/hx/workbench/${p.id}/facts/confirm-all"
+                    hx-target="#main-view"
+                    hx-swap="innerHTML"
+                    class="btn"
+                    data-variant="secondary"
+                    data-size="xs"
+                  >
+                    ${icon("check", "size-3")}
+                    <span>一键全部确认</span>
+                  </button>`
+                : `<span class="text-xs font-medium text-primary">已全部确认</span>`
+            }
+          </div>
         </div>
 
         <div class="surface-card divide-y divide-border rounded-xl">
@@ -188,15 +211,17 @@ function renderInsightsStep(p: ProjectData): string {
 
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground">
               <span>${escapeHtml(ins.reason)}</span>
-              <details class="shrink-0">
-                <summary class="cursor-pointer select-none text-primary hover:underline list-none inline-flex items-center gap-1">
-                  ${icon("book", "size-3.5")}
-                  <span>知乎依据</span>
-                </summary>
-                <div class="mt-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-foreground">
-                  ${escapeHtml(ins.zhihuCite)}
-                </div>
-              </details>
+              <a
+                href="${escapeHtml(zhihuLinkHref(ins.zhihuUrl, `${ins.term} 出海 本地化`))}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="shrink-0 inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                title="${escapeHtml(ins.zhihuCite)}"
+              >
+                ${icon("book", "size-3.5")}
+                <span>${escapeHtml(ins.zhihuCite.split("·")[0].trim())}</span>
+                ${icon("external", "size-3")}
+              </a>
             </div>
           </article>`
           )
@@ -558,8 +583,18 @@ function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw"): strin
                   <p class="text-xs text-muted-foreground leading-relaxed">${escapeHtml(f.reason)}</p>
                 </div>
 
-                <div class="rounded-lg bg-muted/60 px-3.5 py-2 text-xs text-muted-foreground">
-                  命中原文：<span class="text-foreground font-medium">${escapeHtml(f.excerpt)}</span>
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg bg-muted/60 px-3.5 py-2 text-xs text-muted-foreground">
+                  <span>命中高风险原文：<span class="text-foreground font-medium">${escapeHtml(f.excerpt)}</span></span>
+                  <a
+                    href="${escapeHtml(zhihuLinkHref(f.zhihuUrl, `${MARKET_META[p.market].short} ${f.clause} ${f.excerpt}`))}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="shrink-0 inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                  >
+                    ${icon("book", "size-3.5")}
+                    <span>${escapeHtml(f.zhihuCite ? f.zhihuCite.slice(0, 18) : "查看知乎合规讨论")}</span>
+                    ${icon("external", "size-3")}
+                  </a>
                 </div>
 
                 <div class="grid gap-3 sm:grid-cols-2 pt-0.5">
@@ -626,16 +661,18 @@ function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw"): strin
                   </div>
 
                   <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg bg-muted/60 px-3.5 py-2 text-xs text-muted-foreground">
-                    <span>命中片段：<span class="text-foreground font-medium">${escapeHtml(f.excerpt)}</span></span>
-                    <details class="shrink-0">
-                      <summary class="cursor-pointer select-none text-primary hover:underline list-none inline-flex items-center gap-1">
-                        ${icon("book", "size-3.5")}
-                        <span>知乎踩坑依据</span>
-                      </summary>
-                      <div class="mt-2 rounded-md border border-border bg-card px-3 py-2 text-foreground">
-                        ${escapeHtml(f.zhihuCite)}
-                      </div>
-                    </details>
+                    <span>命中高风险片段：<span class="text-foreground font-medium">${escapeHtml(f.excerpt)}</span></span>
+                    <a
+                      href="${escapeHtml(zhihuLinkHref(f.zhihuUrl, `${MARKET_META[p.market].short} ${f.dimension} ${f.excerpt}`))}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="shrink-0 inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                      title="${escapeHtml(f.zhihuCite)}"
+                    >
+                      ${icon("book", "size-3.5")}
+                      <span>知乎踩坑回答</span>
+                      ${icon("external", "size-3")}
+                    </a>
                   </div>
 
                   <div class="grid gap-3 sm:grid-cols-2 pt-0.5">
@@ -748,7 +785,23 @@ export function renderWorkbench(
           <div class="flex items-center gap-1 overflow-x-auto -mb-px" role="tablist" aria-label="工作台四步流程">
             ${STEPS.map((s) => {
               const active = s.key === step;
+              const unlocked = store.isStepUnlocked(p, s.key);
               const label = s.key === "content" ? (p.scenario === "drama" ? "双语字幕" : "文案与海报") : s.label;
+              if (!unlocked) {
+                return `
+                  <button
+                    type="button"
+                    role="tab"
+                    disabled
+                    aria-disabled="true"
+                    title="请先点击右上角「下一步」由 AI 生成本步骤内容"
+                    class="inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3.5 py-2.5 text-sm text-muted-foreground/50 cursor-not-allowed select-none"
+                  >
+                    ${icon("lock", "size-3")}
+                    <span class="font-mono text-xs">${s.num}</span>
+                    <span>${label}</span>
+                  </button>`;
+              }
               return `
                 <button
                   type="button"

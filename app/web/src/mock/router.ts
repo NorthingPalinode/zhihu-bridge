@@ -109,16 +109,26 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     return { html: renderHome(), toast: "已删除项目" };
   }
 
-  // Workbench View
+  // Workbench View (guards locked steps so user must advance via AI)
   const wbMatch = path.match(/^\/hx\/workbench\/([^/]+)\/([^/]+)$/);
   if (method === "GET" && wbMatch) {
     const [, projectId, stepRaw] = wbMatch;
-    const step = VALID_STEPS.includes(stepRaw as StepKey) ? (stepRaw as StepKey) : "materials";
+    const requested = VALID_STEPS.includes(stepRaw as StepKey) ? (stepRaw as StepKey) : "materials";
+    const p = store.get(projectId);
+    const step = store.isStepUnlocked(p, requested) ? requested : "materials";
     const reviewTab: ReviewTab = q.get("tab") === "customs" ? "customs" : "adlaw";
-    return { html: renderWorkbench(projectId, step, { reviewTab }) };
+    return {
+      html: renderWorkbench(projectId, step, { reviewTab }),
+      ...(step !== requested ? { toast: "请先点击右上角「下一步」由 AI 生成本步骤内容" } : {}),
+    };
   }
 
   // Fact CRUD
+  const factConfirmAllMatch = path.match(/^\/hx\/workbench\/([^/]+)\/facts\/confirm-all$/);
+  if (method === "POST" && factConfirmAllMatch) {
+    store.confirmAllFacts(factConfirmAllMatch[1]);
+    return { html: renderWorkbench(factConfirmAllMatch[1], "materials"), toast: "已一键确认全部事实与设定" };
+  }
   const factAddMatch = path.match(/^\/hx\/workbench\/([^/]+)\/facts\/add$/);
   if (method === "POST" && factAddMatch) {
     store.addFact(factAddMatch[1], bodyParams.get("label") ?? "", bodyParams.get("value") ?? "");

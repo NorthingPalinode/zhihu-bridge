@@ -5,6 +5,30 @@ export interface LlmConfig {
   baseUrl: string;
   apiKey: string;
   model: string;
+  zhihuSecret?: string;
+}
+
+export interface ZhihuSearchHit {
+  title: string;
+  url: string;
+  excerpt: string;
+  source: string;
+}
+
+export async function searchZhihuInternal(query: string): Promise<ZhihuSearchHit[]> {
+  const cfg = loadLlmConfig();
+  try {
+    const resp = await fetch("/api/zhihu-search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, accessSecret: cfg.zhihuSecret || "" }),
+    });
+    if (!resp.ok) return [];
+    const data = (await resp.json()) as { ok?: boolean; items?: ZhihuSearchHit[] };
+    return data.ok && Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return [];
+  }
 }
 
 const STORAGE_KEY = "zb-llm-config-v3";

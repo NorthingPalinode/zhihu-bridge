@@ -248,10 +248,10 @@ export function renderProjectList(filter: "all" | ScenarioKey = "all"): string {
 
 export function renderHome(): string {
   const steps = [
-    { key: "materials", num: "01", title: "导入资料/字幕", desc: "支持粘贴或真实文件解析" },
-    { key: "insights", num: "02", title: "知乎语境转译", desc: "重构黑话与文化冲突点" },
-    { key: "content", num: "03", title: "文案海报 / SRT", desc: "实时编辑并导出成品文件" },
-    { key: "review", num: "04", title: "法规与礼节排查", desc: "按目标国条款自动重扫" },
+    { key: "materials", num: "01", title: "导入资料/字幕", desc: "支持多文件解析与一键确认" },
+    { key: "insights", num: "02", title: "知乎语境转译", desc: "重构黑话并附知乎原回答" },
+    { key: "review", num: "03", title: "法规与礼节排查", desc: "调用知乎检索拦截高风险文案" },
+    { key: "content", num: "04", title: "文案海报 / SRT", desc: "基于合规结果生成成品导出" },
   ] as const;
 
   return `

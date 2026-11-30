@@ -1,6 +1,6 @@
 import "./styles.css";
 import htmx from "htmx.org";
-import { callLlmChat, hasLiveLlm } from "./engine/llm";
+import { callLlmChat, hasLiveLlm, searchZhihuInternal } from "./engine/llm";
 import { localTranslateLine, type UploadedFilePayload } from "./engine/parser";
 import { installHtmxMockAdapter } from "./mock/htmxAdapter";
 import { MARKET_META, store, type ReviewTab, type StepKey } from "./mock/store";
@@ -195,28 +195,11 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
   let aiNote = "";
 
   await runWithAiTransition(cfg.title, cfg.stages, async () => {
-    if (nextStep === "review") {
-      store.rescanProject(projectId);
-    }
-    if (hasLiveLlm()) {
-      try {
-        if (nextStep === "content" && p.scenario === "product" && p.productCopy) {
-          const reply = await callLlmChat(
-            `Return ONLY JSON {"headline":"...","cta":"..."} for ${MARKET_META[p.market].label}. Keep headline concise (<55 chars).`,
-            `Refine headline for ${p.name}: ${p.productCopy.headline}`,
-            140
-          );
-          if (reply) {
-            const parsed = JSON.parse(reply.match(/\{[\s\S]*\}/)?.[0] ?? reply) as { headline?: string; cta?: string };
-            if (parsed.headline) {
-              store.updateProductCopy(projectId, {
-                headline: parsed.headline,
-                cta: parsed.cta || p.productCopy.cta,
-              });
-              aiNote = "（已由实时 AI 轻度润色）";
-            }
-          }
-        } else if (nextStep === "insights") {
+    if (nextStep === "insights") {
+      const hits = await searchZhihuInternal(`${p.name} ${MARKET_META[p.market].short} 出海 翻译 避坑`);
+      const topHit = hits[0];
+      if (hasLiveLlm()) {
+        try {
           const reply = await callLlmChat(
             `Give 1 concise cultural localization tip in JSON {"term":"...","localized":"...","reason":"..."} (Chinese reason <= 25 chars) for ${MARKET_META[p.market].label}.`,
             `Project: ${p.name}, Facts: ${p.facts.map((f) => f.value).join("; ").slice(0, 240)}`,
@@ -229,15 +212,57 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
               reason?: string;
             };
             if (parsed.term && parsed.localized) {
-              store.addInsight(projectId, parsed.term, parsed.term, parsed.localized, parsed.reason ?? "实时 AI 语境洞察");
-              aiNote = "（已由实时 AI 新增 1 条洞察）";
+              store.addInsight(
+                projectId,
+                parsed.term,
+                parsed.term,
+                parsed.localized,
+                parsed.reason ?? "实时 AI 语境洞察",
+                topHit?.title ?? "知乎跨文化转译讨论",
+                topHit?.url
+              );
+              aiNote = "（已调用 Codex + 知乎站内检索）";
             }
+          }
+        } catch {
+          // fallback
+        }
+      }
+      if (topHit) {
+        for (const ins of p.insights) {
+          if (!ins.zhihuUrl) ins.zhihuUrl = topHit.url;
+        }
+        store.save();
+      }
+    } else if (nextStep === "review") {
+      store.rescanProject(projectId);
+      const hits = await searchZhihuInternal(`${p.name} ${MARKET_META[p.market].short} 广告法 合规 风俗 避坑`);
+      if (hits[0]) {
+        store.attachZhihuToFindings(projectId, hits[0].title, hits[0].url);
+        aiNote = "（已配合知乎站内检索标注高风险依据）";
+      }
+    } else if (nextStep === "content" && p.scenario === "product" && p.productCopy && hasLiveLlm()) {
+      try {
+        const reply = await callLlmChat(
+          `Return ONLY JSON {"headline":"...","cta":"..."} for ${MARKET_META[p.market].label}. Keep headline concise (<55 chars).`,
+          `Refine compliant headline for ${p.name}: ${p.productCopy.headline}`,
+          140
+        );
+        if (reply) {
+          const parsed = JSON.parse(reply.match(/\{[\s\S]*\}/)?.[0] ?? reply) as { headline?: string; cta?: string };
+          if (parsed.headline) {
+            store.updateProductCopy(projectId, {
+              headline: parsed.headline,
+              cta: parsed.cta || p.productCopy.cta,
+            });
+            aiNote = "（已由 Codex Agent 生成最终合规标题）";
           }
         }
       } catch {
-        // Silent graceful fallback to local engine
+        // fallback
       }
     }
+    store.unlockStep(projectId, nextStep);
   });
 
   htmx.ajax("get", `/hx/workbench/${projectId}/${nextStep}`, { target: "#main-view", swap: "innerHTML" });
