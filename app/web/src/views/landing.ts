@@ -38,80 +38,99 @@ export function renderLanding(): string {
             <span class="font-medium text-foreground">跨文化出海认知转译协议</span>
           </div>
 
-          <!-- Centerpiece Stage: Liu Kanshan Operating Floating Screen + Live English Subtitle Motion -->
-          <div class="relative mx-auto my-7 sm:my-9 zhihu-stepped-field rounded-2xl px-4 py-6 sm:px-8 sm:py-8">
-            <div class="grid gap-6 md:grid-cols-12 items-center">
-              <!-- Left: Liu Kanshan Animated Character (with 3-View Reference Toggle) -->
-              <div class="md:col-span-5 flex flex-col items-center justify-center gap-3">
-                <div class="relative flex items-center justify-center">
-                  <img
-                    id="hero-kanshan-media"
-                    src="/assets/kanshan-screen.gif"
-                    alt="知乎刘看山操作屏幕动态形象"
-                    class="h-52 w-52 sm:h-60 sm:w-60 object-contain select-none drop-shadow-[0_14px_26px_rgba(5,109,232,0.16)]"
-                  />
-                </div>
-                <div class="inline-flex items-center rounded-lg border border-border bg-card/90 p-0.5 text-[11px] shadow-xs">
-                  <button
-                    type="button"
-                    data-kanshan-mode="gif"
-                    onclick="window.zbSwitchKanshan?.('gif')"
-                    class="px-2.5 py-1 rounded-md font-medium bg-secondary text-secondary-foreground cursor-pointer transition-colors"
-                  >看山滑屏</button>
-                  <button
-                    type="button"
-                    data-kanshan-mode="3view"
-                    onclick="window.zbSwitchKanshan?.('3view')"
-                    class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
-                  >看山三视图</button>
+          <!-- Centerpiece 2-Act Animated Stage:
+               Left: Floating Rectangular Screen (AI English Subtitle Stream)
+               Center: 3-Frame Animated Liu Kanshan (looks left to tap screen, looks right to stick label)
+               Right: Rectangular Boxed Product with Materializing English Ad Label -->
+          <div
+            id="hero-story-stage"
+            data-hero-act="left"
+            class="relative mx-auto my-7 sm:my-9 zhihu-stepped-field rounded-2xl px-4 py-6 sm:px-6 sm:py-8"
+          >
+            <div class="grid gap-5 md:grid-cols-12 items-center">
+              <!-- LEFT: Floating Rectangular Screen receiving English Subtitle Sequence -->
+              <div class="md:col-span-4">
+                <div class="zb-left-screen relative overflow-hidden rounded-xl border border-border bg-card/95 backdrop-blur-md transition-all duration-300">
+                  <div class="flex items-center justify-between border-b border-border px-3.5 py-2 text-[10px] font-mono text-muted-foreground">
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="size-1.5 rounded-full bg-primary"></span>
+                      <span>AI SUBTITLE · SRT</span>
+                    </span>
+                    <span class="text-primary font-medium">EN-US</span>
+                  </div>
+                  <div class="p-3.5 space-y-2 min-h-[146px] flex flex-col justify-center">
+                    <div class="zb-sub-line zb-sub-line-1 rounded-md border border-primary/20 bg-secondary/55 px-2.5 py-1.5">
+                      <div class="font-mono text-[9px] text-primary">00:00:01 → 00:00:04</div>
+                      <div class="text-xs font-medium text-foreground">Three years are up.</div>
+                    </div>
+                    <div class="zb-sub-line zb-sub-line-2 rounded-md border border-primary/20 bg-secondary/55 px-2.5 py-1.5">
+                      <div class="font-mono text-[9px] text-primary">00:00:04 → 00:00:07</div>
+                      <div class="text-xs font-medium text-foreground">Drop the act &amp; sign now.</div>
+                    </div>
+                    <div class="zb-sub-line zb-sub-line-3 rounded-md border border-primary/20 bg-secondary/55 px-2.5 py-1.5">
+                      <div class="font-mono text-[9px] text-primary">00:00:08 → 00:00:11</div>
+                      <div class="text-xs font-medium text-foreground">The trust fund is mine.</div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <!-- Right: Floating Swiping Screen + Live Bilingual Subtitle Motion -->
-              <div class="md:col-span-7">
-                <div class="relative overflow-hidden rounded-2xl border border-primary/25 bg-card/92 backdrop-blur-md shadow-[0_16px_40px_-20px_rgba(5,109,232,0.28)]">
-                  <!-- Subtle animated Zhihu-Blue swipe scan beam along top edge -->
-                  <div class="relative h-0.5 w-full overflow-hidden bg-muted">
-                    <div class="zb-scan-beam h-full w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent"></div>
-                  </div>
+              <!-- CENTER: 3-Keyframe Animated Liu Kanshan (No manual toggle!) -->
+              <div class="md:col-span-4 flex flex-col items-center justify-center relative">
+                <div class="relative h-52 w-52 sm:h-60 sm:w-60 flex items-center justify-center">
+                  <!-- Tap ripple indicator on left when Act 1 -->
+                  <span id="hero-tap-ripple" class="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 size-7 rounded-full border-2 border-primary/60 animate-ping"></span>
 
-                  <!-- Screen Chrome -->
-                  <div class="flex items-center justify-between border-b border-border px-4 py-2.5 text-[11px] text-muted-foreground">
-                    <div class="flex items-center gap-2">
-                      <span class="size-2 rounded-full bg-primary animate-pulse"></span>
-                      <span class="font-mono font-medium text-foreground">LIVE LOCALIZATION SCREEN</span>
+                  <img
+                    id="kanshan-f-left"
+                    src="/assets/kanshan-frame-left.png"
+                    alt="刘看山点击左侧字幕屏"
+                    class="zb-kanshan-left absolute inset-0 m-auto h-52 w-52 sm:h-60 sm:w-60 object-contain select-none transition-opacity duration-250 opacity-100"
+                  />
+                  <img
+                    id="kanshan-f-center"
+                    src="/assets/kanshan-frame-center.png"
+                    alt="刘看山居中正视"
+                    class="absolute inset-0 m-auto h-52 w-52 sm:h-60 sm:w-60 object-contain select-none transition-opacity duration-250 opacity-0"
+                  />
+                  <img
+                    id="kanshan-f-right"
+                    src="/assets/kanshan-frame-right.png"
+                    alt="刘看山给右侧盒装产品贴新标签"
+                    class="zb-kanshan-right absolute inset-0 m-auto h-52 w-52 sm:h-60 sm:w-60 object-contain select-none transition-opacity duration-250 opacity-0"
+                  />
+                </div>
+                <div id="hero-act-caption" class="mt-1 text-[11px] font-medium text-primary">
+                  正在点击空中屏幕 · 自动生成英文字幕序列
+                </div>
+              </div>
+
+              <!-- RIGHT: Rectangular Boxed Product with Materializing New English Ad Label -->
+              <div class="md:col-span-4 flex items-center justify-center">
+                <div class="relative w-full max-w-[260px]">
+                  <!-- 3D Top Lid Edge of Rectangular Product Box -->
+                  <div class="mx-3 h-3 rounded-t-md border-x border-t border-border bg-muted/80"></div>
+                  <!-- Main Box Front Face -->
+                  <div class="zb-right-box relative overflow-hidden rounded-xl border border-border bg-card p-4 min-h-[158px] flex flex-col justify-between transition-all duration-300">
+                    <div class="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+                      <span>PRODUCT BOX</span>
+                      <span>PULSERING X1</span>
                     </div>
-                    <span id="hero-sub-badge" class="badge" data-variant="secondary">AI 短剧 · 00:00:01</span>
-                  </div>
 
-                  <!-- Swiping Subtitle & Copy Preview Body -->
-                  <div id="hero-swipe-stage" class="p-5 sm:p-6 space-y-4 min-h-[176px] flex flex-col justify-between">
-                    <div class="zb-swipe-card space-y-3.5">
-                      <div class="space-y-1">
-                        <div class="text-[11px] text-muted-foreground">中文原句 / 素材</div>
-                        <div id="hero-sub-zh" class="text-sm text-muted-foreground line-through decoration-muted-foreground/50">
-                          三年之期已到，恭迎大小姐回府！
-                        </div>
-                      </div>
-
-                      <div class="rounded-xl border border-primary/25 bg-secondary/55 px-4 py-3.5 space-y-1.5">
-                        <div class="flex items-center justify-between text-[11px]">
-                          <span class="font-medium text-primary">ENGLISH SUBTITLE · 实时转译</span>
-                          <span id="hero-sub-meta" class="font-mono text-muted-foreground">15.7 字/秒 · 达标</span>
-                        </div>
-                        <div id="hero-sub-en" class="zb-sub-en text-base sm:text-lg font-semibold tracking-[-0.01em] text-foreground leading-snug">
-                          Three years are up. The estate is hers again.
-                        </div>
-                      </div>
+                    <!-- Old faint Chinese draft stamp underneath -->
+                    <div class="my-2 text-center text-[11px] text-muted-foreground/50 line-through">
+                      医疗级堆料主板 · 原包装
                     </div>
 
-                    <!-- Swipe Indicator Controls -->
-                    <div class="flex items-center justify-between pt-1">
-                      <span id="hero-sub-note" class="text-xs text-muted-foreground">北美短剧语境适配 · 附知乎原回答依据</span>
-                      <div class="flex items-center gap-1.5" role="tablist" aria-label="切换屏幕字幕示例">
-                        <button type="button" data-hero-dot="0" onclick="window.zbSetHeroSlide?.(0)" class="h-1.5 w-5 rounded-full bg-primary transition-all cursor-pointer" aria-label="示例 1"></button>
-                        <button type="button" data-hero-dot="1" onclick="window.zbSetHeroSlide?.(1)" class="h-1.5 w-1.5 rounded-full bg-border hover:bg-primary/50 transition-all cursor-pointer" aria-label="示例 2"></button>
-                        <button type="button" data-hero-dot="2" onclick="window.zbSetHeroSlide?.(2)" class="h-1.5 w-1.5 rounded-full bg-border hover:bg-primary/50 transition-all cursor-pointer" aria-label="示例 3"></button>
+                    <!-- Materializing New Zhihu-Blue English Ad Label -->
+                    <div class="zb-magic-label relative overflow-hidden rounded-lg bg-primary px-3 py-2.5 text-primary-foreground shadow-md">
+                      <div class="zb-label-sheen pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/30"></div>
+                      <div class="flex items-center justify-between text-[9px] font-mono opacity-85">
+                        <span>NEW AD LABEL</span>
+                        <span>FDA-SAFE ✓</span>
+                      </div>
+                      <div class="mt-1 text-xs font-semibold leading-snug">
+                        Custom 6-Layer PCB · Daily Wellness
                       </div>
                     </div>
                   </div>
