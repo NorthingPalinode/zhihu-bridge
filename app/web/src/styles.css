@@ -84,21 +84,15 @@ html.dark {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
-/* Architectural fine grid background for Tars-inspired hero */
-.arch-grid {
-  background-image:
-    linear-gradient(to right, var(--border) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
-  background-size: 112px 76px;
-  background-position: center top;
+/* Curved Tars-style Hero 3D parallax stage */
+.zb-hero-3d-stage {
+  transform-style: preserve-3d;
+  will-change: transform;
 }
 
-/* Pure Zhihu-Blue stepped light field behind 3D sculpture (zero purple) */
-.zhihu-stepped-field {
-  background: radial-gradient(62% 58% at 50% 48%, rgba(5, 109, 232, 0.24) 0%, rgba(5, 109, 232, 0.08) 54%, transparent 78%);
-}
-html.dark .zhihu-stepped-field {
-  background: radial-gradient(62% 58% at 50% 48%, rgba(59, 139, 255, 0.28) 0%, rgba(59, 139, 255, 0.09) 54%, transparent 78%);
+.zb-hero-prop-left,
+.zb-hero-prop-right {
+  will-change: transform;
 }
 
 /* Blend white-studio 3D images cleanly onto light/dark surfaces */

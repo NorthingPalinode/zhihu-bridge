@@ -1,5 +1,64 @@
 import { icon } from "../ui/icons";
 
+function renderCurvedSteppedArcSvg(): string {
+  // Exact tars.pro-inspired curved panoramic arc + symmetric stepped staircase silhouette (pure Zhihu Blue)
+  return `
+    <svg
+      class="pointer-events-none absolute inset-x-0 top-0 mx-auto w-full max-w-[1240px] h-[470px] sm:h-[520px] select-none"
+      viewBox="0 0 1200 500"
+      fill="none"
+      preserveAspectRatio="xMidYMin slice"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="zbArcGrad" x1="600" y1="40" x2="600" y2="465" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#056DE8" stop-opacity="0.03" />
+          <stop offset="52%" stop-color="#056DE8" stop-opacity="0.14" />
+          <stop offset="100%" stop-color="#056DE8" stop-opacity="0.28" />
+        </linearGradient>
+        <clipPath id="zbSteppedClip">
+          <!-- Symmetric stepped V-staircase silhouette matching tars.pro -->
+          <path d="M 40 0 H 1160 V 145 H 1040 V 218 H 920 V 292 H 800 V 366 H 660 V 448 H 540 V 366 H 400 V 292 H 280 V 218 H 160 V 145 H 40 Z" />
+        </clipPath>
+      </defs>
+
+      <!-- Soft Zhihu-Blue stepped light-field inside the staircase -->
+      <rect x="40" y="0" width="1120" height="450" fill="url(#zbArcGrad)" clip-path="url(#zbSteppedClip)" />
+
+      <!-- Crisp Curved Horizontal Panoramic Arc Lines -->
+      <g stroke="currentColor" class="text-border" stroke-width="1" clip-path="url(#zbSteppedClip)">
+        <path d="M 40 62 Q 600 112 1160 62" />
+        <path d="M 40 138 Q 600 188 1160 138" />
+        <path d="M 160 214 Q 600 260 1040 214" />
+        <path d="M 280 290 Q 600 330 920 290" />
+        <path d="M 400 364 Q 600 394 800 364" />
+        <path d="M 540 444 Q 600 452 660 444" />
+
+        <!-- Vertical Perspective Column Lines -->
+        <line x1="40" y1="0" x2="40" y2="145" />
+        <line x1="160" y1="0" x2="160" y2="218" />
+        <line x1="280" y1="0" x2="280" y2="292" />
+        <line x1="400" y1="0" x2="400" y2="366" />
+        <line x1="540" y1="0" x2="540" y2="448" />
+        <line x1="660" y1="0" x2="660" y2="448" />
+        <line x1="800" y1="0" x2="800" y2="366" />
+        <line x1="920" y1="0" x2="920" y2="292" />
+        <line x1="1040" y1="0" x2="1040" y2="218" />
+        <line x1="1160" y1="0" x2="1160" y2="145" />
+      </g>
+
+      <!-- Subtle Outer Stepped Contour -->
+      <path
+        d="M 40 0 V 145 H 160 V 218 H 280 V 292 H 400 V 366 H 540 V 448 H 660 V 366 H 800 V 292 H 920 V 218 H 1040 V 145 H 1160 V 0"
+        stroke="currentColor"
+        class="text-border/80"
+        stroke-width="1"
+        fill="none"
+      />
+    </svg>
+  `;
+}
+
 export function renderLanding(): string {
   const frameworkSteps = [
     { num: "01", title: "资料与设定核验", desc: "支持多份产品文档与 SRT 字幕一键上传，自动提取核心规格并支持一键全部确认。" },
@@ -28,9 +87,11 @@ export function renderLanding(): string {
 
   return `
     <div class="w-full overflow-hidden">
-      <!-- 1. Tars.pro-Inspired Architectural Hero with Liu Kanshan + Swiping Bilingual Screen -->
-      <section class="relative border-b border-border arch-grid">
-        <div class="mx-auto max-w-5xl border-x border-border px-6 pt-10 pb-14 sm:px-10 sm:pt-12 sm:pb-16 relative">
+      <!-- 1. Tars.pro-Inspired Curved Architectural Arc Hero + Mouse-Following Liu Kanshan -->
+      <section id="hero-interactive-zone" class="relative border-b border-border overflow-hidden">
+        ${renderCurvedSteppedArcSvg()}
+
+        <div class="relative z-10 mx-auto max-w-5xl px-6 pt-8 pb-12 sm:px-10 sm:pt-10 sm:pb-14">
           <!-- Top Eyebrow -->
           <div class="flex items-center justify-center gap-2 text-xs text-muted-foreground">
             <span>基于知乎社区语境</span>
@@ -38,15 +99,16 @@ export function renderLanding(): string {
             <span class="font-medium text-foreground">跨文化出海认知转译协议</span>
           </div>
 
-          <!-- Centerpiece 2-Act Animated Stage (Abstract Micro-Props Within Arm's Reach, Zero Text) -->
+          <!-- Centerpiece Mouse-Following 3D Stage (Arm-Reach Textless Micro-Props) -->
           <div
             id="hero-story-stage"
             data-hero-act="left"
-            class="relative mx-auto my-6 sm:my-8 zhihu-stepped-field rounded-2xl py-6 sm:py-8 flex items-center justify-center"
+            class="relative mx-auto my-5 sm:my-7 py-5 sm:py-7 flex items-center justify-center"
+            style="perspective: 900px;"
           >
-            <div class="relative h-52 w-[276px] sm:h-60 sm:w-[312px] flex items-center justify-center">
-              <!-- LEFT: Tiny Handheld Phone Silhouette right at Liu Kanshan's left paw (zero text, pure subtitle-bar motion) -->
-              <div class="absolute left-3 sm:left-4 top-[42%] -translate-y-1/2 z-10">
+            <div id="hero-3d-rig" class="zb-hero-3d-stage relative h-52 w-[276px] sm:h-60 sm:w-[312px] flex items-center justify-center">
+              <!-- LEFT: Tiny Handheld Phone Silhouette right at Liu Kanshan's left paw -->
+              <div id="hero-prop-left" class="zb-hero-prop-left absolute left-3 sm:left-4 top-[42%] -translate-y-1/2 z-10">
                 <div class="zb-left-screen relative w-[44px] h-[68px] sm:w-[48px] sm:h-[74px] overflow-hidden rounded-lg border border-border bg-card/95 backdrop-blur-sm transition-all duration-300 flex flex-col justify-between p-1.5 shadow-xs">
                   <div class="mx-auto h-0.5 w-3 rounded-full bg-border"></div>
                   <div class="space-y-1 my-auto">
@@ -61,35 +123,34 @@ export function renderLanding(): string {
               <!-- Tap ripple right where left paw touches the tiny phone -->
               <span id="hero-tap-ripple" class="pointer-events-none absolute left-[52px] sm:left-[58px] top-[44%] -translate-y-1/2 z-20 size-5 rounded-full border-2 border-primary/60 animate-ping"></span>
 
-              <!-- CENTER: 3-Keyframe Animated Liu Kanshan -->
+              <!-- CENTER: 3-Keyframe Mouse-Tracking Liu Kanshan -->
               <div class="relative h-52 w-48 sm:h-60 sm:w-56 flex items-center justify-center">
                 <img
                   id="kanshan-f-left"
                   src="/assets/kanshan-frame-left.png"
                   alt="刘看山点击左侧悬浮屏"
-                  class="zb-kanshan-left absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-100"
+                  class="zb-kanshan-left absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-200 opacity-100 drop-shadow-[0_14px_24px_rgba(5,109,232,0.16)]"
                 />
                 <img
                   id="kanshan-f-center"
                   src="/assets/kanshan-frame-center.png"
                   alt="刘看山居中正视"
-                  class="absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-0"
+                  class="absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-200 opacity-0 drop-shadow-[0_14px_24px_rgba(5,109,232,0.16)]"
                 />
                 <img
                   id="kanshan-f-right"
                   src="/assets/kanshan-frame-right.png"
                   alt="刘看山给右侧产品盒贴新标签"
-                  class="zb-kanshan-right absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-0"
+                  class="zb-kanshan-right absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-200 opacity-0 drop-shadow-[0_14px_24px_rgba(5,109,232,0.16)]"
                 />
               </div>
 
-              <!-- RIGHT: Tiny Handheld Cuboid Product Box right at Liu Kanshan's right paws (zero text, pure label-slap motion) -->
-              <div class="absolute right-2 sm:right-3 top-[50%] -translate-y-1/2 z-10">
+              <!-- RIGHT: Tiny Handheld Cuboid Product Box right at Liu Kanshan's right paws -->
+              <div id="hero-prop-right" class="zb-hero-prop-right absolute right-2 sm:right-3 top-[50%] -translate-y-1/2 z-10">
                 <div class="w-[48px] sm:w-[52px]">
                   <div class="mx-1 h-1.5 rounded-t-[3px] border-x border-t border-border bg-muted/90"></div>
                   <div class="zb-right-box relative overflow-hidden rounded-[6px] border border-border bg-card h-[52px] sm:h-[58px] p-1.5 flex flex-col justify-between transition-all duration-300 shadow-xs">
                     <div class="h-0.5 w-4 rounded-full bg-border"></div>
-                    <!-- Materializing Tiny Zhihu-Blue Sticker Tag -->
                     <div class="zb-magic-label relative overflow-hidden rounded-[3px] bg-primary h-4 w-full flex items-center justify-center gap-0.5 px-1 shadow-xs">
                       <div class="zb-label-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-white/40"></div>
                       <span class="h-0.5 w-3 rounded-full bg-white/90"></span>
@@ -102,7 +163,7 @@ export function renderLanding(): string {
           </div>
 
           <!-- Asymmetric Flanking Editorial Copy + Centered Primary CTA (Tars.pro Signature Layout) -->
-          <div class="grid gap-8 md:grid-cols-12 md:items-end pt-2">
+          <div class="grid gap-8 md:grid-cols-12 md:items-end pt-4">
             <div class="md:col-span-4 space-y-2.5">
               <h1 class="text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] text-foreground leading-tight">
                 中文内容出海的<br />认知转译工作台

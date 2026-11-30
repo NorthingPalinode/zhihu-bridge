@@ -153,11 +153,67 @@
                   </article>`}).join(``)}
             </div>`}
     </div>
+  `}function renderCurvedSteppedArcSvg(){return`
+    <svg
+      class="pointer-events-none absolute inset-x-0 top-0 mx-auto w-full max-w-[1240px] h-[470px] sm:h-[520px] select-none"
+      viewBox="0 0 1200 500"
+      fill="none"
+      preserveAspectRatio="xMidYMin slice"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="zbArcGrad" x1="600" y1="40" x2="600" y2="465" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#056DE8" stop-opacity="0.03" />
+          <stop offset="52%" stop-color="#056DE8" stop-opacity="0.14" />
+          <stop offset="100%" stop-color="#056DE8" stop-opacity="0.28" />
+        </linearGradient>
+        <clipPath id="zbSteppedClip">
+          <!-- Symmetric stepped V-staircase silhouette matching tars.pro -->
+          <path d="M 40 0 H 1160 V 145 H 1040 V 218 H 920 V 292 H 800 V 366 H 660 V 448 H 540 V 366 H 400 V 292 H 280 V 218 H 160 V 145 H 40 Z" />
+        </clipPath>
+      </defs>
+
+      <!-- Soft Zhihu-Blue stepped light-field inside the staircase -->
+      <rect x="40" y="0" width="1120" height="450" fill="url(#zbArcGrad)" clip-path="url(#zbSteppedClip)" />
+
+      <!-- Crisp Curved Horizontal Panoramic Arc Lines -->
+      <g stroke="currentColor" class="text-border" stroke-width="1" clip-path="url(#zbSteppedClip)">
+        <path d="M 40 62 Q 600 112 1160 62" />
+        <path d="M 40 138 Q 600 188 1160 138" />
+        <path d="M 160 214 Q 600 260 1040 214" />
+        <path d="M 280 290 Q 600 330 920 290" />
+        <path d="M 400 364 Q 600 394 800 364" />
+        <path d="M 540 444 Q 600 452 660 444" />
+
+        <!-- Vertical Perspective Column Lines -->
+        <line x1="40" y1="0" x2="40" y2="145" />
+        <line x1="160" y1="0" x2="160" y2="218" />
+        <line x1="280" y1="0" x2="280" y2="292" />
+        <line x1="400" y1="0" x2="400" y2="366" />
+        <line x1="540" y1="0" x2="540" y2="448" />
+        <line x1="660" y1="0" x2="660" y2="448" />
+        <line x1="800" y1="0" x2="800" y2="366" />
+        <line x1="920" y1="0" x2="920" y2="292" />
+        <line x1="1040" y1="0" x2="1040" y2="218" />
+        <line x1="1160" y1="0" x2="1160" y2="145" />
+      </g>
+
+      <!-- Subtle Outer Stepped Contour -->
+      <path
+        d="M 40 0 V 145 H 160 V 218 H 280 V 292 H 400 V 366 H 540 V 448 H 660 V 366 H 800 V 292 H 920 V 218 H 1040 V 145 H 1160 V 0"
+        stroke="currentColor"
+        class="text-border/80"
+        stroke-width="1"
+        fill="none"
+      />
+    </svg>
   `}function renderLanding(){return`
     <div class="w-full overflow-hidden">
-      <!-- 1. Tars.pro-Inspired Architectural Hero with Liu Kanshan + Swiping Bilingual Screen -->
-      <section class="relative border-b border-border arch-grid">
-        <div class="mx-auto max-w-5xl border-x border-border px-6 pt-10 pb-14 sm:px-10 sm:pt-12 sm:pb-16 relative">
+      <!-- 1. Tars.pro-Inspired Curved Architectural Arc Hero + Mouse-Following Liu Kanshan -->
+      <section id="hero-interactive-zone" class="relative border-b border-border overflow-hidden">
+        ${renderCurvedSteppedArcSvg()}
+
+        <div class="relative z-10 mx-auto max-w-5xl px-6 pt-8 pb-12 sm:px-10 sm:pt-10 sm:pb-14">
           <!-- Top Eyebrow -->
           <div class="flex items-center justify-center gap-2 text-xs text-muted-foreground">
             <span>基于知乎社区语境</span>
@@ -165,15 +221,16 @@
             <span class="font-medium text-foreground">跨文化出海认知转译协议</span>
           </div>
 
-          <!-- Centerpiece 2-Act Animated Stage (Abstract Micro-Props Within Arm's Reach, Zero Text) -->
+          <!-- Centerpiece Mouse-Following 3D Stage (Arm-Reach Textless Micro-Props) -->
           <div
             id="hero-story-stage"
             data-hero-act="left"
-            class="relative mx-auto my-6 sm:my-8 zhihu-stepped-field rounded-2xl py-6 sm:py-8 flex items-center justify-center"
+            class="relative mx-auto my-5 sm:my-7 py-5 sm:py-7 flex items-center justify-center"
+            style="perspective: 900px;"
           >
-            <div class="relative h-52 w-[276px] sm:h-60 sm:w-[312px] flex items-center justify-center">
-              <!-- LEFT: Tiny Handheld Phone Silhouette right at Liu Kanshan's left paw (zero text, pure subtitle-bar motion) -->
-              <div class="absolute left-3 sm:left-4 top-[42%] -translate-y-1/2 z-10">
+            <div id="hero-3d-rig" class="zb-hero-3d-stage relative h-52 w-[276px] sm:h-60 sm:w-[312px] flex items-center justify-center">
+              <!-- LEFT: Tiny Handheld Phone Silhouette right at Liu Kanshan's left paw -->
+              <div id="hero-prop-left" class="zb-hero-prop-left absolute left-3 sm:left-4 top-[42%] -translate-y-1/2 z-10">
                 <div class="zb-left-screen relative w-[44px] h-[68px] sm:w-[48px] sm:h-[74px] overflow-hidden rounded-lg border border-border bg-card/95 backdrop-blur-sm transition-all duration-300 flex flex-col justify-between p-1.5 shadow-xs">
                   <div class="mx-auto h-0.5 w-3 rounded-full bg-border"></div>
                   <div class="space-y-1 my-auto">
@@ -188,35 +245,34 @@
               <!-- Tap ripple right where left paw touches the tiny phone -->
               <span id="hero-tap-ripple" class="pointer-events-none absolute left-[52px] sm:left-[58px] top-[44%] -translate-y-1/2 z-20 size-5 rounded-full border-2 border-primary/60 animate-ping"></span>
 
-              <!-- CENTER: 3-Keyframe Animated Liu Kanshan -->
+              <!-- CENTER: 3-Keyframe Mouse-Tracking Liu Kanshan -->
               <div class="relative h-52 w-48 sm:h-60 sm:w-56 flex items-center justify-center">
                 <img
                   id="kanshan-f-left"
                   src="/assets/kanshan-frame-left.png"
                   alt="刘看山点击左侧悬浮屏"
-                  class="zb-kanshan-left absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-100"
+                  class="zb-kanshan-left absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-200 opacity-100 drop-shadow-[0_14px_24px_rgba(5,109,232,0.16)]"
                 />
                 <img
                   id="kanshan-f-center"
                   src="/assets/kanshan-frame-center.png"
                   alt="刘看山居中正视"
-                  class="absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-0"
+                  class="absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-200 opacity-0 drop-shadow-[0_14px_24px_rgba(5,109,232,0.16)]"
                 />
                 <img
                   id="kanshan-f-right"
                   src="/assets/kanshan-frame-right.png"
                   alt="刘看山给右侧产品盒贴新标签"
-                  class="zb-kanshan-right absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-0"
+                  class="zb-kanshan-right absolute inset-0 m-auto h-52 w-48 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-200 opacity-0 drop-shadow-[0_14px_24px_rgba(5,109,232,0.16)]"
                 />
               </div>
 
-              <!-- RIGHT: Tiny Handheld Cuboid Product Box right at Liu Kanshan's right paws (zero text, pure label-slap motion) -->
-              <div class="absolute right-2 sm:right-3 top-[50%] -translate-y-1/2 z-10">
+              <!-- RIGHT: Tiny Handheld Cuboid Product Box right at Liu Kanshan's right paws -->
+              <div id="hero-prop-right" class="zb-hero-prop-right absolute right-2 sm:right-3 top-[50%] -translate-y-1/2 z-10">
                 <div class="w-[48px] sm:w-[52px]">
                   <div class="mx-1 h-1.5 rounded-t-[3px] border-x border-t border-border bg-muted/90"></div>
                   <div class="zb-right-box relative overflow-hidden rounded-[6px] border border-border bg-card h-[52px] sm:h-[58px] p-1.5 flex flex-col justify-between transition-all duration-300 shadow-xs">
                     <div class="h-0.5 w-4 rounded-full bg-border"></div>
-                    <!-- Materializing Tiny Zhihu-Blue Sticker Tag -->
                     <div class="zb-magic-label relative overflow-hidden rounded-[3px] bg-primary h-4 w-full flex items-center justify-center gap-0.5 px-1 shadow-xs">
                       <div class="zb-label-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-white/40"></div>
                       <span class="h-0.5 w-3 rounded-full bg-white/90"></span>
@@ -229,7 +285,7 @@
           </div>
 
           <!-- Asymmetric Flanking Editorial Copy + Centered Primary CTA (Tars.pro Signature Layout) -->
-          <div class="grid gap-8 md:grid-cols-12 md:items-end pt-2">
+          <div class="grid gap-8 md:grid-cols-12 md:items-end pt-4">
             <div class="md:col-span-4 space-y-2.5">
               <h1 class="text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] text-foreground leading-tight">
                 中文内容出海的<br />认知转译工作台
@@ -1426,4 +1482,4 @@
 
 `);e&&(a.value=e.slice(0,1e4))}e.value=``,showToast(`已读取 ${t.length} 份文件（共 ${s.length} 份）`)},window.zbAppendProjectFiles=async(e,t)=>{if(!t.files||t.files.length===0)return;let n=await readFilesAsPayloads(t.files);store.appendSources(e,n),t.value=``,htmx.ajax(`get`,`/hx/workbench/${e}/materials`,{target:`#main-view`,swap:`innerHTML`}),showToast(`已追加 ${n.length} 份素材并提取新事实`)},window.zbAdvanceStep=async(e,t)=>{let n=store.get(e),r={materials:{title:`正在整理项目素材与事实…`,stages:[`读取已上传文件`,`提取结构化核心设定`,`准备核验清单`]},insights:{title:`正在分析知乎跨文化语境…`,stages:[`汇总已核验事实与原始素材`,`匹配知乎高赞海外踩坑经验`,`生成本地化转译策略`]},content:{title:n.scenario===`drama`?`正在生成海外双语 SRT 字幕…`:`正在生成英文广告文案与海报…`,stages:n.scenario===`drama`?[`应用启用中的知乎语境规则`,`优化海外台词节奏与 CPS 语速`,`装配双语时间轴字幕`]:[`融合已确认事实与转译规则`,`撰写目标市场英文广告文案`,`实时渲染高清宣传海报`]},review:{title:`正在执行 ${MARKET_META[n.market].short} 双引擎合规排查…`,stages:[`加载 ${MARKET_META[n.market].short} 当地广告法条款`,`执行 5 维礼节与风俗禁忌扫描`,`生成可一键应用的改写方案`]}}[t],i=``;await runWithAiTransition(r.title,r.stages,async()=>{if(t===`insights`){let t=(await searchZhihuInternal(`${n.name} ${MARKET_META[n.market].short} 出海 翻译 避坑`))[0];if(hasLiveLlm())try{let r=await callLlmChat(`Give 1 concise cultural localization tip in JSON {"term":"...","localized":"...","reason":"..."} (Chinese reason <= 25 chars) for ${MARKET_META[n.market].label}.`,`Project: ${n.name}, Facts: ${n.facts.map(e=>e.value).join(`; `).slice(0,240)}`,160);if(r){let n=JSON.parse(r.match(/\{[\s\S]*\}/)?.[0]??r);n.term&&n.localized&&(store.addInsight(e,n.term,n.term,n.localized,n.reason??`实时 AI 语境洞察`,t?.title??`知乎跨文化转译讨论`,t?.url),i=`（已调用 Codex + 知乎站内检索）`)}}catch{}if(t){for(let e of n.insights)e.zhihuUrl||=t.url;store.save()}}else if(t===`review`){store.rescanProject(e);let t=await searchZhihuInternal(`${n.name} ${MARKET_META[n.market].short} 广告法 合规 风俗 避坑`);t[0]&&(store.attachZhihuToFindings(e,t[0].title,t[0].url),i=`（已配合知乎站内检索标注高风险依据）`)}else if(t===`content`&&n.scenario===`product`&&n.productCopy&&hasLiveLlm())try{let t=await callLlmChat(`Return ONLY JSON {"headline":"...","cta":"..."} for ${MARKET_META[n.market].label}. Keep headline concise (<55 chars).`,`Refine compliant headline for ${n.name}: ${n.productCopy.headline}`,140);if(t){let r=JSON.parse(t.match(/\{[\s\S]*\}/)?.[0]??t);r.headline&&(store.updateProductCopy(e,{headline:r.headline,cta:r.cta||n.productCopy.cta}),i=`（已由 Codex Agent 生成最终合规标题）`)}}catch{}store.unlockStep(e,t)}),htmx.ajax(`get`,`/hx/workbench/${e}/${t}`,{target:`#main-view`,swap:`innerHTML`}),showToast(`已进入下一步${i}`)},window.zbRescanWithAi=async(e,t)=>{await runWithAiTransition(`正在按 ${MARKET_META[store.get(e).market].short} 规则重新扫描…`,[`读取当前最新文案与字幕`,`校验当地广告法条款红线`,`更新 5 维礼节习俗排查清单`],async()=>{store.rescanProject(e)}),htmx.ajax(`get`,`/hx/workbench/${e}/review?tab=${t}`,{target:`#main-view`,swap:`innerHTML`}),showToast(`已完成最新内容合规与礼节扫描`)},window.zbAiRewriteProduct=async e=>{let t=store.get(e);if(!t.productCopy)return;let n=!1;await runWithAiTransition(`正在润色英文广告与海报文案…`,[`读取已核验产品事实`,`优化英文表达节奏与转化力`,`重绘宣传海报预览`],async()=>{if(hasLiveLlm())try{let r=await callLlmChat(`You are a senior cross-border copywriter for ${MARKET_META[t.market].label}. Return ONLY valid JSON with keys: headline, subheadline, cta.`,`Polish this product ad copy so it complies with ${MARKET_META[t.market].lawFramework}:\nHeadline: ${t.productCopy.headline}\nSubheadline: ${t.productCopy.subheadline}\nCTA: ${t.productCopy.cta}`,240);if(r){let i=JSON.parse(r.match(/\{[\s\S]*\}/)?.[0]??r);store.updateProductCopy(e,{headline:i.headline||t.productCopy.headline,subheadline:i.subheadline||t.productCopy.subheadline,cta:i.cta||t.productCopy.cta}),n=!0;return}}catch{}store.updateProductCopy(e,{headline:localTranslateLine(t.productCopy.headline),subheadline:localTranslateLine(t.productCopy.subheadline)})}),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),showToast(n?`实时 AI 润色完成并已刷新海报`:`已由本地规则引擎优化文案（可在顶栏「API 配置」接入 Gemini）`)},window.zbAiTranslateDrama=async e=>{let t=store.get(e);if(!t.dramaCues||t.dramaCues.length===0)return;let n=!1;await runWithAiTransition(`正在重译 AI 短剧双语字幕…`,[`解析角色语气与情绪冲突`,`按海外观众习惯重构台词`,`校验每条字幕 CPS 阅读速率`],async()=>{if(hasLiveLlm())try{let e=t.dramaCues.map(e=>`${e.index}. ${e.zh}`).join(`
 `),r=await callLlmChat(`You are a top short-drama subtitle localizer for ${MARKET_META[t.market].label}. Keep each subtitle punchy (<45 chars). Return one translated English line per input line without numbering.`,e,320);if(r){let e=r.split(`
-`).map(e=>e.replace(/^\d+[\.\)]\s*/,``).trim()).filter(Boolean);t.dramaCues.forEach((t,n)=>{e[n]&&(t.en=e[n],t.note=`已由实时 AI 重译`)}),store.save(),n=!0;return}}catch{}t.dramaCues.forEach(e=>{e.en=localTranslateLine(e.zh),e.note=`已由本地语境规则重译`}),store.save()}),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),showToast(n?`实时 AI 字幕重译完成`:`已由本地规则引擎重译字幕（可在顶栏「API 配置」接入 Gemini）`)};function updateNavActive(e){let t=new URL(e,window.location.origin).pathname,n=t.startsWith(`/hx/workbench/`)?`workbench`:t.startsWith(`/hx/projects`)?`projects`:`landing`;document.querySelectorAll(`[data-nav-key]`).forEach(e=>{e.dataset.active=String(e.dataset.navKey===n)}),document.querySelectorAll(`[data-mobile-nav-key]`).forEach(e=>{e.setAttribute(`data-variant`,e.dataset.mobileNavKey===n?`secondary`:`ghost`)})}function hashToHxUrl(e){let t=e.replace(/^#\/?/,``);return t.startsWith(`workbench/`)?`/hx/${t}`:t.startsWith(`projects`)?`/hx/projects`:`/hx/landing`}function hxUrlToHash(e){let t=new URL(e,window.location.origin).pathname;if(t===`/hx/landing`||t===`/hx/home`)return`#/landing`;if(t===`/hx/projects`)return`#/projects`;let n=t.match(/^\/hx\/(workbench\/[^/]+\/[^/]+)$/);return n?`#/${n[1]}`:null}var suppressHashChange=!1;installHtmxMockAdapter({onToast:showToast,onCloseModal:()=>{let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)},onNavigate:e=>{let t=hxUrlToHash(e);t&&(updateNavActive(e),window.location.hash!==t&&(suppressHashChange=!0,window.location.hash=t,queueMicrotask(()=>{suppressHashChange=!1})))}}),window.addEventListener(`hashchange`,()=>{if(suppressHashChange)return;let e=hashToHxUrl(window.location.hash);updateNavActive(e),htmx.ajax(`get`,e,{target:`#main-view`,swap:`innerHTML`})}),document.getElementById(`theme-toggle`)?.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);try{localStorage.setItem(`zb-theme`,e?`dark`:`light`)}catch{}});var mobileBtn=document.getElementById(`mobile-menu-toggle`),mobileNav=document.getElementById(`mobile-nav`);mobileBtn?.addEventListener(`click`,()=>{if(!mobileNav)return;let e=!mobileNav.classList.toggle(`hidden`);mobileBtn.setAttribute(`aria-expanded`,String(e))}),mobileNav?.addEventListener(`click`,e=>{e.target.closest(`[data-close-mobile-nav]`)&&(mobileNav.classList.add(`hidden`),mobileBtn?.setAttribute(`aria-expanded`,`false`))}),window.addEventListener(`keydown`,e=>{if(e.key===`Escape`){let e=document.getElementById(`modal-root`);e&&e.innerHTML&&(e.innerHTML=``)}}),document.getElementById(`modal-root`)?.addEventListener(`click`,e=>{if(e.target.hasAttribute(`data-modal-backdrop`)){let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)}});var HERO_STORY_SEQUENCE=[{act:`left`,duration:3400},{act:`center`,duration:850},{act:`right`,duration:3400},{act:`center`,duration:850}],storyStep=0;function tickHeroStory(){let e=document.getElementById(`hero-story-stage`),t=HERO_STORY_SEQUENCE[storyStep%HERO_STORY_SEQUENCE.length];if(e){e.dataset.heroAct=t.act;let n=document.getElementById(`kanshan-f-left`),r=document.getElementById(`kanshan-f-center`),i=document.getElementById(`kanshan-f-right`),a=document.getElementById(`hero-tap-ripple`);n&&(n.style.opacity=t.act===`left`?`1`:`0`),r&&(r.style.opacity=t.act===`center`?`1`:`0`),i&&(i.style.opacity=t.act===`right`?`1`:`0`),a&&(a.style.display=t.act===`left`?`block`:`none`)}storyStep=(storyStep+1)%HERO_STORY_SEQUENCE.length,window.setTimeout(tickHeroStory,t.duration)}window.setTimeout(tickHeroStory,300);var initialUrl=hashToHxUrl(window.location.hash);updateNavActive(initialUrl),htmx.ajax(`get`,initialUrl,{target:`#main-view`,swap:`innerHTML`});
+`).map(e=>e.replace(/^\d+[\.\)]\s*/,``).trim()).filter(Boolean);t.dramaCues.forEach((t,n)=>{e[n]&&(t.en=e[n],t.note=`已由实时 AI 重译`)}),store.save(),n=!0;return}}catch{}t.dramaCues.forEach(e=>{e.en=localTranslateLine(e.zh),e.note=`已由本地语境规则重译`}),store.save()}),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),showToast(n?`实时 AI 字幕重译完成`:`已由本地规则引擎重译字幕（可在顶栏「API 配置」接入 Gemini）`)};function updateNavActive(e){let t=new URL(e,window.location.origin).pathname,n=t.startsWith(`/hx/workbench/`)?`workbench`:t.startsWith(`/hx/projects`)?`projects`:`landing`;document.querySelectorAll(`[data-nav-key]`).forEach(e=>{e.dataset.active=String(e.dataset.navKey===n)}),document.querySelectorAll(`[data-mobile-nav-key]`).forEach(e=>{e.setAttribute(`data-variant`,e.dataset.mobileNavKey===n?`secondary`:`ghost`)})}function hashToHxUrl(e){let t=e.replace(/^#\/?/,``);return t.startsWith(`workbench/`)?`/hx/${t}`:t.startsWith(`projects`)?`/hx/projects`:`/hx/landing`}function hxUrlToHash(e){let t=new URL(e,window.location.origin).pathname;if(t===`/hx/landing`||t===`/hx/home`)return`#/landing`;if(t===`/hx/projects`)return`#/projects`;let n=t.match(/^\/hx\/(workbench\/[^/]+\/[^/]+)$/);return n?`#/${n[1]}`:null}var suppressHashChange=!1;installHtmxMockAdapter({onToast:showToast,onCloseModal:()=>{let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)},onNavigate:e=>{let t=hxUrlToHash(e);t&&(updateNavActive(e),window.location.hash!==t&&(suppressHashChange=!0,window.location.hash=t,queueMicrotask(()=>{suppressHashChange=!1})))}}),window.addEventListener(`hashchange`,()=>{if(suppressHashChange)return;let e=hashToHxUrl(window.location.hash);updateNavActive(e),htmx.ajax(`get`,e,{target:`#main-view`,swap:`innerHTML`})}),document.getElementById(`theme-toggle`)?.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);try{localStorage.setItem(`zb-theme`,e?`dark`:`light`)}catch{}});var mobileBtn=document.getElementById(`mobile-menu-toggle`),mobileNav=document.getElementById(`mobile-nav`);mobileBtn?.addEventListener(`click`,()=>{if(!mobileNav)return;let e=!mobileNav.classList.toggle(`hidden`);mobileBtn.setAttribute(`aria-expanded`,String(e))}),mobileNav?.addEventListener(`click`,e=>{e.target.closest(`[data-close-mobile-nav]`)&&(mobileNav.classList.add(`hidden`),mobileBtn?.setAttribute(`aria-expanded`,`false`))}),window.addEventListener(`keydown`,e=>{if(e.key===`Escape`){let e=document.getElementById(`modal-root`);e&&e.innerHTML&&(e.innerHTML=``)}}),document.getElementById(`modal-root`)?.addEventListener(`click`,e=>{if(e.target.hasAttribute(`data-modal-backdrop`)){let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)}});var HERO_STORY_SEQUENCE=[{act:`left`,duration:3400},{act:`center`,duration:850},{act:`right`,duration:3400},{act:`center`,duration:850}],storyStep=0,heroPointerActive=!1,targetNx=0,targetNy=0,curNx=0,curNy=0;function setHeroAct(e){let t=document.getElementById(`hero-story-stage`);if(!t||t.dataset.heroAct===e)return;t.dataset.heroAct=e;let n=document.getElementById(`kanshan-f-left`),r=document.getElementById(`kanshan-f-center`),i=document.getElementById(`kanshan-f-right`),a=document.getElementById(`hero-tap-ripple`);n&&(n.style.opacity=e===`left`?`1`:`0`),r&&(r.style.opacity=e===`center`?`1`:`0`),i&&(i.style.opacity=e===`right`?`1`:`0`),a&&(a.style.display=e===`left`?`block`:`none`)}function tickHeroStory(){let e=HERO_STORY_SEQUENCE[storyStep%HERO_STORY_SEQUENCE.length];!heroPointerActive&&document.getElementById(`hero-story-stage`)&&setHeroAct(e.act),storyStep=(storyStep+1)%HERO_STORY_SEQUENCE.length,window.setTimeout(tickHeroStory,e.duration)}window.setTimeout(tickHeroStory,300),window.addEventListener(`pointermove`,e=>{let t=document.getElementById(`hero-interactive-zone`);if(!t){heroPointerActive=!1;return}let n=t.getBoundingClientRect();e.clientX>=n.left&&e.clientX<=n.right&&e.clientY>=n.top&&e.clientY<=n.bottom?(heroPointerActive=!0,targetNx=Math.max(-1,Math.min(1,(e.clientX-n.left)/n.width*2-1)),targetNy=Math.max(-1,Math.min(1,(e.clientY-n.top)/n.height*2-1)),setHeroAct(targetNx<-.22?`left`:targetNx>.22?`right`:`center`)):(heroPointerActive=!1,targetNx=0,targetNy=0)});function animateHeroParallax(){curNx+=(targetNx-curNx)*.12,curNy+=(targetNy-curNy)*.12;let e=document.getElementById(`hero-3d-rig`);if(e){let t=+(curNx*16).toFixed(2),n=+(-curNy*10).toFixed(2),r=+(curNx*16).toFixed(2),i=+(curNy*9).toFixed(2);e.style.transform=`translate3d(${r}px, ${i}px, 0) rotateY(${t}deg) rotateX(${n}deg)`;let a=document.getElementById(`hero-prop-left`),o=document.getElementById(`hero-prop-right`);a&&(a.style.transform=`translate3d(${(curNx*6).toFixed(1)}px, calc(-50% + ${(curNy*5).toFixed(1)}px), 24px)`),o&&(o.style.transform=`translate3d(${(curNx*6).toFixed(1)}px, calc(-50% + ${(curNy*5).toFixed(1)}px), 24px)`)}window.requestAnimationFrame(animateHeroParallax)}window.requestAnimationFrame(animateHeroParallax);var initialUrl=hashToHxUrl(window.location.hash);updateNavActive(initialUrl),htmx.ajax(`get`,initialUrl,{target:`#main-view`,swap:`innerHTML`});

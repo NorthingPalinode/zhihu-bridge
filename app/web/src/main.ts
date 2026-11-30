@@ -477,8 +477,7 @@ document.getElementById("modal-root")?.addEventListener("click", (e) => {
   }
 });
 
-// Continuous 2-Act Liu Kanshan Hero Animation Loop:
-// left (tap screen -> English subtitle stream) -> center -> right (stick new English label on box) -> center
+// Continuous 2-Act Liu Kanshan Hero Animation + Smooth 60fps Mouse-Tracking 3D Parallax
 const HERO_STORY_SEQUENCE: { act: "left" | "center" | "right"; duration: number }[] = [
   { act: "left", duration: 3400 },
   { act: "center", duration: 850 },
@@ -487,27 +486,83 @@ const HERO_STORY_SEQUENCE: { act: "left" | "center" | "right"; duration: number 
 ];
 
 let storyStep = 0;
+let heroPointerActive = false;
+let targetNx = 0;
+let targetNy = 0;
+let curNx = 0;
+let curNy = 0;
+
+function setHeroAct(act: "left" | "center" | "right"): void {
+  const stage = document.getElementById("hero-story-stage");
+  if (!stage || stage.dataset.heroAct === act) return;
+  stage.dataset.heroAct = act;
+  const fLeft = document.getElementById("kanshan-f-left");
+  const fCenter = document.getElementById("kanshan-f-center");
+  const fRight = document.getElementById("kanshan-f-right");
+  const ripple = document.getElementById("hero-tap-ripple");
+
+  if (fLeft) fLeft.style.opacity = act === "left" ? "1" : "0";
+  if (fCenter) fCenter.style.opacity = act === "center" ? "1" : "0";
+  if (fRight) fRight.style.opacity = act === "right" ? "1" : "0";
+  if (ripple) ripple.style.display = act === "left" ? "block" : "none";
+}
 
 function tickHeroStory(): void {
-  const stage = document.getElementById("hero-story-stage");
   const cur = HERO_STORY_SEQUENCE[storyStep % HERO_STORY_SEQUENCE.length];
-  if (stage) {
-    stage.dataset.heroAct = cur.act;
-    const fLeft = document.getElementById("kanshan-f-left");
-    const fCenter = document.getElementById("kanshan-f-center");
-    const fRight = document.getElementById("kanshan-f-right");
-    const ripple = document.getElementById("hero-tap-ripple");
-
-    if (fLeft) fLeft.style.opacity = cur.act === "left" ? "1" : "0";
-    if (fCenter) fCenter.style.opacity = cur.act === "center" ? "1" : "0";
-    if (fRight) fRight.style.opacity = cur.act === "right" ? "1" : "0";
-    if (ripple) ripple.style.display = cur.act === "left" ? "block" : "none";
+  if (!heroPointerActive && document.getElementById("hero-story-stage")) {
+    setHeroAct(cur.act);
   }
   storyStep = (storyStep + 1) % HERO_STORY_SEQUENCE.length;
   window.setTimeout(tickHeroStory, cur.duration);
 }
 
 window.setTimeout(tickHeroStory, 300);
+
+// Delegated mouse-tracking on the Hero zone: smooth 3D tilt + gaze-following Liu Kanshan
+window.addEventListener("pointermove", (e) => {
+  const zone = document.getElementById("hero-interactive-zone");
+  if (!zone) {
+    heroPointerActive = false;
+    return;
+  }
+  const rect = zone.getBoundingClientRect();
+  const inside =
+    e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+  if (!inside) {
+    heroPointerActive = false;
+    targetNx = 0;
+    targetNy = 0;
+    return;
+  }
+  heroPointerActive = true;
+  targetNx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
+  targetNy = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
+
+  if (targetNx < -0.22) setHeroAct("left");
+  else if (targetNx > 0.22) setHeroAct("right");
+  else setHeroAct("center");
+});
+
+function animateHeroParallax(): void {
+  curNx += (targetNx - curNx) * 0.12;
+  curNy += (targetNy - curNy) * 0.12;
+
+  const rig = document.getElementById("hero-3d-rig");
+  if (rig) {
+    const rotY = +(curNx * 16).toFixed(2);
+    const rotX = +(-curNy * 10).toFixed(2);
+    const tx = +(curNx * 16).toFixed(2);
+    const ty = +(curNy * 9).toFixed(2);
+    rig.style.transform = `translate3d(${tx}px, ${ty}px, 0) rotateY(${rotY}deg) rotateX(${rotX}deg)`;
+
+    const leftProp = document.getElementById("hero-prop-left");
+    const rightProp = document.getElementById("hero-prop-right");
+    if (leftProp) leftProp.style.transform = `translate3d(${(curNx * 6).toFixed(1)}px, calc(-50% + ${(curNy * 5).toFixed(1)}px), 24px)`;
+    if (rightProp) rightProp.style.transform = `translate3d(${(curNx * 6).toFixed(1)}px, calc(-50% + ${(curNy * 5).toFixed(1)}px), 24px)`;
+  }
+  window.requestAnimationFrame(animateHeroParallax);
+}
+window.requestAnimationFrame(animateHeroParallax);
 
 const initialUrl = hashToHxUrl(window.location.hash);
 updateNavActive(initialUrl);
