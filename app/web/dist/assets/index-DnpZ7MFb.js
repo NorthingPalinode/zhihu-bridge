@@ -165,104 +165,88 @@
             <span class="font-medium text-foreground">跨文化出海认知转译协议</span>
           </div>
 
-          <!-- Centerpiece 2-Act Animated Stage:
-               Left: Floating Rectangular Screen (AI English Subtitle Stream)
-               Center: 3-Frame Animated Liu Kanshan (looks left to tap screen, looks right to stick label)
-               Right: Rectangular Boxed Product with Materializing English Ad Label -->
+          <!-- Centerpiece 2-Act Animated Stage (Human-Scale Minimalist Proportions):
+               Left: Small floating smartphone-scale rectangle (English subtitle stream)
+               Center: 3-Frame Animated Liu Kanshan
+               Right: Small floating cuboid product box with materializing Zhihu-Blue label -->
           <div
             id="hero-story-stage"
             data-hero-act="left"
-            class="relative mx-auto my-7 sm:my-9 zhihu-stepped-field rounded-2xl px-4 py-6 sm:px-6 sm:py-8"
+            class="relative mx-auto my-6 sm:my-8 zhihu-stepped-field rounded-2xl px-4 py-6 sm:py-8"
           >
-            <div class="grid gap-5 md:grid-cols-12 items-center">
-              <!-- LEFT: Floating Rectangular Screen receiving English Subtitle Sequence -->
-              <div class="md:col-span-4">
-                <div class="zb-left-screen relative overflow-hidden rounded-xl border border-border bg-card/95 backdrop-blur-md transition-all duration-300">
-                  <div class="flex items-center justify-between border-b border-border px-3.5 py-2 text-[10px] font-mono text-muted-foreground">
-                    <span class="inline-flex items-center gap-1.5">
-                      <span class="size-1.5 rounded-full bg-primary"></span>
-                      <span>AI SUBTITLE · SRT</span>
-                    </span>
-                    <span class="text-primary font-medium">EN-US</span>
+            <div class="mx-auto flex max-w-[540px] items-center justify-center gap-3 sm:gap-6">
+              <!-- LEFT: Small Floating Phone-Scale Rectangle -->
+              <div class="shrink-0">
+                <div class="zb-left-screen relative w-[112px] sm:w-[132px] h-[148px] sm:h-[164px] overflow-hidden rounded-xl border border-border bg-card/92 backdrop-blur-md transition-all duration-300 flex flex-col justify-between p-2.5">
+                  <div class="flex items-center justify-between text-[8px] font-mono text-muted-foreground">
+                    <span class="size-1.5 rounded-full bg-primary"></span>
+                    <span>SRT · EN</span>
                   </div>
-                  <div class="p-3.5 space-y-2 min-h-[146px] flex flex-col justify-center">
-                    <div class="zb-sub-line zb-sub-line-1 rounded-md border border-primary/20 bg-secondary/55 px-2.5 py-1.5">
-                      <div class="font-mono text-[9px] text-primary">00:00:01 → 00:00:04</div>
-                      <div class="text-xs font-medium text-foreground">Three years are up.</div>
+                  <div class="space-y-1.5 my-auto">
+                    <div class="zb-sub-line zb-sub-line-1 rounded bg-secondary/80 px-2 py-1 text-[9px] font-medium text-foreground leading-tight truncate">
+                      Three years are up.
                     </div>
-                    <div class="zb-sub-line zb-sub-line-2 rounded-md border border-primary/20 bg-secondary/55 px-2.5 py-1.5">
-                      <div class="font-mono text-[9px] text-primary">00:00:04 → 00:00:07</div>
-                      <div class="text-xs font-medium text-foreground">Drop the act &amp; sign now.</div>
+                    <div class="zb-sub-line zb-sub-line-2 rounded bg-secondary/80 px-2 py-1 text-[9px] font-medium text-foreground leading-tight truncate">
+                      Drop the act now.
                     </div>
-                    <div class="zb-sub-line zb-sub-line-3 rounded-md border border-primary/20 bg-secondary/55 px-2.5 py-1.5">
-                      <div class="font-mono text-[9px] text-primary">00:00:08 → 00:00:11</div>
-                      <div class="text-xs font-medium text-foreground">The trust fund is mine.</div>
+                    <div class="zb-sub-line zb-sub-line-3 rounded bg-secondary/80 px-2 py-1 text-[9px] font-medium text-primary leading-tight truncate">
+                      The trust is mine.
                     </div>
                   </div>
+                  <div class="h-1 w-8 mx-auto rounded-full bg-border"></div>
                 </div>
               </div>
 
-              <!-- CENTER: 3-Keyframe Animated Liu Kanshan (No manual toggle!) -->
-              <div class="md:col-span-4 flex flex-col items-center justify-center relative">
-                <div class="relative h-52 w-52 sm:h-60 sm:w-60 flex items-center justify-center">
-                  <!-- Tap ripple indicator on left when Act 1 -->
-                  <span id="hero-tap-ripple" class="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 size-7 rounded-full border-2 border-primary/60 animate-ping"></span>
+              <!-- CENTER: 3-Keyframe Animated Liu Kanshan -->
+              <div class="relative h-48 w-44 sm:h-60 sm:w-56 shrink-0 flex items-center justify-center">
+                <span id="hero-tap-ripple" class="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 size-6 rounded-full border-2 border-primary/60 animate-ping"></span>
 
-                  <img
-                    id="kanshan-f-left"
-                    src="/assets/kanshan-frame-left.png"
-                    alt="刘看山点击左侧字幕屏"
-                    class="zb-kanshan-left absolute inset-0 m-auto h-52 w-52 sm:h-60 sm:w-60 object-contain select-none transition-opacity duration-250 opacity-100"
-                  />
-                  <img
-                    id="kanshan-f-center"
-                    src="/assets/kanshan-frame-center.png"
-                    alt="刘看山居中正视"
-                    class="absolute inset-0 m-auto h-52 w-52 sm:h-60 sm:w-60 object-contain select-none transition-opacity duration-250 opacity-0"
-                  />
-                  <img
-                    id="kanshan-f-right"
-                    src="/assets/kanshan-frame-right.png"
-                    alt="刘看山给右侧盒装产品贴新标签"
-                    class="zb-kanshan-right absolute inset-0 m-auto h-52 w-52 sm:h-60 sm:w-60 object-contain select-none transition-opacity duration-250 opacity-0"
-                  />
-                </div>
-                <div id="hero-act-caption" class="mt-1 text-[11px] font-medium text-primary">
-                  正在点击空中屏幕 · 自动生成英文字幕序列
-                </div>
+                <img
+                  id="kanshan-f-left"
+                  src="/assets/kanshan-frame-left.png"
+                  alt="刘看山点击左侧悬浮屏"
+                  class="zb-kanshan-left absolute inset-0 m-auto h-48 w-44 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-100"
+                />
+                <img
+                  id="kanshan-f-center"
+                  src="/assets/kanshan-frame-center.png"
+                  alt="刘看山居中正视"
+                  class="absolute inset-0 m-auto h-48 w-44 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-0"
+                />
+                <img
+                  id="kanshan-f-right"
+                  src="/assets/kanshan-frame-right.png"
+                  alt="刘看山给右侧产品盒贴新标签"
+                  class="zb-kanshan-right absolute inset-0 m-auto h-48 w-44 sm:h-60 sm:w-56 object-contain select-none transition-opacity duration-250 opacity-0"
+                />
               </div>
 
-              <!-- RIGHT: Rectangular Boxed Product with Materializing New English Ad Label -->
-              <div class="md:col-span-4 flex items-center justify-center">
-                <div class="relative w-full max-w-[260px]">
-                  <!-- 3D Top Lid Edge of Rectangular Product Box -->
-                  <div class="mx-3 h-3 rounded-t-md border-x border-t border-border bg-muted/80"></div>
-                  <!-- Main Box Front Face -->
-                  <div class="zb-right-box relative overflow-hidden rounded-xl border border-border bg-card p-4 min-h-[158px] flex flex-col justify-between transition-all duration-300">
-                    <div class="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
-                      <span>PRODUCT BOX</span>
-                      <span>PULSERING X1</span>
+              <!-- RIGHT: Small Floating Cuboid Product Box + Materializing Zhihu-Blue Tag -->
+              <div class="shrink-0">
+                <div class="w-[106px] sm:w-[124px]">
+                  <!-- Subtle cuboid top lid -->
+                  <div class="mx-2 h-2.5 rounded-t border-x border-t border-border bg-muted/90"></div>
+                  <!-- Compact cuboid front face -->
+                  <div class="zb-right-box relative overflow-hidden rounded-lg border border-border bg-card h-[126px] sm:h-[140px] p-2.5 flex flex-col justify-between transition-all duration-300">
+                    <div class="flex items-center justify-between text-[8px] font-mono text-muted-foreground">
+                      <span>BOX</span>
+                      <span>X1</span>
                     </div>
 
-                    <!-- Old faint Chinese draft stamp underneath -->
-                    <div class="my-2 text-center text-[11px] text-muted-foreground/50 line-through">
-                      医疗级堆料主板 · 原包装
-                    </div>
+                    <div class="h-1.5 w-10 rounded-full bg-muted mx-auto"></div>
 
-                    <!-- Materializing New Zhihu-Blue English Ad Label -->
-                    <div class="zb-magic-label relative overflow-hidden rounded-lg bg-primary px-3 py-2.5 text-primary-foreground shadow-md">
+                    <!-- Materializing Compact Zhihu-Blue Label -->
+                    <div class="zb-magic-label relative overflow-hidden rounded-md bg-primary px-2 py-1.5 text-primary-foreground shadow-sm">
                       <div class="zb-label-sheen pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/30"></div>
-                      <div class="flex items-center justify-between text-[9px] font-mono opacity-85">
-                        <span>NEW AD LABEL</span>
-                        <span>FDA-SAFE ✓</span>
-                      </div>
-                      <div class="mt-1 text-xs font-semibold leading-snug">
-                        Custom 6-Layer PCB · Daily Wellness
-                      </div>
+                      <div class="text-[8px] font-mono opacity-85">EN · SAFE ✓</div>
+                      <div class="text-[9px] font-semibold leading-tight mt-0.5 truncate">6-Layer PCB</div>
                     </div>
                   </div>
                 </div>
               </div>
+            </div>
+            <div id="hero-act-caption" class="mt-3 text-center text-[11px] font-medium text-primary">
+              点击左侧空中屏幕 · 英文短剧字幕序列自动流入
             </div>
           </div>
 
