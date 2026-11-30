@@ -379,7 +379,11 @@ window.zbAiTranslateDrama = async (projectId: string) => {
 
 function updateNavActive(hxUrl: string): void {
   const path = new URL(hxUrl, window.location.origin).pathname;
-  const activeKey = path.startsWith("/hx/workbench/") ? "workbench" : "home";
+  const activeKey = path.startsWith("/hx/workbench/")
+    ? "workbench"
+    : path.startsWith("/hx/projects")
+      ? "projects"
+      : "landing";
   document.querySelectorAll<HTMLElement>("[data-nav-key]").forEach((el) => {
     el.dataset.active = String(el.dataset.navKey === activeKey);
   });
@@ -391,12 +395,14 @@ function updateNavActive(hxUrl: string): void {
 function hashToHxUrl(hash: string): string {
   const clean = hash.replace(/^#\/?/, "");
   if (clean.startsWith("workbench/")) return `/hx/${clean}`;
-  return "/hx/home";
+  if (clean.startsWith("projects")) return "/hx/projects";
+  return "/hx/landing";
 }
 
 function hxUrlToHash(hxUrl: string): string | null {
   const path = new URL(hxUrl, window.location.origin).pathname;
-  if (path === "/hx/home") return "#/home";
+  if (path === "/hx/landing" || path === "/hx/home") return "#/landing";
+  if (path === "/hx/projects") return "#/projects";
   const m = path.match(/^\/hx\/(workbench\/[^/]+\/[^/]+)$/);
   if (m) return `#/${m[1]}`;
   return null;

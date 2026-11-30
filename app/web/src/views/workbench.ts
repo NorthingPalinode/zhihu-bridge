@@ -730,13 +730,13 @@ export function renderWorkbench(
   }
 
   return `
-    <div class="space-y-6">
+    <div class="mx-auto max-w-5xl border-x border-border min-h-[calc(100vh-4rem)] px-6 py-7 sm:px-10 sm:py-8 space-y-6">
       <section class="space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="space-y-1 min-w-0">
             <button
               type="button"
-              hx-get="/hx/home"
+              hx-get="/hx/projects"
               hx-target="#main-view"
               hx-swap="innerHTML"
               class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"

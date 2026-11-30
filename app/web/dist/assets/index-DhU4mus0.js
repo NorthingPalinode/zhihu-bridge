@@ -11,203 +11,31 @@
 `).map(e=>e.trim()).filter(e=>e&&!e.startsWith(`#`)),r=[],i=new Set;for(let e of n){let n=e.replace(/^[-*•]\s*/,``).trim().match(/^([^：:]{2,14})[：:]\s*(.{3,120})$/);if(n){let e=n[1].trim(),a=n[2].trim();!i.has(e)&&!/^(角色|台词|注)$/.test(e)&&(i.add(e),r.push({id:`f-${Date.now().toString(36)}-${r.length+1}`,label:e,value:a,source:t,status:`pending`}))}if(r.length>=6)break}if(r.length===0){let e=n.find(e=>e.length>4)??`已导入初始资料`;r.push({id:`f-${Date.now().toString(36)}-1`,label:`核心内容摘要`,value:e.replace(/^[-*•]\s*/,``).slice(0,90),source:t,status:`pending`})}return r}function buildProductCopyFromRaw(e,t,n,r){let i=(e.match(/[A-Za-z][A-Za-z0-9 ]{1,18}/)?.[0]||n.match(/[A-Za-z][A-Za-z0-9 ]{2,18}/)?.[0]||`ZHIHU BRIDGE`).trim().toUpperCase(),a=[];for(let e of r){if(e.label===`目标市场`||e.label===`产品名称`)continue;let t=localTranslateLine(e.value);if(t&&!a.includes(t)&&a.push(t),a.length>=3)break}for(;a.length<3;)a.push([`Verified specifications backed by real testing data`,`Culturally localized messaging aligned with target market standards`,`Compliance-checked copy ready for social ads and landing pages`][a.length]);let o=/精华|serum|护肤|胜肽/i.test(`${e} ${n}`)?`${i}: Gentle Peptide Hydration, Zero Irritation.`:/耳机|buds|声学|音频/i.test(`${e} ${n}`)?`${i}: Open-Ear Comfort Built for Every Mile.`:/咖啡|espresso|brew/i.test(`${e} ${n}`)?`${i}: Real 20-Bar Espresso, Anywhere Off the Grid.`:`${i}: Engineered for Everyday Clarity.`,s=a[0]&&a[1]?`${a[0]}. ${a[1]}.`:`Clean, compliance-ready English copy localized for your target market.`;return{brand:i,eyebrow:`${MARKET_META[t].short} Launch Campaign`,headline:o,subheadline:s,bullets:a.slice(0,3),cta:`Learn More`,posterRatio:`portrait`,posterTheme:`zhihu-blue`}}function parseSrtOrScript(e){let t=e.replace(/\r\n/g,`
 `).trim();if(!t)return[];let n=/(\d+)\s*\n(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*\n([\s\S]*?)(?=\n\n|\n*$)/g,r=[],i,a=e=>{let[t,n,r]=e.replace(`,`,`.`).split(`:`);return Number(t)*3600+Number(n)*60+Number(r)};for(;(i=n.exec(t))!==null;){let e=r.length+1,t=i[2].replace(`.`,`,`),n=i[3].replace(`.`,`,`),o=Math.max(1.2,+(a(n)-a(t)).toFixed(1)),s=i[4].split(`
 `).map(e=>e.trim()).filter(Boolean),c=s[0]??``,l=s[1]??localTranslateLine(c);r.push({id:`cue-${Date.now().toString(36)}-${e}`,index:e,timecode:`${t} --> ${n}`,durationSec:o,speaker:`角色 ${e}`,zh:c,en:l,note:`已从 SRT 时间轴自动解析`})}return r.length>0?r:t.split(`
-`).map(e=>e.trim()).filter(e=>e&&!e.startsWith(`#`)).slice(0,30).map((e,t)=>{let n=e.match(/^([^：:]{1,12})[：:]\s*(.+)$/),r=n?n[1].trim():`角色 ${t+1}`,i=n?n[2].trim():e,a=t*3+1,o=a+3,s=e=>`00:00:${String(e).padStart(2,`0`)},000`;return{id:`cue-${Date.now().toString(36)}-${t+1}`,index:t+1,timecode:`${s(a)} --> ${s(o)}`,durationSec:3,speaker:r,zh:i,en:localTranslateLine(i),note:`已从剧本文本自动拆句生成`}})}function scanComplianceRules(e,t,n){let r=[],i=[],a=Date.now().toString(36),o=e.replace(/[（(]注[：:][^）)]*[）)]/g,``),s=o.match(/(医疗级[^\n。！,，]{0,10}|medical[- ]?grade|clinical[- ]?grade|3\s*天抚平法令纹|逆转肌龄)/i);s&&r.push({id:`law-med-${a}`,market:t,severity:`blocker`,clause:t===`JP`?`日本《药机法》第 66 条`:`US FTC §255 & FDA Wellness Policy`,title:`越界医疗/速效宣称（无临床认证）`,location:`${n} · 检出正文`,excerpt:s[0],reason:`普通消费品与护肤品禁止宣称医疗诊断或改变生理结构，须限定在日常健康追踪或视觉保湿体验。`,options:[{id:`opt-med-a`,label:`改为日常健康/视觉体验（推荐）`,preview:`Helps visibly hydrate and smooth skin texture over 28 days.`},{id:`opt-med-b`,label:`仅保留温和实测参数描述`,preview:`Dermatologist-tested gentle formula for everyday comfort.`}],selectedOption:null});let c=o.match(/(全网最强|行业第一|吊打[^\n。！,，]{0,10}|100%\s*保证见效|guaranteed)/i);c&&r.push({id:`law-abs-${a}`,market:t,severity:t===`JP`?`blocker`:`high`,clause:t===`JP`?`日本《景品表示法》第 5 条 · 优良误认`:t===`GCC`?`UAE Media Council · Art. 19`:`US FTC Endorsement Guides §255`,title:`绝对化/贬损竞品宣称缺少第三方依据`,location:`${n} · 核心卖点`,excerpt:c[0],reason:`缺少独立第三方检测样本说明的绝对化用词与贬损对比，在欧美/日本极易触发监管处罚或拒审。`,options:[{id:`opt-abs-a`,label:`转为具体工艺与价值表达（推荐）`,preview:`Luxury-grade craft without the retail markup.`},{id:`opt-abs-b`,label:`补充测试条件边界`,preview:`Verified under standard internal lab testing conditions.`}],selectedOption:null});let l=o.match(/(你是不是也[^\n。？！]{0,14}|免费看全集|限时\s*50%\s*OFF|100%\s*Eco-friendly)/i);if(l){let e=/50%\s*OFF|Eco-friendly/i.test(l[0]);r.push({id:`law-attr-${a}`,market:t,severity:`blocker`,clause:e?`EU Omnibus Directive 2019/2161`:`Meta / TikTok Ads · Personal Attributes`,title:e?`限时折扣与泛化环保词缺少法定依据`:`触碰平台个人特征断言或诱导解锁红线`,location:`${n} · 钩子/引导文案`,excerpt:l[0],reason:e?`欧盟要求划线折扣标注近 30 天最低价，且禁止无认证的 100% Eco-friendly 洗绿宣称。`:`Meta/TikTok 严禁反问用户外貌缺陷，也禁止对付费解锁短剧使用「免费看全集」误导文案。`,options:e?[{id:`opt-eu-a`,label:`规范促销与认证材料表述（推荐）`,preview:`Launch offer valid through Sunday. FSC-certified packaging.`},{id:`opt-eu-b`,label:`聚焦 2 年欧盟法定质保`,preview:`Direct pricing with 2-year EU statutory warranty.`}]:[{id:`opt-attr-a`,label:`转为正向愿望/试看引导（推荐）`,preview:`Ready for a brighter daily routine? Watch Episodes 1–5 free.`},{id:`opt-attr-b`,label:`改为第一人称体验分享`,preview:`Why I upgraded my everyday routine—try it risk-free.`}],selectedOption:null})}r.length===0&&r.push({id:`law-ok-${a}`,market:t,severity:`medium`,clause:t===`GCC`?`UAE Media Council · Art. 19`:t===`JP`?`日本《景品表示法》合规建议`:t===`EU`?`EU Omnibus Directive 2019/2161`:`US FTC Truth-in-Advertising`,title:`未检出高危违禁词，建议保留标准免责声明`,location:`${n} · 全文扫描`,excerpt:`当前文案基础合规`,reason:`建议在发布页底部保留标准退换或免责声明，确保投放零拒审。`,options:[{id:`opt-ok-a`,label:`保持当前合规文案（推荐）`,preview:`Standard consumer terms and 30-day return policy apply.`},{id:`opt-ok-b`,label:`追加适用条件脚注`,preview:`Results may vary depending on individual usage.`}],selectedOption:`opt-ok-a`});let u=o.match(/(跪下磕头[^\n。！]{0,6}|野丫头|脸黄暗沉|白到发光|kowtow)/i);u&&i.push({id:`cul-dei-${a}`,market:t,dimension:`价值观与 DEI`,severity:`blocker`,title:/脸黄|白到发光/.test(u[0])?`肤色焦虑/美白表述易触碰欧美 Colorism 敏感线`:`下跪羞辱/封建压迫桥段易触发海外差评`,location:`${n} · 台词/文案`,excerpt:u[0],reason:/脸黄|白到发光/.test(u[0])?`欧美市场忌讳将“去黄/变白”等同于美，应改为提亮光泽（radiance / even tone）。`:`欧美观众对人格羞辱与下跪顺从高度反感，建议转为法律协议、资产控制权等现代冲突。`,zhihuCite:`知乎海外本地化踩坑复盘 · 1.8k 赞同`,options:/脸黄|白到发光/.test(u[0])?[{id:`opt-dei-a`,label:`改为透亮光泽表达（推荐）`,preview:`Supports a visibly brighter, more even-looking glow.`},{id:`opt-dei-b`,label:`聚焦水润通透感`,preview:`Deep hydration for a fresh, dewy finish.`}]:[{id:`opt-dei-a`,label:`改为法律/财务压迫感（推荐）`,preview:`Drop the act and sign the settlement right now.`},{id:`opt-dei-b`,label:`改为冷峻驱逐台词`,preview:`You don't belong here. Leave before I call security.`}],selectedOption:null});let d=o.match(/(香槟[^\n。！]{0,6}|顶级红酒|晚宴露肩礼服|猪肉|champagne|wine)/i);(t===`GCC`||d)&&i.push({id:`cul-gcc-${a}`,market:t,dimension:`宗教与节庆`,severity:t===`GCC`?`blocker`:`medium`,title:`饮酒/着装画面在中东市场存在宗教与风俗禁忌`,location:`${n} · 场景/道具`,excerpt:d?.[0]??`社交宴会/饮品画面`,reason:`海湾地区（GCC）严禁酒精饮品、猪肉及暴露着装画面，需替换为无酒精饮品与得体着装。`,zhihuCite:`知乎中东出海避坑清单 · 1.6k 赞同`,options:[{id:`opt-gcc-a`,label:`替换为无酒精晚宴/阿拉伯咖啡（推荐）`,preview:`Sparkling date juice toast with modest evening attire.`},{id:`opt-gcc-b`,label:`使用中景人物对话规避道具`,preview:`Focus framing on facial expressions without drink props.`}],selectedOption:null});let f=o.match(/(4\s*大必买|不买就亏了|白菊)/i);return(t===`JP`||f)&&i.push({id:`cul-jp-${a}`,market:t,dimension:`符号数字色彩`,severity:`high`,title:`日本受众忌讳数字「4」与压迫式催单语气`,location:`${n} · 编号与 CTA`,excerpt:f?.[0]??`数字 4 / 强推销语气`,reason:`日本文化忌讳数字 4（谐音死），且受众反感压迫式催单，偏好克制礼貌的「ご提案」口吻。`,zhihuCite:`知乎日本跨境营销专栏 · 980 赞同`,options:[{id:`opt-jp-a`,label:`精简为 3 大亮点 + 礼貌引导（推荐）`,preview:`3 Key Features — Discover how it fits your daily run.`},{id:`opt-jp-b`,label:`取消数字编号改为场景展示`,preview:`Engineered for running, swimming, and everyday comfort.`}],selectedOption:null}),/(彩礼|过门|金丹期|宗门大比)/.test(o)&&i.push({id:`cul-ctx-${a}`,market:t,dimension:`幽默与语境`,severity:`medium`,title:`中式特定文化词（彩礼/修仙境界）需对齐海外认知锚点`,location:`${n} · 剧情台词`,excerpt:o.match(/(彩礼|金丹期|宗门大比)/)?.[0]??`中式文化词`,reason:`直接字面翻译易让海外观众一头雾水，建议转为婚前协议（Pre-nup）或海外网文通用境界词（Golden Core）。`,zhihuCite:`知乎跨文化影视/网文出海讨论 · 1.1k 赞同`,options:[{id:`opt-ctx-a`,label:`采用海外通用锚点词（推荐）`,preview:`Align with Pre-nup / Golden Core standard overseas terms.`},{id:`opt-ctx-b`,label:`保留原词并补充简短语境`,preview:`Keep original term with a brief contextual cue.`}],selectedOption:null}),/(lbs|oz|°F)/.test(o)&&t===`EU`&&i.push({id:`cul-eu-u-${a}`,market:t,dimension:`度量衡习惯`,severity:`medium`,title:`欧盟市场检测到英制单位（lbs/oz），需转为公制（g/ml）`,location:`${n} · 规格参数`,excerpt:o.match(/[0-9.]+\s*(lbs|oz)/i)?.[0]??`lbs / oz`,reason:`欧洲消费者习惯公制单位（g / kg / ml / °C），保留美式英制会显著降低本地信任感。`,zhihuCite:`知乎欧洲独立站本地化清单 · 640 赞同`,options:[{id:`opt-euu-a`,label:`自动换算为公制单位（推荐）`,preview:`Lightweight 360g portable body with USB-C fast charging.`},{id:`opt-euu-b`,label:`公英制双标兼容英国用户`,preview:`360g (0.8 lbs) portable body with USB-C fast charging.`}],selectedOption:null}),i.length===0&&i.push({id:`cul-unit-${a}`,market:t,dimension:`度量衡习惯`,severity:`medium`,title:t===`US`?`美区建议补充盎司/英尺等英制换算`:`建议统一目标地区度量衡与日期格式`,location:`${n} · 参数与时间`,excerpt:`公英制/日期格式校验`,reason:`符合当地日常度量衡习惯可显著提升海外用户的专业信任感。`,zhihuCite:`知乎出海本地化细节清单 · 860 赞同`,options:[{id:`opt-u-a`,label:`采用目标市场本地单位（推荐）`,preview:t===`US`?`Use US imperial + metric dual units (e.g. 0.13 oz / 3.8 g).`:`Use standard metric units and DD/MM/YYYY date format.`},{id:`opt-u-b`,label:`保持国际标准公制`,preview:`Keep clean international metric units.`}],selectedOption:`opt-u-a`}),{adLaw:r,cultural:i}}var PATHS={arrowLeft:`<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>`,arrowRight:`<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>`,check:`<path d="M20 6 9 17l-5-5"/>`,file:`<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>`,layers:`<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>`,globe:`<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>`,shield:`<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>`,download:`<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>`,alert:`<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>`,x:`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,chevronDown:`<path d="m6 9 6 6 6-6"/>`,copy:`<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`,plus:`<path d="M5 12h14"/><path d="M12 5v14"/>`,book:`<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>`,upload:`<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>`,trash:`<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>`,refresh:`<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>`,sparkles:`<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>`,sliders:`<line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/>`,lock:`<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>`,external:`<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>`};function icon(e,t=`size-4`){return`<svg class="${t} shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[e]}</svg>`}var SAMPLES=[{idx:0,tag:`广告与海报`,term:`全天候医疗级心电预警 · 吊打大牌`,bad:`24/7 medical-grade cardiac alert · beats luxury brands`,good:`Continuous daily wellness insights on a custom 6-layer PCB.`,why:`拦截无 FDA 认证的医疗级宣称与绝对化对比，输出合规英文海报与广告文案。`},{idx:1,tag:`AI 短剧`,term:`还不快给老爷跪下磕头认错`,bad:`Kneel down and kowtow to the master to admit your mistake`,good:`Drop the act and sign the settlement now.`,why:`规避北美短剧观众反感的下跪羞辱桥段，转为法律与信托博弈并符合 CPS 语速。`}];function escapeHtml(e){return e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`).replace(/"/g,`&quot;`)}function renderSampleBox(e=0){let t=SAMPLES[e%SAMPLES.length];return`
-    <div id="live-sample" class="surface-card rounded-xl p-5 space-y-4">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="badge shrink-0" data-variant="secondary">${t.tag}</span>
-          <span class="text-sm font-semibold text-foreground truncate">${escapeHtml(t.term)}</span>
-        </div>
-        <div class="inline-flex items-center rounded-md bg-muted p-0.5 shrink-0" role="tablist" aria-label="切换场景示例">
-          ${SAMPLES.map(e=>`
-            <button
-              type="button"
-              hx-get="/hx/home/sample/${e.idx}"
-              hx-target="#live-sample"
-              hx-swap="outerHTML"
-              class="px-2.5 py-0.5 text-xs font-medium rounded-sm transition-colors cursor-pointer ${e.idx===t.idx?`bg-card text-foreground shadow-xs`:`text-muted-foreground hover:text-foreground`}"
-            >${e.tag}</button>`).join(``)}
-        </div>
-      </div>
-
-      <div class="space-y-2.5">
-        <div class="rounded-lg bg-muted/70 px-3.5 py-2.5">
-          <div class="text-[11px] text-muted-foreground mb-0.5">直译 / 违规风险</div>
-          <div class="text-[13px] text-muted-foreground line-through decoration-muted-foreground/60">${escapeHtml(t.bad)}</div>
-        </div>
-        <div class="rounded-lg border border-primary/25 bg-secondary/50 px-3.5 py-2.5">
-          <div class="text-[11px] font-medium text-primary mb-0.5">知乎语境 + 合规成品</div>
-          <div class="text-sm font-medium text-foreground">${escapeHtml(t.good)}</div>
-        </div>
-      </div>
-
-      <p class="text-xs text-muted-foreground leading-relaxed">${escapeHtml(t.why)}</p>
+`).map(e=>e.trim()).filter(e=>e&&!e.startsWith(`#`)).slice(0,30).map((e,t)=>{let n=e.match(/^([^：:]{1,12})[：:]\s*(.+)$/),r=n?n[1].trim():`角色 ${t+1}`,i=n?n[2].trim():e,a=t*3+1,o=a+3,s=e=>`00:00:${String(e).padStart(2,`0`)},000`;return{id:`cue-${Date.now().toString(36)}-${t+1}`,index:t+1,timecode:`${s(a)} --> ${s(o)}`,durationSec:3,speaker:r,zh:i,en:localTranslateLine(i),note:`已从剧本文本自动拆句生成`}})}function scanComplianceRules(e,t,n){let r=[],i=[],a=Date.now().toString(36),o=e.replace(/[（(]注[：:][^）)]*[）)]/g,``),s=o.match(/(医疗级[^\n。！,，]{0,10}|medical[- ]?grade|clinical[- ]?grade|3\s*天抚平法令纹|逆转肌龄)/i);s&&r.push({id:`law-med-${a}`,market:t,severity:`blocker`,clause:t===`JP`?`日本《药机法》第 66 条`:`US FTC §255 & FDA Wellness Policy`,title:`越界医疗/速效宣称（无临床认证）`,location:`${n} · 检出正文`,excerpt:s[0],reason:`普通消费品与护肤品禁止宣称医疗诊断或改变生理结构，须限定在日常健康追踪或视觉保湿体验。`,options:[{id:`opt-med-a`,label:`改为日常健康/视觉体验（推荐）`,preview:`Helps visibly hydrate and smooth skin texture over 28 days.`},{id:`opt-med-b`,label:`仅保留温和实测参数描述`,preview:`Dermatologist-tested gentle formula for everyday comfort.`}],selectedOption:null});let c=o.match(/(全网最强|行业第一|吊打[^\n。！,，]{0,10}|100%\s*保证见效|guaranteed)/i);c&&r.push({id:`law-abs-${a}`,market:t,severity:t===`JP`?`blocker`:`high`,clause:t===`JP`?`日本《景品表示法》第 5 条 · 优良误认`:t===`GCC`?`UAE Media Council · Art. 19`:`US FTC Endorsement Guides §255`,title:`绝对化/贬损竞品宣称缺少第三方依据`,location:`${n} · 核心卖点`,excerpt:c[0],reason:`缺少独立第三方检测样本说明的绝对化用词与贬损对比，在欧美/日本极易触发监管处罚或拒审。`,options:[{id:`opt-abs-a`,label:`转为具体工艺与价值表达（推荐）`,preview:`Luxury-grade craft without the retail markup.`},{id:`opt-abs-b`,label:`补充测试条件边界`,preview:`Verified under standard internal lab testing conditions.`}],selectedOption:null});let l=o.match(/(你是不是也[^\n。？！]{0,14}|免费看全集|限时\s*50%\s*OFF|100%\s*Eco-friendly)/i);if(l){let e=/50%\s*OFF|Eco-friendly/i.test(l[0]);r.push({id:`law-attr-${a}`,market:t,severity:`blocker`,clause:e?`EU Omnibus Directive 2019/2161`:`Meta / TikTok Ads · Personal Attributes`,title:e?`限时折扣与泛化环保词缺少法定依据`:`触碰平台个人特征断言或诱导解锁红线`,location:`${n} · 钩子/引导文案`,excerpt:l[0],reason:e?`欧盟要求划线折扣标注近 30 天最低价，且禁止无认证的 100% Eco-friendly 洗绿宣称。`:`Meta/TikTok 严禁反问用户外貌缺陷，也禁止对付费解锁短剧使用「免费看全集」误导文案。`,options:e?[{id:`opt-eu-a`,label:`规范促销与认证材料表述（推荐）`,preview:`Launch offer valid through Sunday. FSC-certified packaging.`},{id:`opt-eu-b`,label:`聚焦 2 年欧盟法定质保`,preview:`Direct pricing with 2-year EU statutory warranty.`}]:[{id:`opt-attr-a`,label:`转为正向愿望/试看引导（推荐）`,preview:`Ready for a brighter daily routine? Watch Episodes 1–5 free.`},{id:`opt-attr-b`,label:`改为第一人称体验分享`,preview:`Why I upgraded my everyday routine—try it risk-free.`}],selectedOption:null})}r.length===0&&r.push({id:`law-ok-${a}`,market:t,severity:`medium`,clause:t===`GCC`?`UAE Media Council · Art. 19`:t===`JP`?`日本《景品表示法》合规建议`:t===`EU`?`EU Omnibus Directive 2019/2161`:`US FTC Truth-in-Advertising`,title:`未检出高危违禁词，建议保留标准免责声明`,location:`${n} · 全文扫描`,excerpt:`当前文案基础合规`,reason:`建议在发布页底部保留标准退换或免责声明，确保投放零拒审。`,options:[{id:`opt-ok-a`,label:`保持当前合规文案（推荐）`,preview:`Standard consumer terms and 30-day return policy apply.`},{id:`opt-ok-b`,label:`追加适用条件脚注`,preview:`Results may vary depending on individual usage.`}],selectedOption:`opt-ok-a`});let u=o.match(/(跪下磕头[^\n。！]{0,6}|野丫头|脸黄暗沉|白到发光|kowtow)/i);u&&i.push({id:`cul-dei-${a}`,market:t,dimension:`价值观与 DEI`,severity:`blocker`,title:/脸黄|白到发光/.test(u[0])?`肤色焦虑/美白表述易触碰欧美 Colorism 敏感线`:`下跪羞辱/封建压迫桥段易触发海外差评`,location:`${n} · 台词/文案`,excerpt:u[0],reason:/脸黄|白到发光/.test(u[0])?`欧美市场忌讳将“去黄/变白”等同于美，应改为提亮光泽（radiance / even tone）。`:`欧美观众对人格羞辱与下跪顺从高度反感，建议转为法律协议、资产控制权等现代冲突。`,zhihuCite:`知乎海外本地化踩坑复盘 · 1.8k 赞同`,options:/脸黄|白到发光/.test(u[0])?[{id:`opt-dei-a`,label:`改为透亮光泽表达（推荐）`,preview:`Supports a visibly brighter, more even-looking glow.`},{id:`opt-dei-b`,label:`聚焦水润通透感`,preview:`Deep hydration for a fresh, dewy finish.`}]:[{id:`opt-dei-a`,label:`改为法律/财务压迫感（推荐）`,preview:`Drop the act and sign the settlement right now.`},{id:`opt-dei-b`,label:`改为冷峻驱逐台词`,preview:`You don't belong here. Leave before I call security.`}],selectedOption:null});let d=o.match(/(香槟[^\n。！]{0,6}|顶级红酒|晚宴露肩礼服|猪肉|champagne|wine)/i);(t===`GCC`||d)&&i.push({id:`cul-gcc-${a}`,market:t,dimension:`宗教与节庆`,severity:t===`GCC`?`blocker`:`medium`,title:`饮酒/着装画面在中东市场存在宗教与风俗禁忌`,location:`${n} · 场景/道具`,excerpt:d?.[0]??`社交宴会/饮品画面`,reason:`海湾地区（GCC）严禁酒精饮品、猪肉及暴露着装画面，需替换为无酒精饮品与得体着装。`,zhihuCite:`知乎中东出海避坑清单 · 1.6k 赞同`,options:[{id:`opt-gcc-a`,label:`替换为无酒精晚宴/阿拉伯咖啡（推荐）`,preview:`Sparkling date juice toast with modest evening attire.`},{id:`opt-gcc-b`,label:`使用中景人物对话规避道具`,preview:`Focus framing on facial expressions without drink props.`}],selectedOption:null});let f=o.match(/(4\s*大必买|不买就亏了|白菊)/i);return(t===`JP`||f)&&i.push({id:`cul-jp-${a}`,market:t,dimension:`符号数字色彩`,severity:`high`,title:`日本受众忌讳数字「4」与压迫式催单语气`,location:`${n} · 编号与 CTA`,excerpt:f?.[0]??`数字 4 / 强推销语气`,reason:`日本文化忌讳数字 4（谐音死），且受众反感压迫式催单，偏好克制礼貌的「ご提案」口吻。`,zhihuCite:`知乎日本跨境营销专栏 · 980 赞同`,options:[{id:`opt-jp-a`,label:`精简为 3 大亮点 + 礼貌引导（推荐）`,preview:`3 Key Features — Discover how it fits your daily run.`},{id:`opt-jp-b`,label:`取消数字编号改为场景展示`,preview:`Engineered for running, swimming, and everyday comfort.`}],selectedOption:null}),/(彩礼|过门|金丹期|宗门大比)/.test(o)&&i.push({id:`cul-ctx-${a}`,market:t,dimension:`幽默与语境`,severity:`medium`,title:`中式特定文化词（彩礼/修仙境界）需对齐海外认知锚点`,location:`${n} · 剧情台词`,excerpt:o.match(/(彩礼|金丹期|宗门大比)/)?.[0]??`中式文化词`,reason:`直接字面翻译易让海外观众一头雾水，建议转为婚前协议（Pre-nup）或海外网文通用境界词（Golden Core）。`,zhihuCite:`知乎跨文化影视/网文出海讨论 · 1.1k 赞同`,options:[{id:`opt-ctx-a`,label:`采用海外通用锚点词（推荐）`,preview:`Align with Pre-nup / Golden Core standard overseas terms.`},{id:`opt-ctx-b`,label:`保留原词并补充简短语境`,preview:`Keep original term with a brief contextual cue.`}],selectedOption:null}),/(lbs|oz|°F)/.test(o)&&t===`EU`&&i.push({id:`cul-eu-u-${a}`,market:t,dimension:`度量衡习惯`,severity:`medium`,title:`欧盟市场检测到英制单位（lbs/oz），需转为公制（g/ml）`,location:`${n} · 规格参数`,excerpt:o.match(/[0-9.]+\s*(lbs|oz)/i)?.[0]??`lbs / oz`,reason:`欧洲消费者习惯公制单位（g / kg / ml / °C），保留美式英制会显著降低本地信任感。`,zhihuCite:`知乎欧洲独立站本地化清单 · 640 赞同`,options:[{id:`opt-euu-a`,label:`自动换算为公制单位（推荐）`,preview:`Lightweight 360g portable body with USB-C fast charging.`},{id:`opt-euu-b`,label:`公英制双标兼容英国用户`,preview:`360g (0.8 lbs) portable body with USB-C fast charging.`}],selectedOption:null}),i.length===0&&i.push({id:`cul-unit-${a}`,market:t,dimension:`度量衡习惯`,severity:`medium`,title:t===`US`?`美区建议补充盎司/英尺等英制换算`:`建议统一目标地区度量衡与日期格式`,location:`${n} · 参数与时间`,excerpt:`公英制/日期格式校验`,reason:`符合当地日常度量衡习惯可显著提升海外用户的专业信任感。`,zhihuCite:`知乎出海本地化细节清单 · 860 赞同`,options:[{id:`opt-u-a`,label:`采用目标市场本地单位（推荐）`,preview:t===`US`?`Use US imperial + metric dual units (e.g. 0.13 oz / 3.8 g).`:`Use standard metric units and DD/MM/YYYY date format.`},{id:`opt-u-b`,label:`保持国际标准公制`,preview:`Keep clean international metric units.`}],selectedOption:`opt-u-a`}),{adLaw:r,cultural:i}}var PATHS={arrowLeft:`<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>`,arrowRight:`<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>`,check:`<path d="M20 6 9 17l-5-5"/>`,file:`<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>`,layers:`<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>`,globe:`<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>`,shield:`<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>`,download:`<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>`,alert:`<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>`,x:`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,chevronDown:`<path d="m6 9 6 6 6-6"/>`,copy:`<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`,plus:`<path d="M5 12h14"/><path d="M12 5v14"/>`,book:`<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>`,upload:`<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>`,trash:`<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>`,refresh:`<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>`,sparkles:`<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>`,sliders:`<line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/>`,lock:`<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>`,external:`<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>`};function icon(e,t=`size-4`){return`<svg class="${t} shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[e]}</svg>`}function escapeHtml(e){return e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`).replace(/"/g,`&quot;`)}var STEP_LABELS=[[`materials`,`01 资料`],[`insights`,`02 转译`],[`review`,`03 排查`],[`content`,`04 成品`]];function nextResumeStep(e){return e.facts.some(e=>e.status===`pending`)||!store.isStepUnlocked(e,`insights`)?`materials`:store.isStepUnlocked(e,`review`)?store.isStepUnlocked(e,`content`)?`content`:`review`:`insights`}function renderStepPills(e){return`
+    <div class="flex flex-wrap items-center gap-1.5">
+      ${STEP_LABELS.map(([t,n])=>{let r=store.isStepUnlocked(e,t);return`<span class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-mono ${r?`bg-secondary text-secondary-foreground font-medium`:`bg-muted text-muted-foreground/65`}">${icon(r?`check`:`lock`,`size-2.5`)}<span>${n}</span></span>`}).join(``)}
     </div>
-  `}function renderProjectList(e=`all`){let t=store.list(e),n=e=>{let t=store.openCount(e);return t===0?`<span class="badge" data-variant="secondary">可导出</span>`:`<span class="badge" data-variant="outline">待处理 ${t} 项</span>`};return`
-    <section id="project-board" class="space-y-4">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-center gap-3">
-          <h2 class="text-base font-semibold tracking-tight text-foreground">项目看板</h2>
-          <span class="text-xs text-muted-foreground">${t.length} 个项目</span>
-          <button
-            type="button"
-            hx-post="/hx/projects/reset"
-            hx-target="#main-view"
-            hx-swap="innerHTML"
-            class="text-xs text-muted-foreground hover:text-primary transition-colors cursor-pointer"
-            title="恢复默认示例项目"
-          >重置示例</button>
-        </div>
-        <div class="inline-flex items-center rounded-md bg-muted p-0.5 self-start">
-          ${[[`all`,`全部`],[`product`,`产品广告与海报`],[`drama`,`AI 短剧字幕`]].map(([t,n])=>`
-            <button
-              type="button"
-              hx-get="/hx/home/projects?filter=${t}"
-              hx-target="#project-board"
-              hx-swap="outerHTML"
-              class="px-3 py-1 text-xs font-medium rounded-sm whitespace-nowrap transition-colors cursor-pointer ${e===t?`bg-card text-foreground shadow-xs`:`text-muted-foreground hover:text-foreground`}"
-            >${n}</button>`).join(``)}
-        </div>
-      </div>
-
-      ${t.length===0?`<div class="surface-card rounded-xl py-12 text-center">
-              <p class="text-sm text-muted-foreground">当前分类下暂无项目，点击右上角「新建项目」开始。</p>
-            </div>`:`
-        <div class="hidden md:block surface-card overflow-hidden rounded-xl">
-          <table class="table w-full text-left">
-            <thead>
-              <tr class="border-b border-border bg-muted/40 text-xs text-muted-foreground">
-                <th class="py-3 pl-5 font-medium">项目名称</th>
-                <th class="py-3 px-4 font-medium">项目类型</th>
-                <th class="py-3 px-4 font-medium">目标市场</th>
-                <th class="py-3 px-4 font-medium w-36">完成进度</th>
-                <th class="py-3 px-4 font-medium">状态</th>
-                <th class="py-3 pr-5 text-right font-medium">操作</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-border text-sm">
-              ${t.map(e=>{let t=store.progressPct(e);return`
-                  <tr class="hover:bg-muted/30 transition-colors">
-                    <td class="py-3.5 pl-5">
-                      <div class="font-medium text-foreground">${escapeHtml(e.name)}</div>
-                      <div class="text-xs text-muted-foreground mt-0.5">${escapeHtml(e.channel)} · ${escapeHtml(e.updatedAt)}</div>
-                    </td>
-                    <td class="py-3.5 px-4"><span class="badge" data-variant="secondary">${SCENARIO_META[e.scenario].short}</span></td>
-                    <td class="py-3.5 px-4 text-muted-foreground">${MARKET_META[e.market].short}</td>
-                    <td class="py-3.5 px-4">
-                      <div class="flex items-center gap-2">
-                        <div class="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
-                          <div class="h-full rounded-full bg-primary transition-all" style="width:${t}%"></div>
-                        </div>
-                        <span class="text-xs tabular-nums text-muted-foreground w-8 text-right">${t}%</span>
-                      </div>
-                    </td>
-                    <td class="py-3.5 px-4">${n(e)}</td>
-                    <td class="py-3.5 pr-5 text-right">
-                      <div class="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          hx-get="/hx/workbench/${e.id}/${e.facts.some(e=>e.status===`pending`)?`materials`:`content`}"
-                          hx-target="#main-view"
-                          hx-swap="innerHTML"
-                          class="btn"
-                          data-variant="ghost"
-                          data-size="sm"
-                        >
-                          <span class="text-primary">进入工作台</span>
-                          ${icon(`arrowRight`,`size-3.5 text-primary`)}
-                        </button>
-                        <button
-                          type="button"
-                          hx-post="/hx/projects/${e.id}/delete"
-                          hx-target="#main-view"
-                          hx-swap="innerHTML"
-                          class="btn text-muted-foreground hover:text-destructive"
-                          data-variant="ghost"
-                          data-size="icon-xs"
-                          title="删除项目"
-                          aria-label="删除项目"
-                        >${icon(`trash`,`size-3.5`)}</button>
-                      </div>
-                    </td>
-                  </tr>`}).join(``)}
-            </tbody>
-          </table>
-        </div>
-
-        <div class="grid gap-3 md:hidden">
-          ${t.map(e=>{let t=store.progressPct(e);return`
-              <div class="surface-card rounded-xl p-4 space-y-3">
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="font-medium text-foreground text-sm">${escapeHtml(e.name)}</span>
-                      <span class="badge" data-variant="secondary">${SCENARIO_META[e.scenario].short}</span>
-                    </div>
-                    <div class="text-xs text-muted-foreground mt-1">${MARKET_META[e.market].short} · ${escapeHtml(e.updatedAt)}</div>
-                  </div>
-                  ${n(e)}
-                </div>
-                <div class="flex items-center gap-2.5">
-                  <div class="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
-                    <div class="h-full rounded-full bg-primary" style="width:${t}%"></div>
-                  </div>
-                  <span class="text-xs tabular-nums text-muted-foreground">${t}%</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <button
-                    type="button"
-                    hx-get="/hx/workbench/${e.id}/content"
-                    hx-target="#main-view"
-                    hx-swap="innerHTML"
-                    class="btn flex-1 justify-center"
-                    data-variant="outline"
-                    data-size="sm"
-                  >
-                    <span>进入工作台</span>
-                    ${icon(`arrowRight`,`size-3.5`)}
-                  </button>
-                  <button
-                    type="button"
-                    hx-post="/hx/projects/${e.id}/delete"
-                    hx-target="#main-view"
-                    hx-swap="innerHTML"
-                    class="btn text-muted-foreground hover:text-destructive"
-                    data-variant="outline"
-                    data-size="icon-sm"
-                    aria-label="删除项目"
-                  >${icon(`trash`,`size-3.5`)}</button>
-                </div>
-              </div>`}).join(``)}
-        </div>
-      `}
-    </section>
-  `}function renderHome(){return`
-    <div class="space-y-10">
-      <section class="grid gap-8 lg:grid-cols-12 lg:items-center pt-2 sm:pt-4">
-        <div class="lg:col-span-7 space-y-5">
-          <div class="inline-flex items-center gap-2 text-xs font-medium text-primary">
-            <span class="h-px w-5 bg-primary"></span>
-            <span>产品广告海报 · AI 短剧字幕</span>
+  `}function renderProjectsPage(e=`all`){let t=store.list(e);return`
+    <div id="project-board" class="mx-auto max-w-5xl border-x border-border min-h-[calc(100vh-4rem)]">
+      <!-- Architectural Header Strip -->
+      <section class="border-b border-border px-6 py-8 sm:px-10 sm:py-10">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div class="space-y-2">
+            <div class="text-xs font-mono uppercase tracking-widest text-primary">Workspace · Projects</div>
+            <h1 class="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-foreground">项目进度看板</h1>
+            <p class="text-sm text-muted-foreground">选择任意项目继续四步惯用流程，或新建产品广告海报与 AI 短剧项目。</p>
           </div>
-          <h1 class="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] text-foreground leading-[1.15]">
-            中文素材一键出海，<br class="hidden sm:inline" />生成<span class="text-primary">合规海报与短剧字幕</span>
-          </h1>
-          <p class="text-[15px] text-muted-foreground leading-relaxed max-w-xl">
-            上传产品资料或短剧 SRT 字幕，自动生成英文广告文案、可下载海报与双语时间轴字幕，并按目标国家排查广告法与礼节习俗。
-          </p>
-          <div class="flex flex-wrap items-center gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
               hx-get="/hx/modal/new-project?scenario=product"
               hx-target="#modal-root"
               hx-swap="innerHTML"
-              class="btn"
-              data-variant="primary"
-              data-size="lg"
+              class="btn bg-foreground text-background hover:opacity-90 dark:bg-primary dark:text-primary-foreground"
+              data-size="sm"
             >
-              ${icon(`plus`,`size-4`)}
-              <span>新建产品广告与海报</span>
+              ${icon(`plus`,`size-3.5`)}
+              <span>新建广告与海报</span>
             </button>
             <button
               type="button"
@@ -216,39 +44,373 @@
               hx-swap="innerHTML"
               class="btn"
               data-variant="outline"
-              data-size="lg"
+              data-size="sm"
             >
-              ${icon(`plus`,`size-4`)}
-              <span>新建 AI 短剧字幕</span>
+              ${icon(`plus`,`size-3.5`)}
+              <span>新建 AI 短剧</span>
             </button>
           </div>
         </div>
-
-        <div class="lg:col-span-5">
-          ${renderSampleBox(0)}
-        </div>
       </section>
 
-      <section aria-label="四步转译架构" class="border-y border-border py-5">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-0 lg:divide-x lg:divide-border">
-          ${[{key:`materials`,num:`01`,title:`导入资料/字幕`,desc:`支持多文件解析与一键确认`},{key:`insights`,num:`02`,title:`知乎语境转译`,desc:`重构黑话并附知乎原回答`},{key:`review`,num:`03`,title:`法规与礼节排查`,desc:`调用知乎检索拦截高风险文案`},{key:`content`,num:`04`,title:`文案海报 / SRT`,desc:`基于合规结果生成成品导出`}].map((e,t)=>`
+      <!-- Filter Bar -->
+      <section class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-3.5 sm:px-10 bg-muted/25">
+        <div class="inline-flex items-center rounded-lg bg-muted p-0.5">
+          ${[[`all`,`全部项目`],[`product`,`产品广告与海报`],[`drama`,`AI 短剧字幕`]].map(([t,n])=>`
             <button
               type="button"
-              hx-get="/hx/workbench/pulsering-x1/${e.key}"
+              hx-get="/hx/projects?filter=${t}"
               hx-target="#main-view"
               hx-swap="innerHTML"
-              class="group flex flex-col items-start gap-1 text-left cursor-pointer ${t>0?`lg:pl-6`:``} lg:pr-6"
-            >
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-mono font-semibold text-primary">${e.num}</span>
-                <span class="text-sm font-medium text-foreground group-hover:text-primary transition-colors">${e.title}</span>
-              </div>
-              <span class="text-xs text-muted-foreground">${e.desc}</span>
-            </button>`).join(``)}
+              class="px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${e===t?`bg-card text-foreground shadow-xs`:`text-muted-foreground hover:text-foreground`}"
+            >${n}</button>`).join(``)}
+        </div>
+
+        <div class="flex items-center gap-3 text-xs text-muted-foreground">
+          <span>共 ${t.length} 个项目</span>
+          <span class="h-3 w-px bg-border"></span>
+          <button
+            type="button"
+            hx-post="/hx/projects/reset"
+            hx-target="#main-view"
+            hx-swap="innerHTML"
+            class="hover:text-primary transition-colors cursor-pointer"
+          >重置示例数据</button>
         </div>
       </section>
 
-      ${renderProjectList(`all`)}
+      <!-- Architectural Project Rows -->
+      ${t.length===0?`<div class="px-6 py-20 text-center space-y-3">
+              <p class="text-sm text-muted-foreground">当前分类下暂无项目</p>
+              <button
+                type="button"
+                hx-get="/hx/modal/new-project?scenario=product"
+                hx-target="#modal-root"
+                hx-swap="innerHTML"
+                class="btn"
+                data-variant="outline"
+                data-size="sm"
+              >${icon(`plus`,`size-3.5`)}<span>新建项目</span></button>
+            </div>`:`<div class="divide-y divide-border">
+              ${t.map(e=>{let t=store.progressPct(e),n=store.openCount(e),r=nextResumeStep(e);return`
+                  <article class="px-6 py-5 sm:px-10 hover:bg-muted/25 transition-colors">
+                    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div class="space-y-2.5 min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            hx-get="/hx/workbench/${e.id}/${r}"
+                            hx-target="#main-view"
+                            hx-swap="innerHTML"
+                            class="text-base font-semibold text-foreground hover:text-primary transition-colors text-left cursor-pointer"
+                          >${escapeHtml(e.name)}</button>
+                          <span class="badge" data-variant="secondary">${SCENARIO_META[e.scenario].short}</span>
+                          <span class="badge" data-variant="outline">${MARKET_META[e.market].short}</span>
+                          <span class="text-xs text-muted-foreground">${escapeHtml(e.updatedAt)}</span>
+                        </div>
+                        ${renderStepPills(e)}
+                      </div>
+
+                      <div class="flex flex-wrap items-center justify-between gap-4 lg:justify-end shrink-0">
+                        <div class="flex items-center gap-2.5 w-32">
+                          <div class="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
+                            <div class="h-full rounded-full bg-primary transition-all" style="width:${t}%"></div>
+                          </div>
+                          <span class="text-xs font-mono tabular-nums text-muted-foreground w-8 text-right">${t}%</span>
+                        </div>
+
+                        <span class="badge" data-variant="${n===0?`secondary`:`outline`}">
+                          ${n===0?`可导出`:`待处理 ${n}`}
+                        </span>
+
+                        <div class="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            hx-get="/hx/workbench/${e.id}/${r}"
+                            hx-target="#main-view"
+                            hx-swap="innerHTML"
+                            class="btn"
+                            data-variant="outline"
+                            data-size="sm"
+                          >
+                            <span>进入工作台</span>
+                            ${icon(`arrowRight`,`size-3.5`)}
+                          </button>
+                          <button
+                            type="button"
+                            hx-post="/hx/projects/${e.id}/delete"
+                            hx-target="#main-view"
+                            hx-swap="innerHTML"
+                            class="btn text-muted-foreground hover:text-destructive"
+                            data-variant="ghost"
+                            data-size="icon-sm"
+                            title="删除项目"
+                            aria-label="删除项目"
+                          >${icon(`trash`,`size-3.5`)}</button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>`}).join(``)}
+            </div>`}
+    </div>
+  `}function renderLanding(){return`
+    <div class="w-full overflow-hidden">
+      <!-- 1. Tars.pro-Inspired Architectural Centerpiece Hero -->
+      <section class="relative border-b border-border arch-grid">
+        <div class="mx-auto max-w-5xl border-x border-border px-6 pt-10 pb-14 sm:px-10 sm:pt-12 sm:pb-16 relative">
+          <!-- Top Eyebrow -->
+          <div class="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <span>基于知乎社区语境</span>
+            <span class="size-1 rounded-full bg-primary"></span>
+            <span class="font-medium text-foreground">跨文化出海认知转译协议</span>
+          </div>
+
+          <!-- Centerpiece 3D Sculpture over Stepped Zhihu-Blue Field -->
+          <div class="relative mx-auto my-6 sm:my-8 flex items-center justify-center zhihu-stepped-field py-4 sm:py-6 rounded-2xl">
+            <img
+              src="/assets/hero-bridge-3d.png"
+              alt="Zhihu Bridge 3D 跨文化认知桥梁雕塑"
+              class="w-56 h-56 sm:w-72 sm:h-72 object-contain select-none drop-shadow-[0_18px_36px_rgba(5,109,232,0.18)]"
+            />
+          </div>
+
+          <!-- Asymmetric Flanking Editorial Copy + Centered Primary CTA (Tars.pro Signature Layout) -->
+          <div class="grid gap-8 md:grid-cols-12 md:items-end pt-2">
+            <div class="md:col-span-4 space-y-2.5">
+              <h1 class="text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] text-foreground leading-tight">
+                中文内容出海的<br />认知转译工作台
+              </h1>
+              <p class="text-[13px] text-muted-foreground leading-relaxed">
+                不止于字面翻译，把中文产品资料与短剧剧本转化为能过审、能转化的海外成品。
+              </p>
+            </div>
+
+            <div class="md:col-span-4 flex flex-col items-start md:items-center justify-center gap-3">
+              <button
+                type="button"
+                hx-get="/hx/projects"
+                hx-target="#main-view"
+                hx-swap="innerHTML"
+                class="btn bg-foreground text-background hover:opacity-90 dark:bg-primary dark:text-primary-foreground px-6"
+                data-size="lg"
+              >
+                <span>开始使用</span>
+                ${icon(`arrowRight`,`size-4`)}
+              </button>
+              <span class="text-[11px] text-muted-foreground">已直连本机 Codex Agent · 免 Key 体验</span>
+            </div>
+
+            <div class="md:col-span-4 space-y-2.5 md:text-left">
+              <h2 class="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-foreground">
+                双引擎合规交付
+              </h2>
+              <p class="text-[13px] text-muted-foreground leading-relaxed">
+                内置产品广告海报与 AI 短剧字幕两条惯用流程，逐项附带可跳转的知乎高赞回答依据。
+              </p>
+              <button
+                type="button"
+                hx-get="/hx/projects"
+                hx-target="#main-view"
+                hx-swap="innerHTML"
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline cursor-pointer pt-0.5"
+              >
+                <span>查看所有项目进度</span>
+                ${icon(`arrowRight`,`size-3.5`)}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Framed Main Architectural Column -->
+      <div class="mx-auto max-w-5xl border-x border-border">
+        <!-- 2. Centered Section Headline -->
+        <section class="border-b border-border px-6 py-16 sm:px-10 sm:py-20 text-center space-y-3">
+          <div class="text-xs font-mono font-medium uppercase tracking-widest text-primary">Core Capabilities</div>
+          <h2 class="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-foreground">
+            为两大出海核心载体而生
+          </h2>
+          <p class="mx-auto max-w-xl text-sm text-muted-foreground leading-relaxed">
+            将功能概览与正式工作台彻底分离——选定业务场景，按标准四步流水线交付可直接上线的海外物料。
+          </p>
+        </section>
+
+        <!-- 3. Feature Split Row 1: Product Ad Copy & Poster -->
+        <section class="grid md:grid-cols-2 border-b border-border">
+          <div class="p-8 sm:p-12 flex flex-col justify-center space-y-5 border-b md:border-b-0 md:border-r border-border">
+            <span class="text-xs font-mono font-semibold text-primary">SCENARIO 01 · 产品广告与海报</span>
+            <h3 class="text-2xl sm:text-[28px] font-semibold tracking-[-0.02em] text-foreground leading-snug">
+              中文产品资料<br />一键生成英文海报
+            </h3>
+            <p class="text-sm text-muted-foreground leading-relaxed">
+              多选上传产品说明书或投放初稿，自动核验参数事实、排查北美/中东/日欧广告法红线，并在工作台内实时重绘 4:5、1:1、16:9 高清英文海报（支持 PNG / SVG 下载）。
+            </p>
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                hx-get="/hx/modal/new-project?scenario=product"
+                hx-target="#modal-root"
+                hx-swap="innerHTML"
+                class="btn bg-foreground text-background hover:opacity-90 dark:bg-primary dark:text-primary-foreground"
+                data-size="sm"
+              >
+                <span>新建广告与海报项目</span>
+                ${icon(`arrowRight`,`size-3.5`)}
+              </button>
+              <button
+                type="button"
+                hx-get="/hx/workbench/pulsering-x1/materials"
+                hx-target="#main-view"
+                hx-swap="innerHTML"
+                class="btn"
+                data-variant="ghost"
+                data-size="sm"
+              >体验示例</button>
+            </div>
+          </div>
+          <div class="p-8 sm:p-10 flex items-center justify-center bg-muted/25">
+            <img
+              src="/assets/feature-poster-3d.png"
+              alt="产品广告与英文海报模块 3D 示意"
+              class="w-60 h-60 sm:w-72 sm:h-72 object-contain drop-shadow-[0_12px_28px_rgba(5,109,232,0.12)]"
+            />
+          </div>
+        </section>
+
+        <!-- 4. Feature Split Row 2: AI Short Drama Subtitles -->
+        <section class="grid md:grid-cols-2 border-b border-border">
+          <div class="order-2 md:order-1 p-8 sm:p-10 flex items-center justify-center bg-muted/25 border-t md:border-t-0 md:border-r border-border">
+            <img
+              src="/assets/feature-drama-3d.png"
+              alt="AI 短剧双语字幕时间轴 3D 示意"
+              class="w-60 h-60 sm:w-72 sm:h-72 object-contain drop-shadow-[0_12px_28px_rgba(5,109,232,0.12)]"
+            />
+          </div>
+          <div class="order-1 md:order-2 p-8 sm:p-12 flex flex-col justify-center space-y-5">
+            <span class="text-xs font-mono font-semibold text-primary">SCENARIO 02 · AI 短剧字幕</span>
+            <h3 class="text-2xl sm:text-[28px] font-semibold tracking-[-0.02em] text-foreground leading-snug">
+              短剧剧本与 SRT 字幕<br />文化爽点重构与礼节排雷
+            </h3>
+            <p class="text-sm text-muted-foreground leading-relaxed">
+              上传标准 .srt 字幕或中文剧本，自动拆句并实时校验英文阅读速率（CPS ≤ 17 字符/秒），规避欧美下跪羞辱与中东宗教饮食禁忌，直接导出双语 SRT 文件。
+            </p>
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                hx-get="/hx/modal/new-project?scenario=drama"
+                hx-target="#modal-root"
+                hx-swap="innerHTML"
+                class="btn bg-foreground text-background hover:opacity-90 dark:bg-primary dark:text-primary-foreground"
+                data-size="sm"
+              >
+                <span>新建 AI 短剧项目</span>
+                ${icon(`arrowRight`,`size-3.5`)}
+              </button>
+              <button
+                type="button"
+                hx-get="/hx/workbench/heir-ep01/materials"
+                hx-target="#main-view"
+                hx-swap="innerHTML"
+                class="btn"
+                data-variant="ghost"
+                data-size="sm"
+              >体验示例</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Tars-Style "Frameworks" 2-Col Editorial List: 4-Step Pipeline -->
+        <section class="border-b border-border">
+          <div class="px-6 py-14 sm:px-10 text-center space-y-2 border-b border-border">
+            <h2 class="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-foreground">标准四步惯用流程</h2>
+            <p class="text-sm text-muted-foreground">每一步均由 AI 引擎与知乎站内检索驱动，未生成阶段严格锁定，确保交付可追溯。</p>
+          </div>
+          <div class="grid md:grid-cols-12">
+            <div class="md:col-span-5 p-8 sm:p-10 border-b md:border-b-0 md:border-r border-border flex flex-col justify-between bg-muted/20">
+              <div class="space-y-3">
+                <div class="text-xs font-mono text-primary">WORKFLOW PROTOCOL</div>
+                <h3 class="text-xl font-semibold text-foreground leading-snug">
+                  从原始中文素材到合规海外成品的确定性流水线
+                </h3>
+                <p class="text-xs text-muted-foreground leading-relaxed">
+                  新建项目后自动落入第一步，确认事实后点击右上角「下一步」依次解锁知乎转译、法规礼节排查与最终成品工作台。
+                </p>
+              </div>
+              <div class="pt-6">
+                <button
+                  type="button"
+                  hx-get="/hx/projects"
+                  hx-target="#main-view"
+                  hx-swap="innerHTML"
+                  class="btn"
+                  data-variant="outline"
+                  data-size="sm"
+                >
+                  <span>进入项目看板</span>
+                  ${icon(`arrowRight`,`size-3.5`)}
+                </button>
+              </div>
+            </div>
+
+            <div class="md:col-span-7 divide-y divide-border">
+              ${[{num:`01`,title:`资料与设定核验`,desc:`支持多份产品文档与 SRT 字幕一键上传，自动提取核心规格并支持一键全部确认。`},{num:`02`,title:`知乎语境转译`,desc:`结合知乎高赞海外实操回答，将中式黑话与文化梗重构为当地受众有共鸣的表达。`},{num:`03`,title:`当地法规与礼节排查`,desc:`调用知乎站内检索与四国合规规则，在成品生成前拦截广告法违禁词与风俗红线。`},{num:`04`,title:`英文海报与双语 SRT 交付`,desc:`实时渲染多比例高清英文海报（PNG/SVG）或校验 CPS 语速的双语 SRT 字幕包。`}].map(e=>`
+                <div class="px-7 py-6 hover:bg-muted/30 transition-colors">
+                  <div class="flex items-baseline gap-3">
+                    <span class="font-mono text-xs font-semibold text-primary">${e.num}</span>
+                    <h4 class="text-sm font-semibold text-foreground">${e.title}</h4>
+                  </div>
+                  <p class="mt-1.5 pl-7 text-xs text-muted-foreground leading-relaxed">${e.desc}</p>
+                </div>`).join(``)}
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Tars-Style 3-Column Grid: Regional Compliance Coverage -->
+        <section>
+          <div class="px-6 py-14 sm:px-10 text-center space-y-2 border-b border-border">
+            <h2 class="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-foreground">四大目标市场双引擎排查</h2>
+            <p class="text-sm text-muted-foreground">按目标地区动态切换广告法条款与 5 维文化礼节清单，并关联知乎原回答链接。</p>
+          </div>
+          <div class="grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border">
+            ${[{code:`US · 北美市场`,title:`FTC / FDA / Meta 合规引擎`,desc:`自动拦截医疗级越界宣称、Personal Attributes 封户红线与欧美 DEI 文化冲突。`},{code:`GCC · 中东市场`,title:`UAE 媒体准则与宗教风俗体检`,desc:`排查饮酒庆祝、暴露着装、绝对化承诺与当地社交礼节禁忌，一键替换得体表达。`},{code:`JP / EU · 日欧市场`,title:`景品表示法与 Omnibus 指令`,desc:`规避日本“行业第一”优良误认与数字 4 忌讳，自动对齐欧盟促销合规与公制单位。`}].map(e=>`
+              <div class="p-8 space-y-3">
+                <div class="text-xs font-mono font-medium text-primary">${e.code}</div>
+                <h3 class="text-base font-semibold text-foreground">${e.title}</h3>
+                <p class="text-xs text-muted-foreground leading-relaxed">${e.desc}</p>
+              </div>`).join(``)}
+          </div>
+
+          <!-- Bottom Conversion Strip -->
+          <div class="border-t border-border px-6 py-14 sm:px-10 text-center space-y-5 bg-muted/20">
+            <h3 class="text-2xl font-semibold tracking-[-0.02em] text-foreground">准备好让你的下一份内容合规出海了吗？</h3>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                hx-get="/hx/projects"
+                hx-target="#main-view"
+                hx-swap="innerHTML"
+                class="btn bg-foreground text-background hover:opacity-90 dark:bg-primary dark:text-primary-foreground px-6"
+                data-size="lg"
+              >
+                <span>进入项目看板</span>
+                ${icon(`arrowRight`,`size-4`)}
+              </button>
+              <button
+                type="button"
+                hx-get="/hx/modal/new-project?scenario=product"
+                hx-target="#modal-root"
+                hx-swap="innerHTML"
+                class="btn"
+                data-variant="outline"
+                data-size="lg"
+              >
+                ${icon(`plus`,`size-4`)}
+                <span>直接新建项目</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   `}var RATIO_DIMS={portrait:{w:720,h:900,label:`4:5 竖版海报`},square:{w:800,h:800,label:`1:1 社媒方图`},landscape:{w:960,h:540,label:`16:9 横版 Banner`}},POSTER_RATIOS=[[`portrait`,RATIO_DIMS.portrait.label],[`square`,RATIO_DIMS.square.label],[`landscape`,RATIO_DIMS.landscape.label]],POSTER_THEMES=[[`zhihu-blue`,`知乎蓝`],[`clean-light`,`极简白`],[`dark-editorial`,`深空灰`]];function escXml(e){return e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`).replace(/"/g,`&quot;`).replace(/'/g,`&apos;`)}function wrapText(e,t,n){let r=e.trim().split(/\s+/),i=[],a=``;for(let e of r){let r=a?`${a} ${e}`:e;if(r.length<=t)a=r;else if(a&&i.push(a),a=e,i.length>=n-1)break}return a&&i.length<n&&i.push(a),i.length?i:[e.slice(0,t)]}function buildPosterSvg(e){let{w:t,h:n}=RATIO_DIMS[e.ratio],r=e.ratio===`landscape`,i=e.theme===`zhihu-blue`?{bg:`#056DE8`,card:`rgba(255,255,255,0.10)`,border:`rgba(255,255,255,0.22)`,fg:`#FFFFFF`,muted:`rgba(255,255,255,0.82)`,accent:`#FFFFFF`,ctaBg:`#FFFFFF`,ctaFg:`#056DE8`}:e.theme===`dark-editorial`?{bg:`#0B111E`,card:`#141D2F`,border:`#26334B`,fg:`#F8FAFC`,muted:`#94A3B8`,accent:`#3B8BFF`,ctaBg:`#3B8BFF`,ctaFg:`#FFFFFF`}:{bg:`#FFFFFF`,card:`#F5F8FD`,border:`#DDE5F0`,fg:`#111827`,muted:`#5B6576`,accent:`#056DE8`,ctaBg:`#056DE8`,ctaFg:`#FFFFFF`},a=r?56:54,o=wrapText(e.headline,r?34:24,3),s=wrapText(e.subheadline,r?56:40,2),c=r?42:46,l=Math.round(c*1.18),u=r?148:176,d=u+o.length*l+18,f=d+s.length*28+(r?24:40),p=n-(r?86:104),m=e.bullets.slice(0,3).map((e,t)=>{let n=f+t*(r?38:50),o=e.length>(r?62:46)?`${e.slice(0,r?60:44)}…`:e;return`
       <g transform="translate(${a}, ${n})">
@@ -1068,13 +1230,13 @@
       `}
     </div>
   `}function renderWorkbench(e,t,n){let r=store.get(e),i=store.openCount(r),a=STEPS[STEPS.findIndex(e=>e.key===t)+1],o=SCENARIO_META[r.scenario],s=``;return s=t===`materials`?renderMaterialsStep(r):t===`insights`?renderInsightsStep(r):t===`content`?r.scenario===`drama`?renderDramaContent(r):renderProductContent(r):renderReviewStep(r,n?.reviewTab??`adlaw`),`
-    <div class="space-y-6">
+    <div class="mx-auto max-w-5xl border-x border-border min-h-[calc(100vh-4rem)] px-6 py-7 sm:px-10 sm:py-8 space-y-6">
       <section class="space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="space-y-1 min-w-0">
             <button
               type="button"
-              hx-get="/hx/home"
+              hx-get="/hx/projects"
               hx-target="#main-view"
               hx-swap="innerHTML"
               class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
@@ -1171,7 +1333,7 @@
         ${s}
       </section>
     </div>
-  `}var VALID_STEPS=[`materials`,`insights`,`content`,`review`];function dispatchHx(e,t,n){let r=new URL(t,`http://localhost`),i=r.pathname,a=r.searchParams;if(e===`GET`&&i===`/hx/home`)return{html:renderHome()};if(e===`GET`&&i===`/hx/home/projects`){let e=a.get(`filter`);return{html:renderProjectList(e===`product`||e===`drama`?e:`all`)}}let o=i.match(/^\/hx\/home\/sample\/(\d+)$/);if(e===`GET`&&o)return{html:renderSampleBox(Number(o[1]))};if(e===`GET`&&i===`/hx/modal/close`)return{html:``};if(e===`GET`&&i===`/hx/modal/new-project`)return{html:renderNewProjectModal(a.get(`scenario`)===`drama`?`drama`:`product`)};if(e===`GET`&&i===`/hx/modal/api-settings`)return{html:renderApiSettingsModal()};if(e===`GET`&&i===`/hx/modal/architecture`)return{html:renderArchitectureModal()};let s=i.match(/^\/hx\/modal\/export\/([^/]+)$/);if(e===`GET`&&s){let e=a.get(`tab`),t=e===`compliance`||e===`glossary`?e:`primary`;return{html:renderExportModal(s[1],t)}}if(e===`POST`&&i===`/hx/settings/llm`){let e=n.get(`provider`);return saveLlmConfig({provider:e===`gemini`||e===`openai`?e:`codex-cli`,baseUrl:n.get(`baseUrl`)??``,apiKey:n.get(`apiKey`)??``,model:n.get(`model`)??``}),{html:``,toast:`已保存 AI 引擎配置`,closeModal:!0}}if(e===`POST`&&i===`/hx/projects/reset`)return store.resetDefaults(),{html:renderHome(),toast:`已重置为默认示例项目`};if(e===`POST`&&i===`/hx/projects/create`){let e=n.get(`scenario`)===`drama`?`drama`:`product`,t=n.get(`market`),r=t===`GCC`||t===`JP`||t===`EU`?t:`US`,i=[];try{i=JSON.parse(n.get(`filesJson`)??`[]`)}catch{i=[]}let a=store.createProject(n.get(`name`)??``,e,r,n.get(`rawText`)??``,Array.isArray(i)?i:[]);return{html:renderWorkbench(a.id,`materials`),toast:`已创建项目「${a.name}」（共 ${a.sources.length} 份素材，请先核验事实）`,closeModal:!0,navigateTo:`/hx/workbench/${a.id}/materials`}}let c=i.match(/^\/hx\/projects\/([^/]+)\/delete$/);if(e===`POST`&&c)return store.deleteProject(c[1]),{html:renderHome(),toast:`已删除项目`};let l=i.match(/^\/hx\/workbench\/([^/]+)\/([^/]+)$/);if(e===`GET`&&l){let[,e,t]=l,n=VALID_STEPS.includes(t)?t:`materials`,r=store.get(e),i=store.isStepUnlocked(r,n)?n:`materials`;return{html:renderWorkbench(e,i,{reviewTab:a.get(`tab`)===`customs`?`customs`:`adlaw`}),...i===n?{}:{toast:`请先点击右上角「下一步」由 AI 生成本步骤内容`}}}let u=i.match(/^\/hx\/workbench\/([^/]+)\/facts\/confirm-all$/);if(e===`POST`&&u)return store.confirmAllFacts(u[1]),{html:renderWorkbench(u[1],`materials`),toast:`已一键确认全部事实与设定`};let d=i.match(/^\/hx\/workbench\/([^/]+)\/facts\/add$/);if(e===`POST`&&d)return store.addFact(d[1],n.get(`label`)??``,n.get(`value`)??``),{html:renderWorkbench(d[1],`materials`),toast:`已新增核验项`};let f=i.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/toggle$/);if(e===`POST`&&f)return store.toggleFact(f[1],f[2]),{html:renderWorkbench(f[1],`materials`),toast:`已更新核验状态`};let p=i.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/delete$/);if(e===`POST`&&p)return store.deleteFact(p[1],p[2]),{html:renderWorkbench(p[1],`materials`),toast:`已删除该项`};let m=i.match(/^\/hx\/workbench\/([^/]+)\/insights\/add$/);if(e===`POST`&&m)return store.addInsight(m[1],n.get(`term`)??``,n.get(`literal`)??``,n.get(`localized`)??``,n.get(`reason`)??``),{html:renderWorkbench(m[1],`insights`),toast:`已添加自定义转译规则`};let h=i.match(/^\/hx\/workbench\/([^/]+)\/insights\/([^/]+)\/toggle$/);if(e===`POST`&&h)return store.toggleInsight(h[1],h[2]),{html:renderWorkbench(h[1],`insights`),toast:`已更新规则状态`};let g=i.match(/^\/hx\/workbench\/([^/]+)\/insights\/([^/]+)\/delete$/);if(e===`POST`&&g)return store.deleteInsight(g[1],g[2]),{html:renderWorkbench(g[1],`insights`),toast:`已删除规则`};let _=i.match(/^\/hx\/workbench\/([^/]+)\/product\/save$/);if(e===`POST`&&_){let e=[n.get(`bullet0`)??``,n.get(`bullet1`)??``,n.get(`bullet2`)??``].filter(e=>e.trim().length>0);return store.updateProductCopy(_[1],{brand:n.get(`brand`)??``,eyebrow:n.get(`eyebrow`)??``,headline:n.get(`headline`)??``,subheadline:n.get(`subheadline`)??``,bullets:e,cta:n.get(`cta`)??``}),{html:renderWorkbench(_[1],`content`),toast:`已保存文案并重绘海报`}}let v=i.match(/^\/hx\/workbench\/([^/]+)\/product\/poster$/);if(e===`POST`&&v){let e=a.get(`ratio`),t=a.get(`theme`);return store.updateProductCopy(v[1],{...e?{posterRatio:e}:{},...t?{posterTheme:t}:{}}),{html:renderWorkbench(v[1],`content`),toast:`已更新海报样式`}}let y=i.match(/^\/hx\/workbench\/([^/]+)\/drama\/add$/);if(e===`POST`&&y){let e=n.get(`zh`)??``,t=(n.get(`en`)??``).trim()||localTranslateLine(e);return store.addDramaCue(y[1],n.get(`speaker`)??``,e,t),{html:renderWorkbench(y[1],`content`),toast:`已新增字幕条`}}let b=i.match(/^\/hx\/workbench\/([^/]+)\/drama\/([^/]+)\/delete$/);if(e===`POST`&&b)return store.deleteDramaCue(b[1],b[2]),{html:renderWorkbench(b[1],`content`),toast:`已删除字幕条`};let x=i.match(/^\/hx\/workbench\/([^/]+)\/drama\/([^/]+)$/);if(e===`POST`&&x)return store.updateDramaCue(x[1],x[2],{timecode:n.get(`timecode`)??void 0,speaker:n.get(`speaker`)??void 0,zh:n.get(`zh`)??void 0,en:n.get(`en`)??void 0}),{html:renderWorkbench(x[1],`content`),toast:`已保存字幕并重算语速`};let S=i.match(/^\/hx\/workbench\/([^/]+)\/review\/rescan$/);if(e===`POST`&&S){let e=a.get(`tab`)===`customs`?`customs`:`adlaw`;return store.rescanProject(S[1]),{html:renderWorkbench(S[1],`review`,{reviewTab:e}),toast:`已基于最新内容重新扫描合规与礼节`}}let C=i.match(/^\/hx\/workbench\/([^/]+)\/review\/adlaw\/([^/]+)$/);if(e===`POST`&&C)return store.resolveAdLaw(C[1],C[2],a.get(`option`)??``),{html:renderWorkbench(C[1],`review`,{reviewTab:`adlaw`}),toast:`已应用合规方案并同步更新正文`};let w=i.match(/^\/hx\/workbench\/([^/]+)\/review\/customs\/([^/]+)$/);if(e===`POST`&&w)return store.resolveCultural(w[1],w[2],a.get(`option`)??``),{html:renderWorkbench(w[1],`review`,{reviewTab:`customs`}),toast:`已应用礼节改写并同步更新正文`};let T=i.match(/^\/hx\/workbench\/([^/]+)\/settings$/);if(e===`POST`&&T){let e=a.get(`step`)??`materials`,t=VALID_STEPS.includes(e)?e:`materials`,r=a.get(`reviewTab`)===`customs`?`customs`:`adlaw`,i=n.get(`market`),o=i===`US`||i===`GCC`||i===`JP`||i===`EU`?i:void 0;return store.updateSettings(T[1],o,n.get(`tone`)??void 0),{html:renderWorkbench(T[1],t,{reviewTab:r}),toast:o?`已切换目标市场为 ${o}，规则已同步`:`已更新语气配置`}}return{html:renderHome()}}function installHtmxMockAdapter(e){let t=window.XMLHttpRequest;class n extends t{_mockMethod=`GET`;_mockUrl=``;_isMock=!1;open(e,t,n=!0,r,i){let a=typeof t==`string`?t:t.toString();a.startsWith(`/hx/`)||a.includes(`/hx/`)?(this._isMock=!0,this._mockMethod=e.toUpperCase(),this._mockUrl=a):(this._isMock=!1,super.open(e,a,n,r??null,i??null))}setRequestHeader(e,t){this._isMock||super.setRequestHeader(e,t)}overrideMimeType(e){this._isMock||super.overrideMimeType(e)}getAllResponseHeaders(){return this._isMock?`content-type: text/html; charset=utf-8\r
+  `}var VALID_STEPS=[`materials`,`insights`,`content`,`review`];function dispatchHx(e,t,n){let r=new URL(t,`http://localhost`),i=r.pathname,a=r.searchParams;if(e===`GET`&&(i===`/hx/landing`||i===`/hx/home`))return{html:renderLanding()};if(e===`GET`&&(i===`/hx/projects`||i===`/hx/home/projects`)){let e=a.get(`filter`);return{html:renderProjectsPage(e===`product`||e===`drama`?e:`all`)}}if(e===`GET`&&i===`/hx/modal/close`)return{html:``};if(e===`GET`&&i===`/hx/modal/new-project`)return{html:renderNewProjectModal(a.get(`scenario`)===`drama`?`drama`:`product`)};if(e===`GET`&&i===`/hx/modal/api-settings`)return{html:renderApiSettingsModal()};if(e===`GET`&&i===`/hx/modal/architecture`)return{html:renderArchitectureModal()};let o=i.match(/^\/hx\/modal\/export\/([^/]+)$/);if(e===`GET`&&o){let e=a.get(`tab`),t=e===`compliance`||e===`glossary`?e:`primary`;return{html:renderExportModal(o[1],t)}}if(e===`POST`&&i===`/hx/settings/llm`){let e=n.get(`provider`);return saveLlmConfig({provider:e===`gemini`||e===`openai`?e:`codex-cli`,baseUrl:n.get(`baseUrl`)??``,apiKey:n.get(`apiKey`)??``,model:n.get(`model`)??``}),{html:``,toast:`已保存 AI 引擎配置`,closeModal:!0}}if(e===`POST`&&i===`/hx/projects/reset`)return store.resetDefaults(),{html:renderProjectsPage(`all`),toast:`已重置为默认示例项目`};if(e===`POST`&&i===`/hx/projects/create`){let e=n.get(`scenario`)===`drama`?`drama`:`product`,t=n.get(`market`),r=t===`GCC`||t===`JP`||t===`EU`?t:`US`,i=[];try{i=JSON.parse(n.get(`filesJson`)??`[]`)}catch{i=[]}let a=store.createProject(n.get(`name`)??``,e,r,n.get(`rawText`)??``,Array.isArray(i)?i:[]);return{html:renderWorkbench(a.id,`materials`),toast:`已创建项目「${a.name}」（共 ${a.sources.length} 份素材，请先核验事实）`,closeModal:!0,navigateTo:`/hx/workbench/${a.id}/materials`}}let s=i.match(/^\/hx\/projects\/([^/]+)\/delete$/);if(e===`POST`&&s)return store.deleteProject(s[1]),{html:renderProjectsPage(`all`),toast:`已删除项目`};let c=i.match(/^\/hx\/workbench\/([^/]+)\/([^/]+)$/);if(e===`GET`&&c){let[,e,t]=c,n=VALID_STEPS.includes(t)?t:`materials`,r=store.get(e),i=store.isStepUnlocked(r,n)?n:`materials`;return{html:renderWorkbench(e,i,{reviewTab:a.get(`tab`)===`customs`?`customs`:`adlaw`}),...i===n?{}:{toast:`请先点击右上角「下一步」由 AI 生成本步骤内容`}}}let l=i.match(/^\/hx\/workbench\/([^/]+)\/facts\/confirm-all$/);if(e===`POST`&&l)return store.confirmAllFacts(l[1]),{html:renderWorkbench(l[1],`materials`),toast:`已一键确认全部事实与设定`};let u=i.match(/^\/hx\/workbench\/([^/]+)\/facts\/add$/);if(e===`POST`&&u)return store.addFact(u[1],n.get(`label`)??``,n.get(`value`)??``),{html:renderWorkbench(u[1],`materials`),toast:`已新增核验项`};let d=i.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/toggle$/);if(e===`POST`&&d)return store.toggleFact(d[1],d[2]),{html:renderWorkbench(d[1],`materials`),toast:`已更新核验状态`};let f=i.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/delete$/);if(e===`POST`&&f)return store.deleteFact(f[1],f[2]),{html:renderWorkbench(f[1],`materials`),toast:`已删除该项`};let p=i.match(/^\/hx\/workbench\/([^/]+)\/insights\/add$/);if(e===`POST`&&p)return store.addInsight(p[1],n.get(`term`)??``,n.get(`literal`)??``,n.get(`localized`)??``,n.get(`reason`)??``),{html:renderWorkbench(p[1],`insights`),toast:`已添加自定义转译规则`};let m=i.match(/^\/hx\/workbench\/([^/]+)\/insights\/([^/]+)\/toggle$/);if(e===`POST`&&m)return store.toggleInsight(m[1],m[2]),{html:renderWorkbench(m[1],`insights`),toast:`已更新规则状态`};let h=i.match(/^\/hx\/workbench\/([^/]+)\/insights\/([^/]+)\/delete$/);if(e===`POST`&&h)return store.deleteInsight(h[1],h[2]),{html:renderWorkbench(h[1],`insights`),toast:`已删除规则`};let g=i.match(/^\/hx\/workbench\/([^/]+)\/product\/save$/);if(e===`POST`&&g){let e=[n.get(`bullet0`)??``,n.get(`bullet1`)??``,n.get(`bullet2`)??``].filter(e=>e.trim().length>0);return store.updateProductCopy(g[1],{brand:n.get(`brand`)??``,eyebrow:n.get(`eyebrow`)??``,headline:n.get(`headline`)??``,subheadline:n.get(`subheadline`)??``,bullets:e,cta:n.get(`cta`)??``}),{html:renderWorkbench(g[1],`content`),toast:`已保存文案并重绘海报`}}let _=i.match(/^\/hx\/workbench\/([^/]+)\/product\/poster$/);if(e===`POST`&&_){let e=a.get(`ratio`),t=a.get(`theme`);return store.updateProductCopy(_[1],{...e?{posterRatio:e}:{},...t?{posterTheme:t}:{}}),{html:renderWorkbench(_[1],`content`),toast:`已更新海报样式`}}let v=i.match(/^\/hx\/workbench\/([^/]+)\/drama\/add$/);if(e===`POST`&&v){let e=n.get(`zh`)??``,t=(n.get(`en`)??``).trim()||localTranslateLine(e);return store.addDramaCue(v[1],n.get(`speaker`)??``,e,t),{html:renderWorkbench(v[1],`content`),toast:`已新增字幕条`}}let y=i.match(/^\/hx\/workbench\/([^/]+)\/drama\/([^/]+)\/delete$/);if(e===`POST`&&y)return store.deleteDramaCue(y[1],y[2]),{html:renderWorkbench(y[1],`content`),toast:`已删除字幕条`};let b=i.match(/^\/hx\/workbench\/([^/]+)\/drama\/([^/]+)$/);if(e===`POST`&&b)return store.updateDramaCue(b[1],b[2],{timecode:n.get(`timecode`)??void 0,speaker:n.get(`speaker`)??void 0,zh:n.get(`zh`)??void 0,en:n.get(`en`)??void 0}),{html:renderWorkbench(b[1],`content`),toast:`已保存字幕并重算语速`};let x=i.match(/^\/hx\/workbench\/([^/]+)\/review\/rescan$/);if(e===`POST`&&x){let e=a.get(`tab`)===`customs`?`customs`:`adlaw`;return store.rescanProject(x[1]),{html:renderWorkbench(x[1],`review`,{reviewTab:e}),toast:`已基于最新内容重新扫描合规与礼节`}}let S=i.match(/^\/hx\/workbench\/([^/]+)\/review\/adlaw\/([^/]+)$/);if(e===`POST`&&S)return store.resolveAdLaw(S[1],S[2],a.get(`option`)??``),{html:renderWorkbench(S[1],`review`,{reviewTab:`adlaw`}),toast:`已应用合规方案并同步更新正文`};let C=i.match(/^\/hx\/workbench\/([^/]+)\/review\/customs\/([^/]+)$/);if(e===`POST`&&C)return store.resolveCultural(C[1],C[2],a.get(`option`)??``),{html:renderWorkbench(C[1],`review`,{reviewTab:`customs`}),toast:`已应用礼节改写并同步更新正文`};let w=i.match(/^\/hx\/workbench\/([^/]+)\/settings$/);if(e===`POST`&&w){let e=a.get(`step`)??`materials`,t=VALID_STEPS.includes(e)?e:`materials`,r=a.get(`reviewTab`)===`customs`?`customs`:`adlaw`,i=n.get(`market`),o=i===`US`||i===`GCC`||i===`JP`||i===`EU`?i:void 0;return store.updateSettings(w[1],o,n.get(`tone`)??void 0),{html:renderWorkbench(w[1],t,{reviewTab:r}),toast:o?`已切换目标市场为 ${o}，规则已同步`:`已更新语气配置`}}return{html:renderLanding()}}function installHtmxMockAdapter(e){let t=window.XMLHttpRequest;class n extends t{_mockMethod=`GET`;_mockUrl=``;_isMock=!1;open(e,t,n=!0,r,i){let a=typeof t==`string`?t:t.toString();a.startsWith(`/hx/`)||a.includes(`/hx/`)?(this._isMock=!0,this._mockMethod=e.toUpperCase(),this._mockUrl=a):(this._isMock=!1,super.open(e,a,n,r??null,i??null))}setRequestHeader(e,t){this._isMock||super.setRequestHeader(e,t)}overrideMimeType(e){this._isMock||super.overrideMimeType(e)}getAllResponseHeaders(){return this._isMock?`content-type: text/html; charset=utf-8\r
 `:super.getAllResponseHeaders()}getResponseHeader(e){return this._isMock?e.toLowerCase()===`content-type`?`text/html; charset=utf-8`:null:super.getResponseHeader(e)}send(t){if(!this._isMock){super.send(t);return}let n=new URLSearchParams;if(typeof t==`string`)for(let[e,r]of new URLSearchParams(t).entries())n.append(e,r);else t instanceof FormData&&t.forEach((e,t)=>{typeof e==`string`&&n.append(t,e)});let r=dispatchHx(this._mockMethod,this._mockUrl,n);queueMicrotask(()=>{Object.defineProperty(this,"readyState",{value:4,configurable:!0}),Object.defineProperty(this,"status",{value:200,configurable:!0}),Object.defineProperty(this,"statusText",{value:`OK`,configurable:!0}),Object.defineProperty(this,"responseText",{value:r.html,configurable:!0}),Object.defineProperty(this,"response",{value:r.html,configurable:!0}),Object.defineProperty(this,"responseURL",{value:new URL(this._mockUrl,window.location.origin).href,configurable:!0}),this.dispatchEvent(new Event(`readystatechange`)),this.dispatchEvent(new ProgressEvent(`load`)),this.dispatchEvent(new ProgressEvent(`loadend`)),r.closeModal&&e.onCloseModal(),r.toast&&e.onToast(r.toast),this._mockMethod===`GET`&&e.onNavigate?.(this._mockUrl),r.navigateTo&&e.onNavigate?.(r.navigateTo)})}}window.XMLHttpRequest=n}var wait=e=>new Promise(t=>setTimeout(t,e));async function runWithAiTransition(e,t,n){let r=document.getElementById(`ai-loader-root`);if(!r)return n();let i=activeEngineLabel(),a=performance.now();r.innerHTML=`
     <div id="ai-loader-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-sm p-4 transition-opacity duration-200">
       <div class="surface-card w-full max-w-md rounded-xl p-6 space-y-5 shadow-lg">
@@ -1210,4 +1372,4 @@
 
 `);e&&(a.value=e.slice(0,1e4))}e.value=``,showToast(`已读取 ${t.length} 份文件（共 ${s.length} 份）`)},window.zbAppendProjectFiles=async(e,t)=>{if(!t.files||t.files.length===0)return;let n=await readFilesAsPayloads(t.files);store.appendSources(e,n),t.value=``,htmx.ajax(`get`,`/hx/workbench/${e}/materials`,{target:`#main-view`,swap:`innerHTML`}),showToast(`已追加 ${n.length} 份素材并提取新事实`)},window.zbAdvanceStep=async(e,t)=>{let n=store.get(e),r={materials:{title:`正在整理项目素材与事实…`,stages:[`读取已上传文件`,`提取结构化核心设定`,`准备核验清单`]},insights:{title:`正在分析知乎跨文化语境…`,stages:[`汇总已核验事实与原始素材`,`匹配知乎高赞海外踩坑经验`,`生成本地化转译策略`]},content:{title:n.scenario===`drama`?`正在生成海外双语 SRT 字幕…`:`正在生成英文广告文案与海报…`,stages:n.scenario===`drama`?[`应用启用中的知乎语境规则`,`优化海外台词节奏与 CPS 语速`,`装配双语时间轴字幕`]:[`融合已确认事实与转译规则`,`撰写目标市场英文广告文案`,`实时渲染高清宣传海报`]},review:{title:`正在执行 ${MARKET_META[n.market].short} 双引擎合规排查…`,stages:[`加载 ${MARKET_META[n.market].short} 当地广告法条款`,`执行 5 维礼节与风俗禁忌扫描`,`生成可一键应用的改写方案`]}}[t],i=``;await runWithAiTransition(r.title,r.stages,async()=>{if(t===`insights`){let t=(await searchZhihuInternal(`${n.name} ${MARKET_META[n.market].short} 出海 翻译 避坑`))[0];if(hasLiveLlm())try{let r=await callLlmChat(`Give 1 concise cultural localization tip in JSON {"term":"...","localized":"...","reason":"..."} (Chinese reason <= 25 chars) for ${MARKET_META[n.market].label}.`,`Project: ${n.name}, Facts: ${n.facts.map(e=>e.value).join(`; `).slice(0,240)}`,160);if(r){let n=JSON.parse(r.match(/\{[\s\S]*\}/)?.[0]??r);n.term&&n.localized&&(store.addInsight(e,n.term,n.term,n.localized,n.reason??`实时 AI 语境洞察`,t?.title??`知乎跨文化转译讨论`,t?.url),i=`（已调用 Codex + 知乎站内检索）`)}}catch{}if(t){for(let e of n.insights)e.zhihuUrl||=t.url;store.save()}}else if(t===`review`){store.rescanProject(e);let t=await searchZhihuInternal(`${n.name} ${MARKET_META[n.market].short} 广告法 合规 风俗 避坑`);t[0]&&(store.attachZhihuToFindings(e,t[0].title,t[0].url),i=`（已配合知乎站内检索标注高风险依据）`)}else if(t===`content`&&n.scenario===`product`&&n.productCopy&&hasLiveLlm())try{let t=await callLlmChat(`Return ONLY JSON {"headline":"...","cta":"..."} for ${MARKET_META[n.market].label}. Keep headline concise (<55 chars).`,`Refine compliant headline for ${n.name}: ${n.productCopy.headline}`,140);if(t){let r=JSON.parse(t.match(/\{[\s\S]*\}/)?.[0]??t);r.headline&&(store.updateProductCopy(e,{headline:r.headline,cta:r.cta||n.productCopy.cta}),i=`（已由 Codex Agent 生成最终合规标题）`)}}catch{}store.unlockStep(e,t)}),htmx.ajax(`get`,`/hx/workbench/${e}/${t}`,{target:`#main-view`,swap:`innerHTML`}),showToast(`已进入下一步${i}`)},window.zbRescanWithAi=async(e,t)=>{await runWithAiTransition(`正在按 ${MARKET_META[store.get(e).market].short} 规则重新扫描…`,[`读取当前最新文案与字幕`,`校验当地广告法条款红线`,`更新 5 维礼节习俗排查清单`],async()=>{store.rescanProject(e)}),htmx.ajax(`get`,`/hx/workbench/${e}/review?tab=${t}`,{target:`#main-view`,swap:`innerHTML`}),showToast(`已完成最新内容合规与礼节扫描`)},window.zbAiRewriteProduct=async e=>{let t=store.get(e);if(!t.productCopy)return;let n=!1;await runWithAiTransition(`正在润色英文广告与海报文案…`,[`读取已核验产品事实`,`优化英文表达节奏与转化力`,`重绘宣传海报预览`],async()=>{if(hasLiveLlm())try{let r=await callLlmChat(`You are a senior cross-border copywriter for ${MARKET_META[t.market].label}. Return ONLY valid JSON with keys: headline, subheadline, cta.`,`Polish this product ad copy so it complies with ${MARKET_META[t.market].lawFramework}:\nHeadline: ${t.productCopy.headline}\nSubheadline: ${t.productCopy.subheadline}\nCTA: ${t.productCopy.cta}`,240);if(r){let i=JSON.parse(r.match(/\{[\s\S]*\}/)?.[0]??r);store.updateProductCopy(e,{headline:i.headline||t.productCopy.headline,subheadline:i.subheadline||t.productCopy.subheadline,cta:i.cta||t.productCopy.cta}),n=!0;return}}catch{}store.updateProductCopy(e,{headline:localTranslateLine(t.productCopy.headline),subheadline:localTranslateLine(t.productCopy.subheadline)})}),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),showToast(n?`实时 AI 润色完成并已刷新海报`:`已由本地规则引擎优化文案（可在顶栏「API 配置」接入 Gemini）`)},window.zbAiTranslateDrama=async e=>{let t=store.get(e);if(!t.dramaCues||t.dramaCues.length===0)return;let n=!1;await runWithAiTransition(`正在重译 AI 短剧双语字幕…`,[`解析角色语气与情绪冲突`,`按海外观众习惯重构台词`,`校验每条字幕 CPS 阅读速率`],async()=>{if(hasLiveLlm())try{let e=t.dramaCues.map(e=>`${e.index}. ${e.zh}`).join(`
 `),r=await callLlmChat(`You are a top short-drama subtitle localizer for ${MARKET_META[t.market].label}. Keep each subtitle punchy (<45 chars). Return one translated English line per input line without numbering.`,e,320);if(r){let e=r.split(`
-`).map(e=>e.replace(/^\d+[\.\)]\s*/,``).trim()).filter(Boolean);t.dramaCues.forEach((t,n)=>{e[n]&&(t.en=e[n],t.note=`已由实时 AI 重译`)}),store.save(),n=!0;return}}catch{}t.dramaCues.forEach(e=>{e.en=localTranslateLine(e.zh),e.note=`已由本地语境规则重译`}),store.save()}),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),showToast(n?`实时 AI 字幕重译完成`:`已由本地规则引擎重译字幕（可在顶栏「API 配置」接入 Gemini）`)};function updateNavActive(e){let t=new URL(e,window.location.origin).pathname.startsWith(`/hx/workbench/`)?`workbench`:`home`;document.querySelectorAll(`[data-nav-key]`).forEach(e=>{e.dataset.active=String(e.dataset.navKey===t)}),document.querySelectorAll(`[data-mobile-nav-key]`).forEach(e=>{e.setAttribute(`data-variant`,e.dataset.mobileNavKey===t?`secondary`:`ghost`)})}function hashToHxUrl(e){let t=e.replace(/^#\/?/,``);return t.startsWith(`workbench/`)?`/hx/${t}`:`/hx/home`}function hxUrlToHash(e){let t=new URL(e,window.location.origin).pathname;if(t===`/hx/home`)return`#/home`;let n=t.match(/^\/hx\/(workbench\/[^/]+\/[^/]+)$/);return n?`#/${n[1]}`:null}var suppressHashChange=!1;installHtmxMockAdapter({onToast:showToast,onCloseModal:()=>{let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)},onNavigate:e=>{let t=hxUrlToHash(e);t&&(updateNavActive(e),window.location.hash!==t&&(suppressHashChange=!0,window.location.hash=t,queueMicrotask(()=>{suppressHashChange=!1})))}}),window.addEventListener(`hashchange`,()=>{if(suppressHashChange)return;let e=hashToHxUrl(window.location.hash);updateNavActive(e),htmx.ajax(`get`,e,{target:`#main-view`,swap:`innerHTML`})}),document.getElementById(`theme-toggle`)?.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);try{localStorage.setItem(`zb-theme`,e?`dark`:`light`)}catch{}});var mobileBtn=document.getElementById(`mobile-menu-toggle`),mobileNav=document.getElementById(`mobile-nav`);mobileBtn?.addEventListener(`click`,()=>{if(!mobileNav)return;let e=!mobileNav.classList.toggle(`hidden`);mobileBtn.setAttribute(`aria-expanded`,String(e))}),mobileNav?.addEventListener(`click`,e=>{e.target.closest(`[data-close-mobile-nav]`)&&(mobileNav.classList.add(`hidden`),mobileBtn?.setAttribute(`aria-expanded`,`false`))}),window.addEventListener(`keydown`,e=>{if(e.key===`Escape`){let e=document.getElementById(`modal-root`);e&&e.innerHTML&&(e.innerHTML=``)}}),document.getElementById(`modal-root`)?.addEventListener(`click`,e=>{if(e.target.hasAttribute(`data-modal-backdrop`)){let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)}});var initialUrl=hashToHxUrl(window.location.hash);updateNavActive(initialUrl),htmx.ajax(`get`,initialUrl,{target:`#main-view`,swap:`innerHTML`});
+`).map(e=>e.replace(/^\d+[\.\)]\s*/,``).trim()).filter(Boolean);t.dramaCues.forEach((t,n)=>{e[n]&&(t.en=e[n],t.note=`已由实时 AI 重译`)}),store.save(),n=!0;return}}catch{}t.dramaCues.forEach(e=>{e.en=localTranslateLine(e.zh),e.note=`已由本地语境规则重译`}),store.save()}),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),showToast(n?`实时 AI 字幕重译完成`:`已由本地规则引擎重译字幕（可在顶栏「API 配置」接入 Gemini）`)};function updateNavActive(e){let t=new URL(e,window.location.origin).pathname,n=t.startsWith(`/hx/workbench/`)?`workbench`:t.startsWith(`/hx/projects`)?`projects`:`landing`;document.querySelectorAll(`[data-nav-key]`).forEach(e=>{e.dataset.active=String(e.dataset.navKey===n)}),document.querySelectorAll(`[data-mobile-nav-key]`).forEach(e=>{e.setAttribute(`data-variant`,e.dataset.mobileNavKey===n?`secondary`:`ghost`)})}function hashToHxUrl(e){let t=e.replace(/^#\/?/,``);return t.startsWith(`workbench/`)?`/hx/${t}`:t.startsWith(`projects`)?`/hx/projects`:`/hx/landing`}function hxUrlToHash(e){let t=new URL(e,window.location.origin).pathname;if(t===`/hx/landing`||t===`/hx/home`)return`#/landing`;if(t===`/hx/projects`)return`#/projects`;let n=t.match(/^\/hx\/(workbench\/[^/]+\/[^/]+)$/);return n?`#/${n[1]}`:null}var suppressHashChange=!1;installHtmxMockAdapter({onToast:showToast,onCloseModal:()=>{let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)},onNavigate:e=>{let t=hxUrlToHash(e);t&&(updateNavActive(e),window.location.hash!==t&&(suppressHashChange=!0,window.location.hash=t,queueMicrotask(()=>{suppressHashChange=!1})))}}),window.addEventListener(`hashchange`,()=>{if(suppressHashChange)return;let e=hashToHxUrl(window.location.hash);updateNavActive(e),htmx.ajax(`get`,e,{target:`#main-view`,swap:`innerHTML`})}),document.getElementById(`theme-toggle`)?.addEventListener(`click`,()=>{let e=document.documentElement.classList.toggle(`dark`);try{localStorage.setItem(`zb-theme`,e?`dark`:`light`)}catch{}});var mobileBtn=document.getElementById(`mobile-menu-toggle`),mobileNav=document.getElementById(`mobile-nav`);mobileBtn?.addEventListener(`click`,()=>{if(!mobileNav)return;let e=!mobileNav.classList.toggle(`hidden`);mobileBtn.setAttribute(`aria-expanded`,String(e))}),mobileNav?.addEventListener(`click`,e=>{e.target.closest(`[data-close-mobile-nav]`)&&(mobileNav.classList.add(`hidden`),mobileBtn?.setAttribute(`aria-expanded`,`false`))}),window.addEventListener(`keydown`,e=>{if(e.key===`Escape`){let e=document.getElementById(`modal-root`);e&&e.innerHTML&&(e.innerHTML=``)}}),document.getElementById(`modal-root`)?.addEventListener(`click`,e=>{if(e.target.hasAttribute(`data-modal-backdrop`)){let e=document.getElementById(`modal-root`);e&&(e.innerHTML=``)}});var initialUrl=hashToHxUrl(window.location.hash);updateNavActive(initialUrl),htmx.ajax(`get`,initialUrl,{target:`#main-view`,swap:`innerHTML`});

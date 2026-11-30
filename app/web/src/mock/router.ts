@@ -2,7 +2,8 @@ import { saveLlmConfig } from "../engine/llm";
 import { localTranslateLine } from "../engine/parser";
 import type { PosterRatio, PosterTheme } from "../engine/poster";
 import { store, type MarketKey, type ReviewTab, type ScenarioKey, type StepKey } from "./store";
-import { renderHome, renderProjectList, renderSampleBox } from "../views/home";
+import { renderProjectsPage } from "../views/home";
+import { renderLanding } from "../views/landing";
 import {
   renderApiSettingsModal,
   renderArchitectureModal,
@@ -26,18 +27,14 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   const path = url.pathname;
   const q = url.searchParams;
 
-  // Home & fragments
-  if (method === "GET" && path === "/hx/home") {
-    return { html: renderHome() };
+  // Landing (Product Overview) & Projects Dashboard
+  if (method === "GET" && (path === "/hx/landing" || path === "/hx/home")) {
+    return { html: renderLanding() };
   }
-  if (method === "GET" && path === "/hx/home/projects") {
+  if (method === "GET" && (path === "/hx/projects" || path === "/hx/home/projects")) {
     const f = q.get("filter");
     const filter: "all" | ScenarioKey = f === "product" || f === "drama" ? f : "all";
-    return { html: renderProjectList(filter) };
-  }
-  const sampleMatch = path.match(/^\/hx\/home\/sample\/(\d+)$/);
-  if (method === "GET" && sampleMatch) {
-    return { html: renderSampleBox(Number(sampleMatch[1])) };
+    return { html: renderProjectsPage(filter) };
   }
 
   // Modals
@@ -77,7 +74,7 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   // Project CRUD
   if (method === "POST" && path === "/hx/projects/reset") {
     store.resetDefaults();
-    return { html: renderHome(), toast: "已重置为默认示例项目" };
+    return { html: renderProjectsPage("all"), toast: "已重置为默认示例项目" };
   }
   if (method === "POST" && path === "/hx/projects/create") {
     const scenario: ScenarioKey = bodyParams.get("scenario") === "drama" ? "drama" : "product";
@@ -106,7 +103,7 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   const delProjMatch = path.match(/^\/hx\/projects\/([^/]+)\/delete$/);
   if (method === "POST" && delProjMatch) {
     store.deleteProject(delProjMatch[1]);
-    return { html: renderHome(), toast: "已删除项目" };
+    return { html: renderProjectsPage("all"), toast: "已删除项目" };
   }
 
   // Workbench View (guards locked steps so user must advance via AI)
@@ -254,5 +251,5 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     };
   }
 
-  return { html: renderHome() };
+  return { html: renderLanding() };
 }
