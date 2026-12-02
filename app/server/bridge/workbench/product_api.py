@@ -1,0 +1,142 @@
+"""资料包解析和知乎检索，供产品工作台使用。"""
+from __future__ import annotations
+
+import base64
+import binascii
+import re
+from urllib.parse import urlencode, urlsplit
+
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel, Field, ValidationError
+from starlette.concurrency import run_in_threadpool
+
+from ..adapters.zhihu import ZhihuError, strip_html_text
+from .sources import parse_source
+
+MAX_FILES = 10
+MAX_BYTES = 20 * 1024 * 1024
+MAX_ENCODED_BYTES = 4 * ((MAX_BYTES + 2) // 3)
+MAX_BODY_BYTES = MAX_ENCODED_BYTES + 64 * 1024
+
+
+class UploadFile(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    content_b64: str
+
+
+class ParseRequest(BaseModel):
+    files: list[UploadFile] = Field(min_length=1, max_length=MAX_FILES)
+
+
+class SearchRequest(BaseModel):
+    query: str = Field(max_length=300)
+    accessSecret: str = Field(default="", max_length=4096)
+
+
+def parse_files(body: ParseRequest) -> dict:
+    results = []
+    total_bytes = 0
+    for item in body.files:
+        kind = item.name.strip().rpartition(".")[2].upper() if "." in item.name else "OTHER"
+        try:
+            raw = base64.b64decode(item.content_b64, validate=True)
+        except (ValueError, binascii.Error):
+            results.append({
+                "name": item.name, "type": kind, "size": 0, "status": "failed",
+                "note": "文件编码损坏，请重新选择文件", "content": "",
+            })
+            continue
+
+        total_bytes += len(raw)
+        if total_bytes > MAX_BYTES:
+            raise HTTPException(413, "文件总大小超过 20 MiB")
+
+        parsed = parse_source(item.name, raw, max_bytes=MAX_BYTES)
+        status, note, content = parsed.status, parsed.note, parsed.text
+        if status == "parsed" and re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]", content):
+            status, note = "failed", "文件含有无法读取的字符，请检查格式或另存为 UTF-8"
+        elif status == "parsed" and not content.strip():
+            status, note = "unsupported", "文件里没有读到文字，请粘贴补录"
+        results.append({
+            "name": parsed.filename, "type": kind, "size": len(raw), "status": status,
+            "note": note, "content": content if status == "parsed" else "",
+        })
+    return {"ok": True, "files": results}
+
+
+def zhihu_link(url: str) -> bool:
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return False
+    host = parsed.hostname or ""
+    return parsed.scheme == "https" and (host == "zhihu.com" or host.endswith(".zhihu.com"))
+
+
+def register_product_api(app: FastAPI) -> None:
+    deps = app.state.deps
+
+    @app.post("/api/product/parse-files")
+    async def parse_product_files(request: Request):
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data) + len(chunk) > MAX_BODY_BYTES:
+                raise HTTPException(413, "文件总大小超过 20 MiB")
+            data.extend(chunk)
+        try:
+            body = ParseRequest.model_validate_json(data)
+        except ValidationError as exc:
+            if any(error["type"] == "too_long" for error in exc.errors(include_input=False)):
+                raise HTTPException(422, "一次最多上传 10 份文件") from exc
+            raise HTTPException(422, "请提供文件名和 Base64 文件内容") from exc
+        # Reject oversized batches before handing any file to a document parser.
+        estimated = sum(
+            len(item.content_b64) // 4 * 3
+            - (2 if item.content_b64.endswith("==") else int(item.content_b64.endswith("=")))
+            for item in body.files
+        )
+        if estimated > MAX_BYTES:
+            raise HTTPException(413, "文件总大小超过 20 MiB")
+        return await run_in_threadpool(parse_files, body)
+
+    @app.post("/api/zhihu-search")
+    async def zhihu_search(body: SearchRequest):
+        query = body.query.strip()
+        if not query:
+            raise HTTPException(422, "请输入知乎检索关键词")
+
+        secret = body.accessSecret.strip()
+        personal = deps.zhihu.personal(secret) if secret else None
+        client = personal or deps.zhihu
+        note = "知乎实时检索未启用，可打开知乎继续搜索"
+        try:
+            if client.enabled and (personal or not deps.zhihu_auth_failed):
+                hits, source = await client.search(query, count=3)
+                mode = "cache" if source == "cache" else "live"
+                items = [
+                    {
+                        "title": strip_html_text(hit["Title"]) or f"知乎搜索：{query}",
+                        "url": hit["Url"],
+                        "excerpt": strip_html_text(hit["ContentText"])[:120],
+                        "source": "zhihu_cache" if mode == "cache" else "zhihu_open_api",
+                    }
+                    for hit in hits if zhihu_link(hit["Url"])
+                ][:3]
+                if items:
+                    return {"ok": True, "mode": mode, "items": items}
+                note = "知乎实时检索暂无可用结果，可打开知乎继续搜索"
+        except ZhihuError:
+            note = "知乎检索暂不可用，可打开知乎继续搜索"
+        finally:
+            if personal:
+                await personal.close()
+
+        return {
+            "ok": True, "mode": "seed", "note": note,
+            "items": [{
+                "title": f"在知乎站内检索「{query[:24]}」",
+                "url": "https://www.zhihu.com/search?" + urlencode({"type": "content", "q": query}),
+                "excerpt": note,
+                "source": "zhihu_search_link",
+            }],
+        }

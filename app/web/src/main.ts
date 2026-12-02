@@ -5,6 +5,15 @@ import { localTranslateLine, type UploadedFilePayload } from "./engine/parser";
 import { installHtmxMockAdapter } from "./mock/htmxAdapter";
 import { MARKET_META, store, type ReviewTab, type StepKey } from "./mock/store";
 import { runWithAiTransition } from "./ui/aiLoader";
+import { parseProductFiles, PRODUCT_FILE_ACCEPT } from "./product/fileParser";
+import { refreshProductInsights } from "./product/insights";
+import { productBlockers } from "./product/compliance";
+import { assembleProductCopy } from "./product/generator";
+import { handleProductEdit, rewriteProductCopy, uploadProductImage } from "./product/studio";
+import { confirmProductRisk } from "./product/step3View";
+import { downloadBlob, handleProductExportAction } from "./product/export";
+import { posterPng } from "./product/posterPro";
+import { escapeHtml } from "./views/home";
 
 declare global {
   interface Window {
@@ -12,10 +21,12 @@ declare global {
     zbToast: (msg: string) => void;
     zbDownloadText: (filename: string, content: string) => void;
     zbDownloadPosterPng: (filename: string, svgHtml: string) => void;
+    zbChangeUploadScenario: (select: HTMLSelectElement) => void;
     zbReadUploadFiles: (input: HTMLInputElement) => Promise<void>;
     zbAppendProjectFiles: (projectId: string, input: HTMLInputElement) => Promise<void>;
     zbAdvanceStep: (projectId: string, nextStep: StepKey) => Promise<void>;
     zbRescanWithAi: (projectId: string, reviewTab: ReviewTab) => Promise<void>;
+    zbUploadProductImage: (projectId: string, input: HTMLInputElement) => Promise<void>;
     zbAiRewriteProduct: (projectId: string) => Promise<void>;
     zbAiTranslateDrama: (projectId: string) => Promise<void>;
   }
@@ -60,42 +71,13 @@ window.zbDownloadText = (filename: string, content: string) => {
   showToast(`已下载 ${filename}`);
 };
 
-// Real client-side SVG -> PNG export via Canvas
-window.zbDownloadPosterPng = (filename: string, svgHtml: string) => {
-  const cleanSvg = svgHtml.trim();
-  if (!cleanSvg.startsWith("<svg")) {
-    showToast("海报尚未就绪");
-    return;
-  }
-  const blob = new Blob([cleanSvg], { type: "image/svg+xml;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const img = new Image();
-  img.onload = () => {
-    const canvas = document.createElement("canvas");
-    canvas.width = img.naturalWidth || 720;
-    canvas.height = img.naturalHeight || 900;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.drawImage(img, 0, 0);
-      canvas.toBlob((pngBlob) => {
-        if (pngBlob) {
-          const pngUrl = URL.createObjectURL(pngBlob);
-          const a = document.createElement("a");
-          a.href = pngUrl;
-          a.download = filename;
-          a.click();
-          URL.revokeObjectURL(pngUrl);
-          showToast(`已导出高清海报 ${filename}`);
-        }
-      }, "image/png");
-    }
-    URL.revokeObjectURL(url);
-  };
-  img.onerror = () => {
-    URL.revokeObjectURL(url);
+window.zbDownloadPosterPng = async (filename: string, svgHtml: string) => {
+  try {
+    downloadBlob(filename, await posterPng(svgHtml));
+    showToast(`已导出高清海报 ${filename}`);
+  } catch {
     showToast("PNG 渲染失败，请改用 SVG 下载");
-  };
-  img.src = url;
+  }
 };
 
 async function readFilesAsPayloads(fileList: FileList): Promise<UploadedFilePayload[]> {
@@ -122,10 +104,21 @@ async function readFilesAsPayloads(fileList: FileList): Promise<UploadedFilePayl
   );
 }
 
+window.zbChangeUploadScenario = (select: HTMLSelectElement) => {
+  const input = select.form?.querySelector<HTMLInputElement>("#proj-file-input");
+  if (input) input.accept = select.value === "drama" ? ".srt,.md,.txt,.csv" : PRODUCT_FILE_ACCEPT;
+  const label = select.form?.querySelector("#proj-file-label");
+  const stored = select.form?.querySelector<HTMLInputElement>("#proj-files-json");
+  if (label && stored?.value === "[]") label.textContent = "点击选择文件（" + input?.accept + "）";
+};
+
 // Multi-file FileReader for New Project modal (supports selecting multiple files or appending)
 window.zbReadUploadFiles = async (input: HTMLInputElement) => {
   if (!input.files || input.files.length === 0) return;
-  const newFiles = await readFilesAsPayloads(input.files);
+  const selected = Array.from(input.files);
+  const form = input.form;
+  const scenario = form?.querySelector<HTMLSelectElement>("#proj-scenario");
+  const product = scenario?.value === "product";
   const hidden = document.getElementById("proj-files-json") as HTMLInputElement | null;
   const listEl = document.getElementById("proj-file-list");
   const label = document.getElementById("proj-file-label");
@@ -137,6 +130,29 @@ window.zbReadUploadFiles = async (input: HTMLInputElement) => {
   } catch {
     existing = [];
   }
+  let newFiles: UploadedFilePayload[];
+  if (product) {
+    const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+    input.disabled = true;
+    if (submit) submit.disabled = true;
+    if (scenario) scenario.disabled = true;
+    if (label) label.textContent = "正在读取素材…";
+    try {
+      newFiles = await parseProductFiles(selected, existing);
+    } catch (error) {
+      if (label) label.textContent = "点击选择文件（可继续追加）";
+      showToast(error instanceof Error ? error.message : "无法读取文件");
+      return;
+    } finally {
+      input.disabled = false;
+      if (submit) submit.disabled = false;
+      if (scenario) scenario.disabled = false;
+      input.value = "";
+    }
+    if (!input.isConnected) return;
+  } else {
+    newFiles = await readFilesAsPayloads(input.files);
+  }
   const merged = [...existing, ...newFiles];
   if (hidden) hidden.value = JSON.stringify(merged);
   if (label) label.textContent = `已选择 ${merged.length} 份文件（可继续点击追加）`;
@@ -144,11 +160,11 @@ window.zbReadUploadFiles = async (input: HTMLInputElement) => {
     listEl.innerHTML = merged
       .map(
         (f) =>
-          `<span class="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">${f.name} (${f.size})</span>`
+          `<span class="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">${escapeHtml(f.name)} (${escapeHtml(f.size)})${f.status && f.status !== "parsed" ? ` <span title="${escapeHtml(f.note ?? "")}" class="text-destructive">无法读出文字</span>` : ""}</span>`
       )
       .join("");
   }
-  if (textarea) {
+  if (textarea && !product) {
     const joined = merged.map((f) => f.content).filter(Boolean).join("\n\n");
     if (joined) textarea.value = joined.slice(0, 10000);
   }
@@ -159,16 +175,40 @@ window.zbReadUploadFiles = async (input: HTMLInputElement) => {
 // Append additional files directly inside Step 1 Materials
 window.zbAppendProjectFiles = async (projectId: string, input: HTMLInputElement) => {
   if (!input.files || input.files.length === 0) return;
-  const files = await readFilesAsPayloads(input.files);
+  const product = store.get(projectId).scenario === "product";
+  let files: UploadedFilePayload[];
+  if (product) {
+    input.disabled = true;
+    showToast("正在解析素材…");
+    try {
+      files = await parseProductFiles(Array.from(input.files));
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "无法读取文件");
+      return;
+    } finally {
+      input.disabled = false;
+      input.value = "";
+    }
+    if (!store.list("product").some((p) => p.id === projectId)) return;
+  } else {
+    files = await readFilesAsPayloads(input.files);
+  }
   store.appendSources(projectId, files);
   input.value = "";
-  htmx.ajax("get", `/hx/workbench/${projectId}/materials`, { target: "#main-view", swap: "innerHTML" });
-  showToast(`已追加 ${files.length} 份素材并提取新事实`);
+  if (!product || input.isConnected) {
+    htmx.ajax("get", `/hx/workbench/${projectId}/materials`, { target: "#main-view", swap: "innerHTML" });
+  }
+  const unreadable = files.filter((file) => file.status && file.status !== "parsed").length;
+  showToast(unreadable ? `已追加 ${files.length} 份素材，${unreadable} 份需要补录` : `已追加 ${files.length} 份素材并提取新事实`);
 };
 
 // Smooth AI Step Progression (with optional lightweight Gemini/OpenAI call)
 window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
   const p = store.get(projectId);
+  if (p.scenario === "product" && nextStep === "content") {
+    const blockers = productBlockers(p).length;
+    if (blockers && !(await confirmProductRisk(blockers))) return;
+  }
   const stageMap: Record<StepKey, { title: string; stages: string[] }> = {
     materials: {
       title: "正在整理项目素材与事实…",
@@ -176,7 +216,9 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
     },
     insights: {
       title: "正在分析知乎跨文化语境…",
-      stages: ["汇总已核验事实与原始素材", "匹配知乎高赞海外踩坑经验", "生成本地化转译策略"],
+      stages: ["汇总已核验事实与原始素材",
+        p.scenario === "product" ? "按术语检索知乎讨论" : "匹配知乎高赞海外踩坑经验",
+        "生成本地化转译策略"],
     },
     content: {
       title: p.scenario === "drama" ? "正在生成海外双语 SRT 字幕…" : "正在生成英文广告文案与海报…",
@@ -195,14 +237,17 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
   let aiNote = "";
 
   await runWithAiTransition(cfg.title, cfg.stages, async () => {
-    if (nextStep === "insights") {
+    if (nextStep === "insights" && p.scenario === "product") {
+      await refreshProductInsights(p);
+      store.save();
+    } else if (nextStep === "insights") {
       const hits = await searchZhihuInternal(`${p.name} ${MARKET_META[p.market].short} 出海 翻译 避坑`);
       const topHit = hits[0];
       if (hasLiveLlm()) {
         try {
           const reply = await callLlmChat(
             `Give 1 concise cultural localization tip in JSON {"term":"...","localized":"...","reason":"..."} (Chinese reason <= 25 chars) for ${MARKET_META[p.market].label}.`,
-            `Project: ${p.name}, Facts: ${p.facts.map((f) => f.value).join("; ").slice(0, 240)}`,
+            `Project: ${p.name}, Facts: ${p.facts.map((f) => f.value).filter(Boolean).join("; ").slice(0, 240)}`,
             160
           );
           if (reply) {
@@ -236,31 +281,15 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
       }
     } else if (nextStep === "review") {
       store.rescanProject(projectId);
-      const hits = await searchZhihuInternal(`${p.name} ${MARKET_META[p.market].short} 广告法 合规 风俗 避坑`);
-      if (hits[0]) {
-        store.attachZhihuToFindings(projectId, hits[0].title, hits[0].url);
-        aiNote = "（已配合知乎站内检索标注高风险依据）";
-      }
-    } else if (nextStep === "content" && p.scenario === "product" && p.productCopy && hasLiveLlm()) {
-      try {
-        const reply = await callLlmChat(
-          `Return ONLY JSON {"headline":"...","cta":"..."} for ${MARKET_META[p.market].label}. Keep headline concise (<55 chars).`,
-          `Refine compliant headline for ${p.name}: ${p.productCopy.headline}`,
-          140
-        );
-        if (reply) {
-          const parsed = JSON.parse(reply.match(/\{[\s\S]*\}/)?.[0] ?? reply) as { headline?: string; cta?: string };
-          if (parsed.headline) {
-            store.updateProductCopy(projectId, {
-              headline: parsed.headline,
-              cta: parsed.cta || p.productCopy.cta,
-            });
-            aiNote = "（已由 Codex Agent 生成最终合规标题）";
-          }
+      if (p.scenario === "drama") {
+        const hits = await searchZhihuInternal(`${p.name} ${MARKET_META[p.market].short} 广告法 合规 风俗 避坑`);
+        if (hits[0]) {
+          store.attachZhihuToFindings(projectId, hits[0].title, hits[0].url);
+          aiNote = "（已配合知乎站内检索标注高风险依据）";
         }
-      } catch {
-        // fallback
       }
+    } else if (nextStep === "content" && p.scenario === "product" && !store.isStepUnlocked(p, "content")) {
+      store.updateProductCopy(projectId, assembleProductCopy(p, { preserveUserEdits: true }));
     }
     store.unlockStep(projectId, nextStep);
   });
@@ -282,51 +311,9 @@ window.zbRescanWithAi = async (projectId: string, reviewTab: ReviewTab) => {
   showToast("已完成最新内容合规与礼节扫描");
 };
 
-// Live LLM or Local Engine Rewrite for Product Copy
-window.zbAiRewriteProduct = async (projectId: string) => {
-  const p = store.get(projectId);
-  if (!p.productCopy) return;
-  let usedLive = false;
-
-  await runWithAiTransition(
-    "正在润色英文广告与海报文案…",
-    ["读取已核验产品事实", "优化英文表达节奏与转化力", "重绘宣传海报预览"],
-    async () => {
-      if (hasLiveLlm()) {
-        try {
-          const reply = await callLlmChat(
-            `You are a senior cross-border copywriter for ${MARKET_META[p.market].label}. Return ONLY valid JSON with keys: headline, subheadline, cta.`,
-            `Polish this product ad copy so it complies with ${MARKET_META[p.market].lawFramework}:\nHeadline: ${p.productCopy!.headline}\nSubheadline: ${p.productCopy!.subheadline}\nCTA: ${p.productCopy!.cta}`,
-            240
-          );
-          if (reply) {
-            const parsed = JSON.parse(reply.match(/\{[\s\S]*\}/)?.[0] ?? reply) as {
-              headline?: string;
-              subheadline?: string;
-              cta?: string;
-            };
-            store.updateProductCopy(projectId, {
-              headline: parsed.headline || p.productCopy!.headline,
-              subheadline: parsed.subheadline || p.productCopy!.subheadline,
-              cta: parsed.cta || p.productCopy!.cta,
-            });
-            usedLive = true;
-            return;
-          }
-        } catch {
-          // fallback below
-        }
-      }
-      store.updateProductCopy(projectId, {
-        headline: localTranslateLine(p.productCopy!.headline),
-        subheadline: localTranslateLine(p.productCopy!.subheadline),
-      });
-    }
-  );
-
-  htmx.ajax("get", `/hx/workbench/${projectId}/content`, { target: "#main-view", swap: "innerHTML" });
-  showToast(usedLive ? "实时 AI 润色完成并已刷新海报" : "已由本地规则引擎优化文案（可在顶栏「API 配置」接入 Gemini）");
-};
+document.addEventListener("input", handleProductEdit);
+window.zbUploadProductImage = (projectId, input) => uploadProductImage(projectId, input, showToast);
+window.zbAiRewriteProduct = (projectId) => rewriteProductCopy(projectId, showToast);
 
 // Live LLM or Local Engine Translation for Short Drama Subtitles
 window.zbAiTranslateDrama = async (projectId: string) => {
@@ -409,6 +396,44 @@ function hxUrlToHash(hxUrl: string): string | null {
 }
 
 let suppressHashChange = false;
+let lastMainPathname = "";
+let pendingMainScrollY: number | null = null;
+let pendingMainResetTop = false;
+
+// Prevent HTMX #main-view innerHTML swaps from jumping scroll position to footer
+document.body.addEventListener("htmx:beforeSwap", (event) => {
+  const detail = (event as CustomEvent<{
+    target?: HTMLElement;
+    requestConfig?: { verb?: string; path?: string };
+  }>).detail;
+  if (detail?.target?.id !== "main-view") return;
+  const verb = (detail.requestConfig?.verb ?? "get").toLowerCase();
+  const reqPath = detail.requestConfig?.path
+    ? new URL(detail.requestConfig.path, window.location.origin).pathname
+    : "";
+  const isCrossPageNav = verb === "get" && Boolean(reqPath) && Boolean(lastMainPathname) && reqPath !== lastMainPathname;
+  pendingMainResetTop = isCrossPageNav;
+  pendingMainScrollY = isCrossPageNav ? 0 : window.scrollY;
+});
+
+document.body.addEventListener("htmx:afterSwap", (event) => {
+  const detail = (event as CustomEvent<{
+    target?: HTMLElement;
+    requestConfig?: { verb?: string; path?: string };
+  }>).detail;
+  if (detail?.target?.id !== "main-view") return;
+  const verb = (detail.requestConfig?.verb ?? "get").toLowerCase();
+  const reqPath = detail.requestConfig?.path
+    ? new URL(detail.requestConfig.path, window.location.origin).pathname
+    : "";
+  if (verb === "get" && reqPath) lastMainPathname = reqPath;
+  if (pendingMainScrollY === null) return;
+  const targetY = pendingMainResetTop ? 0 : pendingMainScrollY;
+  pendingMainScrollY = null;
+  pendingMainResetTop = false;
+  window.scrollTo({ top: targetY, behavior: "instant" });
+  window.requestAnimationFrame(() => window.scrollTo({ top: targetY, behavior: "instant" }));
+});
 
 installHtmxMockAdapter({
   onToast: showToast,
@@ -471,7 +496,9 @@ window.addEventListener("keydown", (e) => {
   }
 });
 document.getElementById("modal-root")?.addEventListener("click", (e) => {
-  if ((e.target as HTMLElement).hasAttribute("data-modal-backdrop")) {
+  const target = e.target as HTMLElement;
+  void handleProductExportAction(e, showToast);
+  if (target.hasAttribute("data-modal-backdrop") || target.closest("[data-product-export] [data-export-fix]")) {
     const modalRoot = document.getElementById("modal-root");
     if (modalRoot) modalRoot.innerHTML = "";
   }

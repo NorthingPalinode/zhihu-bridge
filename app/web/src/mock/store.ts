@@ -5,7 +5,13 @@ import {
   scanComplianceRules,
   type UploadedFilePayload,
 } from "../engine/parser";
+import type { ProductPosterLayout } from "../product/posterPro";
 import type { PosterRatio, PosterTheme } from "../engine/poster";
+import { applyProductFinding, scanProductCompliance, type ProductCopyKey } from "../product/compliance";
+import { productComplianceReport, productRiskLines } from "../product/report";
+import { demoProductInsights, normalizeProductInsights } from "../product/insights";
+import { demoFacts, demoSources } from "../product/demo";
+import { extractProductFacts, isFactPending, isSpecification } from "../product/facts";
 
 export type StepKey = "materials" | "insights" | "content" | "review";
 export type ScenarioKey = "product" | "drama";
@@ -47,6 +53,8 @@ export interface SourceFile {
   size: string;
   type: string;
   content?: string;
+  status?: "parsed" | "unsupported" | "failed";
+  note?: string;
 }
 
 export interface FactItem {
@@ -55,6 +63,12 @@ export interface FactItem {
   value: string;
   source: string;
   status: "confirmed" | "pending";
+  kind?: "fact" | "conflict" | "unverified_claim";
+  quote?: string;
+  why?: string;
+  options?: { id: string; label: string; value: string; source: string; recommended?: boolean }[];
+  selectedOption?: string | null;
+  customValue?: string;
 }
 
 export interface InsightItem {
@@ -65,6 +79,8 @@ export interface InsightItem {
   reason: string;
   zhihuCite: string;
   zhihuUrl?: string;
+  sourceMode?: "live" | "cache" | "seed" | "ai_inferred" | "custom";
+  factRef?: string;
   enabled: boolean;
 }
 
@@ -79,6 +95,19 @@ export interface DramaCue {
   note?: string;
 }
 
+export interface ProductBulletTrace {
+  factLabel?: string;
+  factQuote?: string;
+  factSource?: string;
+  insightTerm?: string;
+  insightLiteral?: string;
+  insightLocalized?: string;
+  zhihuUrl?: string;
+  complianceTag?: string;
+  conflictDecision?: string;
+  unitTag?: string;
+}
+
 export interface ProductAdCopy {
   brand: string;
   eyebrow: string;
@@ -86,6 +115,13 @@ export interface ProductAdCopy {
   subheadline: string;
   bullets: string[];
   cta: string;
+  disclaimer?: string;
+  posterLayout?: ProductPosterLayout;
+  productImageDataUrl?: string;
+  bulletTraces?: ProductBulletTrace[];
+  supplementalTraces?: ProductBulletTrace[];
+  userEditedFields?: string[];
+  syncedFingerprint?: string;
   posterRatio: PosterRatio;
   posterTheme: PosterTheme;
 }
@@ -97,6 +133,12 @@ export interface ComplianceOption {
 }
 
 export interface AdLawFinding {
+  category?: "adlaw" | "numeric_guard";
+  injectDisclaimer?: string;
+  targetField?: "headline" | "subheadline" | "bullet" | "cta" | "disclaimer";
+  factHint?: string;
+  copyKey?: ProductCopyKey;
+  copyMatch?: string;
   id: string;
   market: MarketKey;
   severity: "blocker" | "high" | "medium";
@@ -112,6 +154,9 @@ export interface AdLawFinding {
 }
 
 export interface CulturalFinding {
+  targetField?: "headline" | "subheadline" | "bullet" | "cta";
+  copyKey?: ProductCopyKey;
+  copyMatch?: string;
   id: string;
   market: MarketKey;
   dimension: CulturalDim;
@@ -140,6 +185,7 @@ export interface ProjectData {
   facts: FactItem[];
   insights: InsightItem[];
   productCopy?: ProductAdCopy;
+  productGuardHistory?: { field: ProductCopyKey; excerpt: string; replacement?: string }[];
   dramaCues?: DramaCue[];
   adLawFindings: AdLawFinding[];
   culturalFindings: CulturalFinding[];
@@ -157,35 +203,9 @@ const INITIAL_PROJECTS: ProjectData[] = [
     tone: "克制专业",
     updatedAt: "内置示例",
     isDemo: true,
-    sources: [
-      { id: "s1", name: "PulseRing_X1_产品说明_v1.2.md", size: "2.0 KB", type: "MD" },
-      { id: "s2", name: "中文预热营销初稿.docx", size: "1.3 KB", type: "DOCX" },
-    ],
-    facts: [
-      { id: "f1", label: "PCB 结构", value: "定制 6 层高密度主板，五级钛合金外壳", source: "产品说明 P1", status: "confirmed" },
-      { id: "f2", label: "防水与续航", value: "5 ATM 游泳级防水，实验室典型续航 5–7 天", source: "硬件规格表", status: "confirmed" },
-      { id: "f3", label: "认证边界", value: "日常健康追踪（非 FDA 医疗诊断器械）", source: "认证清单", status: "pending" },
-    ],
-    insights: [
-      {
-        id: "i1",
-        term: "高密度堆料主板",
-        literal: "High-density stacking motherboard",
-        localized: "Custom 6-layer PCB with curated components",
-        reason: "英文语境下 stacking 易产生歧义，改为具体层数与选型更可信。",
-        zhihuCite: "知乎硬件出海讨论 · 1.2k 赞同",
-        enabled: true,
-      },
-      {
-        id: "i2",
-        term: "全天候医疗级预警",
-        literal: "24/7 medical-grade cardiac alert",
-        localized: "Continuous wellness insights (non-medical)",
-        reason: "避开 FDA 医疗器械审核红线，防止海外众筹与投流被下架。",
-        zhihuCite: "知乎跨境硬件合规帖 · 980 赞同",
-        enabled: true,
-      },
-    ],
+    sources: demoSources,
+    facts: demoFacts,
+    insights: demoProductInsights,
     productCopy: {
       brand: "PULSERING X1",
       eyebrow: "Smart Health Ring · Kickstarter Launch",
@@ -193,48 +213,15 @@ const INITIAL_PROJECTS: ProjectData[] = [
       subheadline: "Featherweight titanium shell with high-precision optical sensors for sleep, HRV, and daily recovery.",
       bullets: [
         "Custom 6-layer PCB with curated low-power components",
-        "5 ATM water resistance (164 ft) for daily swim tracking",
-        "Up to 5–7 days lab-tested battery life without screens",
+        "5 ATM water resistance (164 ft pressure equivalent) for shallow-water activity",
+        "Power-optimized design (runtime testing in progress)",
       ],
       cta: "Reserve Early Bird",
       posterRatio: "portrait",
       posterTheme: "zhihu-blue",
     },
-    adLawFindings: [
-      {
-        id: "p-law-1",
-        market: "US",
-        severity: "blocker",
-        clause: "FDA General Wellness Policy",
-        title: "初稿含“医疗级预警”，无 FDA 认证禁止投放",
-        location: "产品广告初稿 · 核心卖点",
-        excerpt: "全天候医疗级心电预警",
-        reason: "北美平台严格区分一般健康追踪（Wellness）与医疗器械，须改为日常健康洞察并补充免责。",
-        options: [
-          { id: "pl-1a", label: "改为日常健康追踪（推荐）", preview: "High-precision optical sensors for daily wellness insights (not a medical device)." },
-          { id: "pl-1b", label: "仅陈述传感器规格", preview: "Dual-wavelength optical PPG sensors for sleep and HRV tracking." },
-        ],
-        selectedOption: null,
-      },
-    ],
-    culturalFindings: [
-      {
-        id: "p-cul-1",
-        market: "US",
-        dimension: "度量衡习惯",
-        severity: "medium",
-        title: "美区海报建议补充英制单位（oz / ft）",
-        location: "海报卖点第 2 条",
-        excerpt: "仅标注 3.8g / 50 米防水",
-        reason: "北美消费者对 50m 缺乏直观体感，补充 164 ft 更容易理解。",
-        zhihuCite: "知乎 Kickstarter 众筹复盘 · 860 赞同",
-        options: [
-          { id: "pc-1a", label: "采用美英双单位（推荐）", preview: "5 ATM water resistance (164 ft) for daily swim tracking" },
-          { id: "pc-1b", label: "保持国际标准公制", preview: "5 ATM (50 m) water resistance for daily swim tracking" },
-        ],
-        selectedOption: "pc-1a",
-      },
-    ],
+    adLawFindings: [],
+    culturalFindings: [],
   },
   {
     id: "heir-ep01",
@@ -373,7 +360,25 @@ class ProjectStore {
       if (raw) {
         const parsed = JSON.parse(raw) as ProjectData[];
         if (Array.isArray(parsed) && parsed.length > 0) {
-          this.projects = parsed;
+          this.projects = parsed.map((project) => {
+            if (project.scenario !== "product") return project;
+            const demo = project.id === "pulsering-x1" && project.isDemo;
+            const legacyInsights = project.insights.some((item) => /^i[12]$/.test(item.id) && !item.sourceMode);
+            project.insights = normalizeProductInsights(project.insights);
+            if (demo && legacyInsights) project.insights.push(...structuredClone(demoProductInsights));
+            if (!demo || project.sources.some((source) => source.id === "s5")) return project;
+            const base = INITIAL_PROJECTS[0];
+            return {
+              ...project,
+              sources: [...structuredClone(demoSources), ...project.sources.filter((source) => !["s1", "s2"].includes(source.id))],
+              facts: [...structuredClone(demoFacts), ...project.facts.filter((fact) => !["f1", "f2", "f3"].includes(fact.id))],
+              productCopy: project.productCopy && {
+                ...project.productCopy,
+                bullets: project.productCopy.bullets.map((bullet) => bullet === "Up to 5–7 days lab-tested battery life without screens"
+                  ? base.productCopy!.bullets[2] : bullet),
+              },
+            };
+          });
           return;
         }
       }
@@ -383,12 +388,23 @@ class ProjectStore {
     this.projects = structuredClone(INITIAL_PROJECTS);
   }
 
-  save(): void {
+  save(): boolean {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.projects));
+      if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, JSON.stringify(this.projects));
+      return true;
     } catch {
-      // ignore quota error
+      return false;
     }
+  }
+
+  setProductImage(projectId: string, image?: string): boolean {
+    const copy = this.projects.find((p) => p.id === projectId && p.scenario === "product")?.productCopy;
+    if (!copy) return false;
+    const previous = copy.productImageDataUrl;
+    copy.productImageDataUrl = image;
+    if (this.save()) return true;
+    copy.productImageDataUrl = previous;
+    return false;
   }
 
   resetDefaults(): void {
@@ -425,15 +441,18 @@ class ProjectStore {
   }
 
   getAdLawFindings(p: ProjectData): AdLawFinding[] {
-    const list = p.adLawFindings.filter((f) => f.market === p.market);
-    if (list.length > 0) return list;
-    const scanned = scanComplianceRules(this.collectAllText(p), p.market, p.name);
-    p.adLawFindings.push(...scanned.adLaw);
-    this.save();
-    return scanned.adLaw;
+    if (p.scenario === "product") return scanProductCompliance(p).adLaw;
+    let list = p.adLawFindings.filter((f) => f.market === p.market);
+    if (!list.length) {
+      list = scanComplianceRules(this.collectAllText(p), p.market, p.name).adLaw;
+      p.adLawFindings.push(...list);
+      this.save();
+    }
+    return list;
   }
 
   getCulturalFindings(p: ProjectData): CulturalFinding[] {
+    if (p.scenario === "product") return scanProductCompliance(p).cultural;
     const list = p.culturalFindings.filter((f) => f.market === p.market);
     if (list.length > 0) return list;
     const scanned = scanComplianceRules(this.collectAllText(p), p.market, p.name);
@@ -444,7 +463,7 @@ class ProjectStore {
 
   rescanProject(projectId: string): ProjectData {
     const p = this.get(projectId);
-    const scanned = scanComplianceRules(this.collectAllText(p), p.market, p.name);
+    const scanned = p.scenario === "product" ? scanProductCompliance(p) : scanComplianceRules(this.collectAllText(p), p.market, p.name);
     p.adLawFindings = [...p.adLawFindings.filter((f) => f.market !== p.market), ...scanned.adLaw];
     p.culturalFindings = [...p.culturalFindings.filter((f) => f.market !== p.market), ...scanned.cultural];
     p.updatedAt = "刚刚重新扫描";
@@ -453,7 +472,8 @@ class ProjectStore {
   }
 
   openCount(p: ProjectData): number {
-    const openFacts = p.facts.filter((f) => f.status === "pending").length;
+    const openFacts = p.facts.filter((f) => p.scenario === "product" ? isFactPending(f) : f.status === "pending").length;
+    if (p.scenario === "product" && !this.isStepUnlocked(p, "review")) return openFacts;
     const openLaw = this.getAdLawFindings(p).filter((f) => !f.selectedOption).length;
     const openCul = this.getCulturalFindings(p).filter((f) => !f.selectedOption).length;
     return openFacts + openLaw + openCul;
@@ -462,10 +482,11 @@ class ProjectStore {
   progressPct(p: ProjectData): number {
     const law = this.getAdLawFindings(p);
     const cul = this.getCulturalFindings(p);
-    const total = p.facts.length + law.length + cul.length;
+    const facts = p.scenario === "product" ? p.facts.filter((f) => f.kind !== "unverified_claim") : p.facts;
+    const total = facts.length + law.length + cul.length;
     if (total === 0) return 100;
     const done =
-      p.facts.filter((f) => f.status === "confirmed").length +
+      facts.filter((f) => p.scenario === "product" ? !isFactPending(f) : f.status === "confirmed").length +
       law.filter((f) => Boolean(f.selectedOption)).length +
       cul.filter((f) => Boolean(f.selectedOption)).length;
     return Math.round((done / total) * 100);
@@ -473,7 +494,7 @@ class ProjectStore {
 
   // --- Step Unlock & Fact CRUD ---
   isStepUnlocked(p: ProjectData, step: StepKey): boolean {
-    if (p.isDemo) return true;
+    if (p.isDemo && p.scenario === "drama") return true;
     const list = p.unlockedSteps ?? ["materials"];
     return list.includes(step);
   }
@@ -488,7 +509,9 @@ class ProjectStore {
 
   confirmAllFacts(projectId: string): ProjectData {
     const p = this.get(projectId);
-    for (const f of p.facts) f.status = "confirmed";
+    for (const f of p.facts) {
+      if (p.scenario === "drama" || isSpecification(f)) f.status = "confirmed";
+    }
     p.updatedAt = "已一键确认全部事实";
     this.save();
     return p;
@@ -513,7 +536,7 @@ class ProjectStore {
   toggleFact(projectId: string, factId: string): ProjectData {
     const p = this.get(projectId);
     const f = p.facts.find((x) => x.id === factId);
-    if (f) f.status = f.status === "confirmed" ? "pending" : "confirmed";
+    if (f && (p.scenario === "drama" || isSpecification(f))) f.status = f.status === "confirmed" ? "pending" : "confirmed";
     this.save();
     return p;
   }
@@ -562,11 +585,12 @@ class ProjectStore {
     const p = this.get(projectId);
     if (term.trim() && localized.trim()) {
       p.insights.unshift({
-        id: `ins-${Date.now().toString(36)}`,
+        id: `ins-${Date.now().toString(36)}${p.scenario === "product" ? "-" + Math.random().toString(36).slice(2, 9) : ""}`,
         term: term.trim(),
         literal: literal.trim() || term.trim(),
         localized: localized.trim(),
         reason: reason.trim() || "自定义本地化表达规则",
+        ...(p.scenario === "product" ? { sourceMode: "custom" as const } : {}),
         zhihuCite: zhihuCite || "知乎跨文化转译讨论",
         zhihuUrl: zhihuUrl || `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(term.trim() + " 出海 翻译")}`,
         enabled: true,
@@ -591,6 +615,14 @@ class ProjectStore {
     p.updatedAt = "刚刚更新";
     this.save();
     return p;
+  }
+
+  recordProductGuard(p: ProjectData, events: NonNullable<ProjectData["productGuardHistory"]>) {
+    if (p.scenario !== "product" || !events.length) return;
+    p.productGuardHistory = [...(p.productGuardHistory ?? []), ...events.map((event) => ({
+      ...event, excerpt: event.excerpt.slice(0, 500), replacement: event.replacement?.slice(0, 500),
+    }))].slice(-20);
+    this.save();
   }
 
   // --- Drama Subtitle CRUD ---
@@ -636,10 +668,20 @@ class ProjectStore {
   // --- Compliance Apply (actually mutates copy/subtitles!) ---
   resolveAdLaw(projectId: string, findingId: string, optionId: string): ProjectData {
     const p = this.get(projectId);
+    if (p.scenario === "product") {
+      const f = this.rescanProject(projectId).adLawFindings.find((item) => item.market === p.market && item.id === findingId);
+      const option = f?.options.find((item) => item.id === optionId);
+      if (!f || !option) return p;
+      f.selectedOption = option.id;
+      if (!p.productCopy?.syncedFingerprint || f.copyKey) applyProductFinding(p.productCopy, f, option);
+      p.updatedAt = "已应用合规改写";
+      this.save();
+      return p;
+    }
     const f = this.getAdLawFindings(p).find((x) => x.id === findingId);
     if (f) {
-      f.selectedOption = optionId;
       const opt = f.options.find((o) => o.id === optionId);
+      f.selectedOption = optionId;
       if (opt && p.productCopy) {
         p.productCopy.subheadline = opt.preview;
       }
@@ -651,6 +693,16 @@ class ProjectStore {
 
   resolveCultural(projectId: string, findingId: string, optionId: string): ProjectData {
     const p = this.get(projectId);
+    if (p.scenario === "product") {
+      const f = this.rescanProject(projectId).culturalFindings.find((item) => item.market === p.market && item.id === findingId);
+      const option = f?.options.find((item) => item.id === optionId);
+      if (!f || !option) return p;
+      f.selectedOption = option.id;
+      if (!p.productCopy?.syncedFingerprint || f.copyKey) applyProductFinding(p.productCopy, f, option);
+      p.updatedAt = "已应用风俗适配";
+      this.save();
+      return p;
+    }
     const f = this.getCulturalFindings(p).find((x) => x.id === findingId);
     if (f) {
       f.selectedOption = optionId;
@@ -676,9 +728,52 @@ class ProjectStore {
     return p;
   }
 
+  private updateProductFacts(p: ProjectData, previous: FactItem[]): void {
+    const saved = new Map(p.facts.map((fact) => [fact.id, fact]));
+    const oldIds = new Set(previous.map((fact) => fact.id));
+    const extracted = extractProductFacts(p.sources);
+    const conflictLabels = new Set(extracted.filter((fact) => fact.kind === "conflict").map((fact) => fact.label));
+    const current = p.facts.filter((fact) => !fact.id.startsWith("auto-") && !conflictLabels.has(fact.label + "冲突"));
+    const visible = extracted.filter((fact) => saved.has(fact.id) || !oldIds.has(fact.id));
+    p.facts = [...current, ...visible.map((fact) => saved.get(fact.id) ?? fact)];
+  }
+
+  pasteProductSource(projectId: string, sourceId: string, text: string): boolean {
+    const p = this.projects.find((project) => project.id === projectId && project.scenario === "product");
+    const source = p?.sources.find((item) => item.id === sourceId);
+    const content = text.trim();
+    if (!p || !source || !content || content.length > 200_000 || !source.status || source.status === "parsed") return false;
+    const previous = extractProductFacts(p.sources);
+    source.content = content;
+    source.status = "parsed";
+    source.note = "由人工粘贴补录";
+    this.updateProductFacts(p, previous);
+    p.updatedAt = "已补录素材";
+    this.save();
+    return true;
+  }
+
+  decideProductFact(projectId: string, factId: string, optionId: string, text: string): boolean {
+    const p = this.projects.find((project) => project.id === projectId && project.scenario === "product");
+    const fact = p?.facts.find((item) => item.id === factId && item.kind === "conflict");
+    if (!p || !fact) return false;
+    const custom = text.trim();
+    const option = fact.options?.find((item) => item.id === optionId);
+    if (!option && (optionId !== "custom" || !custom || custom.length > 300)) return false;
+    fact.selectedOption = optionId;
+    fact.customValue = optionId === "custom" ? custom : undefined;
+    fact.value = option?.value ?? custom;
+    fact.source = option?.source ?? "人工拍板";
+    fact.status = "confirmed";
+    p.updatedAt = "已更新事实拍板";
+    this.save();
+    return true;
+  }
+
   appendSources(projectId: string, files: UploadedFilePayload[]): ProjectData {
     const p = this.get(projectId);
     if (!files.length) return p;
+    const previous = p.scenario === "product" ? extractProductFacts(p.sources) : [];
     for (const f of files) {
       p.sources.push({
         id: `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
@@ -686,7 +781,9 @@ class ProjectStore {
         size: f.size,
         type: f.type,
         content: f.content,
+        ...(p.scenario === "product" ? { status: f.status, note: f.note } : {}),
       });
+      if (p.scenario === "product") continue;
       const extraFacts = extractStructuredFacts(f.content, f.name);
       for (const ef of extraFacts) {
         if (!p.facts.some((x) => x.label === ef.label)) p.facts.push(ef);
@@ -698,6 +795,7 @@ class ProjectStore {
         p.dramaCues.push(...extraCues.map((c, i) => ({ ...c, index: baseIdx + i + 1 })));
       }
     }
+    if (p.scenario === "product") this.updateProductFacts(p, previous);
     p.updatedAt = "已追加素材";
     this.save();
     return p;
@@ -710,11 +808,11 @@ class ProjectStore {
     rawText: string,
     uploadedFiles: UploadedFilePayload[] = []
   ): ProjectData {
-    const id = `proj-${Date.now().toString(36)}`;
+    const id = `proj-${Date.now().toString(36)}${scenario === "product" ? "-" + Math.random().toString(36).slice(2, 9) : ""}`;
     const cleanName = name.trim() || (scenario === "drama" ? "未命名短剧字幕" : "未命名产品广告");
     const meta = SCENARIO_META[scenario];
     const filesContent = uploadedFiles.map((f) => f.content).filter(Boolean).join("\n\n").trim();
-    const combinedRaw = (rawText.trim() || filesContent).trim();
+    const combinedRaw = scenario === "product" ? [rawText.trim(), filesContent].filter(Boolean).join("\n\n") : (rawText.trim() || filesContent).trim();
 
     const sources: SourceFile[] =
       uploadedFiles.length > 0
@@ -724,6 +822,7 @@ class ProjectStore {
             size: f.size,
             type: f.type,
             content: f.content,
+            ...(scenario === "product" ? { status: f.status, note: f.note } : {}),
           }))
         : [
             {
@@ -735,8 +834,18 @@ class ProjectStore {
             },
           ];
 
+    if (scenario === "product") {
+      if (uploadedFiles.length && rawText.trim()) {
+        const content = rawText.trim();
+        sources.push({ id: `s-${id}-paste`, name: "粘贴产品资料.md", size: `${content.length} 字`, type: "MD", content, status: "parsed" });
+      } else if (!uploadedFiles.length && !rawText.trim()) {
+        sources.length = 0;
+      }
+    }
     const primarySourceName = sources[0]?.name ?? "初始输入";
-    const extractedFacts = extractStructuredFacts(combinedRaw, primarySourceName);
+    const extractedFacts = scenario === "product"
+      ? extractProductFacts(sources)
+      : extractStructuredFacts(combinedRaw, primarySourceName);
     extractedFacts.push({
       id: `f-${id}-market`,
       label: "目标市场",
@@ -754,10 +863,11 @@ class ProjectStore {
 
     const productCopy =
       scenario === "product"
-        ? buildProductCopyFromRaw(cleanName, market, combinedRaw, extractedFacts)
+        ? buildProductCopyFromRaw(cleanName, market, combinedRaw, extractedFacts.filter(isSpecification))
         : undefined;
 
-    const scanned = scanComplianceRules(`${cleanName}\n${combinedRaw}`, market, cleanName);
+    const scanned = scenario === "drama" ? scanComplianceRules(`${cleanName}\n${combinedRaw}`, market, cleanName)
+      : { adLaw: [], cultural: [] };
 
     const proj: ProjectData = {
       id,
@@ -770,12 +880,12 @@ class ProjectStore {
       unlockedSteps: ["materials"],
       sources,
       facts: extractedFacts,
-      insights: [
+      insights: scenario === "product" ? [] : [
         {
           id: `i-${id}-1`,
-          term: scenario === "drama" ? "中式强冲突台词" : "国内爆款绝对化卖点",
-          literal: scenario === "drama" ? "Direct word-for-word subtitle" : "No.1 medical-grade miracle product",
-          localized: scenario === "drama" ? "Punchy, culturally adapted English dialogue" : "Verified, trustworthy benefit-led copy",
+          term: "中式强冲突台词",
+          literal: "Direct word-for-word subtitle",
+          localized: "Punchy, culturally adapted English dialogue",
           reason: `已按 ${MARKET_META[market].label} 受众认知与平台政策生成初步改写建议。`,
           zhihuCite: "知乎内容出海实操经验 · 1.2k 赞同",
           enabled: true,
@@ -814,11 +924,14 @@ class ProjectStore {
       ...(c?.bullets ?? []).map((b) => `- ${b}`),
       ``,
       `**CTA**: ${c?.cta ?? ""}`,
+      ...(c?.disclaimer ? ["", "## Disclaimer", c.disclaimer] : []),
+      ...(p.scenario === "product" ? productRiskLines(p) : []),
     ].join("\n");
     return { label: "英文广告文案 (MD)", ext: "md", content: md };
   }
 
   buildComplianceReport(p: ProjectData): string {
+    if (p.scenario === "product") return productComplianceReport(p);
     const law = this.getAdLawFindings(p);
     const cul = this.getCulturalFindings(p);
     return [

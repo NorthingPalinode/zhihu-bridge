@@ -1,4 +1,4 @@
-import { buildPosterSvg, POSTER_RATIOS, POSTER_THEMES } from "../engine/poster";
+import { renderProductContentStep } from "../product/step4View";
 import {
   CULTURAL_DIMS,
   MARKET_META,
@@ -11,6 +11,10 @@ import {
 } from "../mock/store";
 import { icon } from "../ui/icons";
 import { escapeHtml } from "./home";
+import { isFactPending } from "../product/facts";
+import { renderProductMaterialsStep } from "../product/step1View";
+import { renderProductInsightsStep } from "../product/step2View";
+import { renderProductReviewStep } from "../product/step3View";
 
 const STEPS: { key: StepKey; num: string; label: string }[] = [
   { key: "materials", num: "01", label: "资料与设定" },
@@ -254,149 +258,6 @@ function renderInsightsStep(p: ProjectData): string {
 }
 
 // Scenario 1: Product Ad Copy + Live Editable SVG/PNG Poster Studio
-function renderProductContent(p: ProjectData): string {
-  const c = p.productCopy;
-  if (!c) return "";
-  const svg = buildPosterSvg({
-    ...c,
-    marketLabel: MARKET_META[p.market].short,
-    ratio: c.posterRatio,
-    theme: c.posterTheme,
-  });
-
-  return `
-    <div class="grid gap-6 lg:grid-cols-12 items-start">
-      <!-- Left: Editable English Copy Form -->
-      <form
-        hx-post="/hx/workbench/${p.id}/product/save"
-        hx-target="#main-view"
-        hx-swap="innerHTML"
-        class="lg:col-span-6 surface-card rounded-xl p-5 space-y-4"
-      >
-        <div class="flex items-center justify-between gap-2 pb-2 border-b border-border">
-          <div>
-            <h2 class="text-sm font-semibold text-foreground">英文广告与海报文案</h2>
-            <p class="text-xs text-muted-foreground mt-0.5">修改任意字段后保存，右侧海报实时重绘。</p>
-          </div>
-          <button
-            type="button"
-            onclick="window.zbAiRewriteProduct?.('${p.id}')"
-            class="btn shrink-0"
-            data-variant="secondary"
-            data-size="xs"
-          >
-            ${icon("sparkles", "size-3.5")}
-            <span>AI 一键润色</span>
-          </button>
-        </div>
-
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div class="space-y-1">
-            <label class="text-xs font-medium text-muted-foreground">品牌名 (Brand)</label>
-            <input name="brand" type="text" value="${escapeHtml(c.brand)}" class="input w-full text-sm" />
-          </div>
-          <div class="space-y-1">
-            <label class="text-xs font-medium text-muted-foreground">顶部副标 (Eyebrow)</label>
-            <input name="eyebrow" type="text" value="${escapeHtml(c.eyebrow)}" class="input w-full text-sm" />
-          </div>
-        </div>
-
-        <div class="space-y-1">
-          <label class="text-xs font-medium text-muted-foreground">英文主标题 (Headline)</label>
-          <input name="headline" type="text" value="${escapeHtml(c.headline)}" class="input w-full text-sm font-medium" />
-        </div>
-
-        <div class="space-y-1">
-          <label class="text-xs font-medium text-muted-foreground">副标题说明 (Subheadline)</label>
-          <textarea name="subheadline" rows="2" class="textarea w-full text-sm">${escapeHtml(c.subheadline)}</textarea>
-        </div>
-
-        <div class="space-y-2">
-          <label class="text-xs font-medium text-muted-foreground block">核心卖点（最多 3 条，同步展示在海报）</label>
-          <input name="bullet0" type="text" value="${escapeHtml(c.bullets[0] ?? "")}" placeholder="卖点 1" class="input w-full text-sm" />
-          <input name="bullet1" type="text" value="${escapeHtml(c.bullets[1] ?? "")}" placeholder="卖点 2" class="input w-full text-sm" />
-          <input name="bullet2" type="text" value="${escapeHtml(c.bullets[2] ?? "")}" placeholder="卖点 3" class="input w-full text-sm" />
-        </div>
-
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div class="flex-1 space-y-1">
-            <label class="text-xs font-medium text-muted-foreground">行动按钮 (CTA)</label>
-            <input name="cta" type="text" value="${escapeHtml(c.cta)}" class="input w-full text-sm" />
-          </div>
-          <button type="submit" class="btn shrink-0" data-variant="primary" data-size="sm">保存并刷新海报</button>
-        </div>
-      </form>
-
-      <!-- Right: Live SVG Poster Preview & Export -->
-      <section class="lg:col-span-6 surface-card rounded-xl p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-semibold text-foreground">英文宣传海报实时预览</h2>
-          <div class="flex items-center gap-1.5">
-            <button
-              type="button"
-              onclick="window.zbDownloadText?.('${p.id}-poster.svg', document.getElementById('live-poster-canvas')?.innerHTML || '');"
-              class="btn"
-              data-variant="outline"
-              data-size="xs"
-            >下载 SVG</button>
-            <button
-              type="button"
-              onclick="window.zbDownloadPosterPng?.('${p.id}-poster.png', document.getElementById('live-poster-canvas')?.innerHTML || '');"
-              class="btn"
-              data-variant="secondary"
-              data-size="xs"
-            >
-              ${icon("download", "size-3")}
-              <span>下载 PNG</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Ratio & Theme Switchers -->
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="inline-flex items-center rounded-md bg-muted p-0.5">
-            ${POSTER_RATIOS.map(
-              ([r, label]) => `
-              <button
-                type="button"
-                hx-post="/hx/workbench/${p.id}/product/poster?ratio=${r}"
-                hx-target="#main-view"
-                hx-swap="innerHTML"
-                class="px-2.5 py-1 rounded-sm font-medium transition-colors cursor-pointer ${
-                  c.posterRatio === r ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                }"
-              >${label}</button>`
-            ).join("")}
-          </div>
-
-          <div class="inline-flex items-center rounded-md bg-muted p-0.5">
-            ${POSTER_THEMES.map(
-              ([t, label]) => `
-              <button
-                type="button"
-                hx-post="/hx/workbench/${p.id}/product/poster?theme=${t}"
-                hx-target="#main-view"
-                hx-swap="innerHTML"
-                class="px-2.5 py-1 rounded-sm font-medium transition-colors cursor-pointer ${
-                  c.posterTheme === t ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                }"
-              >${label}</button>`
-            ).join("")}
-          </div>
-        </div>
-
-        <!-- Live Rendered SVG Poster -->
-        <div class="rounded-lg border border-border bg-muted/40 p-3 flex items-center justify-center overflow-hidden">
-          <div id="live-poster-canvas" class="w-full max-w-[440px] [&_svg]:w-full [&_svg]:h-auto [&_svg]:rounded-lg [&_svg]:shadow-sm">
-            ${svg}
-          </div>
-        </div>
-      </section>
-    </div>
-  `;
-}
-
-// Scenario 2: AI Short Drama Subtitle Timeline (Full CRUD + CPS + AI Translate)
 function renderDramaContent(p: ProjectData): string {
   const cues = p.dramaCues ?? [];
   return `
@@ -715,22 +576,31 @@ export function renderWorkbench(
   opts?: { reviewTab?: ReviewTab }
 ): string {
   const p = store.get(projectId);
-  const open = store.openCount(p);
+  const productMaterials = p.scenario === "product" && step === "materials";
+  const productReviewLayout = p.scenario === "product" && (step === "insights" || step === "review" || step === "content");
+  const open = productMaterials ? p.facts.filter(isFactPending).length : store.openCount(p);
+  let badgeLabel = open ? `待处理 ${open}` : "可导出";
+  if (productMaterials && !open) {
+    badgeLabel = "资料已核验";
+    if (!p.sources.length && p.facts.every((fact) => fact.source === "项目配置")) badgeLabel = "待添加资料";
+    else if (p.sources.some((source) => source.status && source.status !== "parsed")) badgeLabel = "待补录素材";
+  }
   const stepIdx = STEPS.findIndex((s) => s.key === step);
   const nextStep = STEPS[stepIdx + 1];
   const scMeta = SCENARIO_META[p.scenario];
 
   let body = "";
-  if (step === "materials") body = renderMaterialsStep(p);
-  else if (step === "insights") body = renderInsightsStep(p);
+  if (step === "materials") body = p.scenario === "product" ? renderProductMaterialsStep(p) : renderMaterialsStep(p);
+  else if (step === "insights") body = p.scenario === "product" ? renderProductInsightsStep(p) : renderInsightsStep(p);
   else if (step === "content") {
-    body = p.scenario === "drama" ? renderDramaContent(p) : renderProductContent(p);
+    body = p.scenario === "drama" ? renderDramaContent(p) : renderProductContentStep(p);
   } else {
-    body = renderReviewStep(p, opts?.reviewTab ?? "adlaw");
+    const tab = opts?.reviewTab ?? "adlaw";
+    body = p.scenario === "product" ? renderProductReviewStep(p, tab) : renderReviewStep(p, tab);
   }
 
   return `
-    <div class="mx-auto max-w-5xl border-x border-border min-h-[calc(100vh-4rem)] px-6 py-7 sm:px-10 sm:py-8 space-y-6">
+    <div class="mx-auto max-w-5xl border-x border-border min-h-[calc(100vh-4rem)] px-6 py-7 sm:py-8 space-y-6 ${productReviewLayout ? "sm:px-[18px]" : "sm:px-10"}">
       <section class="space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="space-y-1 min-w-0">
@@ -747,7 +617,7 @@ export function renderWorkbench(
             <div class="flex flex-wrap items-center gap-2">
               <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">${escapeHtml(p.name)}</h1>
               <span class="badge" data-variant="secondary">${scMeta.short}</span>
-              <span class="badge" data-variant="outline">${open === 0 ? "可导出" : `待处理 ${open}`}</span>
+              <span class="badge" data-variant="outline">${badgeLabel}</span>
             </div>
           </div>
 

@@ -51,6 +51,13 @@ html.dark {
 }
 
 @layer base {
+  html,
+  body,
+  #main-view,
+  footer {
+    overflow-anchor: none;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: var(--background);

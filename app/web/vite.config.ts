@@ -7,7 +7,8 @@ import { join } from "node:path";
 
 function findBinary(name: string): string | null {
   try {
-    return execFileSync("which", [name], { encoding: "utf-8" }).trim() || null;
+    const command = process.platform === "win32" ? "where.exe" : "which";
+    return execFileSync(command, [name], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim().split(/\r?\n/)[0] || null;
   } catch {
     return null;
   }
@@ -18,11 +19,14 @@ function runCodexPrompt(codexBin: string, prompt: string, timeoutMs = 45000): Pr
     const dir = mkdtempSync(join(tmpdir(), "zb-codex-"));
     const outFile = join(dir, "last.txt");
 
-    const child = spawn(
-      codexBin,
-      ["exec", "--ephemeral", "--sandbox", "read-only", "--skip-git-repo-check", "-o", outFile, "-"],
-      { stdio: ["pipe", "ignore", "pipe"] }
-    );
+    const args = ["exec", "--ephemeral", "--sandbox", "read-only", "--skip-git-repo-check", "-o", outFile, "-"];
+    const stdio = ["pipe", "ignore", "pipe"] as const;
+    // Windows npm installs expose a .cmd shim, which CreateProcess cannot launch directly.
+    const child = process.platform === "win32" && /\.(cmd|bat)$/i.test(codexBin)
+      ? spawn(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", `""${codexBin}" ${args.map((arg) => `"${arg}"`).join(" ")}"`], {
+          stdio: [...stdio], windowsVerbatimArguments: true,
+        })
+      : spawn(codexBin, args, { stdio: [...stdio] });
 
     let stderr = "";
     child.stderr.on("data", (d) => {
@@ -109,12 +113,47 @@ function attachLocalAgentMiddleware(server: ViteDevServer | PreviewServer): void
       return;
     }
 
-    if (req.url === "/api/zhihu-search" && req.method === "POST") {
+    const path = req.url?.split("?")[0];
+    const isSearch = path === "/api/zhihu-search";
+    if (req.method === "POST" && path && (isSearch || path.startsWith("/api/product/"))) {
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       const chunks: Buffer[] = [];
-      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const maxBytes = isSearch ? 32 * 1024 : Math.ceil((20 * 1024 * 1024) / 3) * 4 + 64 * 1024;
+      let size = 0;
+      for await (const chunk of req) {
+        const buffer = Buffer.from(chunk);
+        size += buffer.length;
+        if (size <= maxBytes) chunks.push(buffer);
+      }
+      if (size > maxBytes) {
+        res.statusCode = 413;
+        res.end(JSON.stringify({ ok: false, detail: "请求体过大" }));
+        return;
+      }
+      const payload = Buffer.concat(chunks).toString("utf-8");
       try {
-        const body = JSON.parse(Buffer.concat(chunks).toString("utf-8")) as {
+        const upstream = await fetch(`http://127.0.0.1:8787${path}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          signal: AbortSignal.timeout(15000),
+        });
+        if (upstream.headers.get("content-type")?.includes("application/json") && upstream.status !== 404) {
+          const result = await upstream.text();
+          res.statusCode = upstream.status;
+          res.end(result);
+          return;
+        }
+      } catch {
+        // Vite can run on its own when FastAPI is unavailable.
+      }
+      if (!isSearch) {
+        res.statusCode = 503;
+        res.end(JSON.stringify({ ok: false, detail: "本地文档解析服务未启动" }));
+        return;
+      }
+      try {
+        const body = JSON.parse(payload) as {
           query?: string;
           accessSecret?: string;
         };
@@ -130,12 +169,13 @@ function attachLocalAgentMiddleware(server: ViteDevServer | PreviewServer): void
                 Authorization: `Bearer ${secret}`,
                 "X-Zhihu-Access-Secret": secret,
               },
+              signal: AbortSignal.timeout(5000),
             }
-          );
-          if (apiResp.ok) {
-            const data = (await apiResp.json()) as { data?: { items?: { title?: string; url?: string; content?: string }[] } };
+          ).catch(() => null);
+          if (apiResp?.ok) {
+            const data = (await apiResp.json().catch(() => ({}))) as { data?: { items?: { title?: string; url?: string; content?: string }[] } };
             const items = (data.data?.items ?? [])
-              .filter((x) => x.url)
+              .filter((x) => x.url && /^https:\/\/(?:[\w-]+\.)*zhihu\.com\//i.test(x.url))
               .slice(0, 3)
               .map((x) => ({
                 title: x.title || `知乎搜索：${q}`,
@@ -153,18 +193,7 @@ function attachLocalAgentMiddleware(server: ViteDevServer | PreviewServer): void
         // 2. Fallback: Curated Zhihu answers & direct Zhihu search URL (always clickable!)
         const searchUrl = `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(q || "出海 本地化 广告合规")}`;
         const curated = [
-          {
-            match: /硬件|主板|PCB|戒指|耳机|FDA|医疗|众筹|Kickstarter/i,
-            title: "知乎高赞回答：硬件出海 Kickstarter 与 FDA 合规避坑指南",
-            url: "https://www.zhihu.com/question/660654857/answer/3557939752",
-            excerpt: "海外众筹与欧美硬件推广中，必须区分一般健康追踪（Wellness）与医疗器械宣称。",
-          },
-          {
-            match: /精华|美妆|护肤|脸黄|淡纹|Meta|TikTok|广告/i,
-            title: "知乎高赞回答：出海美妆投放 Meta/TikTok 常见拒审与广告法红线",
-            url: "https://www.zhihu.com/question/12738104656/answer/1890340978193314383",
-            excerpt: "避免直接断言用户外貌缺陷（Personal Attributes），以及无临床依据的速效承诺。",
-          },
+
           {
             match: /短剧|字幕|跪下|磕头|彩礼|中东|香槟|晚宴|仙侠/i,
             title: "知乎高赞回答：中国短剧出海欧美与中东的文化梗改写与礼节雷区",
@@ -182,7 +211,7 @@ function attachLocalAgentMiddleware(server: ViteDevServer | PreviewServer): void
             source: "zhihu_search_link",
           },
         ];
-        res.end(JSON.stringify({ ok: true, mode: "seed", items }));
+        res.end(JSON.stringify({ ok: true, mode: "seed", note: "本地后端未接入，已提供知乎搜索入口", items }));
       } catch (err) {
         res.statusCode = 500;
         res.end(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : "Zhihu search error" }));

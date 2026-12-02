@@ -13,6 +13,9 @@ export interface UploadedFilePayload {
   size: string;
   type: string;
   content: string;
+  status?: "parsed" | "unsupported" | "failed";
+  note?: string;
+  bytes?: number;
 }
 
 // Clean natural English translation rules (zero ugly [Localized Draft] prefixes)

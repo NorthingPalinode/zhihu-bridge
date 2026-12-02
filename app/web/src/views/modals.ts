@@ -1,12 +1,11 @@
 import { hasLiveLlm, loadLlmConfig } from "../engine/llm";
-import { buildPosterSvg } from "../engine/poster";
 import { MARKET_META, SCENARIO_META, store, type MarketKey, type ScenarioKey } from "../mock/store";
 import { icon } from "../ui/icons";
 import { escapeHtml } from "./home";
 
 export type ExportTab = "primary" | "compliance" | "glossary";
 
-function wrapDialog(title: string, subtitle: string, bodyHtml: string, maxWidth = "max-w-lg"): string {
+export function wrapDialog(title: string, subtitle: string, bodyHtml: string, maxWidth = "max-w-lg"): string {
   return `
     <div data-modal-backdrop class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
       <div class="w-full ${maxWidth} max-h-[90vh] flex flex-col rounded-xl border border-border bg-card shadow-lg overflow-hidden">
@@ -57,7 +56,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
               id="proj-scenario"
               name="scenario"
               class="select w-full"
-              onchange="var t=document.getElementById('proj-text'); if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '输入中文产品卖点或广告初稿（例如：核心成分：2%植物胜肽；防水等级：5ATM）';"
+              onchange="var t=document.getElementById('proj-text'); if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '输入中文产品卖点或广告初稿（例如：核心成分：2%植物胜肽；防水等级：5ATM）'; window.zbChangeUploadScenario?.(this);"
             >
               <option value="product" ${defaultScenario === "product" ? "selected" : ""}>${SCENARIO_META.product.label}</option>
               <option value="drama" ${defaultScenario === "drama" ? "selected" : ""}>${SCENARIO_META.drama.label}</option>
@@ -78,13 +77,13 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
             class="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/30 px-4 py-4 text-center cursor-pointer hover:border-primary/50 hover:bg-secondary/30 transition-colors"
           >
             <span class="text-primary">${icon("upload", "size-5")}</span>
-            <span id="proj-file-label" class="text-xs font-medium text-foreground">点击选择一份或多份 .srt / .md / .txt / .csv 文件</span>
+            <span id="proj-file-label" class="text-xs font-medium text-foreground">点击选择一份或多份 ${defaultScenario === "drama" ? ".srt / .md / .txt / .csv" : ".srt / .md / .txt / .csv / .docx / .pdf"} 文件</span>
             <span class="text-[11px] text-muted-foreground">创建后将自动进入「01 资料与设定」核验所有素材与提取事实</span>
             <input
               id="proj-file-input"
               type="file"
               multiple
-              accept=".srt,.md,.txt,.csv"
+              accept="${defaultScenario === "drama" ? ".srt,.md,.txt,.csv" : ".srt,.md,.txt,.csv,.docx,.pdf"}"
               class="sr-only"
               onchange="window.zbReadUploadFiles?.(this)"
             />
@@ -220,16 +219,6 @@ export function renderExportModal(projectId: string, tab: ExportTab = "primary")
     ["glossary", "知乎语境术语表"],
   ];
 
-  const posterSvg =
-    p.scenario === "product" && p.productCopy
-      ? buildPosterSvg({
-          ...p.productCopy,
-          marketLabel: MARKET_META[p.market].short,
-          ratio: p.productCopy.posterRatio,
-          theme: p.productCopy.posterTheme,
-        })
-      : "";
-
   return wrapDialog(
     `导出交付包 · ${p.name}`,
     `${SCENARIO_META[p.scenario].label} · ${MARKET_META[p.market].label}`,
@@ -254,23 +243,7 @@ export function renderExportModal(projectId: string, tab: ExportTab = "primary")
 
         <pre id="export-preview" class="max-h-64 overflow-auto rounded-lg border border-border bg-muted/50 p-3.5 text-xs font-mono text-foreground whitespace-pre-wrap">${escapeHtml(content)}</pre>
 
-        ${posterSvg ? `<div id="export-poster-svg" class="hidden">${posterSvg}</div>` : ""}
-
         <div class="flex flex-wrap items-center justify-end gap-2">
-          ${
-            posterSvg
-              ? `<button
-                  type="button"
-                  onclick="window.zbDownloadPosterPng?.('${p.id}-poster.png', document.getElementById('export-poster-svg')?.innerHTML || '');"
-                  class="btn"
-                  data-variant="outline"
-                  data-size="sm"
-                >
-                  ${icon("download", "size-3.5")}
-                  <span>下载海报 PNG</span>
-                </button>`
-              : ""
-          }
           <button
             type="button"
             onclick="window.zbDownloadText?.('${filename}', document.getElementById('export-preview')?.textContent || '');"

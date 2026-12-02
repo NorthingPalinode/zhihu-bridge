@@ -175,11 +175,11 @@ def pdf_pages(data: bytes) -> list[tuple[str, str]]:
     return pages
 
 
-def parse_source(filename: str, data: bytes) -> ParsedSource:
+def parse_source(filename: str, data: bytes, *, max_bytes: int = MAX_BYTES) -> ParsedSource:
     name = filename.strip() or "未命名资料"
     ext = ("." + name.rsplit(".", 1)[-1].lower()) if "." in name else ""
-    if len(data) > MAX_BYTES:
-        return ParsedSource(name, "other", "failed", note="文件超过 10 MB，请拆分后再上传")
+    if len(data) > max_bytes:
+        return ParsedSource(name, "other", "failed", note=f"文件超过 {max_bytes // (1024 * 1024)} MB，请拆分后再上传")
     if ext not in SUPPORTED:
         return ParsedSource(name, "other", "unsupported", note=f"暂不支持 {ext or '这种'} 格式，所以没有用作依据，不影响其他内容。")
     try:

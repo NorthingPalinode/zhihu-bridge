@@ -1,0 +1,97 @@
+﻿import { CULTURAL_DIMS, type AdLawFinding, type CulturalFinding, type FactItem, type ProjectData } from "../mock/store";
+import { PRODUCT_MARKET_FRAMEWORK, scanProductCompliance } from "./compliance";
+import { confirmedProductFacts } from "./evidence";
+import { isFactPending } from "./facts";
+import { scanProductCopyGuard } from "./relapseGuard";
+
+export const unresolvedProductRisk = "阻断发布 · 未解除";
+
+export function readProductExportReview(p: ProjectData) {
+  const { adLaw, cultural } = scanProductCompliance(p);
+  return {
+    adLaw,
+    cultural,
+    blockers: [...adLaw, ...cultural].filter((finding) => finding.severity === "blocker" && !finding.selectedOption),
+    pendingFacts: p.facts.filter(isFactPending),
+    warnings: scanProductCopyGuard(p),
+  };
+}
+
+export function productRiskLines(p: ProjectData, blockers = readProductExportReview(p).blockers): string[] {
+  if (!blockers.length) return [];
+  return ["", "> 🔴 **阻断发布 · " + blockers.length + " 项未解除**",
+    ...blockers.map((finding) => "> - " + markdownLine(finding.title))];
+}
+
+export function markdownLine(value: string) {
+  return value.replace(/\s+/g, " ").trim().replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+export function markdownRow(...cells: string[]) {
+  return "| " + cells.map((cell) => markdownLine(cell).replaceAll("\\", "\\\\").replaceAll("|", "\\|")).join(" | ") + " |";
+}
+
+export function factDecision(fact: FactItem) {
+  if (isFactPending(fact)) {
+    const options = fact.options?.map((item) => (item.value || item.label) + "（" + item.source + "）");
+    return "[待确认] " + (options?.length ? options.join(" / ") : fact.value);
+  }
+  return fact.value || fact.options?.find((item) => item.id === fact.selectedOption)?.label || "已选择省略";
+}
+
+export function chosenTreatment(finding: AdLawFinding | CulturalFinding) {
+  return finding.options.find((option) => option.id === finding.selectedOption);
+}
+
+export function productComplianceReport(p: ProjectData, review = readProductExportReview(p)): string {
+  const { adLaw, cultural, blockers, pendingFacts, warnings } = review;
+  const describe = (finding: AdLawFinding | CulturalFinding) => {
+    const choice = chosenTreatment(finding);
+    const context = "clause" in finding ? finding.clause : finding.dimension;
+    const status = choice ? "已选 · " + markdownLine(choice.preview || choice.label)
+      : finding.severity === "blocker" ? "🔴 **" + unresolvedProductRisk + "**" : "待处理";
+    return "- [" + markdownLine(context) + "] " + markdownLine(finding.title) + " · " + status +
+      "\n  - 来源与命中原文 · " + markdownLine(finding.location) + " · “" + markdownLine(finding.excerpt) + "”" +
+      "\n  - 排查依据 · " + markdownLine(finding.reason);
+  };
+  const checkedFacts = confirmedProductFacts(p).filter((fact) => fact.kind !== "conflict");
+  const facts = [...checkedFacts, ...p.facts.filter((fact) => fact.kind === "conflict"),
+    ...pendingFacts.filter((fact) => fact.kind !== "conflict")];
+  const claims = p.facts.filter((fact) => fact.kind === "unverified_claim");
+
+  return [
+    "# 合规与礼节体检报告 · " + markdownLine(p.name),
+    "",
+    "## 项目与法规框架",
+    "适用市场 · " + p.market + " · " + PRODUCT_MARKET_FRAMEWORK[p.market],
+    "渠道 · " + markdownLine(p.channel) + "　语气 · " + markdownLine(p.tone),
+    ...productRiskLines(p, blockers),
+    "",
+    "## Step 1 · 事实核验与冲突拍板",
+    "| 事实或冲突 | 当前记录 | 来源 |",
+    "| --- | --- | --- |",
+    ...facts.map((fact) => markdownRow(fact.label, factDecision(fact), fact.source)),
+    ...(!facts.length ? [markdownRow("暂无事实记录", "—", "—")] : []),
+    "",
+    "### 隔离的无依据营销宣称",
+    ...claims.map((fact) => "- “" + markdownLine(fact.value) + "” · " + markdownLine([fact.source, fact.why].filter(Boolean).join(" · "))),
+    ...(!claims.length ? ["暂无隔离记录。"] : []),
+    "",
+    "## Step 3 · 当地广告法与数值守门 (" + adLaw.length + ")",
+    ...(adLaw.length ? adLaw.map(describe) : ["当前规则未命中。"]),
+    "",
+    "## Step 3 · 五维礼节与度量衡适配",
+    ...CULTURAL_DIMS.flatMap((dimension) => {
+      const findings = cultural.filter((finding) => finding.dimension === dimension);
+      return ["", "### " + dimension, ...(findings.length ? findings.map(describe) : ["当前规则未命中。"])];
+    }),
+    "",
+    "## Step 4 · 实时风控守门终检",
+    ...(!p.productCopy ? ["暂无文案可检查。"] : warnings.length ? [
+      "🔴 **" + warnings.length + " 条残留告警**",
+      ...warnings.map((warning) => "- " + warning.fieldKey + " · “" + markdownLine(warning.excerpt) +
+        "” · " + markdownLine(warning.reason) + " · 建议改写为 " + markdownLine(warning.safeReplacement)),
+    ] : ["当前文案 0 告警。"]),
+    ...(p.productCopy?.disclaimer ? ["", "## 免责脚注", markdownLine(p.productCopy.disclaimer)] : []),
+  ].join("\n");
+}

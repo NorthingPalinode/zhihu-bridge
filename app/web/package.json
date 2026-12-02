@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 4173"
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test:product": "node e2e/product-m1.mjs && node e2e/product-m2.mjs && node e2e/product-m3.mjs && node e2e/product-m4.mjs"
   },
   "dependencies": {
     "basecoat-css": "^1.3.0",

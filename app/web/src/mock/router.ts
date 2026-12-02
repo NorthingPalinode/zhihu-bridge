@@ -1,6 +1,9 @@
 import { saveLlmConfig } from "../engine/llm";
 import { localTranslateLine } from "../engine/parser";
-import type { PosterRatio, PosterTheme } from "../engine/poster";
+import { assembleProductCopy } from "../product/generator";
+import { renderProductExportModal } from "../product/export";
+import { editProductFields, fixProductCopy, productTextFields, readProductField } from "../product/relapseGuard";
+import { productPosterLayouts, productPosterRatios, productPosterThemes } from "../product/posterPro";
 import { store, type MarketKey, type ReviewTab, type ScenarioKey, type StepKey } from "./store";
 import { renderProjectsPage } from "../views/home";
 import { renderLanding } from "../views/landing";
@@ -54,6 +57,9 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   const exportMatch = path.match(/^\/hx\/modal\/export\/([^/]+)$/);
   if (method === "GET" && exportMatch) {
     const tabRaw = q.get("tab");
+    if (store.get(exportMatch[1]).scenario === "product") {
+      return { html: renderProductExportModal(exportMatch[1], tabRaw) };
+    }
     const tab: ExportTab = tabRaw === "compliance" || tabRaw === "glossary" ? tabRaw : "primary";
     return { html: renderExportModal(exportMatch[1], tab) };
   }
@@ -120,11 +126,28 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     };
   }
 
+  // Product material recovery and decisions
+  const productAction = path.match(/^\/hx\/workbench\/([^/]+)\/(sources|facts)\/([^/]+)\/(paste|decide)$/);
+  if (method === "POST" && productAction) {
+    const [, projectId, group, itemId, action] = productAction;
+    const project = store.list("product").find((item) => item.id === projectId);
+    if (!project) return { html: renderProjectsPage("all"), toast: "找不到产品项目" };
+    const success = group === "sources" && action === "paste"
+      ? store.pasteProductSource(projectId, itemId, bodyParams.get("text") ?? "")
+      : group === "facts" && action === "decide"
+        ? store.decideProductFact(projectId, itemId, bodyParams.get("optionId") ?? "", bodyParams.get("customValue") ?? "")
+        : false;
+    return {
+      html: renderWorkbench(projectId, "materials"),
+      toast: success ? (action === "paste" ? "已补录正文并重新提取事实" : "已保存拍板") : "提交未保存，请检查内容后重试",
+    };
+  }
+
   // Fact CRUD
   const factConfirmAllMatch = path.match(/^\/hx\/workbench\/([^/]+)\/facts\/confirm-all$/);
   if (method === "POST" && factConfirmAllMatch) {
     store.confirmAllFacts(factConfirmAllMatch[1]);
-    return { html: renderWorkbench(factConfirmAllMatch[1], "materials"), toast: "已一键确认全部事实与设定" };
+    return { html: renderWorkbench(factConfirmAllMatch[1], "materials"), toast: store.get(factConfirmAllMatch[1]).scenario === "product" ? "已确认全部明确规格" : "已一键确认全部事实与设定" };
   }
   const factAddMatch = path.match(/^\/hx\/workbench\/([^/]+)\/facts\/add$/);
   if (method === "POST" && factAddMatch) {
@@ -156,42 +179,53 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   }
   const insToggleMatch = path.match(/^\/hx\/workbench\/([^/]+)\/insights\/([^/]+)\/toggle$/);
   if (method === "POST" && insToggleMatch) {
-    store.toggleInsight(insToggleMatch[1], insToggleMatch[2]);
+    store.toggleInsight(insToggleMatch[1], decodeURIComponent(insToggleMatch[2]));
     return { html: renderWorkbench(insToggleMatch[1], "insights"), toast: "已更新规则状态" };
   }
   const insDelMatch = path.match(/^\/hx\/workbench\/([^/]+)\/insights\/([^/]+)\/delete$/);
   if (method === "POST" && insDelMatch) {
-    store.deleteInsight(insDelMatch[1], insDelMatch[2]);
+    store.deleteInsight(insDelMatch[1], decodeURIComponent(insDelMatch[2]));
     return { html: renderWorkbench(insDelMatch[1], "insights"), toast: "已删除规则" };
   }
 
-  // Product Copy & Poster
-  const prodSaveMatch = path.match(/^\/hx\/workbench\/([^/]+)\/product\/save$/);
-  if (method === "POST" && prodSaveMatch) {
-    const bullets = [
-      bodyParams.get("bullet0") ?? "",
-      bodyParams.get("bullet1") ?? "",
-      bodyParams.get("bullet2") ?? "",
-    ].filter((b) => b.trim().length > 0);
-    store.updateProductCopy(prodSaveMatch[1], {
-      brand: bodyParams.get("brand") ?? "",
-      eyebrow: bodyParams.get("eyebrow") ?? "",
-      headline: bodyParams.get("headline") ?? "",
-      subheadline: bodyParams.get("subheadline") ?? "",
-      bullets,
-      cta: bodyParams.get("cta") ?? "",
-    });
-    return { html: renderWorkbench(prodSaveMatch[1], "content"), toast: "已保存文案并重绘海报" };
-  }
-  const posterStyleMatch = path.match(/^\/hx\/workbench\/([^/]+)\/product\/poster$/);
-  if (method === "POST" && posterStyleMatch) {
-    const ratio = q.get("ratio") as PosterRatio | null;
-    const theme = q.get("theme") as PosterTheme | null;
-    store.updateProductCopy(posterStyleMatch[1], {
-      ...(ratio ? { posterRatio: ratio } : {}),
-      ...(theme ? { posterTheme: theme } : {}),
-    });
-    return { html: renderWorkbench(posterStyleMatch[1], "content"), toast: "已更新海报样式" };
+  const studioAction = path.match(/^\/hx\/workbench\/([^/]+)\/product\/(save|poster|sync|guard\/fix|image\/clear)$/);
+  if (method === "POST" && studioAction) {
+    const [, projectId, action] = studioAction;
+    const p = store.list("product").find((project) => project.id === projectId);
+    if (!p?.productCopy || !store.isStepUnlocked(p, "content")) return { html: "", toast: "请先进入产品成品工作台" };
+    let toast: string | undefined;
+    if (action === "save") {
+      const fields = Object.fromEntries(productTextFields.flatMap((field) => {
+        const value = bodyParams.get(field.replace(":", ""));
+        return value === null ? [] : [[field, value]];
+      }));
+      store.updateProductCopy(projectId, editProductFields(p.productCopy, fields));
+      toast = "已保存文案并重绘海报";
+    } else if (action === "poster") {
+      const ratio = productPosterRatios.find(([key]) => key === q.get("ratio"))?.[0];
+      const theme = productPosterThemes.find(([key]) => key === q.get("theme"))?.[0];
+      const layout = productPosterLayouts.find(([key]) => key === q.get("layout"))?.[0];
+      store.updateProductCopy(projectId, {
+        ...(ratio ? { posterRatio: ratio } : {}),
+        ...(theme ? { posterTheme: theme } : {}),
+        ...(layout ? { posterLayout: layout } : {}),
+      });
+    } else if (action === "sync") {
+      store.updateProductCopy(projectId, assembleProductCopy(p, { preserveUserEdits: q.get("regenerate") !== "1" }));
+      toast = "已按最新上游规则同步文案";
+    } else if (action === "guard/fix") {
+      const fix = fixProductCopy(p, q.get("id") ?? bodyParams.get("id") ?? "");
+      if (fix) {
+        const { copy, warning } = fix;
+        store.updateProductCopy(projectId, copy);
+        store.recordProductGuard(p, [{ field: warning.fieldKey, excerpt: warning.excerpt,
+          replacement: readProductField(copy, warning.fieldKey) }]);
+      }
+      toast = fix ? "已换回安全表达" : "这条告警已更新";
+    } else {
+      toast = store.setProductImage(projectId) ? "已移除产品图" : "浏览器存储空间不足";
+    }
+    return { html: renderWorkbench(projectId, "content"), toast };
   }
 
   // Drama Subtitle CRUD
@@ -227,13 +261,19 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   }
   const adLawMatch = path.match(/^\/hx\/workbench\/([^/]+)\/review\/adlaw\/([^/]+)$/);
   if (method === "POST" && adLawMatch) {
-    store.resolveAdLaw(adLawMatch[1], adLawMatch[2], q.get("option") ?? "");
-    return { html: renderWorkbench(adLawMatch[1], "review", { reviewTab: "adlaw" }), toast: "已应用合规方案并同步更新正文" };
+    const p = store.resolveAdLaw(adLawMatch[1], adLawMatch[2], q.get("option") ?? "");
+    return {
+      html: renderWorkbench(adLawMatch[1], "review", { reviewTab: "adlaw" }),
+      toast: p.scenario === "product" ? "已保存合规处理方案" : "已应用合规方案并同步更新正文",
+    };
   }
   const customsMatch = path.match(/^\/hx\/workbench\/([^/]+)\/review\/customs\/([^/]+)$/);
   if (method === "POST" && customsMatch) {
-    store.resolveCultural(customsMatch[1], customsMatch[2], q.get("option") ?? "");
-    return { html: renderWorkbench(customsMatch[1], "review", { reviewTab: "customs" }), toast: "已应用礼节改写并同步更新正文" };
+    const p = store.resolveCultural(customsMatch[1], customsMatch[2], q.get("option") ?? "");
+    return {
+      html: renderWorkbench(customsMatch[1], "review", { reviewTab: "customs" }),
+      toast: p.scenario === "product" ? "已保存礼节处理方案" : "已应用礼节改写并同步更新正文",
+    };
   }
 
   // Settings
