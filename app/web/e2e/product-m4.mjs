@@ -140,15 +140,11 @@ function verifyPdf(file, [ratio, pixelWidth, pixelHeight, pageWidth, pageHeight]
 
 async function verifyScanUpload(page) {
   const scan = spawnSync(python, ["-c", [
-    "import sys",
-    "from pypdf import PdfWriter",
-    "from pypdf.generic import DecodedStreamObject",
-    "writer = PdfWriter()",
-    "page = writer.add_blank_page(width=120, height=120)",
-    "stream = DecodedStreamObject()",
-    "stream.set_data(b'q 100 0 0 100 10 10 cm BI /W 2 /H 2 /BPC 8 /CS /G ID \\x00\\xff\\xff\\x00 EI Q')",
-    "page.replace_contents(stream)",
-    "writer.write(sys.stdout.buffer)",
+    "import io, sys",
+    "from PIL import Image",
+    "buf = io.BytesIO()",
+    "Image.new('RGB', (120, 120), (245, 245, 245)).save(buf, format='PDF')",
+    "sys.stdout.buffer.write(buf.getvalue())",
   ].join("\n")]);
   assert.equal(scan.status, 0, scan.error?.message || scan.stderr.toString());
   const file = "扫描件.pdf";
