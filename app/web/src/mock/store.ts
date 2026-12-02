@@ -366,7 +366,14 @@ class ProjectStore {
             const legacyInsights = project.insights.some((item) => /^i[12]$/.test(item.id) && !item.sourceMode);
             project.insights = normalizeProductInsights(project.insights);
             if (demo && legacyInsights) project.insights.push(...structuredClone(demoProductInsights));
-            if (!demo || project.sources.some((source) => source.id === "s5")) return project;
+            if (!demo) return project;
+            const certification = project.sources.find((source) => source.id === "s5");
+            if (certification) {
+              if (certification.status === "unsupported" && certification.note === "此示例模拟扫描件，请粘贴文字补录") {
+                Object.assign(certification, demoSources.find((source) => source.id === "s5"), { note: undefined });
+              }
+              return project;
+            }
             const base = INITIAL_PROJECTS[0];
             return {
               ...project,

@@ -79,7 +79,7 @@ try {
   await poster("Apple Health");
   // Preferences and an image can be used without advancing or replacing the Step 4 copy.
   const beforeDraftStyle = await currentCopy();
-  for (const label of ["1:1 方图", "极简白", "杂志大字"]) {
+  for (const label of ["1:1 方图", "极简白画廊", "杂志大字"]) {
     await button(label).click();
     await confirm(label);
     assert.match(new URL(page.url()).hash, /\/materials$/);
@@ -92,7 +92,7 @@ try {
   await page.getByRole("button", { name: "上传产品图", exact: true }).waitFor();
   assert.equal(await preview.locator("#live-poster-canvas image").count(), 0);
   assert.equal(await tab(/文案与海报/).isDisabled(), true);
-  for (const label of ["4:5 竖版", "知乎蓝", "左文右图"]) {
+  for (const label of ["4:5 竖版", "知乎蓝科技", "左文右图"]) {
     await button(label).click();
     await confirm(label);
   }
@@ -138,8 +138,8 @@ try {
   await page.setViewportSize({ width: 1440, height: 600 });
   const reviewY = await mainScroll.evaluate((el) => { el.scrollTop = 180; return el.scrollTop; });
   assert.ok(reviewY > 0);
-  await button("极简白").click();
-  await confirm("极简白");
+  await button("极简白画廊").click();
+  await confirm("极简白画廊");
   await confirm(/当地礼节习俗排查/);
   assert.equal(await mainScroll.evaluate((el) => el.scrollTop), reviewY);
   await button(/下一步.*文案与海报/).click();
@@ -154,6 +154,33 @@ try {
   assert.match(clean(assembled), /164 ft pressure equivalent/);
   assert.match(clean(assembled), /exports data to Apple Health at launch; two-way sync is planned/i);
   assert.match(assembled.bullets[0], /Custom 6-layer PCB/);
+  assert.ok(assembled.subheadline.length <= 135);
+  assert.match(assembled.subheadline, /Battery testing is in progress/);
+  assert.ok(assembled.supplementalTraces.some((trace) => trace.factSource?.endsWith(".csv")));
+
+  const headerGeometry = () => page.locator("[data-workspace-header]").evaluate((el) => {
+    const tablist = el.querySelector("[role=tablist]");
+    const title = el.querySelector("h1").getBoundingClientRect();
+    const tabBox = tablist.getBoundingClientRect();
+    return [el.getBoundingClientRect().height, title.left, title.top, tabBox.left, tabBox.top];
+  });
+  const contentBounds = () => mainScroll.locator(":scope > section > :first-child").evaluate((el) => {
+    const { x, width } = el.getBoundingClientRect();
+    return [x, width];
+  });
+  const baseHeader = await headerGeometry();
+  const studioBounds = await contentBounds();
+  assert.ok(Math.abs(studioBounds[0] - baseHeader[1]) <= 2, JSON.stringify({ studioBounds, baseHeader }));
+  for (const name of [/资料与设定/, /知乎转译/, /法规与礼节排查/, /文案与海报/]) {
+    const step = tab(name);
+    await step.click();
+    await page.getByRole("tab", { name, selected: true }).waitFor();
+    const actual = await headerGeometry();
+    assert.ok(actual.every((value, i) => Math.abs(value - baseHeader[i]) <= 2), JSON.stringify({ name: name.source, actual, baseHeader }));
+    if (name.source.includes("法规")) {
+      assert.ok((await contentBounds()).every((value, i) => Math.abs(value - studioBounds[i]) <= 2));
+    }
+  }
   assert.equal(assembled.disclaimer, disclaimer);
   assert.equal(assembled.bulletTraces.length, 3);
   assert.ok(assembled.bulletTraces.every((trace) => trace.factLabel && trace.factQuote && trace.factSource));
@@ -243,8 +270,25 @@ try {
   await button("移除产品图").waitFor();
   const uploaded = await currentCopy();
   assert.match(uploaded.productImageDataUrl, /^data:image\/(?:webp|png);base64,/);
+  const themeChoices = [
+    ["zhihu-blue", "知乎蓝科技"], ["clean-light", "极简白画廊"], ["dark-editorial", "深空黑旗舰"],
+    ["warm-luxury", "暖金轻奢"], ["swiss-grid", "瑞士网格"], ["cyber-neon", "赛博霓虹"],
+    ["botanical-fresh", "自然植萃"], ["sunset-promo", "活力暖阳"],
+  ];
+  const renderedThemes = new Set();
+  for (const [key, label] of themeChoices) {
+    await button(label).click();
+    await confirm(label);
+    assert.equal((await currentCopy()).posterTheme, key);
+    assert.equal(await button(label).locator("span[aria-hidden=true]").count(), 1);
+    renderedThemes.add(await page.locator("#live-poster-canvas svg").innerHTML());
+  }
+  assert.equal(renderedThemes.size, 8);
+  await page.reload();
+  await studio();
+  await confirm("活力暖阳");
   const variants = await page.evaluate(async ({ copy, disclaimer }) => {
-    const { buildProductPosterSvg, productPosterLayouts, productPosterRatios, productPosterThemes } = await import("/src/product/posterPro.ts");
+    const { buildProductPosterSvg, posterPdf, posterPng, productPosterLayouts, productPosterRatios, productPosterThemes } = await import("/src/product/posterPro.ts");
     const image = new Image();
     image.src = copy.productImageDataUrl;
     await image.decode();
@@ -259,7 +303,7 @@ try {
     ];
     for (const [posterRatio] of productPosterRatios) for (const [posterTheme] of productPosterThemes) for (const [posterLayout] of productPosterLayouts) {
       count++;
-      for (const fixture of fixtures) {
+      for (const [index, fixture] of fixtures.entries()) {
         const svgMarkup = buildProductPosterSvg({ ...fixture, posterRatio, posterTheme, posterLayout }, "validation");
         const parsed = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
         const [w, h] = dims[posterRatio];
@@ -278,11 +322,19 @@ try {
               Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1)) issue("overlapping text");
         });
         svg.remove();
+        if (index === 0) {
+          const png = await createImageBitmap(await posterPng(svgMarkup));
+          if (png.width !== w * 2 || png.height !== h * 2) issue("invalid 2× PNG dimensions");
+          png.close();
+          const pdf = await posterPdf(svgMarkup, posterRatio);
+          const header = await pdf.slice(0, 8).text();
+          if (pdf.type !== "application/pdf" || header !== "%PDF-1.4" || pdf.size < 1000) issue("invalid PDF");
+        }
       }
     }
     return { count, issues };
   }, { copy: uploaded, disclaimer });
-  assert.equal(variants.count, 27);
+  assert.equal(variants.count, 72);
   assert.deepEqual(variants.issues, []);
 
   for (const [label, w, h] of [["4:5 竖版", 1440, 1800], ["1:1 方图", 1600, 1600], ["16:9 横版", 1920, 1080]]) {
@@ -307,8 +359,8 @@ try {
     }, png.toString("base64"));
     assert.equal(imagePainted, true, "embedded product image rasterized");
   }
-  await button("深空灰").click();
-  await confirm("深空灰");
+  await button("深空黑旗舰").click();
+  await confirm("深空黑旗舰");
   await button("参数卡片").click();
   await confirm("参数卡片");
   const pendingSvg = page.waitForEvent("download");
@@ -355,12 +407,12 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await preview.waitFor({ state: "hidden" });
   await fit();
-  await button("实时预览").click();
+  await button("展开预览").click();
   const drawer = page.getByRole("dialog", { name: "海报实时预览" });
   await drawer.waitFor();
   await fit();
-  await button("极简白").click();
-  await confirm("极简白");
+  await button("极简白画廊").click();
+  await confirm("极简白画廊");
   await drawer.waitFor();
   await page.waitForFunction(() => {
     const bounds = document.getElementById("workspace-right-panel").getBoundingClientRect();
@@ -372,8 +424,8 @@ try {
   await fit();
   await page.keyboard.press("Escape");
   await drawer.waitFor({ state: "hidden" });
-  assert.ok(await button("实时预览").evaluate((el) => document.activeElement === el));
-  await button("实时预览").click();
+  assert.ok(await button("展开预览").evaluate((el) => document.activeElement === el));
+  await button("展开预览").click();
   await page.locator("[data-right-panel-backdrop]").click({ position: { x: 4, y: 10 } });
   await drawer.waitFor({ state: "hidden" });
   await page.goto(origin + "/#/workbench/heir-ep01/content");
@@ -433,7 +485,7 @@ try {
     if (market === "EU") assert.match(clean(copy), /363 g/);
   }
 
-  console.log("M3: Phase B live Steps 1–4, change log, independent scrolling, responsive drawer, provenance, sync, guard, 27 SVG variants, 2x PNG, and drama regression passed");
+  console.log("M3: Phase B live Steps 1–4, change log, independent scrolling, responsive drawer, provenance, sync, guard, 72 SVG variants, 2× PNG and PDF, and drama regression passed");
 } finally {
   await browser?.close();
   await vite.close();

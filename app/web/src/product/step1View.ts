@@ -119,6 +119,7 @@ export function renderProductMaterialsStep(project: ProjectData): string {
             <input type="file" class="sr-only" multiple accept="${PRODUCT_FILE_ACCEPT}" onchange="window.zbAppendProjectFiles?.('${encodeURIComponent(project.id)}', this)">
           </label>
         </div>
+        <p class="text-xs text-muted-foreground">支持 .pdf、.docx、.md、.txt、.csv、.srt</p>
         <div class="surface-card divide-y divide-border rounded-xl p-3.5">
           ${project.sources.length ? project.sources.map((source) => renderSource(base, source)).join("") : '<p class="text-sm text-muted-foreground">添加产品规格、工程笔记或营销初稿。</p>'}
         </div>

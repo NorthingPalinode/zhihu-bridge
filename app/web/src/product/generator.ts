@@ -212,8 +212,19 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
   } }).length);
   copy.bullets = Array.from({ length: 3 }, (_, i) => primary[i]?.text ?? "");
   copy.bulletTraces = Array.from({ length: 3 }, (_, i) => primary[i]?.trace ?? {});
-  copy.supplementalTraces = safeExtra.map(({ trace }) => trace);
-  copy.subheadline = safeExtra.map(({ text }) => sentence(text)).join(" ") || subheadline;
+  const subtitlePriority = ({ text, trace }: (typeof safeExtra)[number]) => /exports data to Apple Health at launch/i.test(text) ? 0
+    : /battery testing is in progress/i.test(text) ? 1
+    : trace.unitTag || trace.conflictDecision || findQuantities(text).length ? 2 : 3;
+  const subtitle: string[] = [];
+  copy.supplementalTraces = [];
+  for (const { text, trace } of safeExtra.sort((a, b) => subtitlePriority(a) - subtitlePriority(b))) {
+    const line = sentence(text);
+    if (/[.!?]\s+[A-Z]/.test(line) || [...subtitle, line].join(" ").length > 135) continue;
+    subtitle.push(line);
+    copy.supplementalTraces.push(trace);
+    if (subtitle.length === 2) break;
+  }
+  copy.subheadline = subtitle.join(" ") || copy.subheadline;
   for (const warning of scanProductCopyGuard({ ...p, productCopy: copy })) {
     const safeText = warning.fieldKey === "headline" ? headline : warning.fieldKey === "brand" ? "PRODUCT"
       : warning.fieldKey === "cta" ? "Learn more" : warning.fieldKey === "subheadline" ? subheadline : "";

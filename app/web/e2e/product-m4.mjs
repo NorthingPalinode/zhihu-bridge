@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +19,11 @@ const executablePath = [
   "/usr/bin/chromium",
 ].find((path) => path && existsSync(path));
 const creator = "https://zhuanlan.zhihu.com/write";
-const ratios = [["portrait", 1440, 1800], ["square", 1600, 1600], ["landscape", 1920, 1080]];
+const ratios = [
+  ["portrait", 1440, 1800, 576, 720, "4:5 竖版"],
+  ["square", 1600, 1600, 600, 600, "1:1 方图"],
+  ["landscape", 1920, 1080, 720, 405, "16:9 横版"],
+];
 const tabs = ["英文广告与落地页文案", "多尺寸高清海报", "合规与礼节体检报告", "中英口径与知乎草稿"];
 const button = (page, name, options = {}) => page.getByRole("button", { name, exact: typeof name === "string", ...options });
 const preview = (page) => page.locator("#export-preview");
@@ -108,6 +112,57 @@ async function downloads(page, label, count = 1) {
   }
 }
 
+function verifyPdf(file, [ratio, pixelWidth, pixelHeight, pageWidth, pageHeight]) {
+  assert.equal(file.bytes.subarray(0, 8).toString(), "%PDF-1.4");
+  assert.ok(file.bytes.length > 1000);
+  const result = spawnSync(python, ["-X", "utf8", "-c", [
+    "import sys",
+    "from contextlib import closing",
+    "from io import BytesIO",
+    "from pypdf import PdfReader",
+    "import pypdfium2",
+    "raw = sys.stdin.buffer.read()",
+    "pdf = PdfReader(BytesIO(raw), strict=True)",
+    "assert len(pdf.pages) == 1",
+    "page = pdf.pages[0]",
+    "print(*map(int, page.mediabox))",
+    "image = page.images[0].image",
+    "print(*image.size)",
+    "assert b'/Poster Do' in page.get_contents().get_data()",
+    "with pypdfium2.PdfDocument(raw) as doc:",
+    "    with closing(doc[0]) as page:",
+    "        with closing(page.render(scale=0.5)) as bitmap:",
+    "            assert len(bitmap.to_pil().getcolors(1000000)) > 16",
+  ].join("\n")], { input: file.bytes, encoding: "utf8" });
+  assert.equal(result.status, 0, result.error?.message || result.stderr);
+  assert.deepEqual(result.stdout.trim().split(/\s+/).map(Number), [0, 0, pageWidth, pageHeight, pixelWidth, pixelHeight], ratio);
+}
+
+async function verifyScanUpload(page) {
+  const scan = spawnSync(python, ["-c", [
+    "import sys",
+    "from pypdf import PdfWriter",
+    "from pypdf.generic import DecodedStreamObject",
+    "writer = PdfWriter()",
+    "page = writer.add_blank_page(width=120, height=120)",
+    "stream = DecodedStreamObject()",
+    "stream.set_data(b'q 100 0 0 100 10 10 cm BI /W 2 /H 2 /BPC 8 /CS /G ID \\x00\\xff\\xff\\x00 EI Q')",
+    "page.replace_contents(stream)",
+    "writer.write(sys.stdout.buffer)",
+  ].join("\n")]);
+  assert.equal(scan.status, 0, scan.error?.message || scan.stderr.toString());
+  const file = "扫描件.pdf";
+  const upload = page.locator('#workspace-scroll input[type="file"]');
+  assert.match(await upload.getAttribute("accept"), /\.pdf/);
+  await upload.setInputFiles({ name: file, mimeType: "application/pdf", buffer: scan.stdout });
+  const source = page.getByText(file, { exact: true }).locator("xpath=../../..");
+  await source.getByText("无法读出文字").waitFor();
+  await source.getByText("粘贴补录").click();
+  await source.getByRole("textbox", { name: /补录/ }).fill("包装形式：纸盒");
+  await button(page, "保存补录").click();
+  await source.getByText("已解析").waitFor();
+}
+
 async function downloadMarkdown(page, label = "下载 .md") {
   const [file] = await downloads(page, label);
   assert.match(file.name, /^[a-z\d_-]+\.md$/i);
@@ -186,11 +241,16 @@ async function verifyPosters(page, expectsImage) {
   const svg = vector.bytes.toString("utf8");
   assert.match(vector.name, /-poster-landscape\.svg$/);
   assert.match(svg, /width="960" height="540" viewBox="0 0 960 540"/);
+  for (const ratio of ratios) {
+    const [pdf] = await downloads(page, ratio[5] + " 高清 PDF");
+    assert.ok(pdf.name.endsWith("-poster-" + ratio[0] + ".pdf"));
+    verifyPdf(pdf, ratio);
+  }
   if (expectsImage) {
     assert.match(svg, /href="data:image\/webp;base64,/);
     assert.match(svg, /stop-color="#1C2534"/);
     assert.match(svg, /For general wellness use only\. Not a medical device\./);
-    assert.match(await page.locator("#export-poster-svg + figcaption").innerText(), /深空灰 · 参数卡片/);
+    assert.match(await page.locator("#export-poster-svg + figcaption").innerText(), /深空黑旗舰 · 参数卡片/);
   }
 }
 
@@ -253,6 +313,7 @@ try {
 
   await page.goto(origin + "/#/workbench/pulsering-x1/materials");
   await page.locator("#workspace-right-panel").getByText("草稿预览 · 随步骤实时更新").waitFor();
+  await page.getByText("PulseRing_X1_认证清单.pdf", { exact: true }).locator("xpath=../..").getByText("已解析").waitFor();
   await openExport(page);
   await page.getByText(/2 项待确认/).waitFor();
   const pendingCopy = await downloadMarkdown(page);
@@ -277,10 +338,13 @@ try {
   await enterStudio(page);
   await page.locator("#workspace-right-panel").getByText("成稿模式").waitFor();
   await uploadProductImage(page);
-  await button(page, "深空灰").click();
-  await button(page, "深空灰", { pressed: true }).waitFor();
+  await button(page, "深空黑旗舰").click();
+  await button(page, "深空黑旗舰", { pressed: true }).waitFor();
   await button(page, "参数卡片").click();
   await button(page, "参数卡片", { pressed: true }).waitFor();
+  const [livePdf] = await downloads(page, "下载 PDF");
+  assert.equal(livePdf.name, "pulsering-x1-poster.pdf");
+  verifyPdf(livePdf, ratios[0]);
 
   await page.locator('input[name="bullet0"]').fill("medical-grade performance");
   await page.locator("[data-product-guard-alert]").waitFor();
@@ -315,15 +379,17 @@ try {
   await popup.close();
   assert.deepEqual(requests.filter(([, url]) => url.startsWith("https://zhuanlan.zhihu.com/")), [["GET", creator]]);
   await page.keyboard.press("Escape");
-  console.log("M4 PulseRing: pending/risky downloads, all decisions, guard fix, real image, three decoded PNGs, SVG, reports and creator navigation passed");
+  console.log("M4 PulseRing: pending/risky downloads, all decisions, guard fix, real image, three decoded PNGs, SVG, live and multiformat PDF downloads, reports and creator navigation passed");
 
   await page.goto(origin + "/#/projects");
   await button(page, "新建产品广告海报").click();
+  assert.match(await page.locator("#proj-file-input").getAttribute("accept"), /\.pdf/);
   await page.locator("#proj-name").fill("GlowDrop 胜肽精华 / M4");
   await page.locator("#proj-file-input").setInputFiles(fileURLToPath(new URL("../../../sample_inputs/product_us_glowdrop_serum.md", import.meta.url)));
   await page.locator("#proj-file-label").getByText(/已选择 1 份文件/).waitFor();
   await button(page, "创建并进入工作台").click();
   await page.getByRole("heading", { name: "核心事实与设定核验" }).waitFor();
+  await verifyScanUpload(page);
   const approveAll = button(page, "一键全部确认");
   if (await approveAll.isEnabled()) {
     await approveAll.click();
@@ -348,15 +414,18 @@ try {
     document.documentElement.scrollWidth === innerWidth);
   assert.equal(fits, true, "390px 深色弹窗应无横向溢出");
   await page.keyboard.press("Escape");
-  console.log("M4 GlowDrop: real project upload, custom terminology, three decoded PNGs and 390px dark dialog passed");
+  console.log("M4 GlowDrop: real project upload, scanned PDF recovery, custom terminology, three decoded PNGs, three rendered PDFs and 390px dark dialog passed");
 
   await page.goto(origin + "/#/workbench/heir-ep01/content");
   await page.locator('[data-view-route="workbench/heir-ep01/content"]').waitFor();
+  const headerHeight = () => page.locator("[data-workspace-header]").evaluate((el) => el.getBoundingClientRect().height);
+  const dramaHeight = await headerHeight();
   for (const step of ["资料与设定", "知乎转译", "法规与礼节排查", "双语字幕"]) {
     const tab = page.getByRole("tab", { name: new RegExp(step) });
     await tab.click();
     await page.getByRole("tab", { name: new RegExp(step), selected: true }).waitFor();
     assert.equal(await page.locator("#workspace-right-panel").count(), 0);
+    assert.ok(Math.abs(await headerHeight() - dramaHeight) <= 2);
   }
   await button(page, "导出交付包").click();
   await button(page, "双语 SRT 字幕").waitFor();

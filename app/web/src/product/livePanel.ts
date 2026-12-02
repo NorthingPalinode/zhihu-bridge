@@ -15,15 +15,19 @@ const sourceLabels = { live: "知乎实检", cache: "本地缓存", seed: "知�
 
 export function productPreviewToggle() {
   return `<button type="button" ${button} data-right-panel-toggle aria-controls="workspace-right-panel" aria-expanded="false">
-    <span data-right-panel-label>实时预览</span>
+    <span data-right-panel-label>展开预览</span>
   </button>`;
 }
 
-function control(base: string, key: string, label: string, values: readonly (readonly [string, string])[], current: string) {
-  return `<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="${label}">
-    <span class="mr-1 w-12 text-xs font-medium text-muted-foreground">${label}</span>
-    ${values.map(([value, title]) => `<button type="button" id="live-poster-${key}-${value}" class="btn h-8 px-2 text-xs aria-pressed:border-primary/30 aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
-      data-variant="outline" data-size="sm" aria-pressed="${current === value}" hx-post="${base}&${key}=${value}" ${hx}>${title}</button>`).join("")}
+function control(base: string, key: string, label: string, values: readonly (readonly [string, string, string?, string?])[], current: string) {
+  const swatches = key === "theme";
+  const buttons = values.map(([value, title, first, second]) => `<button type="button" id="live-poster-${key}-${value}"
+      class="btn h-8 aria-pressed:border-primary/30 aria-pressed:bg-secondary aria-pressed:text-secondary-foreground ${swatches ? "min-w-0 gap-1 px-1 text-[11px]" : "px-2 text-xs"}"
+      data-variant="outline" data-size="sm" aria-pressed="${current === value}" hx-post="${base}&${key}=${value}" ${hx}>${first && second
+        ? `<span aria-hidden="true" class="size-3 shrink-0 rounded-full border border-foreground/15" style="background:linear-gradient(135deg,${first} 50%,${second} 50%)"></span>` : ""}${title}</button>`).join("");
+  return `<div class="${swatches ? "space-y-1.5" : "flex flex-wrap items-center gap-1.5"}" role="group" aria-label="${label}">
+    <span class="mr-1 block w-12 text-xs font-medium text-muted-foreground">${label}</span>
+    ${swatches ? `<div class="grid grid-cols-2 gap-1.5 min-[375px]:grid-cols-4">${buttons}</div>` : buttons}
   </div>`;
 }
 
@@ -121,10 +125,11 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
           ${copy.productImageDataUrl ? `<button type="button" ${button} hx-post="${base}/image/clear${query}" ${hx}>移除产品图</button>` : ""}
           <button type="button" ${button} onclick="window.zbDownloadText?.('${id}-poster.svg', document.getElementById('live-poster-canvas')?.innerHTML || '')">下载 SVG</button>
           <button type="button" class="btn h-8" data-size="sm" onclick="window.zbDownloadPosterPng?.('${id}-poster.png', document.getElementById('live-poster-canvas')?.innerHTML || '')">${icon("download", "size-3.5")} 下载 PNG</button>
+          <button type="button" ${button} onclick="window.zbDownloadPosterPdf?.('${id}-poster.pdf', document.getElementById('live-poster-canvas')?.innerHTML || '', '${copy.posterRatio}')">下载 PDF</button>
         </div>
         <div class="space-y-1.5">
           ${control(base + "/poster" + query, "ratio", "画幅比例", productPosterRatios, copy.posterRatio)}
-          ${control(base + "/poster" + query, "theme", "主题", productPosterThemes, copy.posterTheme)}
+          ${control(base + "/poster" + query, "theme", "风格", productPosterThemes, copy.posterTheme)}
           ${control(base + "/poster" + query, "layout", "版式", productPosterLayouts, copy.posterLayout ?? "split-visual")}
         </div>
         <figure class="rounded-lg border border-border bg-muted p-2">

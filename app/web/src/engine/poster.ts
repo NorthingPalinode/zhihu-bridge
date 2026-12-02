@@ -1,5 +1,6 @@
 export type PosterRatio = "portrait" | "square" | "landscape";
-export type PosterTheme = "zhihu-blue" | "clean-light" | "dark-editorial";
+export type PosterTheme = "zhihu-blue" | "clean-light" | "dark-editorial" | "warm-luxury"
+  | "swiss-grid" | "cyber-neon" | "botanical-fresh" | "sunset-promo";
 
 export interface PosterSpec {
   brand: string;

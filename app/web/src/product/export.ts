@@ -4,7 +4,7 @@ import { escapeHtml as esc } from "../views/home";
 import { wrapDialog } from "../views/modals";
 import { confirmedProductFacts, zhihuSearchUrl } from "./evidence";
 import { normalizeProductInsights } from "./insights";
-import { buildProductPosterSvg, posterPng, productPosterLayouts, productPosterRatios, productPosterSize, productPosterThemes } from "./posterPro";
+import { buildProductPosterSvg, posterPdf, posterPng, productPosterLayouts, productPosterRatios, productPosterSize, productPosterThemes } from "./posterPro";
 import { readProductField, type ProductTextField } from "./relapseGuard";
 import {
   chosenTreatment, factDecision, markdownLine as md, markdownRow, productComplianceReport,
@@ -190,7 +190,7 @@ function reviewBanner(p: ProjectData, review: ExportReview) {
 }
 
 function posterPanel(copy: ProductAdCopy) {
-  const theme = productPosterThemes.find(([key]) => key === copy.posterTheme)?.[1] ?? "知乎蓝";
+  const theme = productPosterThemes.find(([key]) => key === copy.posterTheme)?.[1] ?? "知乎蓝科技";
   const layout = productPosterLayouts.find(([key]) => key === copy.posterLayout)?.[1] ?? "左文右图";
   const ratio = productPosterRatios.find(([key]) => key === copy.posterRatio)?.[1] ?? "4:5 竖版";
   return `
@@ -209,6 +209,7 @@ function posterPanel(copy: ProductAdCopy) {
             <div class="flex flex-wrap gap-2">
               ${exportButton("png", "2× 高清 PNG", { ratio: key, aria: label + " 2× 高清 PNG" })}
               ${exportButton("svg", "矢量 SVG", { ratio: key, aria: label + " 矢量 SVG" })}
+              ${exportButton("pdf", "高清 PDF", { ratio: key, aria: label + " 高清 PDF" })}
             </div>
           </div>`;
         }).join("")}
@@ -314,20 +315,22 @@ export async function handleProductExportAction(event: MouseEvent, toast: (messa
   const ratio = productPosterRatios.find(([key]) => key === button.dataset.ratio);
   const sizes = action === "all-png" ? productPosterRatios : ratio ? [ratio] : [];
   if (!copy || !sizes.length) return;
-  const buttons = [...panel.querySelectorAll<HTMLButtonElement>('[data-product-export-action="png"], [data-product-export-action="svg"], [data-product-export-action="all-png"]')];
+  const buttons = [...panel.querySelectorAll<HTMLButtonElement>('[data-product-export-action="png"], [data-product-export-action="svg"], [data-product-export-action="pdf"], [data-product-export-action="all-png"]')];
   buttons.forEach((item) => { item.disabled = true; });
   button.setAttribute("aria-busy", "true");
   let completed = 0;
   try {
     for (const [key] of sizes) {
       const svg = buildProductPosterSvg({ ...copy, posterRatio: key }, "export-poster");
-      const blob = action === "svg" ? new Blob([svg], { type: "image/svg+xml;charset=utf-8" }) : await posterPng(svg);
-      downloadBlob(filename + "-poster-" + key + (action === "svg" ? ".svg" : ".png"), blob);
+      const extension = action === "svg" || action === "pdf" ? action : "png";
+      const blob = extension === "svg" ? new Blob([svg], { type: "image/svg+xml;charset=utf-8" })
+        : extension === "pdf" ? await posterPdf(svg, key) : await posterPng(svg);
+      downloadBlob(filename + "-poster-" + key + "." + extension, blob);
       completed++;
     }
     toast(completed > 1 ? "已发起 3 张海报下载，请查看浏览器下载列表" : "已发起海报下载");
   } catch {
-    toast(completed ? "已发起 " + completed + " 张下载，其余可逐张重试" : "PNG 渲染失败，请重试或下载 SVG");
+    toast(completed ? "已发起 " + completed + " 张下载，其余可逐张重试" : "海报导出失败，请重试");
   } finally {
     buttons.forEach((item) => { item.disabled = false; });
     button.removeAttribute("aria-busy");

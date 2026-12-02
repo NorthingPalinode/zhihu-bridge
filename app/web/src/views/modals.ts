@@ -273,7 +273,7 @@ export function renderExportModal(projectId: string, tab: ExportTab = "primary")
 
 export function renderArchitectureModal(): string {
   const layers = [
-    ["两大核心业务载体", "聚焦「产品广告与海报出海」（生成英文文案 + 实时可下载 SVG/PNG 海报）与「AI 短剧字幕出海」（SRT 时间轴解析、CPS 语速校验与双语字幕导出）。"],
+    ["两大核心业务载体", "聚焦「产品广告与海报出海」（生成英文文案 + 实时可下载 SVG/PNG/PDF 海报）与「AI 短剧字幕出海」（SRT 时间轴解析、CPS 语速校验与双语字幕导出）。"],
     ["真实文件解析与本地持久化", "支持上传真实 .srt / .md / .txt / .csv 文件自动拆句，所有修改自动保存至浏览器 localStorage，随时刷新不丢失。"],
     ["双引擎法规与礼节排查", "按目标市场（北美 US / 中东 GCC / 日本 JP / 欧盟 EU）实时扫描当地广告法条款与 5 维礼节习俗，点击拍板直接改写正文。"],
     ["可选接入实时大模型 API", "点击顶栏「API 配置」填入任意 OpenAI 兼容 Key 即可启用实时 LLM 转译，未配置时默认使用本地智能规则引擎。"],

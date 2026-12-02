@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from pypdf import PdfWriter
+from pypdf import PageObject, PdfWriter
 from pypdf.generic import DecodedStreamObject
 
 from bridge.adapters.zhihu import ZhihuClient
@@ -40,6 +40,21 @@ def test_parse_real_product_materials(deps):
         assert item["status"] == "parsed"
         assert expected[path.suffix] in item["content"]
         assert "\ufffd" not in item["content"]
+
+
+@pytest.mark.parametrize("primary_text", ["", "F C C", "页", "\ufffd (cid:12)"])
+def test_pdfplumber_recovers_real_pdf_body_and_table(deps, monkeypatch, primary_text):
+    path = next(MATERIALS.glob("*.pdf"))
+    monkeypatch.setattr(PageObject, "extract_text", lambda self: primary_text)
+    with TestClient(create_app(deps=deps)) as client:
+        response = client.post("/api/product/parse-files", json={"files": [upload(path.name, path.read_bytes())]})
+    assert response.status_code == 200
+    item = response.json()["files"][0]
+    assert item["status"] == "parsed"
+    assert "海外认证与测试进度清单" in item["content"]
+    assert "未获得 FDA 认证或批准" in item["content"]
+    assert "测试 / 认证项目，当前状态，说明与对外口径边界" in item["content"]
+    assert "标准工况续航测试，实验室排期中" in item["content"]
 
 
 def test_image_only_pdf_is_unsupported(deps):

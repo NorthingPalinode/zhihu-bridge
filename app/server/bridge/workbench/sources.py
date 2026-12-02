@@ -8,6 +8,7 @@ import csv
 import io
 import re
 import zipfile
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from typing import Optional
 from xml.etree import ElementTree
@@ -131,6 +132,41 @@ def docx_text(data: bytes) -> list[str]:
     return paras
 
 
+def _clean_pdf_text(raw: str) -> str:
+    raw = re.sub(r"\(cid:\d+\)|\ufffd", "", raw)
+    raw = re.sub(r"[ \t]+\n", "\n", raw)
+    return re.sub(r"\n{3,}", "\n\n", raw).strip()
+
+
+def _pdf_text_is_sparse(text: str) -> bool:
+    tokens = re.findall(r"[^\W_]+", text)
+    return sum(map(len, tokens)) < 24 or not any(len(token) > 1 for token in tokens)
+
+
+def _pdfplumber_text(page) -> str:
+    rows: list[str] = []
+    table_boxes = []
+    for table in page.find_tables():
+        lines = []
+        for row in table.extract():
+            cells = [" ".join(cell.split()) for cell in row if cell and cell.strip()]
+            if cells:
+                lines.append("，".join(cells))
+        if lines:
+            rows.extend(lines)
+            table_boxes.append(table.bbox)
+
+    def outside_table(obj):
+        if obj["object_type"] != "char":
+            return True
+        x = (obj["x0"] + obj["x1"]) / 2
+        y = (obj["top"] + obj["bottom"]) / 2
+        return not any(left <= x <= right and top <= y <= bottom for left, top, right, bottom in table_boxes)
+
+    body = (page.filter(outside_table) if table_boxes else page).extract_text() or ""
+    return _clean_pdf_text("\n\n".join(filter(None, [body, "\n".join(rows)])))
+
+
 def pdf_pages(data: bytes) -> list[tuple[str, str]]:
     """抽取 .pdf 每页文字，返回 [(第 N 页, 文本), ...]，受页数与总字符预算保护。"""
     from pypdf import PdfReader
@@ -157,21 +193,34 @@ def pdf_pages(data: bytes) -> list[tuple[str, str]]:
 
     pages: list[tuple[str, str]] = []
     total_chars = 0
-    for idx, page in enumerate(reader.pages[:MAX_PDF_PAGES], 1):
-        try:
-            raw = (page.extract_text() or "").strip()
-        except Exception as exc:  # noqa: BLE001
-            raise RuntimeError("PDF 内容流损坏，无法读取文字") from exc
-        cleaned = re.sub(r"[ \t]+\n", "\n", raw)
-        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
-        if cleaned:
-            remaining = MAX_EXTRACTED_CHARS - total_chars
-            if remaining <= 0:
+    limit = min(total_pages, MAX_PDF_PAGES)
+    with ExitStack() as stack:
+        fallback = None
+        for idx in range(limit):
+            if total_chars >= MAX_EXTRACTED_CHARS:
                 break
-            if len(cleaned) > remaining:
-                cleaned = cleaned[:remaining]
-            pages.append((f"第 {idx} 页", cleaned))
-            total_chars += len(cleaned)
+            extraction_error = None
+            try:
+                cleaned = _clean_pdf_text(reader.pages[idx].extract_text() or "")
+            except Exception as exc:  # noqa: BLE001
+                extraction_error = exc
+                cleaned = ""
+            if extraction_error or _pdf_text_is_sparse(cleaned):
+                try:
+                    if fallback is None:
+                        import pdfplumber
+
+                        fallback = stack.enter_context(pdfplumber.open(io.BytesIO(data), pages=range(1, limit + 1)))
+                    alternate = _pdfplumber_text(fallback.pages[idx])
+                    if extraction_error or sum(c.isalnum() for c in alternate) >= sum(c.isalnum() for c in cleaned):
+                        cleaned = alternate
+                except Exception as exc:  # noqa: BLE001
+                    if extraction_error:
+                        raise RuntimeError("PDF 内容流损坏，无法读取文字") from exc
+            if any(char.isalnum() for char in cleaned):
+                cleaned = cleaned[:MAX_EXTRACTED_CHARS - total_chars]
+                pages.append((f"第 {idx + 1} 页", cleaned))
+                total_chars += len(cleaned)
     return pages
 
 

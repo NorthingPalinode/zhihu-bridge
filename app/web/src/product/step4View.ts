@@ -53,7 +53,7 @@ export function renderProductContentStep(p: ProjectData): string {
         : `<input class="input h-9 w-full text-sm" ${field} value="${value}" maxlength="${name === "disclaimer" ? 1500 : 400}">`}</label>`;
   };
   return `
-    <section data-product-studio="${p.id}" class="mx-auto min-w-0 max-w-3xl space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+    <section data-product-studio="${p.id}" class="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
       <header class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-semibold">英文广告与海报文案</h2>
         <div class="flex flex-wrap gap-2">
@@ -94,8 +94,10 @@ export function renderProductContentStep(p: ProjectData): string {
             </div>`;
           }).join("")}
         </fieldset>
-        ${input("disclaimer", "免责脚注（Disclaimer）", disclaimerSource ? "FDA 排雷注入" : "")}
-        ${input("cta", "行动按钮（CTA）")}
+        <div class="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          ${input("disclaimer", "免责脚注（Disclaimer）", disclaimerSource ? "FDA 排雷注入" : "")}
+          ${input("cta", "行动按钮（CTA）")}
+        </div>
         <div class="flex flex-wrap items-start justify-end gap-2">
           <div class="min-w-0 flex-1 basis-52" data-product-guard aria-live="polite">${renderProductGuard(p)}</div>
           <button type="submit" class="btn h-9 self-end" data-variant="outline" data-size="sm">保存并重绘海报</button>

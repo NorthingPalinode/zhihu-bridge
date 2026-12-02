@@ -21,8 +21,14 @@ PulseRing X1：72 小时全天续航，行业领先能效，医疗级睡眠监�
 支持 Apple Health 双向同步，开箱即用，搭配便携无线充电仓轻松满足长途出行。`,
   },
   {
-    id: "s5", name: "PulseRing_X1_认证清单.pdf", size: "162.8 KB", type: "PDF", status: "unsupported",
-    note: "此示例模拟扫描件，请粘贴文字补录",
+    id: "s5", name: "PulseRing_X1_认证清单.pdf", size: "162.8 KB", type: "PDF", status: "parsed",
+    content: `PulseRing X1 海外认证与测试进度清单（EVT3）
+
+FCC Part 15C 蓝牙射频预扫已通过，正式认证排期中。
+RoHS / REACH 材料 BOM 核查通过，第三方整机化学测试随量产首批完成。
+ISO 22810 / 5 ATM 浅水测试通过，排除深潜与桑拿蒸汽场景。
+标准工况续航测试实验室排期中，DVT 温箱测试完成后方可公布具体天数。
+PulseRing X1 是一般健康与运动穿戴产品，非医疗器械。尚未提交 FDA 510(k) 医疗器械注册申请，未获得 FDA 认证或批准。`,
   },
 ];
 
@@ -31,6 +37,7 @@ const specs = [
   ["外壳材质", "航天级钛合金 + PVD 镀层", "外壳材质,航天级钛合金 + PVD 镀层"],
   ["防水等级", "5 ATM（浅水泳池测试通过）", "防水等级,5 ATM"],
   ["固件说明", "暂不开源", "调试接口,UART"],
+  ["标准工况续航", "标准工况实验室实测中", "电池续航,"],
 ];
 
 export const demoFacts: FactItem[] = [

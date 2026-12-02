@@ -12,7 +12,8 @@ import { assembleProductCopy } from "./product/generator";
 import { handleProductEdit, rewriteProductCopy, uploadProductImage } from "./product/studio";
 import { confirmProductRisk } from "./product/step3View";
 import { downloadBlob, handleProductExportAction } from "./product/export";
-import { posterPng } from "./product/posterPro";
+import { posterPdf, posterPng } from "./product/posterPro";
+import type { PosterRatio } from "./engine/poster";
 import { escapeHtml } from "./views/home";
 
 declare global {
@@ -21,6 +22,7 @@ declare global {
     zbToast: (msg: string) => void;
     zbDownloadText: (filename: string, content: string) => void;
     zbDownloadPosterPng: (filename: string, svgHtml: string) => void;
+    zbDownloadPosterPdf: (filename: string, svgHtml: string, ratio: PosterRatio) => Promise<void>;
     zbChangeUploadScenario: (select: HTMLSelectElement) => void;
     zbReadUploadFiles: (input: HTMLInputElement) => Promise<void>;
     zbAppendProjectFiles: (projectId: string, input: HTMLInputElement) => Promise<void>;
@@ -77,6 +79,15 @@ window.zbDownloadPosterPng = async (filename: string, svgHtml: string) => {
     showToast(`已导出高清海报 ${filename}`);
   } catch {
     showToast("PNG 渲染失败，请改用 SVG 下载");
+  }
+};
+
+window.zbDownloadPosterPdf = async (filename, svgHtml, ratio) => {
+  try {
+    downloadBlob(filename, await posterPdf(svgHtml, ratio));
+    showToast(`已导出高清海报 ${filename}`);
+  } catch {
+    showToast("PDF 导出失败，请重试");
   }
 };
 
@@ -458,7 +469,7 @@ function setRightPanel(shell: HTMLElement, open: boolean, animate = false) {
     toggle.setAttribute("aria-expanded", String(open));
     if (toggle.hasAttribute("data-right-panel-open-only")) toggle.hidden = open;
     const label = toggle.querySelector("[data-right-panel-label]");
-    if (label) label.textContent = open ? "收起预览" : "实时预览";
+    if (label) label.textContent = open ? "收起预览" : "展开预览";
   }
   if (open) syncLiveTab(panel);
 }

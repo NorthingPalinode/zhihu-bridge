@@ -60,8 +60,11 @@ try {
   const { dispatchHx } = await vite.ssrLoadModule("/src/mock/router.ts");
   const demo = store.get("pulsering-x1");
   assert.equal(demo.sources.length, 5);
+  const certification = demo.sources.find((source) => source.id === "s5");
+  assert.equal(certification.status, "parsed");
+  assert.match(certification.content, /FCC.*预扫已通过[\s\S]*未获得 FDA 认证/);
   assert.equal(demo.facts.filter(isFactPending).length, 2);
-  assert.equal(demo.facts.filter((fact) => fact.status === "confirmed").length, 4);
+  assert.equal(demo.facts.filter((fact) => fact.status === "confirmed").length, 5);
   assert.equal(demo.facts.filter((fact) => fact.kind === "unverified_claim").length, 2);
   assert.equal(store.isStepUnlocked(demo, "insights"), false);
 
@@ -103,11 +106,16 @@ try {
     sources: demo.sources.slice(0, 1).map(({ id, name, size, type }) => ({ id, name, size, type })),
     facts: [{ id: "f1", label: "旧事实", value: "旧值", source: "示例", status: "confirmed" }],
   };
+  const legacyPdf = { ...demo, sources: demo.sources.map((source) => source.id === "s5"
+    ? { ...source, status: "unsupported", note: "此示例模拟扫描件，请粘贴文字补录", content: "" } : source) };
   globalThis.localStorage = { getItem: () => JSON.stringify([legacyProduct, drama, newDrama]) };
   try {
     const migrated = new store.constructor();
     assert.equal(migrated.get(demo.id).sources.length, 5);
     assert.equal(migrated.get(demo.id).facts.filter(isFactPending).length, 2);
+    globalThis.localStorage.getItem = () => JSON.stringify([legacyPdf]);
+    const migratedPdf = new store.constructor().get(demo.id).sources.find((source) => source.id === "s5");
+    assert.deepEqual(migratedPdf, { ...certification, note: undefined });
     assert.deepEqual(migrated.get(drama.id), drama);
     assert.deepEqual(migrated.get(newDrama.id), JSON.parse(JSON.stringify(newDrama)));
   } finally {
