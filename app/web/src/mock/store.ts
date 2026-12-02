@@ -10,7 +10,7 @@ import type { PosterRatio, PosterTheme } from "../engine/poster";
 import { applyProductFinding, scanProductCompliance, type ProductCopyKey } from "../product/compliance";
 import { productComplianceReport, productRiskLines } from "../product/report";
 import { demoProductInsights, normalizeProductInsights } from "../product/insights";
-import { demoFacts, demoSources } from "../product/demo";
+import { demoFacts, demoPosterLayout, demoSources } from "../product/demo";
 import { extractProductFacts, isFactPending, isSpecification } from "../product/facts";
 
 export type StepKey = "materials" | "insights" | "content" | "review";
@@ -219,6 +219,7 @@ const INITIAL_PROJECTS: ProjectData[] = [
       cta: "Reserve Early Bird",
       posterRatio: "portrait",
       posterTheme: "zhihu-blue",
+      posterLayout: demoPosterLayout,
     },
     adLawFindings: [],
     culturalFindings: [],
@@ -367,6 +368,7 @@ class ProjectStore {
             project.insights = normalizeProductInsights(project.insights);
             if (demo && legacyInsights) project.insights.push(...structuredClone(demoProductInsights));
             if (!demo) return project;
+            if (project.productCopy) project.productCopy.posterLayout ??= demoPosterLayout;
             const certification = project.sources.find((source) => source.id === "s5");
             if (certification) {
               if (certification.status === "unsupported" && certification.note === "此示例模拟扫描件，请粘贴文字补录") {

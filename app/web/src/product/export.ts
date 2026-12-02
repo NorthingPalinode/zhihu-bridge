@@ -189,15 +189,15 @@ function reviewBanner(p: ProjectData, review: ExportReview) {
   </aside>`;
 }
 
-function posterPanel(copy: ProductAdCopy) {
-  const theme = productPosterThemes.find(([key]) => key === copy.posterTheme)?.[1] ?? "知乎蓝科技";
-  const layout = productPosterLayouts.find(([key]) => key === copy.posterLayout)?.[1] ?? "左文右图";
+function posterPanel(copy: ProductAdCopy, project: ProjectData) {
+  const theme = productPosterThemes.find(([key]) => key === copy.posterTheme)?.[1] ?? productPosterThemes[0][1];
+  const layout = productPosterLayouts.find(([key]) => key === copy.posterLayout)?.[1] ?? productPosterLayouts[1][1];
   const ratio = productPosterRatios.find(([key]) => key === copy.posterRatio)?.[1] ?? "4:5 竖版";
   return `
     <div class="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <figure class="min-w-0 rounded-lg border border-border bg-muted/50 p-3">
         <div id="export-poster-svg" class="flex justify-center [&>svg]:h-auto [&>svg]:max-h-60 [&>svg]:max-w-full [&>svg]:w-auto">
-          ${buildProductPosterSvg(copy, "export-poster")}
+          ${buildProductPosterSvg(copy, "export-poster", project)}
         </div>
         <figcaption class="mt-2 text-center text-xs text-muted-foreground">${ratio} · ${theme} · ${layout}</figcaption>
       </figure>
@@ -241,7 +241,7 @@ export function renderProductExportModal(projectId: string, rawTab: string | nul
   const compliance = productComplianceReport(p, review);
   const knowledge = knowledgeDocuments(p, review);
   const content = tab === "primary" ? primary : tab === "compliance" ? compliance : knowledge.full;
-  const body = tab === "posters" ? p.productCopy ? posterPanel(p.productCopy)
+  const body = tab === "posters" ? p.productCopy ? posterPanel(p.productCopy, p)
     : '<p class="rounded-lg bg-muted p-3 text-sm text-muted-foreground">进入文案与海报后可预览并下载海报。</p>'
     : `${tab === "primary" ? reviewBanner(p, review) : ""}
       ${markdownPreview(content)}
@@ -321,7 +321,7 @@ export async function handleProductExportAction(event: MouseEvent, toast: (messa
   let completed = 0;
   try {
     for (const [key] of sizes) {
-      const svg = buildProductPosterSvg({ ...copy, posterRatio: key }, "export-poster");
+      const svg = buildProductPosterSvg({ ...copy, posterRatio: key }, "export-poster", p);
       const extension = action === "svg" || action === "pdf" ? action : "png";
       const blob = extension === "svg" ? new Blob([svg], { type: "image/svg+xml;charset=utf-8" })
         : extension === "pdf" ? await posterPdf(svg, key) : await posterPng(svg);

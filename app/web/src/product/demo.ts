@@ -4,6 +4,8 @@ import engineeringNotes from "../../../../product_materials/PulseRing_X1/功耗�
 import type { FactItem, SourceFile } from "../mock/store";
 import { extractProductFacts } from "./facts";
 
+export const demoPosterLayout = "editorial";
+
 export const demoSources: SourceFile[] = [
   { id: "s1", name: "PulseRing_X1_产品说明_v1.2.md", size: "2.0 KB", type: "MD", content: productSheet, status: "parsed" },
   { id: "s3", name: "PulseRing_X1_硬件规格表_EVT3.csv", size: "1.3 KB", type: "CSV", content: specSheet, status: "parsed" },

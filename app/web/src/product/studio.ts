@@ -23,7 +23,7 @@ export function handleProductEdit(event: Event) {
   const copy = editProductFields(p.productCopy, { [field]: input.value });
   store.updateProductCopy(p.id, copy);
   const preview = document.getElementById("live-poster-canvas");
-  if (preview) preview.innerHTML = buildProductPosterSvg(copy, "live-poster");
+  if (preview) preview.innerHTML = buildProductPosterSvg(copy, "live-poster", p);
   const record = document.querySelector("[data-live-guard-record]");
   if (record) record.innerHTML = renderLiveGuardRecord(p, copy);
   const guard = studio.querySelector<HTMLElement>("[data-product-guard]");

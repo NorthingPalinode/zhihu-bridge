@@ -244,9 +244,12 @@ async function verifyPosters(page, expectsImage) {
   }
   if (expectsImage) {
     assert.match(svg, /href="data:image\/webp;base64,/);
-    assert.match(svg, /stop-color="#1C2534"/);
+    assert.match(svg, /<rect width="960" height="540" fill="#070A10"\/>/);
+    assert.match(svg, /<circle\b[^>]*\bfill="#16325C"/);
     assert.match(svg, /For general wellness use only\. Not a medical device\./);
-    assert.match(await page.locator("#export-poster-svg + figcaption").innerText(), /深空黑旗舰 · 参数卡片/);
+    assert.match(await page.locator("#export-poster-svg + figcaption").innerText(), /黑曜旗舰版 · 瑞士网格/);
+  } else {
+    assert.doesNotMatch(svg, /<image\b/);
   }
 }
 
@@ -334,10 +337,10 @@ try {
   await enterStudio(page);
   await page.locator("#workspace-right-panel").getByText("成稿模式").waitFor();
   await uploadProductImage(page);
-  await button(page, "深空黑旗舰").click();
-  await button(page, "深空黑旗舰", { pressed: true }).waitFor();
-  await button(page, "参数卡片").click();
-  await button(page, "参数卡片", { pressed: true }).waitFor();
+  await button(page, "黑曜旗舰版").click();
+  await button(page, "黑曜旗舰版", { pressed: true }).waitFor();
+  await button(page, "瑞士网格").click();
+  await button(page, "瑞士网格", { pressed: true }).waitFor();
   const [livePdf] = await downloads(page, "下载 PDF");
   assert.equal(livePdf.name, "pulsering-x1-poster.pdf");
   verifyPdf(livePdf, ratios[0]);

@@ -79,7 +79,13 @@ try {
   await poster("Apple Health");
   // Preferences and an image can be used without advancing or replacing the Step 4 copy.
   const beforeDraftStyle = await currentCopy();
-  for (const label of ["1:1 方图", "极简白画廊", "杂志大字"]) {
+  const productHero = preview.locator("#live-poster-canvas image");
+  const defaultHero = await productHero.getAttribute("href");
+  assert.match(defaultHero, /^data:image\/png;base64,/);
+  assert.deepEqual(Buffer.from(defaultHero.split(",")[1], "base64"),
+    readFileSync(new URL("../src/product/assets/pulsering-hero.png", import.meta.url)));
+  await button("Mondo 大片", { pressed: true }).waitFor();
+  for (const label of ["1:1 方图", "Dieter 极简白", "Mondo 大片"]) {
     await button(label).click();
     await confirm(label);
     assert.match(new URL(page.url()).hash, /\/materials$/);
@@ -87,12 +93,12 @@ try {
   assert.equal((await currentCopy()).headline, beforeDraftStyle.headline);
   const tinyPng = Buffer.from(await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]), "base64");
   await page.locator("#product-image-file").setInputFiles({ name: "draft.png", mimeType: "image/png", buffer: tinyPng });
-  await preview.locator("#live-poster-canvas image").waitFor();
+  await preview.locator('#live-poster-canvas image[href^="data:image/webp"]').waitFor();
   await button("移除产品图").click();
   await page.getByRole("button", { name: "上传产品图", exact: true }).waitFor();
-  assert.equal(await preview.locator("#live-poster-canvas image").count(), 0);
+  assert.equal(await preview.locator("#live-poster-canvas image").getAttribute("href"), defaultHero);
   assert.equal(await tab(/文案与海报/).isDisabled(), true);
-  for (const label of ["4:5 竖版", "知乎蓝科技", "左文右图"]) {
+  for (const label of ["4:5 竖版", "Kilian 科技蓝", "Bass 撞色"]) {
     await button(label).click();
     await confirm(label);
   }
@@ -138,8 +144,8 @@ try {
   await page.setViewportSize({ width: 1440, height: 600 });
   const reviewY = await mainScroll.evaluate((el) => { el.scrollTop = 180; return el.scrollTop; });
   assert.ok(reviewY > 0);
-  await button("极简白画廊").click();
-  await confirm("极简白画廊");
+  await button("Dieter 极简白").click();
+  await confirm("Dieter 极简白");
   await confirm(/当地礼节习俗排查/);
   assert.equal(await mainScroll.evaluate((el) => el.scrollTop), reviewY);
   await button(/下一步.*文案与海报/).click();
@@ -271,9 +277,9 @@ try {
   const uploaded = await currentCopy();
   assert.match(uploaded.productImageDataUrl, /^data:image\/(?:webp|png);base64,/);
   const themeChoices = [
-    ["zhihu-blue", "知乎蓝科技"], ["clean-light", "极简白画廊"], ["dark-editorial", "深空黑旗舰"],
-    ["warm-luxury", "暖金轻奢"], ["swiss-grid", "瑞士网格"], ["cyber-neon", "赛博霓虹"],
-    ["botanical-fresh", "自然植萃"], ["sunset-promo", "活力暖阳"],
+    ["zhihu-blue", "Kilian 科技蓝"], ["clean-light", "Dieter 极简白"], ["dark-editorial", "黑曜旗舰版"],
+    ["warm-luxury", "Mucha 暖金"], ["swiss-grid", "Bass 红黑"], ["cyber-neon", "赛博套印"],
+    ["botanical-fresh", "森系版画"], ["sunset-promo", "Mondo 橙青"],
   ];
   const renderedThemes = new Set();
   for (const [key, label] of themeChoices) {
@@ -286,7 +292,7 @@ try {
   assert.equal(renderedThemes.size, 8);
   await page.reload();
   await studio();
-  await confirm("活力暖阳");
+  await confirm("Mondo 橙青");
   const variants = await page.evaluate(async ({ copy, disclaimer }) => {
     const { buildProductPosterSvg, posterPdf, posterPng, productPosterLayouts, productPosterRatios, productPosterThemes } = await import("/src/product/posterPro.ts");
     const image = new Image();
@@ -359,10 +365,10 @@ try {
     }, png.toString("base64"));
     assert.equal(imagePainted, true, "embedded product image rasterized");
   }
-  await button("深空黑旗舰").click();
-  await confirm("深空黑旗舰");
-  await button("参数卡片").click();
-  await confirm("参数卡片");
+  await button("黑曜旗舰版").click();
+  await confirm("黑曜旗舰版");
+  await button("瑞士网格").click();
+  await confirm("瑞士网格");
   const pendingSvg = page.waitForEvent("download");
   await button("下载 SVG").click();
   const svgDownload = await pendingSvg;
@@ -374,7 +380,7 @@ try {
   await page.keyboard.press("Escape");
   await button("移除产品图").click();
   await page.getByRole("button", { name: "上传产品图", exact: true }).waitFor();
-  assert.equal(await page.locator("#live-poster-canvas image").count(), 0);
+  assert.equal(await page.locator("#live-poster-canvas image").getAttribute("href"), defaultHero);
 
   await page.locator("[data-theme-toggle]").click();
   assert.equal(await page.locator("html.dark").count(), 1);
@@ -411,8 +417,8 @@ try {
   const drawer = page.getByRole("dialog", { name: "海报实时预览" });
   await drawer.waitFor();
   await fit();
-  await button("极简白画廊").click();
-  await confirm("极简白画廊");
+  await button("Dieter 极简白").click();
+  await confirm("Dieter 极简白");
   await drawer.waitFor();
   await page.waitForFunction(() => {
     const bounds = document.getElementById("workspace-right-panel").getBoundingClientRect();

@@ -1,5 +1,6 @@
 import type { FactItem, InsightItem, ProductAdCopy, ProductBulletTrace, ProjectData } from "../mock/store";
 import { detectProductCategory, type ProductCopyKey } from "./compliance";
+import { demoPosterLayout } from "./demo";
 import { confirmedProductFacts, isDraftEvidence, zhihuSearchUrl } from "./evidence";
 import { findQuantities } from "./numericGuard";
 import { readProductField, scanProductCopyGuard, writeProductField, productTextFields } from "./relapseGuard";
@@ -141,7 +142,7 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
         : p.tone === "高转化口播" ? (pulse ? "Reserve your ring" : "Shop now")
           : p.tone === "强冲突快节奏" ? "Take a closer look" : pulse ? "Reserve Early Bird" : "Explore product details",
     posterRatio: "portrait", posterTheme: "zhihu-blue", ...oldSettings,
-    posterLayout: legacy?.posterLayout ?? "split-visual",
+    posterLayout: legacy?.posterLayout ?? (p.id === "pulsering-x1" ? demoPosterLayout : "split-visual"),
   };
   const extra: { text: string; trace: ProductBulletTrace }[] = [];
   const addExtra = (text: string, trace: ProductBulletTrace) => {

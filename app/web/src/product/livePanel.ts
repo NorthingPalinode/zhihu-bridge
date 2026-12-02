@@ -134,7 +134,7 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
         </div>
         <figure class="rounded-lg border border-border bg-muted p-2">
           <div id="live-poster-canvas" class="grid w-full place-items-center [&>svg]:block [&>svg]:h-auto [&>svg]:w-full">
-            ${buildProductPosterSvg(copy, "live-poster")}
+            ${buildProductPosterSvg(copy, "live-poster", p)}
           </div>
         </figure>
       </div>
