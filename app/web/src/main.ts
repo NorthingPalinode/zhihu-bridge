@@ -361,78 +361,122 @@ window.zbAiTranslateDrama = async (projectId: string) => {
   );
 
   htmx.ajax("get", `/hx/workbench/${projectId}/content`, { target: "#main-view", swap: "innerHTML" });
-  showToast(usedLive ? "实时 AI 字幕重译完成" : "已由本地规则引擎重译字幕（可在顶栏「API 配置」接入 Gemini）");
+  showToast(usedLive ? "实时 AI 字幕重译完成" : "已由本地规则引擎重译字幕（可在侧边栏「AI 引擎配置」接入 Gemini）");
 };
 
-function updateNavActive(hxUrl: string): void {
-  const path = new URL(hxUrl, window.location.origin).pathname;
-  const activeKey = path.startsWith("/hx/workbench/")
-    ? "workbench"
-    : path.startsWith("/hx/projects")
-      ? "projects"
-      : "landing";
-  document.querySelectorAll<HTMLElement>("[data-nav-key]").forEach((el) => {
-    el.dataset.active = String(el.dataset.navKey === activeKey);
-  });
-  document.querySelectorAll<HTMLElement>("[data-mobile-nav-key]").forEach((el) => {
-    el.setAttribute("data-variant", el.dataset.mobileNavKey === activeKey ? "secondary" : "ghost");
-  });
-}
-
 function hashToHxUrl(hash: string): string {
-  const clean = hash.replace(/^#\/?/, "");
-  if (clean.startsWith("workbench/")) return `/hx/${clean}`;
-  if (clean.startsWith("projects")) return "/hx/projects";
-  return "/hx/landing";
+  const route = hash.replace(/^#\/?/, "");
+  if (route.startsWith("workbench/")) return `/hx/${route}`;
+  return route.startsWith("projects") ? "/hx/projects" : "/hx/landing";
 }
 
-function hxUrlToHash(hxUrl: string): string | null {
-  const path = new URL(hxUrl, window.location.origin).pathname;
-  if (path === "/hx/landing" || path === "/hx/home") return "#/landing";
-  if (path === "/hx/projects") return "#/projects";
-  const m = path.match(/^\/hx\/(workbench\/[^/]+\/[^/]+)$/);
-  if (m) return `#/${m[1]}`;
-  return null;
+const desktopWorkspace = window.matchMedia("(min-width: 64rem)");
+let sidebarCollapsed = false;
+
+function syncSidebarCollapse(shell: HTMLElement): void {
+  const toggle = shell.querySelector<HTMLButtonElement>("[data-workspace-collapse]");
+  shell.toggleAttribute("data-sidebar-collapsed", sidebarCollapsed);
+  const label = sidebarCollapsed ? "展开侧边栏" : "折叠侧边栏";
+  toggle?.setAttribute("aria-label", label);
+  toggle?.setAttribute("aria-expanded", String(!sidebarCollapsed));
+  if (toggle) toggle.title = label;
 }
 
-let suppressHashChange = false;
-let lastMainPathname = "";
-let pendingMainScrollY: number | null = null;
-let pendingMainResetTop = false;
+function setWorkspaceDrawer(shell: HTMLElement, open: boolean): void {
+  const main = shell.querySelector<HTMLElement>("[data-workspace-main]");
+  const menu = shell.querySelector<HTMLButtonElement>("[data-workspace-drawer-open]");
+  shell.toggleAttribute("data-drawer-open", open);
+  if (main) main.inert = open;
+  menu?.setAttribute("aria-expanded", String(open));
+  if (open) {
+    window.requestAnimationFrame(() => {
+      if (shell.hasAttribute("data-drawer-open")) {
+        shell.querySelector<HTMLButtonElement>("button[data-workspace-drawer-close]")?.focus({ preventScroll: true });
+      }
+    });
+  } else if (!desktopWorkspace.matches) {
+    menu?.focus({ preventScroll: true });
+  }
+}
 
-// Prevent HTMX #main-view innerHTML swaps from jumping scroll position to footer
-document.body.addEventListener("htmx:beforeSwap", (event) => {
-  const detail = (event as CustomEvent<{
-    target?: HTMLElement;
-    requestConfig?: { verb?: string; path?: string };
-  }>).detail;
-  if (detail?.target?.id !== "main-view") return;
-  const verb = (detail.requestConfig?.verb ?? "get").toLowerCase();
-  const reqPath = detail.requestConfig?.path
-    ? new URL(detail.requestConfig.path, window.location.origin).pathname
-    : "";
-  const isCrossPageNav = verb === "get" && Boolean(reqPath) && Boolean(lastMainPathname) && reqPath !== lastMainPathname;
-  pendingMainResetTop = isCrossPageNav;
-  pendingMainScrollY = isCrossPageNav ? 0 : window.scrollY;
+desktopWorkspace.addEventListener("change", () => {
+  const shell = document.querySelector<HTMLElement>("[data-workspace-shell][data-drawer-open]");
+  if (shell) setWorkspaceDrawer(shell, false);
 });
 
-document.body.addEventListener("htmx:afterSwap", (event) => {
-  const detail = (event as CustomEvent<{
-    target?: HTMLElement;
-    requestConfig?: { verb?: string; path?: string };
-  }>).detail;
-  if (detail?.target?.id !== "main-view") return;
-  const verb = (detail.requestConfig?.verb ?? "get").toLowerCase();
-  const reqPath = detail.requestConfig?.path
-    ? new URL(detail.requestConfig.path, window.location.origin).pathname
-    : "";
-  if (verb === "get" && reqPath) lastMainPathname = reqPath;
-  if (pendingMainScrollY === null) return;
-  const targetY = pendingMainResetTop ? 0 : pendingMainScrollY;
-  pendingMainScrollY = null;
-  pendingMainResetTop = false;
-  window.scrollTo({ top: targetY, behavior: "instant" });
-  window.requestAnimationFrame(() => window.scrollTo({ top: targetY, behavior: "instant" }));
+const mainView = document.getElementById("main-view")!;
+interface ViewPosition {
+  route?: string;
+  windowY: number;
+  workspaceY: number;
+  sidebarY: number;
+  tabsX: number;
+  drawerOpen: boolean;
+}
+
+const mainSwaps = new WeakMap<XMLHttpRequest, ViewPosition>();
+const workspaceScroll = () => document.getElementById("workspace-scroll");
+const sidebarScroll = () => document.getElementById("workspace-projects");
+const workbenchTabs = () => mainView.querySelector<HTMLElement>("[data-workspace-header] [role='tablist']");
+
+function revealActiveWorkbenchTab(tabs = workbenchTabs()): void {
+  const active = tabs?.querySelector<HTMLElement>('[aria-selected="true"]');
+  if (!tabs || !active) return;
+  const visible = tabs.getBoundingClientRect();
+  const tab = active.getBoundingClientRect();
+  if (tab.right > visible.right) tabs.scrollLeft += tab.right - visible.right;
+  else if (tab.left < visible.left) tabs.scrollLeft += tab.left - visible.left;
+}
+
+window.addEventListener("resize", () => revealActiveWorkbenchTab());
+history.scrollRestoration = "manual";
+
+// Use the rendered route so local POSTs and same-step GETs restore position,
+// while cross-project and cross-step navigation start at the top.
+mainView.addEventListener("htmx:beforeSwap", (event) => {
+  const { target, xhr } = (event as CustomEvent<{ target: HTMLElement; xhr: XMLHttpRequest }>).detail;
+  if (target !== mainView) return;
+  const view = mainView.firstElementChild as HTMLElement | null;
+  mainSwaps.set(xhr, {
+    route: view?.dataset.viewRoute,
+    windowY: window.scrollY,
+    workspaceY: workspaceScroll()?.scrollTop ?? 0,
+    sidebarY: sidebarScroll()?.scrollTop ?? 0,
+    tabsX: workbenchTabs()?.scrollLeft ?? 0,
+    drawerOpen: view?.hasAttribute("data-drawer-open") ?? false,
+  });
+});
+
+mainView.addEventListener("htmx:afterSwap", (event) => {
+  const { target, xhr } = (event as CustomEvent<{ target: HTMLElement; xhr: XMLHttpRequest }>).detail;
+  if (target !== mainView) return;
+  const previous = mainSwaps.get(xhr);
+  mainSwaps.delete(xhr);
+  const view = mainView.firstElementChild as HTMLElement | null;
+  const route = view?.dataset.viewRoute;
+  if (!view || !route) return;
+
+  const hash = `#/${route}`;
+  const sameRoute = route === previous?.route;
+  if (location.hash !== hash) {
+    if (!previous?.route || sameRoute) history.replaceState(null, "", hash);
+    else history.pushState(null, "", hash);
+  }
+
+  const canvas = workspaceScroll();
+  if (canvas) {
+    syncSidebarCollapse(view);
+    canvas.scrollTop = sameRoute ? previous.workspaceY : 0;
+    const library = sidebarScroll();
+    if (library) library.scrollTop = previous?.sidebarY ?? 0;
+    const tabs = workbenchTabs();
+    if (sameRoute && tabs) tabs.scrollLeft = previous.tabsX;
+    else revealActiveWorkbenchTab(tabs);
+    if (previous?.drawerOpen) {
+      view.querySelector<HTMLButtonElement>("[data-workspace-drawer-open]")?.focus({ preventScroll: true });
+    }
+  }
+  window.scrollTo({ top: sameRoute ? previous.windowY : 0, behavior: "instant" });
 });
 
 installHtmxMockAdapter({
@@ -441,50 +485,58 @@ installHtmxMockAdapter({
     const modalRoot = document.getElementById("modal-root");
     if (modalRoot) modalRoot.innerHTML = "";
   },
-  onNavigate: (hxUrl: string) => {
-    const nextHash = hxUrlToHash(hxUrl);
-    if (nextHash) {
-      updateNavActive(hxUrl);
-      if (window.location.hash !== nextHash) {
-        suppressHashChange = true;
-        window.location.hash = nextHash;
-        queueMicrotask(() => {
-          suppressHashChange = false;
-        });
-      }
-    }
-  },
 });
 
 window.addEventListener("hashchange", () => {
-  if (suppressHashChange) return;
-  const url = hashToHxUrl(window.location.hash);
-  updateNavActive(url);
-  htmx.ajax("get", url, { target: "#main-view", swap: "innerHTML" });
+  htmx.ajax("get", hashToHxUrl(location.hash), { target: "#main-view", swap: "innerHTML" });
 });
 
-// Theme Toggle
-document.getElementById("theme-toggle")?.addEventListener("click", () => {
-  const isDark = document.documentElement.classList.toggle("dark");
-  try {
-    localStorage.setItem("zb-theme", isDark ? "dark" : "light");
-  } catch {
-    // ignore
+mainView.addEventListener("click", (event) => {
+  const target = event.target as Element;
+  if (target.closest("[data-theme-toggle]")) {
+    const isDark = document.documentElement.classList.toggle("dark");
+    try {
+      localStorage.setItem("zb-theme", isDark ? "dark" : "light");
+    } catch {
+      // The theme still applies for this session without persistent storage.
+    }
+    return;
+  }
+
+  const section = target.closest<HTMLElement>("[data-landing-section]")?.dataset.landingSection;
+  if (section) {
+    document.getElementById(section)?.scrollIntoView({ block: "start" });
+    return;
+  }
+
+  const shell = target.closest<HTMLElement>("[data-workspace-shell]");
+  if (!shell) return;
+  if (target.closest("[data-workspace-collapse]")) {
+    sidebarCollapsed = !sidebarCollapsed;
+    syncSidebarCollapse(shell);
+    revealActiveWorkbenchTab();
+  } else if (target.closest("[data-workspace-drawer-open]")) {
+    setWorkspaceDrawer(shell, true);
+  } else if (target.closest("[data-workspace-drawer-close]") ||
+    (shell.hasAttribute("data-drawer-open") && target.closest('[hx-target="#modal-root"]'))) {
+    setWorkspaceDrawer(shell, false);
   }
 });
 
-// Mobile Nav Toggle
-const mobileBtn = document.getElementById("mobile-menu-toggle");
-const mobileNav = document.getElementById("mobile-nav");
-mobileBtn?.addEventListener("click", () => {
-  if (!mobileNav) return;
-  const open = !mobileNav.classList.toggle("hidden");
-  mobileBtn.setAttribute("aria-expanded", String(open));
-});
-mobileNav?.addEventListener("click", (e) => {
-  if ((e.target as HTMLElement).closest("[data-close-mobile-nav]")) {
-    mobileNav.classList.add("hidden");
-    mobileBtn?.setAttribute("aria-expanded", "false");
+mainView.addEventListener("keydown", (event) => {
+  const drawer = mainView.querySelector<HTMLElement>("[data-workspace-shell][data-drawer-open]");
+  if (!drawer) return;
+  if (event.key === "Escape") {
+    event.stopPropagation();
+    setWorkspaceDrawer(drawer, false);
+  } else if (event.key === "Tab") {
+    const controls = Array.from(drawer.querySelectorAll<HTMLElement>("#workspace-sidebar a, #workspace-sidebar button"))
+      .filter((control) => control.getClientRects().length > 0);
+    const edge = event.shiftKey ? controls[0] : controls.at(-1);
+    if (document.activeElement === edge) {
+      event.preventDefault();
+      (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+    }
   }
 });
 
@@ -667,5 +719,4 @@ function animateHeroParallax(): void {
 window.requestAnimationFrame(animateHeroParallax);
 
 const initialUrl = hashToHxUrl(window.location.hash);
-updateNavActive(initialUrl);
 htmx.ajax("get", initialUrl, { target: "#main-view", swap: "innerHTML" });

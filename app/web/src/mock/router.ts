@@ -20,7 +20,6 @@ export interface HxResponse {
   html: string;
   toast?: string;
   closeModal?: boolean;
-  navigateTo?: string;
 }
 
 const VALID_STEPS: StepKey[] = ["materials", "insights", "content", "review"];
@@ -103,7 +102,6 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
       html: renderWorkbench(proj.id, "materials"),
       toast: `已创建项目「${proj.name}」（共 ${proj.sources.length} 份素材，请先核验事实）`,
       closeModal: true,
-      navigateTo: `/hx/workbench/${proj.id}/materials`,
     };
   }
   const delProjMatch = path.match(/^\/hx\/projects\/([^/]+)\/delete$/);
@@ -117,7 +115,8 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   if (method === "GET" && wbMatch) {
     const [, projectId, stepRaw] = wbMatch;
     const requested = VALID_STEPS.includes(stepRaw as StepKey) ? (stepRaw as StepKey) : "materials";
-    const p = store.get(projectId);
+    const p = store.list().find((project) => project.id === projectId);
+    if (!p) return { html: renderProjectsPage(), toast: "找不到项目" };
     const step = store.isStepUnlocked(p, requested) ? requested : "materials";
     const reviewTab: ReviewTab = q.get("tab") === "customs" ? "customs" : "adlaw";
     return {

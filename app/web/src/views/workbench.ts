@@ -10,7 +10,8 @@ import {
   type StepKey,
 } from "../mock/store";
 import { icon } from "../ui/icons";
-import { escapeHtml } from "./home";
+import { escapeHtml } from "../ui/html";
+import { renderWorkspaceShell, workspaceMenuButton } from "./workspaceShell";
 import { isFactPending } from "../product/facts";
 import { renderProductMaterialsStep } from "../product/step1View";
 import { renderProductInsightsStep } from "../product/step2View";
@@ -577,7 +578,6 @@ export function renderWorkbench(
 ): string {
   const p = store.get(projectId);
   const productMaterials = p.scenario === "product" && step === "materials";
-  const productReviewLayout = p.scenario === "product" && (step === "insights" || step === "review" || step === "content");
   const open = productMaterials ? p.facts.filter(isFactPending).length : store.openCount(p);
   let badgeLabel = open ? `待处理 ${open}` : "可导出";
   if (productMaterials && !open) {
@@ -599,29 +599,39 @@ export function renderWorkbench(
     body = p.scenario === "product" ? renderProductReviewStep(p, tab) : renderReviewStep(p, tab);
   }
 
-  return `
-    <div class="mx-auto max-w-5xl border-x border-border min-h-[calc(100vh-4rem)] px-6 py-7 sm:py-8 space-y-6 ${productReviewLayout ? "sm:px-[18px]" : "sm:px-10"}">
-      <section class="space-y-4">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class="space-y-1 min-w-0">
-            <button
-              type="button"
-              hx-get="/hx/projects"
-              hx-target="#main-view"
-              hx-swap="innerHTML"
-              class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            >
-              ${icon("arrowLeft", "size-3.5")}
-              <span>返回项目看板</span>
-            </button>
-            <div class="flex flex-wrap items-center gap-2">
-              <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">${escapeHtml(p.name)}</h1>
-              <span class="badge" data-variant="secondary">${scMeta.short}</span>
-              <span class="badge" data-variant="outline">${badgeLabel}</span>
-            </div>
+  const header = `
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div class="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
+        <div class="flex min-w-0 items-center gap-2">
+          ${workspaceMenuButton()}
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="min-w-0 break-words text-base sm:text-xl font-semibold tracking-tight text-foreground">${escapeHtml(p.name)}</h1>
+            <span class="badge" data-variant="secondary">${scMeta.short}</span>
+            <span class="badge" data-variant="outline">${badgeLabel}</span>
           </div>
-
-          <div class="flex items-center gap-2 shrink-0">
+        </div>
+        <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <form
+            hx-post="/hx/workbench/${p.id}/settings?step=${step}&reviewTab=${opts?.reviewTab ?? "adlaw"}"
+            hx-trigger="change"
+            hx-target="#main-view"
+            hx-swap="innerHTML"
+            class="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs"
+          >
+            <label class="inline-flex items-center gap-1.5 text-muted-foreground">
+              <span>目标市场</span>
+              <select name="market" class="select h-8 text-xs">
+                ${MARKETS.map((m) => `<option value="${m}" ${p.market === m ? "selected" : ""}>${MARKET_META[m].label}</option>`).join("")}
+              </select>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-muted-foreground">
+              <span>语气</span>
+              <select name="tone" class="select h-8 text-xs">
+                ${TONES.map((t) => `<option value="${t}" ${p.tone === t ? "selected" : ""}>${t}</option>`).join("")}
+              </select>
+            </label>
+          </form>
+          <div class="flex flex-wrap items-center gap-2">
             <button
               type="button"
               hx-get="/hx/modal/export/${p.id}"
@@ -650,72 +660,50 @@ export function renderWorkbench(
             }
           </div>
         </div>
+      </div>
+      <div class="flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="工作台四步流程">
+        ${STEPS.map((s) => {
+          const active = s.key === step;
+          const unlocked = store.isStepUnlocked(p, s.key);
+          const label = s.key === "content" ? (p.scenario === "drama" ? "双语字幕" : "文案与海报") : s.label;
+          if (!unlocked) {
+            return `
+              <button
+                type="button"
+                role="tab"
+                disabled
+                aria-disabled="true"
+                title="请先点击右上角「下一步」由 AI 生成本步骤内容"
+                class="inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2.5 py-2.5 sm:px-3.5 text-sm text-muted-foreground/50 cursor-not-allowed select-none"
+              >
+                ${icon("lock", "size-3")}
+                <span class="font-mono text-xs">${s.num}</span>
+                <span>${label}</span>
+              </button>`;
+          }
+          return `
+            <button
+              type="button"
+              role="tab"
+              aria-selected="${active}"
+              hx-get="/hx/workbench/${p.id}/${s.key}"
+              hx-target="#main-view"
+              hx-swap="innerHTML"
+              class="inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-2.5 py-2.5 sm:px-3.5 text-sm transition-colors cursor-pointer ${
+                active ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"
+              }"
+            >
+              <span class="font-mono text-xs ${active ? "text-primary" : "text-muted-foreground"}">${s.num}</span>
+              <span>${label}</span>
+            </button>`;
+        }).join("")}
+      </div>
+    </div>`;
 
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-border">
-          <div class="flex items-center gap-1 overflow-x-auto -mb-px" role="tablist" aria-label="工作台四步流程">
-            ${STEPS.map((s) => {
-              const active = s.key === step;
-              const unlocked = store.isStepUnlocked(p, s.key);
-              const label = s.key === "content" ? (p.scenario === "drama" ? "双语字幕" : "文案与海报") : s.label;
-              if (!unlocked) {
-                return `
-                  <button
-                    type="button"
-                    role="tab"
-                    disabled
-                    aria-disabled="true"
-                    title="请先点击右上角「下一步」由 AI 生成本步骤内容"
-                    class="inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3.5 py-2.5 text-sm text-muted-foreground/50 cursor-not-allowed select-none"
-                  >
-                    ${icon("lock", "size-3")}
-                    <span class="font-mono text-xs">${s.num}</span>
-                    <span>${label}</span>
-                  </button>`;
-              }
-              return `
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected="${active}"
-                  hx-get="/hx/workbench/${p.id}/${s.key}"
-                  hx-target="#main-view"
-                  hx-swap="innerHTML"
-                  class="inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm transition-colors cursor-pointer ${
-                    active ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"
-                  }"
-                >
-                  <span class="font-mono text-xs ${active ? "text-primary" : "text-muted-foreground"}">${s.num}</span>
-                  <span>${label}</span>
-                </button>`;
-            }).join("")}
-          </div>
-
-          <form
-            hx-post="/hx/workbench/${p.id}/settings?step=${step}&reviewTab=${opts?.reviewTab ?? "adlaw"}"
-            hx-trigger="change"
-            hx-target="#main-view"
-            hx-swap="innerHTML"
-            class="flex flex-wrap items-center gap-3 pb-2.5 lg:pb-1.5 text-xs"
-          >
-            <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-              <span>目标市场</span>
-              <select name="market" class="select h-8 text-xs">
-                ${MARKETS.map((m) => `<option value="${m}" ${p.market === m ? "selected" : ""}>${MARKET_META[m].label}</option>`).join("")}
-              </select>
-            </label>
-            <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-              <span>语气</span>
-              <select name="tone" class="select h-8 text-xs">
-                ${TONES.map((t) => `<option value="${t}" ${p.tone === t ? "selected" : ""}>${t}</option>`).join("")}
-              </select>
-            </label>
-          </form>
-        </div>
-      </section>
-
-      <section role="tabpanel">
-        ${body}
-      </section>
-    </div>
-  `;
+  return renderWorkspaceShell({
+    activeProjectId: p.id,
+    step,
+    header,
+    body: `<section role="tabpanel" class="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">${body}</section>`,
+  });
 }

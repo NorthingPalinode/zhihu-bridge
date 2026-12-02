@@ -316,7 +316,7 @@ try {
   console.log("M4 PulseRing: pending/risky downloads, all decisions, guard fix, real image, three decoded PNGs, SVG, reports and creator navigation passed");
 
   await page.goto(origin + "/#/projects");
-  await button(page, "新建广告与海报").click();
+  await button(page, "新建产品广告海报").click();
   await page.locator("#proj-name").fill("GlowDrop 胜肽精华 / M4");
   await page.locator("#proj-file-input").setInputFiles(fileURLToPath(new URL("../../../sample_inputs/product_us_glowdrop_serum.md", import.meta.url)));
   await page.locator("#proj-file-label").getByText(/已选择 1 份文件/).waitFor();
@@ -331,7 +331,7 @@ try {
   await page.getByRole("heading", { name: "植物胜肽" }).waitFor();
   await addRule(page);
   await enterStudio(page);
-  await page.locator("#theme-toggle").click();
+  await page.locator("[data-theme-toggle]").click();
   assert.equal(await page.locator("html.dark").count(), 1);
   await page.setViewportSize({ width: 390, height: 844 });
   await openExport(page);

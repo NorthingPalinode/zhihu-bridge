@@ -1,13 +1,9 @@
 import { MARKET_META, SCENARIO_META, store, type ProjectData, type ScenarioKey, type StepKey } from "../mock/store";
 import { icon } from "../ui/icons";
+import { escapeHtml } from "../ui/html";
+import { nextResumeStep, renderWorkspaceShell, workspaceMenuButton } from "./workspaceShell";
 
-export function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+export { escapeHtml } from "../ui/html";
 
 const STEP_LABELS: [StepKey, string][] = [
   ["materials", "01 资料"],
@@ -15,14 +11,6 @@ const STEP_LABELS: [StepKey, string][] = [
   ["review", "03 排查"],
   ["content", "04 成品"],
 ];
-
-function nextResumeStep(p: ProjectData): StepKey {
-  if (p.facts.some((f) => f.status === "pending")) return "materials";
-  if (!store.isStepUnlocked(p, "insights")) return "materials";
-  if (!store.isStepUnlocked(p, "review")) return "insights";
-  if (!store.isStepUnlocked(p, "content")) return "review";
-  return "content";
-}
 
 function renderStepPills(p: ProjectData): string {
   return `
@@ -42,50 +30,37 @@ function renderStepPills(p: ProjectData): string {
 export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string {
   const projects = store.list(filter);
 
-  return `
-    <div id="project-board" class="mx-auto max-w-5xl border-x border-border min-h-[calc(100vh-4rem)]">
-      <!-- Architectural Header Strip -->
-      <section class="border-b border-border px-6 py-8 sm:px-10 sm:py-10">
-        <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div class="space-y-2">
-            <div class="text-xs font-mono uppercase tracking-widest text-primary">Workspace · Projects</div>
-            <h1 class="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-foreground">项目进度看板</h1>
-            <p class="text-sm text-muted-foreground">选择任意项目继续四步惯用流程，或新建产品广告海报与 AI 短剧项目。</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              hx-get="/hx/modal/new-project?scenario=product"
-              hx-target="#modal-root"
-              hx-swap="innerHTML"
-              class="btn bg-foreground text-background hover:opacity-90 dark:bg-primary dark:text-primary-foreground"
-              data-size="sm"
-            >
-              ${icon("plus", "size-3.5")}
-              <span>新建广告与海报</span>
-            </button>
-            <button
-              type="button"
-              hx-get="/hx/modal/new-project?scenario=drama"
-              hx-target="#modal-root"
-              hx-swap="innerHTML"
-              class="btn"
-              data-variant="outline"
-              data-size="sm"
-            >
-              ${icon("plus", "size-3.5")}
-              <span>新建 AI 短剧</span>
-            </button>
-          </div>
-        </div>
+  const header = `
+    <div class="mx-auto flex min-h-16 max-w-6xl items-center gap-2 px-4 sm:px-6">
+      ${workspaceMenuButton()}
+      <h1 class="text-lg font-semibold tracking-tight">工作台 · 项目总览</h1>
+    </div>`;
+
+  const body = `
+    <div id="project-board" class="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 sm:py-7">
+      <section class="grid gap-3 sm:grid-cols-2" aria-label="快速启动">
+        ${[
+          ["product", "新建产品广告海报", "核验产品资料，生成合规的海外广告文案与海报。", "file"],
+          ["drama", "新建 AI 短剧字幕", "转译剧情与台词，交付双语字幕。", "layers"],
+        ].map(([scenario, title, description, glyph]) => `
+          <button type="button" hx-get="/hx/modal/new-project?scenario=${scenario}" hx-target="#modal-root"
+            aria-labelledby="quick-start-${scenario}" aria-describedby="quick-start-${scenario}-description"
+            class="surface-card group flex min-w-0 cursor-pointer items-start gap-3 rounded-xl p-4 text-left transition-colors hover:border-primary/40 hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-ring">
+            <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">${icon(glyph)}</span>
+            <span class="min-w-0 flex-1">
+              <span id="quick-start-${scenario}" class="block text-sm font-semibold">${title}</span>
+              <span id="quick-start-${scenario}-description" class="mt-1 block text-xs leading-relaxed text-muted-foreground">${description}</span>
+            </span>
+            ${icon("plus", "mt-0.5 size-4 text-muted-foreground group-hover:text-primary")}
+          </button>`).join("")}
       </section>
 
       <!-- Filter Bar -->
-      <section class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-3.5 sm:px-10 bg-muted/25">
+      <section class="flex flex-wrap items-center justify-between gap-3">
         <div class="inline-flex items-center rounded-lg bg-muted p-0.5">
           ${(
             [
-              ["all", "全部项目"],
+              ["all", "全部"],
               ["product", "产品广告与海报"],
               ["drama", "AI 短剧字幕"],
             ] as const
@@ -97,7 +72,8 @@ export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string 
               hx-get="/hx/projects?filter=${key}"
               hx-target="#main-view"
               hx-swap="innerHTML"
-              class="px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+              aria-pressed="${filter === key}"
+              class="px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                 filter === key ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
               }"
             >${label}</button>`
@@ -118,7 +94,7 @@ export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string 
         </div>
       </section>
 
-      <!-- Architectural Project Rows -->
+      <!-- Project list -->
       ${
         projects.length === 0
           ? `<div class="px-6 py-20 text-center space-y-3">
@@ -133,14 +109,14 @@ export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string 
                 data-size="sm"
               >${icon("plus", "size-3.5")}<span>新建项目</span></button>
             </div>`
-          : `<div class="divide-y divide-border">
+          : `<div class="space-y-2.5">
               ${projects
                 .map((p) => {
                   const pct = store.progressPct(p);
                   const open = store.openCount(p);
                   const targetStep = nextResumeStep(p);
                   return `
-                  <article class="px-6 py-5 sm:px-10 hover:bg-muted/25 transition-colors">
+                  <article class="surface-card rounded-xl p-4 transition-colors hover:bg-muted/25">
                     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                       <div class="space-y-2.5 min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
@@ -204,6 +180,7 @@ export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string 
       }
     </div>
   `;
+  return renderWorkspaceShell({ activeNav: "projects", header, body });
 }
 
 // Backwards-compatible alias for any callers

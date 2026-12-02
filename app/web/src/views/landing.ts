@@ -1,4 +1,4 @@
-import { icon } from "../ui/icons";
+import { icon, themeIcon } from "../ui/icons";
 
 function renderCurvedSteppedArcSvg(): string {
   // Authentic tars.pro-inspired panoramic barrel-curved grid (viewBox 1350x560)
@@ -192,9 +192,31 @@ export function renderLanding(): string {
   ];
 
   return `
-    <div class="w-full overflow-hidden">
+    <div data-view-route="landing" class="w-full overflow-x-clip">
+      <header data-landing-header class="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-md">
+        <div class="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr]">
+          <a href="#/landing" hx-get="/hx/landing" hx-target="#main-view"
+             class="col-start-1 row-start-1 flex min-h-14 items-center gap-2 whitespace-nowrap text-sm font-semibold tracking-tight hover:text-primary md:min-h-16">
+            <span class="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">知</span>
+            <span>ZHIHU BRIDGE</span>
+          </a>
+          <nav class="col-span-2 col-start-1 row-start-2 mb-2 flex w-fit items-center gap-0.5 rounded-xl border border-border bg-muted/75 p-1 md:col-span-1 md:col-start-2 md:row-start-1 md:mb-0" aria-label="产品导航">
+            <button type="button" data-landing-section="hero-interactive-zone" class="pill-nav-link cursor-pointer">产品概览</button>
+            <button type="button" data-landing-section="landing-scenarios" class="pill-nav-link cursor-pointer">两大载体</button>
+            <button type="button" data-landing-section="landing-compliance" class="pill-nav-link cursor-pointer">合规引擎</button>
+          </nav>
+          <div class="col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-2 md:col-start-3">
+            <button type="button" data-theme-toggle class="btn" data-variant="ghost" data-size="icon-sm"
+              aria-label="切换深浅色模式" title="切换深浅色模式">${themeIcon()}</button>
+            <button type="button" hx-get="/hx/projects" hx-target="#main-view" class="btn" data-size="sm">
+              <span>进入工作台</span>${icon("arrowRight", "size-3.5")}
+            </button>
+          </div>
+        </div>
+      </header>
+
       <!-- 1. Tars.pro-Inspired Curved Architectural Arc Hero + Mouse-Following Liu Kanshan -->
-      <section id="hero-interactive-zone" class="relative border-b border-border overflow-hidden">
+      <section id="hero-interactive-zone" class="scroll-mt-28 relative border-b border-border overflow-hidden">
         ${renderCurvedSteppedArcSvg()}
 
         <div class="relative z-10 mx-auto max-w-5xl px-6 pt-8 pb-12 sm:px-10 sm:pt-10 sm:pb-14">
@@ -319,13 +341,13 @@ export function renderLanding(): string {
       <!-- Framed Main Architectural Column -->
       <div class="mx-auto max-w-5xl border-x border-border">
         <!-- 2. Centered Section Headline -->
-        <section class="border-b border-border px-6 py-16 sm:px-10 sm:py-20 text-center space-y-3">
+        <section id="landing-scenarios" class="scroll-mt-28 border-b border-border px-6 py-16 sm:px-10 sm:py-20 text-center space-y-3">
           <div class="text-xs font-mono font-medium uppercase tracking-widest text-primary">Core Capabilities</div>
           <h2 class="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-foreground">
             为两大出海核心载体而生
           </h2>
           <p class="mx-auto max-w-xl text-sm text-muted-foreground leading-relaxed">
-            将功能概览与正式工作台彻底分离——选定业务场景，按标准四步流水线交付可直接上线的海外物料。
+            从产品资料或短剧剧本出发，完成事实核验、语境转译和合规排查，交付英文海报或双语字幕。
           </p>
         </section>
 
@@ -464,7 +486,7 @@ export function renderLanding(): string {
         </section>
 
         <!-- 6. Tars-Style 3-Column Grid: Regional Compliance Coverage -->
-        <section>
+        <section id="landing-compliance" class="scroll-mt-28">
           <div class="px-6 py-14 sm:px-10 text-center space-y-2 border-b border-border">
             <h2 class="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-foreground">四大目标市场双引擎排查</h2>
             <p class="text-sm text-muted-foreground">按目标地区动态切换广告法条款与 5 维文化礼节清单，并关联知乎原回答链接。</p>
@@ -513,6 +535,38 @@ export function renderLanding(): string {
           </div>
         </section>
       </div>
+      <footer class="bg-[#0B0F17] text-[#94A3B8] border-t border-border/40">
+        <div class="mx-auto max-w-5xl px-6 py-12 grid gap-8 sm:grid-cols-12">
+          <div class="sm:col-span-6 space-y-3">
+            <div class="flex items-center gap-2.5 text-white font-semibold">
+              <span class="flex size-6 items-center justify-center rounded bg-[#056DE8] text-white text-xs font-bold">知</span>
+              <span class="text-sm tracking-wide">ZHIHU BRIDGE</span>
+            </div>
+            <p class="text-xs leading-relaxed max-w-sm text-[#8A97AC]">
+              基于知乎社区真实语境的跨文化出海认知转译工作台。专注产品广告海报、AI 短剧双语字幕与目标市场法规礼节排查。
+            </p>
+            <p class="text-[11px] text-[#64748B] pt-2">Zhihu Bridge © 2026 · Vite + HTMX + Basecoat (shadcn/ui)</p>
+          </div>
+
+          <div class="sm:col-span-3 space-y-2.5 text-xs">
+            <div class="font-medium text-white">产品模块</div>
+            <div class="flex flex-col gap-2">
+              <button type="button" data-landing-section="hero-interactive-zone" class="text-left hover:text-white transition-colors cursor-pointer">产品功能概览</button>
+              <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML" class="text-left hover:text-white transition-colors cursor-pointer">项目进度看板</button>
+              <button type="button" hx-get="/hx/workbench/pulsering-x1/materials" hx-target="#main-view" hx-swap="innerHTML" class="text-left hover:text-white transition-colors cursor-pointer">产品海报示例</button>
+              <button type="button" hx-get="/hx/workbench/heir-ep01/materials" hx-target="#main-view" hx-swap="innerHTML" class="text-left hover:text-white transition-colors cursor-pointer">AI 短剧示例</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-3 space-y-2.5 text-xs">
+            <div class="font-medium text-white">能力引擎</div>
+            <div class="flex flex-col gap-2">
+              <button type="button" hx-get="/hx/modal/api-settings" hx-target="#modal-root" hx-swap="innerHTML" class="text-left hover:text-white transition-colors cursor-pointer">Codex / Gemini 引擎</button>
+              <button type="button" hx-get="/hx/modal/architecture" hx-target="#modal-root" hx-swap="innerHTML" class="text-left hover:text-white transition-colors cursor-pointer">双引擎合规架构</button>
+            </div>
+          </div>
+        </div>
+      </footer>
     </div>
   `;
 }

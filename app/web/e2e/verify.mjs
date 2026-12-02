@@ -54,21 +54,21 @@ try {
     await page.screenshot({ path: `${OUT_DIR}/v8-02-landing-full-light.png`, fullPage: true });
   }
 
-  await page.click("#theme-toggle");
+  await page.click("[data-theme-toggle]");
   await page.waitForTimeout(150);
   if (OUT_DIR) await page.screenshot({ path: `${OUT_DIR}/v8-03-landing-hero-dark.png` });
-  await page.click("#theme-toggle");
+  await page.click("[data-theme-toggle]");
   await page.waitForTimeout(120);
 
   // 2. Enter Projects Dashboard via Landing CTA
   await page.click('button:has-text("开始使用")');
-  await page.waitForSelector('h1:has-text("项目进度看板")');
+  await page.waitForSelector('h1:has-text("工作台 · 项目总览")');
   await page.waitForTimeout(150);
   await checkOverflow("projects-light");
   if (OUT_DIR) await page.screenshot({ path: `${OUT_DIR}/v8-04-projects-dashboard.png`, fullPage: true });
 
   // 3. Create new project from Projects Dashboard -> Step 1 locked + Confirm All + AI Step 2
-  await page.click('button:has-text("新建广告与海报")');
+  await page.click('button:has-text("新建产品广告海报")');
   await page.waitForSelector("#proj-file-input[multiple]");
   await page.fill("#proj-name", "GlowDrop 胜肽精华");
   await page.setInputFiles("#proj-file-input", `${SAMPLES}/product_us_glowdrop_serum.md`);

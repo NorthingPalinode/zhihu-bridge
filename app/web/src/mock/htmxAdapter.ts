@@ -3,7 +3,6 @@ import { dispatchHx } from "./router";
 export interface MockAdapterHooks {
   onToast: (msg: string) => void;
   onCloseModal: () => void;
-  onNavigate?: (hxUrl: string) => void;
 }
 
 /**
@@ -88,8 +87,6 @@ export function installHtmxMockAdapter(hooks: MockAdapterHooks): void {
 
         if (res.closeModal) hooks.onCloseModal();
         if (res.toast) hooks.onToast(res.toast);
-        if (this._mockMethod === "GET") hooks.onNavigate?.(this._mockUrl);
-        if (res.navigateTo) hooks.onNavigate?.(res.navigateTo);
       });
     }
   }

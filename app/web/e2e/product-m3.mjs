@@ -231,14 +231,18 @@ try {
   await page.getByRole("button", { name: "上传产品图", exact: true }).waitFor();
   assert.equal(await page.locator("#live-poster-canvas image").count(), 0);
 
-  await page.locator("#theme-toggle").click();
+  await page.locator("[data-theme-toggle]").click();
   assert.equal(await page.locator("html.dark").count(), 1);
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await page.goto(origin + "/#/workbench/heir-ep01/content");
   await page.getByRole("button", { name: "导出交付包" }).waitFor();
   assert.equal(await page.locator("[data-product-studio]").count(), 0);
-  assert.match(await page.locator("#main-view").innerText(), /SRT|字幕/);
+  const firstCue = page.locator('form[hx-post*="/drama/"]:has(input[name="timecode"])').first();
+  const english = firstCue.locator('input[name="en"]');
+  await english.fill("This deliberately long subtitle exceeds the reading speed limit for this cue.");
+  await firstCue.getByRole("button", { name: "保存" }).click();
+  await firstCue.getByText(/字\/秒 · 偏长/).waitFor();
   await button("导出交付包").click();
   assert.match(await page.locator("#export-preview").innerText(), /-->.*\n/);
   assert.deepEqual(errors, []);
