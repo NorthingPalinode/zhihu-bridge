@@ -5,6 +5,7 @@ import { runWithAiTransition } from "../ui/aiLoader";
 import { buildProductPosterSvg, encodeProductImage } from "./posterPro";
 import { editProductFields, productTextFields, scanProductCopyGuard } from "./relapseGuard";
 import { renderProductGuard } from "./step4View";
+import { renderLiveGuardRecord } from "./livePanel";
 
 function refreshStudio(projectId: string) {
   if (document.querySelector("[data-product-studio]")?.getAttribute("data-product-studio") !== projectId) return;
@@ -13,7 +14,7 @@ function refreshStudio(projectId: string) {
 
 export function handleProductEdit(event: Event) {
   const input = event.target;
-  if (!(input instanceof HTMLInputElement)) return;
+  if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) return;
   const field = productTextFields.find((key) => key === input.dataset.productField);
   const studio = input.closest<HTMLElement>("[data-product-studio]");
   if (!field || !studio?.dataset.productStudio) return;
@@ -21,8 +22,10 @@ export function handleProductEdit(event: Event) {
   if (p.scenario !== "product" || !p.productCopy) return;
   const copy = editProductFields(p.productCopy, { [field]: input.value });
   store.updateProductCopy(p.id, copy);
-  const preview = studio.querySelector("#live-poster-canvas");
+  const preview = document.getElementById("live-poster-canvas");
   if (preview) preview.innerHTML = buildProductPosterSvg(copy, "live-poster");
+  const record = document.querySelector("[data-live-guard-record]");
+  if (record) record.innerHTML = renderLiveGuardRecord(p, copy);
   const guard = studio.querySelector<HTMLElement>("[data-product-guard]");
   if (guard) {
     const html = renderProductGuard(p);
@@ -57,7 +60,8 @@ export async function uploadProductImage(projectId: string, input: HTMLInputElem
       toast("浏览器存储空间不足，产品图未保存");
       return;
     }
-    refreshStudio(projectId);
+    const url = input.dataset.refreshUrl;
+    if (url) htmx.ajax("get", url, { target: "#main-view", swap: "innerHTML" });
     toast("已保存产品图并重绘海报");
   } catch (error) {
     if (imageJobs.get(p) === job && input.isConnected) toast(error instanceof Error && /[\p{Script=Han}]/u.test(error.message)

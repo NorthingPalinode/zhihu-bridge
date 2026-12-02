@@ -405,6 +405,90 @@ desktopWorkspace.addEventListener("change", () => {
 });
 
 const mainView = document.getElementById("main-view")!;
+const desktopPreview = window.matchMedia("(min-width: 80rem)");
+type LiveTab = "poster" | "changes";
+let activeLiveTab: LiveTab = "poster";
+let desktopPreviewOpen = true;
+try {
+  desktopPreviewOpen = localStorage.getItem("zb-right-panel") !== "closed";
+  activeLiveTab = localStorage.getItem("zb-right-panel-tab") === "changes" ? "changes" : "poster";
+} catch {
+  // The current session still works with storage disabled.
+}
+
+const rightPanel = () => document.getElementById("workspace-right-panel");
+const rightScroll = () => document.getElementById("workspace-right-scroll");
+type LiveScroll = Record<LiveTab, number>;
+let liveScroll: LiveScroll = { poster: 0, changes: 0 };
+
+function rememberLiveScroll() {
+  const scroll = rightScroll();
+  if (scroll?.getClientRects().length) liveScroll[activeLiveTab] = scroll.scrollTop;
+}
+
+function syncLiveTab(panel: HTMLElement) {
+  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-live-tab]")) {
+    const selected = button.dataset.liveTab === activeLiveTab;
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    const view = document.getElementById(button.getAttribute("aria-controls") ?? "");
+    if (view) view.hidden = !selected;
+  }
+  const scroll = rightScroll();
+  if (scroll) scroll.scrollTop = liveScroll[activeLiveTab];
+}
+
+function setRightPanel(shell: HTMLElement, open: boolean, animate = false) {
+  const panel = rightPanel();
+  if (!panel) return;
+  const overlay = open && !desktopPreview.matches;
+  shell.toggleAttribute("data-right-panel-open", open);
+  shell.toggleAttribute("data-right-panel-enter", overlay && animate);
+  if (overlay) {
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+  } else {
+    panel.removeAttribute("role");
+    panel.removeAttribute("aria-modal");
+  }
+  for (const el of shell.querySelectorAll<HTMLElement>("#workspace-sidebar, [data-workspace-header], #workspace-scroll")) {
+    el.inert = overlay;
+  }
+  for (const toggle of shell.querySelectorAll<HTMLButtonElement>("[data-right-panel-toggle]")) {
+    toggle.setAttribute("aria-expanded", String(open));
+    if (toggle.hasAttribute("data-right-panel-open-only")) toggle.hidden = open;
+    const label = toggle.querySelector("[data-right-panel-label]");
+    if (label) label.textContent = open ? "收起预览" : "实时预览";
+  }
+  if (open) syncLiveTab(panel);
+}
+
+function closeRightDrawer(shell: HTMLElement) {
+  rememberLiveScroll();
+  setRightPanel(shell, false);
+  shell.querySelector<HTMLButtonElement>("[data-workspace-header] [data-right-panel-toggle]")?.focus({ preventScroll: true });
+}
+
+function selectLiveTab(tab: LiveTab, focus = false) {
+  const panel = rightPanel();
+  if (!panel) return;
+  rememberLiveScroll();
+  activeLiveTab = tab;
+  try { localStorage.setItem("zb-right-panel-tab", tab); } catch { /* Keep the selection in this session. */ }
+  syncLiveTab(panel);
+  if (focus) document.getElementById("live-tab-" + tab)?.focus({ preventScroll: true });
+}
+
+desktopPreview.addEventListener("change", () => {
+  const panel = rightPanel();
+  const shell = panel?.closest<HTMLElement>("[data-workspace-shell]");
+  if (!panel || !shell) return;
+  const focusWasInPanel = panel.contains(document.activeElement);
+  rememberLiveScroll();
+  if (!desktopPreview.matches && focusWasInPanel) closeRightDrawer(shell);
+  else setRightPanel(shell, desktopPreview.matches && desktopPreviewOpen);
+});
+
 interface ViewPosition {
   route?: string;
   windowY: number;
@@ -412,6 +496,8 @@ interface ViewPosition {
   sidebarY: number;
   tabsX: number;
   drawerOpen: boolean;
+  rightOpen: boolean;
+  rightFocus?: string;
 }
 
 const mainSwaps = new WeakMap<XMLHttpRequest, ViewPosition>();
@@ -437,6 +523,8 @@ mainView.addEventListener("htmx:beforeSwap", (event) => {
   const { target, xhr } = (event as CustomEvent<{ target: HTMLElement; xhr: XMLHttpRequest }>).detail;
   if (target !== mainView) return;
   const view = mainView.firstElementChild as HTMLElement | null;
+  rememberLiveScroll();
+  const focused = document.activeElement;
   mainSwaps.set(xhr, {
     route: view?.dataset.viewRoute,
     windowY: window.scrollY,
@@ -444,6 +532,8 @@ mainView.addEventListener("htmx:beforeSwap", (event) => {
     sidebarY: sidebarScroll()?.scrollTop ?? 0,
     tabsX: workbenchTabs()?.scrollLeft ?? 0,
     drawerOpen: view?.hasAttribute("data-drawer-open") ?? false,
+    rightOpen: view?.hasAttribute("data-right-panel-open") ?? false,
+    rightFocus: focused && rightPanel()?.contains(focused) ? focused.id : undefined,
   });
 });
 
@@ -466,6 +556,15 @@ mainView.addEventListener("htmx:afterSwap", (event) => {
   const canvas = workspaceScroll();
   if (canvas) {
     syncSidebarCollapse(view);
+    const sameProject = sameRoute || (route.startsWith("workbench/") &&
+      route.split("/")[1] === previous?.route?.split("/")[1]);
+    if (!sameProject) liveScroll = { poster: 0, changes: 0 };
+    const open = desktopPreview.matches ? desktopPreviewOpen : sameRoute && previous.rightOpen;
+    setRightPanel(view, open);
+    if (open && sameRoute && previous.rightFocus !== undefined) {
+      const focus = document.getElementById(previous.rightFocus) ?? document.getElementById("workspace-right-dismiss");
+      if (focus?.getClientRects().length) focus.focus({ preventScroll: true });
+    }
     canvas.scrollTop = sameRoute ? previous.workspaceY : 0;
     const library = sidebarScroll();
     if (library) library.scrollTop = previous?.sidebarY ?? 0;
@@ -511,7 +610,24 @@ mainView.addEventListener("click", (event) => {
 
   const shell = target.closest<HTMLElement>("[data-workspace-shell]");
   if (!shell) return;
-  if (target.closest("[data-workspace-collapse]")) {
+  if (target.closest("[data-right-panel-toggle]")) {
+    rememberLiveScroll();
+    const open = !shell.hasAttribute("data-right-panel-open");
+    if (desktopPreview.matches) {
+      desktopPreviewOpen = open;
+      try { localStorage.setItem("zb-right-panel", open ? "open" : "closed"); } catch { /* Keep the preference in this session. */ }
+    }
+    setRightPanel(shell, open, true);
+    if (open && !desktopPreview.matches) document.getElementById("workspace-right-dismiss")?.focus({ preventScroll: true });
+    else if (target.closest("[data-right-panel-open-only]")) {
+      shell.querySelector<HTMLButtonElement>("[data-workspace-header] [data-right-panel-toggle]")?.focus({ preventScroll: true });
+    }
+  } else if (target.closest("[data-right-panel-close], [data-right-panel-backdrop]") ||
+    (!desktopPreview.matches && target.closest("[data-right-panel-jump]"))) {
+    closeRightDrawer(shell);
+  } else if (target.closest("[data-live-tab]")) {
+    selectLiveTab(target.closest('[data-live-tab="changes"]') ? "changes" : "poster");
+  } else if (target.closest("[data-workspace-collapse]")) {
     sidebarCollapsed = !sidebarCollapsed;
     syncSidebarCollapse(shell);
     revealActiveWorkbenchTab();
@@ -524,6 +640,29 @@ mainView.addEventListener("click", (event) => {
 });
 
 mainView.addEventListener("keydown", (event) => {
+  const panel = rightPanel();
+  const target = event.target as Element;
+  if (target.closest("[data-live-tab]") && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+    event.preventDefault();
+    const tab = event.key === "Home" ? "poster" : event.key === "End" ? "changes" : activeLiveTab === "poster" ? "changes" : "poster";
+    selectLiveTab(tab, true);
+    return;
+  }
+  if (panel?.getAttribute("aria-modal") === "true") {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      const shell = panel.closest<HTMLElement>("[data-workspace-shell]");
+      if (shell) closeRightDrawer(shell);
+    } else if (event.key === "Tab") {
+      const controls = [...panel.querySelectorAll<HTMLElement>("button, a[href], [tabindex]")]
+        .filter((control) => control.tabIndex >= 0 && !control.hasAttribute("disabled") && control.getClientRects().length);
+      if (document.activeElement === (event.shiftKey ? controls[0] : controls.at(-1))) {
+        event.preventDefault();
+        (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+      }
+    }
+    return;
+  }
   const drawer = mainView.querySelector<HTMLElement>("[data-workspace-shell][data-drawer-open]");
   if (!drawer) return;
   if (event.key === "Escape") {

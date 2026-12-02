@@ -1,9 +1,7 @@
 import type { ProductBulletTrace, ProjectData } from "../mock/store";
-import { icon } from "../ui/icons";
 import { escapeHtml } from "../views/home";
 import { computeProductUpstreamFingerprint } from "./generator";
-import { buildProductPosterSvg, productPosterLayouts, productPosterRatios, productPosterThemes } from "./posterPro";
-import { scanProductCopyGuard } from "./relapseGuard";
+import { productFieldLabel, productFieldLabels as fieldLabels, scanProductCopyGuard } from "./relapseGuard";
 
 const button = 'class="btn h-8 whitespace-nowrap" data-variant="outline" data-size="sm"';
 const hx = 'hx-target="#main-view" hx-swap="innerHTML"';
@@ -21,28 +19,18 @@ function traceBody(trace: ProductBulletTrace, edited = false) {
   </dl>`;
 }
 
-const fieldLabels = { brand: "Brand", eyebrow: "Eyebrow", headline: "Headline", subheadline: "Subheadline", cta: "行动按钮", disclaimer: "免责脚注" };
-
 export function renderProductGuard(p: ProjectData) {
   const warnings = scanProductCopyGuard(p);
   if (!warnings.length) return `<div class="rounded-lg bg-secondary px-3 py-2.5 text-xs font-medium text-secondary-foreground">✓ 实时风控守门：0 违禁词 · 参数与 Step 1 事实一致</div>`;
   return `<div class="space-y-2 rounded-lg border border-destructive/40 px-3 py-2.5 text-xs" data-product-guard-alert>
     <p class="font-semibold text-destructive">实时风控守门 · ${warnings.length} 项告警</p>
     <ul class="space-y-2">${warnings.map((item) => {
-      const label = item.fieldKey.startsWith("bullet:") ? "卖点 " + (Number(item.fieldKey.slice(7)) + 1) : fieldLabels[item.fieldKey as keyof typeof fieldLabels];
+      const label = productFieldLabel(item.fieldKey);
       return `<li class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0 break-words"><p class="font-medium text-destructive">${label} · ${escapeHtml(item.excerpt)}</p><p class="text-muted-foreground">${escapeHtml(item.reason)}</p></div>
         <button type="button" ${button} hx-post="/hx/workbench/${p.id}/product/guard/fix?id=${encodeURIComponent(item.id)}" ${hx}>一键换回安全表达</button></li>`;
     }).join("")}</ul>
     <button type="button" ${button} hx-get="/hx/workbench/${p.id}/review" ${hx}>返回 03 复查</button>
-  </div>`;
-}
-
-function control(id: string, key: string, label: string, values: readonly (readonly [string, string])[], current: string) {
-  return `<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="${label}">
-    <span class="mr-2 min-w-12 text-xs font-medium">${label}</span>
-    ${values.map(([value, title]) => `<button type="button" class="btn h-7 px-2 text-xs ${current === value ? "border-primary/25 bg-secondary text-secondary-foreground" : ""}"
-      data-variant="outline" data-size="sm" aria-pressed="${current === value}" hx-post="/hx/workbench/${id}/product/poster?${key}=${value}" ${hx}>${title}</button>`).join("")}
   </div>`;
 }
 
@@ -55,16 +43,25 @@ export function renderProductContentStep(p: ProjectData): string {
   const disclaimerSource = p.adLawFindings.find((item) => item.market === p.market && item.injectDisclaimer &&
     item.selectedOption === "rewrite" && c.disclaimer?.includes(item.injectDisclaimer));
   const regenerate = `<button type="button" ${button} hx-post="${base}/sync?regenerate=1" hx-confirm="按最新规则重生成会覆盖已手改的字段。继续？" ${hx}>同步上游并重生成</button>`;
-  const input = (name: keyof typeof fieldLabels, title = fieldLabels[name], note = "") => `<label class="block min-w-0 space-y-1.5 text-sm font-medium">
-    <span class="flex flex-wrap items-center justify-between gap-1">${title}${note ? badge(note) : ""}</span>
-    <input class="input h-9 w-full text-sm" name="${name}" data-product-field="${name}" value="${escapeHtml(c[name] ?? "")}" maxlength="${name === "subheadline" ? 4800 : name === "disclaimer" ? 1500 : 400}"></label>`;
+  const input = (name: keyof typeof fieldLabels, title = fieldLabels[name], note = "") => {
+    const field = `name="${name}" data-product-field="${name}"`;
+    const value = escapeHtml(c[name] ?? "");
+    return `<label class="block min-w-0 space-y-1.5 text-sm font-medium">
+      <span class="flex flex-wrap items-center justify-between gap-1">${title}${note ? badge(note) : ""}</span>
+      ${name === "subheadline"
+        ? `<textarea class="textarea w-full resize-y text-sm" ${field} rows="3" maxlength="4800">${value}</textarea>`
+        : `<input class="input h-9 w-full text-sm" ${field} value="${value}" maxlength="${name === "disclaimer" ? 1500 : 400}">`}</label>`;
+  };
   return `
-  <div class="grid items-start gap-3 lg:grid-cols-12" data-product-studio="${p.id}">
-    <section class="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 lg:col-span-6">
+    <section data-product-studio="${p.id}" class="mx-auto min-w-0 max-w-3xl space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
       <header class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-semibold">英文广告与海报文案</h2>
-        <button type="button" class="btn h-8 border-primary/25 bg-secondary text-secondary-foreground" data-variant="outline" data-size="sm"
-          onclick="window.zbAiRewriteProduct?.('${p.id}')">AI 一键润色</button>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" ${button} data-right-panel-toggle data-right-panel-open-only aria-controls="workspace-right-panel"
+            aria-expanded="false">展开实时海报预览</button>
+          <button type="button" class="btn h-8 border-primary/25 bg-secondary text-secondary-foreground" data-variant="outline" data-size="sm"
+            onclick="window.zbAiRewriteProduct?.('${p.id}')">AI 一键润色</button>
+        </div>
       </header>
       ${outdated ? `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary px-3 py-2 text-xs text-secondary-foreground">
         <span>上游事实/转译/排查已更新</span>
@@ -104,29 +101,5 @@ export function renderProductContentStep(p: ProjectData): string {
           <button type="submit" class="btn h-9 self-end" data-variant="outline" data-size="sm">保存并重绘海报</button>
         </div>
       </form>
-    </section>
-    <section class="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 lg:col-span-6">
-      <header class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-lg font-semibold">实时海报预览</h2>
-        <div class="flex flex-wrap gap-1.5">
-          <input id="product-image-file" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" tabindex="-1" aria-label="上传产品图文件"
-            onchange="window.zbUploadProductImage?.('${p.id}', this)">
-          <button type="button" ${button} onclick="document.getElementById('product-image-file')?.click()">${c.productImageDataUrl ? "更换产品图" : "上传产品图"}</button>
-          ${c.productImageDataUrl ? `<button type="button" ${button} hx-post="${base}/image/clear" ${hx}>移除产品图</button>` : ""}
-          <button type="button" ${button} onclick="window.zbDownloadText?.('${p.id}-poster.svg', document.getElementById('live-poster-canvas')?.innerHTML || '')">下载 SVG</button>
-          <button type="button" class="btn h-8" data-size="sm" onclick="window.zbDownloadPosterPng?.('${p.id}-poster.png', document.getElementById('live-poster-canvas')?.innerHTML || '')">${icon("download", "size-3.5")} 下载 PNG</button>
-        </div>
-      </header>
-      <div class="space-y-1.5">
-        ${control(p.id, "ratio", "画幅比例", productPosterRatios, c.posterRatio)}
-        ${control(p.id, "theme", "主题", productPosterThemes, c.posterTheme)}
-        ${control(p.id, "layout", "版式", productPosterLayouts, c.posterLayout ?? "split-visual")}
-      </div>
-      <div class="flex justify-center rounded-xl bg-muted p-3">
-        <div id="live-poster-canvas" class="grid w-full place-items-center [&>svg]:h-auto [&>svg]:max-h-[460px] [&>svg]:max-w-full">
-          ${buildProductPosterSvg(c, "live-poster")}
-        </div>
-      </div>
-    </section>
-  </div>`;
+    </section>`;
 }

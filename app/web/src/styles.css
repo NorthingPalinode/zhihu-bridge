@@ -86,8 +86,43 @@ html.dark {
   color: var(--foreground);
 }
 #workspace-scroll,
+#workspace-right-scroll,
 #workspace-projects {
   overflow-anchor: none;
+}
+
+.workspace-right-panel,
+.workspace-right-backdrop {
+  display: none;
+}
+
+[data-right-panel-open] .workspace-right-panel {
+  display: flex;
+}
+
+@media (width < 80rem) {
+  .workspace-right-panel {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 40;
+    max-width: calc(100% - 1rem);
+  }
+
+  [data-right-panel-open] .workspace-right-backdrop {
+    display: block;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-right-panel-enter] .workspace-right-panel {
+      transition: transform 180ms ease;
+    }
+
+    @starting-style {
+      [data-right-panel-enter] .workspace-right-panel {
+        transform: translateX(100%);
+      }
+    }
+  }
 }
 
 [data-sidebar-abbr],

@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, unlinkSync } from "node:fs";
@@ -252,6 +252,7 @@ try {
     ? route.fulfill({ contentType: "text/html", body: "<title>Explicit creator navigation</title>" }) : route.abort());
 
   await page.goto(origin + "/#/workbench/pulsering-x1/materials");
+  await page.locator("#workspace-right-panel").getByText("草稿预览 · 随步骤实时更新").waitFor();
   await openExport(page);
   await page.getByText(/2 项待确认/).waitFor();
   const pendingCopy = await downloadMarkdown(page);
@@ -274,6 +275,7 @@ try {
   await button(page, /下一步.*知乎转译/).click();
   await page.getByRole("heading", { name: "高密度堆料主板" }).waitFor();
   await enterStudio(page);
+  await page.locator("#workspace-right-panel").getByText("成稿模式").waitFor();
   await uploadProductImage(page);
   await button(page, "深空灰").click();
   await button(page, "深空灰", { pressed: true }).waitFor();
@@ -349,6 +351,13 @@ try {
   console.log("M4 GlowDrop: real project upload, custom terminology, three decoded PNGs and 390px dark dialog passed");
 
   await page.goto(origin + "/#/workbench/heir-ep01/content");
+  await page.locator('[data-view-route="workbench/heir-ep01/content"]').waitFor();
+  for (const step of ["资料与设定", "知乎转译", "法规与礼节排查", "双语字幕"]) {
+    const tab = page.getByRole("tab", { name: new RegExp(step) });
+    await tab.click();
+    await page.getByRole("tab", { name: new RegExp(step), selected: true }).waitFor();
+    assert.equal(await page.locator("#workspace-right-panel").count(), 0);
+  }
   await button(page, "导出交付包").click();
   await button(page, "双语 SRT 字幕").waitFor();
   const drama = page.getByRole("dialog");

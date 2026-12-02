@@ -39,19 +39,87 @@ try {
   const confirm = (name) => page.getByRole("button", { name, pressed: true }).waitFor();
   const okGuard = () => page.getByText(/实时风控守门：0 违禁词/).waitFor();
   const clean = (copy) => [copy.headline, copy.subheadline, ...copy.bullets, copy.cta].join(" ");
+  const preview = page.locator("#workspace-right-panel");
+  const rightScroll = page.locator("#workspace-right-scroll");
+  const mainScroll = page.locator("#workspace-scroll");
+  const trace = page.locator("#live-panel-changes");
+  const poster = (text, present = true) => page.waitForFunction(({ text, present }) =>
+    [...document.querySelectorAll("#live-poster-canvas text")].map((el) => el.textContent).join(" ").includes(text) === present,
+    { text, present });
+  const fit = async () => {
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    assert.ok(await mainScroll.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    if (await preview.isVisible()) assert.ok(await rightScroll.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  };
 
   await page.goto(origin + "/#/workbench/pulsering-x1/materials");
+  await preview.getByText("草稿预览 · 随步骤实时更新").waitFor();
+  await preview.getByText("含 2 项待拍板").waitFor();
+  await fit();
+  assert.equal(await tab(/文案与海报/).isDisabled(), true);
+  await poster("3.6 g", false);
+  await tab("改动留痕").click();
+  await trace.getByRole("link", { name: "去拍板" }).first().click();
+  await trace.getByRole("heading", { name: "01 事实拍板" }).waitFor();
+  await tab("改动留痕").press("ArrowLeft");
+  await tab("实时海报").waitFor();
+  assert.equal(await tab("实时海报").getAttribute("aria-selected"), "true");
   await button(/3\.6 g（9 号指围）/).click();
   await confirm(/3\.6 g（9 号指围）/);
+  await poster("3.6 g");
+  const weightInput = page.getByRole("textbox", { name: "自填 机身重量冲突", includeHidden: true });
+  await weightInput.locator("xpath=ancestor::details").locator("summary").click();
+  await weightInput.fill("3.5 g");
+  await weightInput.locator("xpath=ancestor::form").getByRole("button", { name: "保存" }).click();
+  await poster("3.5 g");
+  await button(/3\.6 g（9 号指围）/).click();
+  await poster("3.6 g");
   await button(/照实写：上市支持导出/).click();
   await confirm(/照实写：上市支持导出/);
+  await poster("Apple Health");
+  // Preferences and an image can be used without advancing or replacing the Step 4 copy.
+  const beforeDraftStyle = await currentCopy();
+  for (const label of ["1:1 方图", "极简白", "杂志大字"]) {
+    await button(label).click();
+    await confirm(label);
+    assert.match(new URL(page.url()).hash, /\/materials$/);
+  }
+  assert.equal((await currentCopy()).headline, beforeDraftStyle.headline);
+  const tinyPng = Buffer.from(await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]), "base64");
+  await page.locator("#product-image-file").setInputFiles({ name: "draft.png", mimeType: "image/png", buffer: tinyPng });
+  await preview.locator("#live-poster-canvas image").waitFor();
+  await button("移除产品图").click();
+  await page.getByRole("button", { name: "上传产品图", exact: true }).waitFor();
+  assert.equal(await preview.locator("#live-poster-canvas image").count(), 0);
+  assert.equal(await tab(/文案与海报/).isDisabled(), true);
+  for (const label of ["4:5 竖版", "知乎蓝", "左文右图"]) {
+    await button(label).click();
+    await confirm(label);
+  }
   await button(/下一步.*知乎转译/).click();
   const pcb = page.locator("article").filter({ hasText: "高密度堆料主板" });
   await pcb.getByRole("button", { name: "停用", exact: true }).waitFor();
+  await poster("Custom 6-layer PCB");
+  await pcb.getByRole("button", { name: "停用", exact: true }).click();
+  await poster("6-layer circuit board");
+  await poster("Custom 6-layer PCB", false);
+  await pcb.getByRole("button", { name: "启用", exact: true }).click();
+  await poster("Custom 6-layer PCB");
   await button(/下一步.*法规与礼节排查/).click();
 
   const blockers = page.locator("article").filter({ hasText: "阻断发布" });
   await blockers.first().waitFor();
+  await tab("改动留痕").click();
+  await trace.getByText(/机身重量冲突 · 3\.6 g/).waitFor();
+  await trace.getByText(/硬件规格表_EVT3\.csv/).first().waitFor();
+  await trace.getByText(/High-density stacking motherboard → Custom 6-layer PCB/).waitFor();
+  await trace.getByText(/阻断未解除/).first().waitFor();
+  await trace.getByRole("link", { name: "去处理" }).first().click();
+  await blockers.first().waitFor();
+  await tab("实时海报").click();
+  const fda = blockers.filter({ hasText: "FDA" }).first();
+  await fda.getByRole("button").first().click();
+  await poster(disclaimer);
   for (let n = await blockers.count(); n > 0; n--) {
     await blockers.first().getByRole("button").first().click();
     await page.waitForFunction((n) => [...document.querySelectorAll("article")].filter((el) => el.textContent.includes("阻断发布")).length < n, n);
@@ -64,8 +132,22 @@ try {
     await choice.click();
     await card.getByRole("button", { name: /补充美英双单位/, pressed: true }).waitFor();
   }
+  await poster("164 ft");
+  await poster("0.13 oz");
+  // Cross-step navigation resets the canvas, while the visual preferences keep the review subtab.
+  await page.setViewportSize({ width: 1440, height: 600 });
+  const reviewY = await mainScroll.evaluate((el) => { el.scrollTop = 180; return el.scrollTop; });
+  assert.ok(reviewY > 0);
+  await button("极简白").click();
+  await confirm("极简白");
+  await confirm(/当地礼节习俗排查/);
+  assert.equal(await mainScroll.evaluate((el) => el.scrollTop), reviewY);
   await button(/下一步.*文案与海报/).click();
   await studio();
+  assert.equal(await mainScroll.evaluate((el) => el.scrollTop), 0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await preview.getByText("成稿模式").waitFor();
+  assert.equal(await page.locator("[data-product-studio] svg[id='live-poster']").count(), 0);
   await okGuard();
   const assembled = await currentCopy();
   assert.match(clean(assembled), /3\.6 g \(0\.13 oz\)/);
@@ -105,12 +187,23 @@ try {
   for (const claim of ["medical-grade performance", "medical‑grade performance", "72-hour battery life", "8-layer PCB", "3.2 g titanium body", "#1 ring"]) {
     await input("bullet0").fill(claim);
     await page.locator("[data-product-guard-alert]").waitFor();
+    if (claim === "medical-grade performance") await poster(claim);
     assert.ok(await input("bullet0").evaluate((el) => el === document.activeElement));
     await button("一键换回安全表达").click();
     await okGuard();
     assert.notEqual(await input("bullet0").inputValue(), claim);
+    if (claim === "medical-grade performance") await poster(claim, false);
   }
+  await tab("改动留痕").click();
+  await trace.getByText("实时守门 · 0 告警").waitFor();
+  await trace.getByText(/卖点 1 · medical-grade/).first().waitFor();
+  await trace.getByText(/FDA/).first().waitFor();
+  await trace.getByText(/164 ft/).first().waitFor();
   await input("headline").fill("My manual headline");
+  await trace.getByText("手改 · Headline").waitFor();
+  await trace.getByText("My manual headline", { exact: true }).waitFor();
+  await tab("实时海报").click();
+  await poster("My manual headline");
   await input("cta").fill("See the design");
   await button("保存并重绘海报").click();
   await page.getByText("已保存文案并重绘海报").waitFor();
@@ -233,11 +326,60 @@ try {
 
   await page.locator("[data-theme-toggle]").click();
   assert.equal(await page.locator("html.dark").count(), 1);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await preview.waitFor();
+  await fit();
+  await tab("改动留痕").click();
+  await fit();
+  const tracedY = await rightScroll.evaluate((el) => { el.scrollTop = 180; return el.scrollTop; });
+  assert.ok(tracedY > 0);
+  const leftY = await mainScroll.evaluate((el) => { el.scrollTop = 140; return el.scrollTop; });
+  assert.ok(leftY > 0);
+  await tab("实时海报").click();
+  await tab("改动留痕").click();
+  assert.equal(await rightScroll.evaluate((el) => el.scrollTop), tracedY);
+  assert.equal(await mainScroll.evaluate((el) => el.scrollTop), leftY);
+  await button("保存并重绘海报").evaluate((el) => el.click());
+  await page.getByText("已保存文案并重绘海报").waitFor();
+  assert.equal(await rightScroll.evaluate((el) => el.scrollTop), tracedY);
+  assert.equal(await mainScroll.evaluate((el) => el.scrollTop), leftY);
+  await tab("实时海报").click();
+  if (process.env.ZB_STEP4_SCREENSHOT) await page.screenshot({ path: process.env.ZB_STEP4_SCREENSHOT.replace(/\.png$/, "-1280-dark.png") });
+  await button("收起预览").click();
+  await preview.waitFor({ state: "hidden" });
+  await page.reload();
+  await studio();
+  await preview.waitFor({ state: "hidden" });
+  await button("展开实时海报预览").click();
+  await preview.waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await preview.waitFor({ state: "hidden" });
+  await fit();
+  await button("实时预览").click();
+  const drawer = page.getByRole("dialog", { name: "海报实时预览" });
+  await drawer.waitFor();
+  await fit();
+  await button("极简白").click();
+  await confirm("极简白");
+  await drawer.waitFor();
+  await page.waitForFunction(() => {
+    const bounds = document.getElementById("workspace-right-panel").getBoundingClientRect();
+    return bounds.left >= 0 && Math.abs(bounds.right - innerWidth) < 1;
+  });
+  if (process.env.ZB_STEP4_SCREENSHOT) await page.screenshot({ path: process.env.ZB_STEP4_SCREENSHOT.replace(/\.png$/, "-390-dark.png") });
+  await tab("改动留痕").click();
+  await trace.getByText("实时守门 · 0 告警").waitFor();
+  await fit();
+  await page.keyboard.press("Escape");
+  await drawer.waitFor({ state: "hidden" });
+  assert.ok(await button("实时预览").evaluate((el) => document.activeElement === el));
+  await button("实时预览").click();
+  await page.locator("[data-right-panel-backdrop]").click({ position: { x: 4, y: 10 } });
+  await drawer.waitFor({ state: "hidden" });
   await page.goto(origin + "/#/workbench/heir-ep01/content");
   await page.getByRole("button", { name: "导出交付包" }).waitFor();
   assert.equal(await page.locator("[data-product-studio]").count(), 0);
+  assert.equal(await preview.count(), 0);
   const firstCue = page.locator('form[hx-post*="/drama/"]:has(input[name="timecode"])').first();
   const english = firstCue.locator('input[name="en"]');
   await english.fill("This deliberately long subtitle exceeds the reading speed limit for this cue.");
@@ -291,7 +433,7 @@ try {
     if (market === "EU") assert.match(clean(copy), /363 g/);
   }
 
-  console.log("M3: real editor flow, provenance, sync, manual and AI guard, 27 SVG variants, upload, 2x PNG, export modal, mobile/dark, samples, and drama regression passed");
+  console.log("M3: Phase B live Steps 1–4, change log, independent scrolling, responsive drawer, provenance, sync, guard, 27 SVG variants, 2x PNG, and drama regression passed");
 } finally {
   await browser?.close();
   await vite.close();

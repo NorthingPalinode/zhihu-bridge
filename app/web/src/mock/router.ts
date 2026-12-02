@@ -191,7 +191,14 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   if (method === "POST" && studioAction) {
     const [, projectId, action] = studioAction;
     const p = store.list("product").find((project) => project.id === projectId);
-    if (!p?.productCopy || !store.isStepUnlocked(p, "content")) return { html: "", toast: "请先进入产品成品工作台" };
+    if (!p) return { html: renderProjectsPage(), toast: "找不到产品项目" };
+    const visual = action === "poster" || action === "image/clear";
+    const requested = (q.get("step") ?? "content") as StepKey;
+    const step = VALID_STEPS.includes(requested) && store.isStepUnlocked(p, requested) ? requested : "materials";
+    const reviewTab = q.get("tab") === "customs" ? "customs" : "adlaw";
+    if (!p.productCopy || (!visual && !store.isStepUnlocked(p, "content"))) {
+      return { html: renderWorkbench(projectId, step, { reviewTab }), toast: "请先进入产品成品工作台" };
+    }
     let toast: string | undefined;
     if (action === "save") {
       const fields = Object.fromEntries(productTextFields.flatMap((field) => {
@@ -224,7 +231,7 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     } else {
       toast = store.setProductImage(projectId) ? "已移除产品图" : "浏览器存储空间不足";
     }
-    return { html: renderWorkbench(projectId, "content"), toast };
+    return { html: renderWorkbench(projectId, visual ? step : "content", { reviewTab }), toast };
   }
 
   // Drama Subtitle CRUD

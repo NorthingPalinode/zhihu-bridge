@@ -102,7 +102,11 @@ export function renderWorkspaceShell(opts: WorkspaceShellOptions & (
           <div id="workspace-scroll" role="region" aria-label="工作台内容" tabindex="0" class="min-w-0 flex-1 overflow-y-auto overscroll-contain">
             ${opts.body}
           </div>
-          ${opts.rightPanel ? `<aside class="min-h-0 shrink-0 overflow-y-auto border-l border-border">${opts.rightPanel}</aside>` : ""}
+          ${opts.rightPanel ? `
+            <div data-right-panel-backdrop class="workspace-right-backdrop fixed inset-0 z-30 bg-black/45" aria-hidden="true"></div>
+            <aside id="workspace-right-panel" aria-label="海报实时预览" class="workspace-right-panel min-h-0 w-[430px] shrink-0 flex-col border-l border-border bg-card">
+              ${opts.rightPanel}
+            </aside>` : ""}
         </div>
       </div>
     </div>`;

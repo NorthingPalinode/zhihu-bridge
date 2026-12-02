@@ -1,4 +1,5 @@
 import { renderProductContentStep } from "../product/step4View";
+import { productPreviewToggle, renderProductLivePanel } from "../product/livePanel";
 import {
   CULTURAL_DIMS,
   MARKET_META,
@@ -610,7 +611,7 @@ export function renderWorkbench(
             <span class="badge" data-variant="outline">${badgeLabel}</span>
           </div>
         </div>
-        <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 ${p.scenario === "product" ? "sm:ml-auto" : ""}">
           <form
             hx-post="/hx/workbench/${p.id}/settings?step=${step}&reviewTab=${opts?.reviewTab ?? "adlaw"}"
             hx-trigger="change"
@@ -632,6 +633,7 @@ export function renderWorkbench(
             </label>
           </form>
           <div class="flex flex-wrap items-center gap-2">
+            ${p.scenario === "product" ? productPreviewToggle() : ""}
             <button
               type="button"
               hx-get="/hx/modal/export/${p.id}"
@@ -705,5 +707,6 @@ export function renderWorkbench(
     step,
     header,
     body: `<section role="tabpanel" class="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">${body}</section>`,
+    rightPanel: p.scenario === "product" ? renderProductLivePanel(p, step, opts?.reviewTab ?? "adlaw") : undefined,
   });
 }

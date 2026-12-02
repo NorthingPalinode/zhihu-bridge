@@ -6,6 +6,15 @@ import { findQuantities } from "./numericGuard";
 export const productTextFields = ["brand", "eyebrow", "headline", "subheadline", "bullet:0", "bullet:1", "bullet:2", "disclaimer", "cta"] as const;
 export type ProductTextField = typeof productTextFields[number];
 
+export const productFieldLabels = {
+  brand: "Brand", eyebrow: "Eyebrow", headline: "Headline", subheadline: "Subheadline", cta: "行动按钮", disclaimer: "免责脚注",
+};
+
+export function productFieldLabel(field: ProductCopyKey): string {
+  return field.startsWith("bullet:") ? "卖点 " + (Number(field.slice(7)) + 1)
+    : productFieldLabels[field as keyof typeof productFieldLabels];
+}
+
 export function readProductField(copy: ProductAdCopy, key: ProductCopyKey): string {
   if (key.startsWith("bullet:")) return copy.bullets[Number(key.slice(7))] ?? "";
   return copy[key as Exclude<ProductCopyKey, `bullet:${number}`>] ?? "";
