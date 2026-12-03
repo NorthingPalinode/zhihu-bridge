@@ -1,6 +1,6 @@
 import "./styles.css";
 import htmx from "htmx.org";
-import { callLlmChat, hasLiveLlm, searchZhihuInternal } from "./engine/llm";
+import { callLlmChat, hasLiveLlm, hydrateBackendCapabilities, searchZhihuInternal, testAiConnectivity } from "./engine/llm";
 import { localTranslateLine, type UploadedFilePayload } from "./engine/parser";
 import { installHtmxMockAdapter } from "./mock/htmxAdapter";
 import { MARKET_META, store, type ReviewTab, type StepKey } from "./mock/store";
@@ -9,7 +9,20 @@ import { parseProductFiles, PRODUCT_FILE_ACCEPT } from "./product/fileParser";
 import { refreshProductInsights } from "./product/insights";
 import { productBlockers } from "./product/compliance";
 import { assembleProductCopy } from "./product/generator";
-import { handleProductEdit, rewriteProductCopy, uploadProductImage } from "./product/studio";
+import {
+  cutoutCurrentProductImage,
+  generateHeroImageForProject,
+  handleProductEdit,
+  rewriteProductCopy,
+  uploadProductImage,
+} from "./product/studio";
+import {
+  applyRedTeamFixForProject,
+  generateZhihuFeedbackForProject,
+  queueZhihuTopicForProject,
+  runRedTeamForProject,
+  runZhihuConsensusForProject,
+} from "./product/ecosystem";
 import { confirmProductRisk } from "./product/step3View";
 import { downloadBlob, handleProductExportAction } from "./product/export";
 import { posterPdf, posterPng } from "./product/posterPro";
@@ -29,6 +42,14 @@ declare global {
     zbAdvanceStep: (projectId: string, nextStep: StepKey) => Promise<void>;
     zbRescanWithAi: (projectId: string, reviewTab: ReviewTab) => Promise<void>;
     zbUploadProductImage: (projectId: string, input: HTMLInputElement) => Promise<void>;
+    zbGenerateHeroImage: (projectId: string, step: StepKey, reviewTab: ReviewTab) => Promise<void>;
+    zbCutoutProductImage: (projectId: string, step: StepKey, reviewTab: ReviewTab) => Promise<void>;
+    zbTestAiConfig: () => Promise<void>;
+    zbRunZhihuConsensus: (projectId: string) => Promise<void>;
+    zbRunProductRedTeam: (projectId: string) => Promise<void>;
+    zbApplyRedTeamFix: (projectId: string, reviewId: string) => void;
+    zbQueueZhihuTopic: (projectId: string, reviewId: string) => void;
+    zbGenerateZhihuFeedback: (projectId: string) => Promise<void>;
     zbAiRewriteProduct: (projectId: string) => Promise<void>;
     zbAiTranslateDrama: (projectId: string) => Promise<void>;
   }
@@ -372,7 +393,89 @@ window.zbAiTranslateDrama = async (projectId: string) => {
   );
 
   htmx.ajax("get", `/hx/workbench/${projectId}/content`, { target: "#main-view", swap: "innerHTML" });
-  showToast(usedLive ? "实时 AI 字幕重译完成" : "已由本地规则引擎重译字幕（可在侧边栏「AI 引擎配置」接入 Gemini）");
+  showToast(usedLive ? "实时 AI 字幕重译完成" : "已由本地规则引擎重译字幕（可在侧边栏「AI 引擎配置」接入硅基流动）");
+};
+
+window.zbGenerateHeroImage = (projectId: string, step: StepKey, reviewTab: ReviewTab) =>
+  generateHeroImageForProject(projectId, step, reviewTab, showToast);
+
+window.zbCutoutProductImage = (projectId: string, step: StepKey, reviewTab: ReviewTab) =>
+  cutoutCurrentProductImage(projectId, step, reviewTab, showToast);
+
+window.zbRunZhihuConsensus = (projectId: string) => runZhihuConsensusForProject(projectId, showToast);
+window.zbRunProductRedTeam = (projectId: string) => runRedTeamForProject(projectId, showToast);
+window.zbApplyRedTeamFix = (projectId: string, reviewId: string) =>
+  applyRedTeamFixForProject(projectId, reviewId, showToast);
+window.zbQueueZhihuTopic = (projectId: string, reviewId: string) =>
+  queueZhihuTopicForProject(projectId, reviewId, showToast);
+window.zbGenerateZhihuFeedback = (projectId: string) => generateZhihuFeedbackForProject(projectId, showToast);
+
+// 海报即证据：点击右侧实时海报上的标题/卖点/脚注，反查定位左侧对应输入字段与溯源抽屉
+document.addEventListener("click", (event) => {
+  const target = event.target as Element | null;
+  const posterCanvas = target?.closest?.("#live-poster-canvas");
+  if (!posterCanvas) return;
+  const region = target?.closest?.("[data-poster-field]") as Element | null;
+  const field = region?.getAttribute("data-poster-field");
+  if (!field) return;
+
+  const input = document.querySelector<HTMLElement>(`[data-product-field="${CSS.escape(field)}"]`);
+  if (input) {
+    input.scrollIntoView({ behavior: "smooth", block: "center" });
+    input.focus({ preventScroll: true });
+    input.classList.add("ring-2", "ring-primary", "ring-offset-1");
+    window.setTimeout(() => input.classList.remove("ring-2", "ring-primary", "ring-offset-1"), 1600);
+    const traceGroup = input.closest("[data-trace-group]");
+    const details = traceGroup?.querySelector("details") ?? (field === "subheadline" ? input.closest("form")?.querySelector("details") : null);
+    if (details instanceof HTMLDetailsElement) details.open = true;
+    showToast(`已反查定位至「${field}」对应字段与证据溯源`);
+  } else {
+    const tabChanges = document.getElementById("live-tab-changes") as HTMLButtonElement | null;
+    tabChanges?.click();
+    showToast("已切换至「改动留痕」查看该海报文案的事实、知乎与法规出处");
+  }
+});
+
+window.zbTestAiConfig = async () => {
+  const resultEl = document.getElementById("ai-config-test-result");
+  const btn = document.getElementById("ai-config-test-btn") as HTMLButtonElement | null;
+  const apiKey = (document.getElementById("llm-key") as HTMLInputElement | null)?.value.trim() || "";
+  const textModel = (document.getElementById("llm-model") as HTMLInputElement | null)?.value.trim() || "";
+  const imageModel = (document.getElementById("llm-image-model") as HTMLSelectElement | null)?.value.trim() || "";
+  const zhihuSecret = (document.getElementById("zhihu-secret") as HTMLInputElement | null)?.value.trim() || "";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "测试中…";
+  }
+  try {
+    const res = await testAiConnectivity({ apiKey, textModel, imageModel, zhihuSecret });
+    if (resultEl) {
+      resultEl.classList.remove("hidden");
+      const sfLine = res.siliconflow?.ok
+        ? `硅基流动已连通（文本：${escapeHtml(res.siliconflow.textModel || textModel)} · 生图：${escapeHtml(res.siliconflow.imageModel || imageModel)}）`
+        : `硅基流动未连通：${escapeHtml(res.siliconflow?.detail || "请检查 API Key")}`;
+      const zhLine = res.zhihu?.ok
+        ? `知乎开放平台已连通（${escapeHtml(res.zhihu.mode || "live")}）`
+        : `知乎开放平台：${escapeHtml(res.zhihu?.detail || "未配置，将自动降级为知乎站内检索入口")}`;
+      resultEl.innerHTML = `<p class="${res.siliconflow?.ok ? "text-foreground font-medium" : "text-destructive"}">${sfLine}</p><p class="text-muted-foreground mt-1">${zhLine}</p>`;
+    }
+    if (res.siliconflow?.ok) {
+      await hydrateBackendCapabilities();
+      showToast("硅基流动双模态引擎连通成功");
+    } else {
+      showToast(res.siliconflow?.detail || "连通性测试未通过");
+    }
+  } catch {
+    if (resultEl) {
+      resultEl.classList.remove("hidden");
+      resultEl.innerHTML = '<p class="text-destructive">无法连接本地 FastAPI 后端，请确认已通过 start.py 启动服务。</p>';
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "测试连通性";
+    }
+  }
 };
 
 function hashToHxUrl(hash: string): string {
@@ -870,3 +973,13 @@ window.requestAnimationFrame(animateHeroParallax);
 
 const initialUrl = hashToHxUrl(window.location.hash);
 htmx.ajax("get", initialUrl, { target: "#main-view", swap: "innerHTML" });
+
+// 异步同步后端能力状态与 SQLite 持久化项目，不阻塞首屏渲染
+void Promise.all([hydrateBackendCapabilities(), store.hydrateFromBackend()]).then(([, hydrated]) => {
+  if (hydrated) {
+    const current = hashToHxUrl(window.location.hash);
+    if (current.startsWith("/hx/projects") || current.startsWith("/hx/workbench/")) {
+      htmx.ajax("get", current, { target: "#main-view", swap: "innerHTML" });
+    }
+  }
+});

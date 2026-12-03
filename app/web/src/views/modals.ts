@@ -1,4 +1,4 @@
-import { hasLiveLlm, loadLlmConfig } from "../engine/llm";
+import { activeEngineLabel, getBackendCapabilities, hasLiveLlm, loadLlmConfig } from "../engine/llm";
 import { MARKET_META, SCENARIO_META, store, type MarketKey, type ScenarioKey } from "../mock/store";
 import { icon } from "../ui/icons";
 import { escapeHtml } from "./home";
@@ -93,7 +93,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
         </div>
 
         <div class="space-y-1.5">
-          <label for="proj-text" class="text-xs font-medium text-foreground">中文产品资料 / 短剧字幕内容</label>
+          <label for="proj-text" class="text-xs font-medium text-foreground">中文产品资料 / 知乎硬核评测长文 / 短剧字幕内容</label>
           <textarea
             id="proj-text"
             name="rawText"
@@ -101,7 +101,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
             placeholder="${
               defaultScenario === "drama"
                 ? "可直接粘贴标准 SRT 时间轴，或按行输入：\n管家：三年之期已到，恭迎大小姐回府！\n继母：还不快跪下磕头认错！"
-                : "输入中文产品卖点或广告初稿（例如：定制6层主板，5ATM防水，全天候医疗级监测）"
+                : "输入中文产品卖点、广告初稿，或直接粘贴你在知乎发表的产品评测/科普长文，一键转为海外广告与 Mondo 海报"
             }"
             class="textarea w-full text-sm"
           ></textarea>
@@ -126,27 +126,27 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
 
 export function renderApiSettingsModal(): string {
   const cfg = loadLlmConfig();
+  const caps = getBackendCapabilities();
   const live = hasLiveLlm();
 
   return wrapDialog(
-    "后台 AI 引擎与 API 配置",
-    "默认已直连你本机安装的 Codex Agent（只读无痕模式，免填 Key）；也可随时切换为 Gemini 或 OpenAI 兼容 API。",
+    "AI 引擎与知乎开放平台配置",
+    "推荐使用硅基流动（单 Key 同时驱动 DeepSeek 文本推理与 Kolors/Z-Image 产品主视觉生图）。服务端环境变量 Key 会自动生效，也可在此覆盖。",
     `
       <form
+        id="api-settings-form"
         hx-post="/hx/settings/llm"
         hx-target="#modal-root"
         hx-swap="innerHTML"
         class="space-y-4"
       >
-        <div class="flex items-center justify-between rounded-lg border border-border bg-muted/35 px-3.5 py-2.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/35 px-3.5 py-2.5 text-xs">
           <span class="text-muted-foreground">当前驱动引擎</span>
-          <span class="badge" data-variant="${live ? "secondary" : "outline"}">${
-            cfg.provider === "codex-cli"
-              ? "Codex Agent（本机后台直连）"
-              : live
-                ? `已连接 · ${escapeHtml(cfg.model)}`
-                : "本地智能规则引擎（免 Key）"
-          }</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="badge" data-variant="${live ? "secondary" : "outline"}">${escapeHtml(activeEngineLabel())}</span>
+            ${caps.siliconflowConfigured ? '<span class="badge" data-variant="secondary">服务端硅基流动已就绪</span>' : ""}
+            ${caps.zhihuLive ? '<span class="badge" data-variant="secondary">知乎实检已就绪</span>' : ""}
+          </div>
         </div>
 
         <div class="space-y-1.5">
@@ -155,40 +155,66 @@ export function renderApiSettingsModal(): string {
             id="llm-provider"
             name="provider"
             class="select w-full"
-            onchange="var ext=document.getElementById('llm-external-fields'),u=document.getElementById('llm-url'),m=document.getElementById('llm-model'); if(this.value==='codex-cli'){if(ext)ext.classList.add('hidden');if(m)m.value='codex-cli (本地后台)';}else{if(ext)ext.classList.remove('hidden');if(this.value==='gemini'){if(u)u.value='https://generativelanguage.googleapis.com/v1beta';if(m)m.value='gemini-2.5-flash';}else{if(u)u.value='https://api.siliconflow.cn/v1';if(m)m.value='deepseek-ai/DeepSeek-V3';}}"
+            onchange="var ext=document.getElementById('llm-external-fields'),urlRow=document.getElementById('llm-url-row'),imgRow=document.getElementById('llm-image-row'),u=document.getElementById('llm-url'),m=document.getElementById('llm-model'); if(this.value==='codex-cli'){if(ext)ext.classList.add('hidden');}else{if(ext)ext.classList.remove('hidden');if(urlRow)urlRow.classList.toggle('hidden', this.value==='siliconflow');if(imgRow)imgRow.classList.toggle('hidden', this.value!=='siliconflow');if(this.value==='siliconflow'){if(u)u.value='https://api.siliconflow.cn/v1';if(m)m.value='deepseek-ai/DeepSeek-V3';}else if(this.value==='gemini'){if(u)u.value='https://generativelanguage.googleapis.com/v1beta';if(m)m.value='gemini-2.5-flash';}else{if(u)u.value='https://api.siliconflow.cn/v1';if(m)m.value='deepseek-ai/DeepSeek-V3';}}"
           >
-            <option value="codex-cli" ${cfg.provider === "codex-cli" ? "selected" : ""}>本机 Codex Agent（免 Key · 自动调用后台 CLI）</option>
+            <option value="siliconflow" ${cfg.provider === "siliconflow" ? "selected" : ""}>硅基流动 SiliconFlow（推荐 · 文本推理 + 产品图生图双模态）</option>
+            <option value="openai" ${cfg.provider === "openai" ? "selected" : ""}>OpenAI 兼容 API（自定义 Base URL）</option>
             <option value="gemini" ${cfg.provider === "gemini" ? "selected" : ""}>Google Gemini 原生 API</option>
-            <option value="openai" ${cfg.provider === "openai" ? "selected" : ""}>OpenAI 兼容 API（硅基流动 / DeepSeek）</option>
+            <option value="codex-cli" ${cfg.provider === "codex-cli" ? "selected" : ""}>本机 Codex Agent（本地开发 CLI）</option>
           </select>
         </div>
 
         <div id="llm-external-fields" class="space-y-3 ${cfg.provider === "codex-cli" ? "hidden" : ""}">
-          <div class="space-y-1.5">
+          <div id="llm-url-row" class="space-y-1.5 ${cfg.provider === "siliconflow" ? "hidden" : ""}">
             <label for="llm-url" class="text-xs font-medium text-foreground">API Base URL</label>
             <input id="llm-url" name="baseUrl" type="url" value="${escapeHtml(cfg.baseUrl)}" class="input w-full text-sm font-mono" />
           </div>
           <div class="space-y-1.5">
-            <label for="llm-key" class="text-xs font-medium text-foreground">API Key（仅保存在本地浏览器）</label>
-            <input id="llm-key" name="apiKey" type="password" value="${escapeHtml(cfg.apiKey)}" placeholder="AIza... 或 sk-..." class="input w-full text-sm font-mono" />
+            <label for="llm-key" class="text-xs font-medium text-foreground">硅基流动 / 模型 API Key${caps.siliconflowConfigured ? "（服务端已配置，留空则沿用服务端 Key）" : "（仅保存在本机浏览器）"}</label>
+            <input id="llm-key" name="apiKey" type="password" value="${escapeHtml(cfg.apiKey)}" placeholder="${caps.siliconflowConfigured ? "已由服务端环境变量注入，留空即可直接调用" : "sk-..."}" class="input w-full text-sm font-mono" />
           </div>
-          <div class="space-y-1.5">
-            <label for="llm-model" class="text-xs font-medium text-foreground">模型名称</label>
-            <input id="llm-model" name="model" type="text" value="${escapeHtml(cfg.model)}" class="input w-full text-sm font-mono" />
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="space-y-1.5">
+              <label for="llm-model" class="text-xs font-medium text-foreground">文本推理模型</label>
+              <input id="llm-model" name="model" type="text" value="${escapeHtml(cfg.model)}" class="input w-full text-sm font-mono" />
+            </div>
+            <div id="llm-image-row" class="space-y-1.5 ${cfg.provider !== "siliconflow" ? "hidden" : ""}">
+              <label for="llm-image-model" class="text-xs font-medium text-foreground">产品图生图模型</label>
+              <select id="llm-image-model" name="imageModel" class="select w-full text-xs">
+                ${caps.supportedImageModels.map((m) => `<option value="${escapeHtml(m.id)}" ${cfg.imageModel === m.id ? "selected" : ""}>${escapeHtml(m.label)}</option>`).join("")}
+              </select>
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-2">
+        <div class="space-y-1.5 border-t border-border pt-3">
+          <label for="zhihu-secret" class="text-xs font-medium text-foreground">知乎开放平台 Access Secret（可选 · 启用实时知乎检索与问题推荐）</label>
+          <input id="zhihu-secret" name="zhihuSecret" type="password" value="${escapeHtml(cfg.zhihuSecret)}" placeholder="${caps.zhihuSecretConfigured ? "服务端已配置，留空则沿用共享密钥" : "输入个人知乎 Access Secret"}" class="input w-full text-sm font-mono" />
+        </div>
+
+        <div id="ai-config-test-result" class="hidden rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
           <button
             type="button"
-            hx-get="/hx/modal/close"
-            hx-target="#modal-root"
-            hx-swap="innerHTML"
+            id="ai-config-test-btn"
+            onclick="window.zbTestAiConfig?.()"
             class="btn"
             data-variant="outline"
             data-size="sm"
-          >取消</button>
-          <button type="submit" class="btn" data-variant="primary" data-size="sm">保存引擎配置</button>
+          >测试连通性</button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              hx-get="/hx/modal/close"
+              hx-target="#modal-root"
+              hx-swap="innerHTML"
+              class="btn"
+              data-variant="outline"
+              data-size="sm"
+            >取消</button>
+            <button type="submit" class="btn" data-variant="primary" data-size="sm">保存引擎配置</button>
+          </div>
         </div>
       </form>
     `

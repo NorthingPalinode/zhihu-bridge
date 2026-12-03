@@ -1,6 +1,6 @@
 import htmx from "htmx.org";
-import { callLlmChat, hasLiveLlm } from "../engine/llm";
-import { MARKET_META, store, type ProjectData } from "../mock/store";
+import { callLlmChat, cutoutProductImage, generateProductHeroImage, hasLiveLlm } from "../engine/llm";
+import { MARKET_META, store, type ProjectData, type ReviewTab, type StepKey } from "../mock/store";
 import { runWithAiTransition } from "../ui/aiLoader";
 import { buildProductPosterSvg, encodeProductImage } from "./posterPro";
 import { editProductFields, productTextFields, scanProductCopyGuard } from "./relapseGuard";
@@ -123,4 +123,82 @@ export async function rewriteProductCopy(projectId: string, toast: (msg: string)
   );
   refreshStudio(projectId);
   toast(message);
+}
+
+export async function generateHeroImageForProject(
+  projectId: string,
+  step: StepKey,
+  reviewTab: ReviewTab,
+  toast: (msg: string) => void
+) {
+  const p = store.get(projectId);
+  if (p.id !== projectId || p.scenario !== "product") return;
+  const promptInput = document.getElementById("hero-gen-prompt") as HTMLInputElement | null;
+  const modelSelect = document.getElementById("hero-gen-model") as HTMLSelectElement | null;
+  const customPrompt = promptInput?.value.trim() || "";
+  const imageModel = modelSelect?.value.trim() || "";
+  const facts = p.facts
+    .filter((f) => f.kind !== "unverified_claim" && f.value)
+    .map((f) => `${f.label}: ${f.value}`)
+    .slice(0, 8);
+
+  let msg = "产品主视觉生成失败，请检查 AI 引擎配置";
+  let ok = false;
+  await runWithAiTransition(
+    "正在通过硅基流动生成产品透明主视觉…",
+    ["读取已核验材质与规格", "调用硅基流动文生图模型棚拍渲染", "自动去除棚拍背景并合成 Mondo 海报"],
+    async () => {
+      const res = await generateProductHeroImage({
+        projectId: p.id,
+        productName: p.name,
+        facts,
+        customPrompt,
+        imageModel,
+      });
+      if (res.ok && res.dataUrl) {
+        if (store.setProductImage(projectId, res.dataUrl)) {
+          ok = true;
+          msg = res.mode === "cache" ? "已命中缓存并合成透明主视觉" : "AI 透明主视觉已生成并合成海报";
+        } else {
+          msg = "生成成功，但浏览器本地空间不足（已保留在后端资产目录）";
+        }
+      } else {
+        msg = res.detail || msg;
+      }
+    }
+  );
+  if (ok) {
+    htmx.ajax("get", `/hx/workbench/${projectId}/${step}?tab=${reviewTab}`, { target: "#main-view", swap: "innerHTML" });
+  }
+  toast(msg);
+}
+
+export async function cutoutCurrentProductImage(
+  projectId: string,
+  step: StepKey,
+  reviewTab: ReviewTab,
+  toast: (msg: string) => void
+) {
+  const p = store.get(projectId);
+  const current = p.productCopy?.productImageDataUrl;
+  if (p.id !== projectId || p.scenario !== "product" || !current) return;
+  let msg = "智能去背失败，请确认图片为清晰白底/纯色背景";
+  let ok = false;
+  await runWithAiTransition(
+    "正在执行棚拍产品图智能去背…",
+    ["分析边缘背景色", "剥离纯色背景并抗锯齿羽化", "重绘实时 Mondo 海报"],
+    async () => {
+      const res = await cutoutProductImage(current);
+      if (res.ok && res.dataUrl) {
+        ok = store.setProductImage(projectId, res.dataUrl);
+        msg = ok ? "已完成自动去背并刷新海报" : "去背成功，但浏览器存储空间不足";
+      } else if (res.detail) {
+        msg = res.detail;
+      }
+    }
+  );
+  if (ok) {
+    htmx.ajax("get", `/hx/workbench/${projectId}/${step}?tab=${reviewTab}`, { target: "#main-view", swap: "innerHTML" });
+  }
+  toast(msg);
 }

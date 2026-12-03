@@ -66,14 +66,19 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   // Save LLM API Settings
   if (method === "POST" && path === "/hx/settings/llm") {
     const pRaw = bodyParams.get("provider");
-    const provider = pRaw === "gemini" || pRaw === "openai" ? pRaw : "codex-cli";
+    const provider =
+      pRaw === "siliconflow" || pRaw === "gemini" || pRaw === "openai" || pRaw === "codex-cli"
+        ? pRaw
+        : "siliconflow";
     saveLlmConfig({
       provider,
-      baseUrl: bodyParams.get("baseUrl") ?? "",
+      baseUrl: bodyParams.get("baseUrl") ?? "https://api.siliconflow.cn/v1",
       apiKey: bodyParams.get("apiKey") ?? "",
-      model: bodyParams.get("model") ?? "",
+      model: bodyParams.get("model") ?? "deepseek-ai/DeepSeek-V3",
+      imageModel: bodyParams.get("imageModel") ?? "Kwai-Kolors/Kolors",
+      zhihuSecret: bodyParams.get("zhihuSecret") ?? "",
     });
-    return { html: "", toast: "已保存 AI 引擎配置", closeModal: true };
+    return { html: "", toast: "已保存 AI 引擎与知乎配置", closeModal: true };
   }
 
   // Project CRUD

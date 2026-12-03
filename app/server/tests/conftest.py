@@ -21,6 +21,7 @@ from bridge.config import Settings  # noqa: E402
 def make_settings(tmp_path, monkeypatch):
     def _make(**env):
         monkeypatch.setenv("DB_PATH", str(tmp_path / "bridge.sqlite3"))
+        monkeypatch.setenv("ASSETS_DIR", str(tmp_path / "assets"))
         monkeypatch.setenv("WEB_DIST", str(tmp_path / "no-dist"))
         for k, v in env.items():
             monkeypatch.setenv(k, str(v))

@@ -115,6 +115,34 @@ function attachLocalAgentMiddleware(server: ViteDevServer | PreviewServer): void
 
     const path = req.url?.split("?")[0];
     const isSearch = path === "/api/zhihu-search";
+    const isBackendProxy =
+      Boolean(path) &&
+      (path === "/api/health" ||
+        path!.startsWith("/api/projects") ||
+        path!.startsWith("/api/ai/") ||
+        path!.startsWith("/api/assets/"));
+    if (isBackendProxy && path) {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const bodyBuf = Buffer.concat(chunks);
+      try {
+        const upstream = await fetch(`http://127.0.0.1:8787${req.url}`, {
+          method: req.method,
+          headers: req.headers["content-type"] ? { "Content-Type": String(req.headers["content-type"]) } : undefined,
+          body: req.method && !["GET", "HEAD"].includes(req.method) ? bodyBuf : undefined,
+          signal: AbortSignal.timeout(60000),
+        });
+        const ct = upstream.headers.get("content-type");
+        if (ct) res.setHeader("Content-Type", ct);
+        res.statusCode = upstream.status;
+        res.end(Buffer.from(await upstream.arrayBuffer()));
+      } catch {
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.statusCode = 503;
+        res.end(JSON.stringify({ ok: false, detail: "本地 FastAPI 后端未启动" }));
+      }
+      return;
+    }
     if (req.method === "POST" && path && (isSearch || path.startsWith("/api/product/"))) {
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       const chunks: Buffer[] = [];

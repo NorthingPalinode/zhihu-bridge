@@ -32,23 +32,37 @@ def _float(name: str, default: float) -> float:
 
 
 def _llm_provider() -> str:
-    return (os.environ.get("LLM_PROVIDER") or "disabled").strip().lower()
+    explicit = (os.environ.get("LLM_PROVIDER") or "").strip().lower()
+    if explicit:
+        return explicit
+    if os.environ.get("SILICONFLOW_API_KEY", "").strip():
+        return "siliconflow"
+    return "disabled"
 
 
 @dataclass
 class Settings:
     db_path: Path = field(default_factory=lambda: Path(os.environ.get("DB_PATH") or APP_ROOT / "var" / "bridge.sqlite3"))
+    assets_dir: Path = field(default_factory=lambda: Path(os.environ.get("ASSETS_DIR") or APP_ROOT / "var" / "assets"))
     web_dist: Path = field(default_factory=lambda: Path(os.environ.get("WEB_DIST") or APP_ROOT / "web" / "dist"))
 
-    # 模型配置（供后续真实 LLM 接入使用）
+    # 模型与生图配置（推荐硅基流动，支持文本 + 文生图双模态）
     llm_provider: str = field(default_factory=_llm_provider)
     llm_base_url: str = field(default_factory=lambda: os.environ.get("LLM_BASE_URL", "").strip())
     llm_api_key: str = field(default_factory=lambda: os.environ.get("LLM_API_KEY", "").strip(), repr=False)
+    siliconflow_base_url: str = field(
+        default_factory=lambda: os.environ.get("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1").rstrip("/")
+    )
     siliconflow_api_key: str = field(default_factory=lambda: os.environ.get("SILICONFLOW_API_KEY", "").strip(), repr=False)
-    siliconflow_model: str = field(default_factory=lambda: os.environ.get("SILICONFLOW_MODEL", "").strip())
+    siliconflow_model: str = field(
+        default_factory=lambda: os.environ.get("SILICONFLOW_MODEL", "").strip() or "deepseek-ai/DeepSeek-V3"
+    )
+    siliconflow_image_model: str = field(
+        default_factory=lambda: os.environ.get("SILICONFLOW_IMAGE_MODEL", "").strip() or "Kwai-Kolors/Kolors"
+    )
     llm_main_model: str = field(default_factory=lambda: os.environ.get("LLM_MAIN_MODEL", "").strip())
     llm_light_model: str = field(default_factory=lambda: os.environ.get("LLM_LIGHT_MODEL", "").strip())
-    llm_timeout_s: float = field(default_factory=lambda: _float("LLM_TIMEOUT_S", 45.0))
+    llm_timeout_s: float = field(default_factory=lambda: _float("LLM_TIMEOUT_S", 75.0))
 
     # 知乎开放平台
     zhihu_live_enabled: bool = field(default_factory=lambda: _bool("ZHIHU_LIVE_ENABLED", False))
@@ -79,6 +93,9 @@ class Settings:
         }
         return {
             "llmProvider": self.llm_provider,
+            "siliconflowConfigured": bool(self.siliconflow_api_key),
+            "siliconflowModel": self.siliconflow_model,
+            "siliconflowImageModel": self.siliconflow_image_model,
             "zhihuLive": self.zhihu_live_enabled,
             "zhihuSecretConfigured": bool(self.zhihu_access_secret),
             "llmKeyConfigured": key_configured.get(self.llm_provider, False),

@@ -1,4 +1,4 @@
-export type PosterRatio = "portrait" | "square" | "landscape";
+export type PosterRatio = "portrait" | "square" | "landscape" | "story";
 export type PosterTheme =
   | "zhihu-blue"
   | "clean-light"

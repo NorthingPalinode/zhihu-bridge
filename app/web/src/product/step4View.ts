@@ -59,6 +59,8 @@ export function renderProductContentStep(p: ProjectData): string {
         <div class="flex flex-wrap gap-2">
           <button type="button" ${button} data-right-panel-toggle data-right-panel-open-only aria-controls="workspace-right-panel"
             aria-expanded="false">展开实时海报预览</button>
+          <button type="button" id="product-redteam-btn" ${button}
+            onclick="window.zbRunProductRedTeam?.('${p.id}')">海外受众压力测试</button>
           <button type="button" class="btn h-8 border-primary/25 bg-secondary text-secondary-foreground" data-variant="outline" data-size="sm"
             onclick="window.zbAiRewriteProduct?.('${p.id}')">AI 一键润色</button>
         </div>
@@ -103,5 +105,44 @@ export function renderProductContentStep(p: ProjectData): string {
           <button type="submit" class="btn h-9 self-end" data-variant="outline" data-size="sm">保存并重绘海报</button>
         </div>
       </form>
+      ${p.redteamReport ? `
+        <section id="product-redteam-panel" class="space-y-3 rounded-xl border border-primary/25 bg-secondary/20 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-foreground">海外受众 Red-Team 压力测试 · 可信度 ${p.redteamReport.overallScore}/100</h3>
+              <p class="text-xs text-muted-foreground mt-0.5">${escapeHtml(p.redteamReport.summary)}</p>
+            </div>
+            <span class="badge" data-variant="secondary">${p.redteamReport.mode === "heuristic" ? "规则预检" : "DeepSeek 三角色模拟"}</span>
+          </div>
+          <div class="grid gap-2.5">
+            ${p.redteamReport.reviews.map((r) => {
+              const riskTone = r.riskLevel === "high"
+                ? "text-destructive border-destructive/30"
+                : r.riskLevel === "medium"
+                  ? "text-foreground border-border"
+                  : "text-secondary-foreground border-primary/20";
+              const riskLabel = r.riskLevel === "high" ? "高风险" : r.riskLevel === "medium" ? "待打磨" : "低风险";
+              return `<article class="rounded-lg border ${riskTone} bg-card p-3 text-xs space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-semibold text-foreground">${escapeHtml(r.persona)}</span>
+                    <span class="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">${escapeHtml(r.roleTag)}</span>
+                    <span class="rounded bg-secondary px-1.5 py-0.5 text-[11px] text-secondary-foreground">${escapeHtml(productFieldLabel(r.targetField))}</span>
+                  </div>
+                  <span class="font-medium">${riskLabel}</span>
+                </div>
+                <p class="text-muted-foreground leading-relaxed">挑刺：${escapeHtml(r.misreading)}</p>
+                ${r.suggestedFix ? `<div class="rounded-md bg-muted/65 px-2.5 py-1.5 font-mono text-[11px] text-foreground">建议改写：${escapeHtml(r.suggestedFix)}</div>` : ""}
+                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                  ${r.applied
+                    ? '<span class="text-secondary-foreground font-medium">✓ 已采纳并刷新海报</span>'
+                    : `<button type="button" ${button} onclick="window.zbApplyRedTeamFix?.('${p.id}', '${escapeHtml(r.id)}')">一键采纳改写</button>`}
+                  ${r.zhihuTopic ? `<button type="button" class="btn h-8 whitespace-nowrap" data-variant="ghost" data-size="sm"
+                    onclick="window.zbQueueZhihuTopic?.('${p.id}', '${escapeHtml(r.id)}')">带回知乎提问</button>` : ""}
+                </div>
+              </article>`;
+            }).join("")}
+          </div>
+        </section>` : ""}
     </section>`;
 }

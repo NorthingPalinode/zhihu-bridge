@@ -21,7 +21,7 @@ export const productPosterLayouts = [
 ] as const;
 
 const dimensions: Record<PosterRatio, [number, number]> = {
-  portrait: [720, 900], square: [800, 800], landscape: [960, 540],
+  portrait: [720, 900], square: [800, 800], landscape: [960, 540], story: [540, 960],
 };
 
 export function productPosterSize(ratio: PosterRatio) {
@@ -69,7 +69,7 @@ export async function posterPng(svgHtml: string): Promise<Blob> {
 }
 
 const pdfPageSize: Record<PosterRatio, [number, number]> = {
-  portrait: [576, 720], square: [600, 600], landscape: [720, 405],
+  portrait: [576, 720], square: [600, 600], landscape: [720, 405], story: [405, 720],
 };
 
 export async function posterPdf(svgHtml: string, ratio: PosterRatio): Promise<Blob> {
@@ -302,10 +302,12 @@ function specMatrix(copy: ProductAdCopy, box: Box, paint: PosterPalette, layout:
     const inset = rows ? 40 : 12;
     const label = (layout === "minimal-spec" ? "SPEC " : "") + String(i + 1).padStart(2, "0");
     return (i ? rule(rows ? `M${col} ${row}h${w}` : `M${col} ${row}v${h}`) : "") +
+      `<g data-poster-field="bullet:${i}" style="cursor:pointer">` +
       textIn(label, { x: col + 10, y: row + 6, w: rows ? 26 : cellW - 22, h: 15 }, 11,
         paint.ink, 700, "start", posterMono) +
       textIn(bullet, { x: col + inset, y: row + (rows ? 3 : 24), w: cellW - inset - 10, h: cellH - (rows ? 6 : 31) },
-        rows ? 16 : 18, paint.ink, 700);
+        rows ? 16 : 18, paint.ink, 700) +
+      `</g>`;
   }).join("");
 }
 
@@ -319,7 +321,8 @@ export function buildProductPosterSvg(copy: ProductAdCopy, uid = "product-poster
   const split = layout === "split-visual";
   const land = w > h;
   const square = w === h;
-  const p = land ? 38 : 44;
+  const story = copy.posterRatio === "story";
+  const p = land ? 38 : story ? 36 : 44;
   const width = w - 2 * p;
   const textW = land ? (split ? 416 : 438) : width;
   const footerY = h - (land ? 56 : 71);
@@ -327,8 +330,8 @@ export function buildProductPosterSvg(copy: ProductAdCopy, uid = "product-poster
   const ctaW = land ? 276 : 320;
   const ctaH = land ? 35 : 43;
   const specY = land ? (split ? 280 : 296) : ctaY - (split ? 114 : 100);
-  const titleY = land || minimal ? 78 : square ? (split ? 350 : 377) : (split ? 429 : 469);
-  const titleH = land ? (split ? 132 : 140) : minimal ? (square ? 104 : 116) : square ? 118 : 126;
+  const titleY = land || minimal ? 78 : story ? (split ? 465 : 500) : square ? (split ? 350 : 377) : (split ? 429 : 469);
+  const titleH = land ? (split ? 132 : 140) : minimal ? (square ? 104 : 116) : story ? 128 : square ? 118 : 126;
   const subY = titleY + titleH + 3;
   const subH = land ? specY - subY - 9 : minimal ? 38 : specY - subY - 8;
   // Keep the editorial deck on one line when it fits at a readable size.
@@ -355,17 +358,17 @@ export function buildProductPosterSvg(copy: ProductAdCopy, uid = "product-poster
       13, paint.ink, 700, "start", posterMono)}
     ${textIn(edition, { x: w - p - 210, y: 32, w: 210, h: 22 }, 13, paint.ink, 700, "end", posterMono)}
     ${minimal ? `<rect x="${p}" y="58" width="60" height="4" fill="${paint.field}"/>` : ""}
-    ${textIn(copy.headline, { x: p - 2, y: titleY, w: textW, h: titleH }, land ? 58 : 72,
-      paint.ink, paint.displayWeight, "start", paint.displayFont)}
-    ${textIn(copy.subheadline, { x: p, y: subY, w: textW, h: subH }, subSize, paint.ink)}
+    <g data-poster-field="headline" style="cursor:pointer">${textIn(copy.headline, { x: p - 2, y: titleY, w: textW, h: titleH }, land ? 58 : story ? 62 : 72,
+      paint.ink, paint.displayWeight, "start", paint.displayFont)}</g>
+    <g data-poster-field="subheadline" style="cursor:pointer">${textIn(copy.subheadline, { x: p, y: subY, w: textW, h: subH }, subSize, paint.ink)}</g>
     ${specMatrix(copy, { x: p, y: specY, w: textW, h: ctaY - specY - 15 }, paint, layout)}
-    ${copy.cta.trim() ? cta : ""}
+    ${copy.cta.trim() ? `<g data-poster-field="cta" style="cursor:pointer">${cta}</g>` : ""}
     <g transform="translate(${w - p - 39} ${footerY + 13})">
       <path d="M0 0h11v11H0z" fill="${paint.field}"/><path d="M14 0h11v11H14z" fill="${paint.accent}"/>
       <path d="M28 0h11v11H28z" fill="none" stroke="${paint.ink}"/>
     </g>
-    ${textIn(copy.disclaimer ?? "", { x: p, y: footerY + 10, w: width - 55, h: h - footerY - 29 },
-      land ? 10.5 : 12, paint.ink, 400, "start", posterMono)}
+    <g data-poster-field="disclaimer" style="cursor:pointer">${textIn(copy.disclaimer ?? "", { x: p, y: footerY + 10, w: width - 55, h: h - footerY - 29 },
+      land ? 10.5 : 12, paint.ink, 400, "start", posterMono)}</g>
   </svg>`;
 }
 

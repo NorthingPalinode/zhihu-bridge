@@ -1,4 +1,4 @@
-"""SQLite（WAL）持久化：日预算计数、每 IP 限流与知乎查询缓存。"""
+"""SQLite（WAL）持久化：项目状态、AI 缓存、日预算计数、每 IP 限流与知乎查询缓存。"""
 from __future__ import annotations
 
 import json
@@ -37,11 +37,70 @@ class Store:
             CREATE TABLE IF NOT EXISTS zhihu_query_cache(
               kind TEXT NOT NULL, query TEXT NOT NULL, payload TEXT NOT NULL, fetched_at REAL NOT NULL,
               PRIMARY KEY(kind, query));
+            CREATE TABLE IF NOT EXISTS projects(
+              id TEXT PRIMARY KEY,
+              scenario TEXT NOT NULL,
+              name TEXT NOT NULL,
+              market TEXT NOT NULL,
+              payload_json TEXT NOT NULL,
+              updated_at REAL NOT NULL);
+            CREATE INDEX IF NOT EXISTS idx_projects_updated ON projects(updated_at DESC);
+            CREATE TABLE IF NOT EXISTS ai_cache(
+              kind TEXT NOT NULL, cache_key TEXT NOT NULL, payload TEXT NOT NULL, fetched_at REAL NOT NULL,
+              PRIMARY KEY(kind, cache_key));
             """
         )
 
     def close(self) -> None:
         self._conn.close()
+
+    # ---------- 项目持久化 ----------
+    def list_projects(self) -> list[dict]:
+        rows = self._conn.execute(
+            "SELECT payload_json FROM projects ORDER BY updated_at DESC"
+        ).fetchall()
+        out: list[dict] = []
+        for (raw,) in rows:
+            try:
+                out.append(json.loads(raw))
+            except json.JSONDecodeError:
+                continue
+        return out
+
+    def get_project(self, project_id: str) -> Optional[dict]:
+        row = self._conn.execute(
+            "SELECT payload_json FROM projects WHERE id=?", (project_id,)
+        ).fetchone()
+        if not row:
+            return None
+        try:
+            return json.loads(row[0])
+        except json.JSONDecodeError:
+            return None
+
+    def upsert_project(self, project_id: str, scenario: str, name: str, market: str, payload: dict) -> dict:
+        now = self.clock()
+        raw = json.dumps(payload, ensure_ascii=False)
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO projects(id, scenario, name, market, payload_json, updated_at)
+                VALUES(?,?,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET
+                  scenario=excluded.scenario,
+                  name=excluded.name,
+                  market=excluded.market,
+                  payload_json=excluded.payload_json,
+                  updated_at=excluded.updated_at
+                """,
+                (project_id, scenario, name, market, raw, now),
+            )
+        return payload
+
+    def delete_project(self, project_id: str) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM projects WHERE id=?", (project_id,))
+            return cur.rowcount > 0
 
     # ---------- 日预算 ----------
     def try_consume(self, resource: str, cap: int) -> bool:
@@ -125,4 +184,24 @@ class Store:
                 "INSERT INTO zhihu_query_cache(kind, query, payload, fetched_at) VALUES(?,?,?,?) "
                 "ON CONFLICT(kind, query) DO UPDATE SET payload=excluded.payload, fetched_at=excluded.fetched_at",
                 (kind, query, json.dumps(payload, ensure_ascii=False), self.clock()),
+            )
+
+    # ---------- AI 响应与生图缓存 ----------
+    def ai_cache_get(self, kind: str, cache_key: str, ttl_s: float = 86400 * 7) -> Optional[dict]:
+        row = self._conn.execute(
+            "SELECT payload, fetched_at FROM ai_cache WHERE kind=? AND cache_key=?", (kind, cache_key)
+        ).fetchone()
+        if not row:
+            return None
+        payload, fetched_at = row
+        if self.clock() - fetched_at > ttl_s:
+            return None
+        return json.loads(payload)
+
+    def ai_cache_put(self, kind: str, cache_key: str, payload: dict) -> None:
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO ai_cache(kind, cache_key, payload, fetched_at) VALUES(?,?,?,?) "
+                "ON CONFLICT(kind, cache_key) DO UPDATE SET payload=excluded.payload, fetched_at=excluded.fetched_at",
+                (kind, cache_key, json.dumps(payload, ensure_ascii=False), self.clock()),
             )

@@ -13,9 +13,19 @@ export function renderProductInsightsStep(p: ProjectData): string {
   return `
     <section class="space-y-4">
       <header class="flex flex-wrap items-center justify-between gap-2 pb-1">
-        <h2 class="text-lg font-semibold">知乎语境转译规则</h2>
-        <span class="text-sm font-medium tabular-nums">已启用 ${items.filter((rule) => rule.enabled).length}/${items.length}</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-lg font-semibold">知乎语境转译规则</h2>
+          <span class="text-sm font-medium tabular-nums text-muted-foreground">已启用 ${items.filter((rule) => rule.enabled).length}/${items.length}</span>
+        </div>
+        <button type="button" id="zhihu-consensus-btn" class="btn h-8 border-primary/25 bg-secondary text-secondary-foreground"
+          data-variant="outline" data-size="sm" onclick="window.zbRunZhihuConsensus?.('${esc(p.id)}')">
+          ${icon("sparkles", "size-3.5")} 硅基流动 × 知乎实时深析
+        </button>
       </header>
+      ${p.zhihuConsensusSummary ? `<aside class="rounded-xl border border-primary/25 bg-secondary/45 px-4 py-3 text-xs space-y-1">
+        <p class="font-semibold text-secondary-foreground">知乎社区跨文化共识</p>
+        <p class="text-foreground leading-relaxed">${esc(p.zhihuConsensusSummary)}</p>
+      </aside>` : ""}
       ${items.map((rule) => {
         const path = base + "/" + encodeURIComponent(rule.id);
         const url = rule.zhihuUrl && /^https:\/\/(?:[\w-]+\.)*zhihu\.com\//i.test(rule.zhihuUrl)

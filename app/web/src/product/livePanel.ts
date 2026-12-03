@@ -1,3 +1,4 @@
+import { getBackendCapabilities, loadLlmConfig } from "../engine/llm";
 import { store, type ProductAdCopy, type ProjectData, type ReviewTab, type StepKey } from "../mock/store";
 import { escapeHtml as esc } from "../ui/html";
 import { icon } from "../ui/icons";
@@ -121,11 +122,29 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
         <div class="flex flex-wrap gap-1.5">
           <input id="product-image-file" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" tabindex="-1" aria-label="上传产品图文件"
             data-refresh-url="/hx/workbench/${id}/${step}?tab=${reviewTab}" onchange="window.zbUploadProductImage?.('${id}', this)">
+          <button type="button" id="product-image-ai-gen" class="btn h-8 whitespace-nowrap" data-variant="secondary" data-size="sm"
+            onclick="document.getElementById('hero-gen-panel')?.classList.toggle('hidden')">${icon("sparkles", "size-3.5")} AI 生成产品图</button>
           <button type="button" id="product-image-pick" ${button} onclick="document.getElementById('product-image-file')?.click()">${copy.productImageDataUrl ? "更换产品图" : "上传产品图"}</button>
+          ${copy.productImageDataUrl ? `<button type="button" id="product-image-cutout" ${button} onclick="window.zbCutoutProductImage?.('${id}', '${step}', '${reviewTab}')">智能去背</button>` : ""}
           ${copy.productImageDataUrl ? `<button type="button" ${button} hx-post="${base}/image/clear${query}" ${hx}>移除产品图</button>` : ""}
           <button type="button" ${button} onclick="window.zbDownloadText?.('${id}-poster.svg', document.getElementById('live-poster-canvas')?.innerHTML || '')">下载 SVG</button>
           <button type="button" class="btn h-8" data-size="sm" onclick="window.zbDownloadPosterPng?.('${id}-poster.png', document.getElementById('live-poster-canvas')?.innerHTML || '')">${icon("download", "size-3.5")} 下载 PNG</button>
           <button type="button" ${button} onclick="window.zbDownloadPosterPdf?.('${id}-poster.pdf', document.getElementById('live-poster-canvas')?.innerHTML || '', '${copy.posterRatio}')">下载 PDF</button>
+        </div>
+        <div id="hero-gen-panel" class="hidden space-y-2 rounded-lg border border-border bg-muted/45 p-2.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium text-foreground">硅基流动 · 产品主视觉棚拍生成（自动去背）</span>
+            <button type="button" class="text-muted-foreground hover:text-foreground" onclick="document.getElementById('hero-gen-panel')?.classList.add('hidden')">收起</button>
+          </div>
+          <input id="hero-gen-prompt" type="text" class="input h-8 w-full text-xs"
+            placeholder="可选：描述材质/颜色/角度（留空自动依据产品规格生成）" />
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="hero-gen-model" class="select h-8 min-w-0 flex-1 text-xs" aria-label="选择生图模型">
+              ${getBackendCapabilities().supportedImageModels.map((m) => `<option value="${esc(m.id)}" ${loadLlmConfig().imageModel === m.id ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
+            </select>
+            <button type="button" id="hero-gen-run" class="btn h-8 whitespace-nowrap" data-size="sm"
+              onclick="window.zbGenerateHeroImage?.('${id}', '${step}', '${reviewTab}')">生成透明主视觉</button>
+          </div>
         </div>
         <div class="space-y-1.5">
           ${control(base + "/poster" + query, "ratio", "画幅比例", productPosterRatios, copy.posterRatio)}
@@ -136,6 +155,7 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
           <div id="live-poster-canvas" class="grid w-full place-items-center [&>svg]:block [&>svg]:h-auto [&>svg]:w-full">
             ${buildProductPosterSvg(copy, "live-poster", p)}
           </div>
+          <figcaption class="mt-1.5 text-center text-[11px] text-muted-foreground">点击海报上的标题、卖点或脚注，可即时反查左侧出处与改稿依据</figcaption>
         </figure>
       </div>
       <div id="live-panel-changes" role="tabpanel" aria-labelledby="live-tab-changes" hidden

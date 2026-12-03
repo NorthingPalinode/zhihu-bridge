@@ -12,9 +12,12 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from ..adapters.siliconflow import SUPPORTED_IMAGE_MODELS, SiliconFlowClient
 from ..adapters.zhihu import ZhihuClient
 from ..config import Settings
 from ..core.store import Store
+from ..workbench.ai_api import register_ai_api
+from ..workbench.ecosystem_api import register_ecosystem_api
 from ..workbench.product_api import register_product_api
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -27,6 +30,7 @@ class AppDeps:
     settings: Settings
     store: Store
     zhihu: ZhihuClient
+    siliconflow: SiliconFlowClient
     zhihu_auth_failed: bool = False
 
 
@@ -34,11 +38,13 @@ def build_deps(
     settings: Optional[Settings] = None,
     *,
     zhihu_transport: Optional[httpx.BaseTransport] = None,
+    siliconflow_transport: Optional[httpx.BaseTransport] = None,
 ) -> AppDeps:
     cfg = settings or Settings()
     store = Store(cfg.db_path)
     zhihu = ZhihuClient(cfg, store, transport=zhihu_transport)
-    return AppDeps(settings=cfg, store=store, zhihu=zhihu)
+    siliconflow = SiliconFlowClient(cfg, store, transport=siliconflow_transport)
+    return AppDeps(settings=cfg, store=store, zhihu=zhihu, siliconflow=siliconflow)
 
 
 def create_app(settings: Optional[Settings] = None, deps: Optional[AppDeps] = None) -> FastAPI:
@@ -50,6 +56,7 @@ def create_app(settings: Optional[Settings] = None, deps: Optional[AppDeps] = No
             yield
         finally:
             await active_deps.zhihu.close()
+            await active_deps.siliconflow.close()
             if deps is None:
                 active_deps.store.close()
 
@@ -69,12 +76,18 @@ def create_app(settings: Optional[Settings] = None, deps: Optional[AppDeps] = No
             "ok": True,
             "status": "ok",
             "llmProvider": view["llmProvider"],
+            "siliconflowConfigured": active_deps.siliconflow.enabled,
+            "siliconflowModel": view["siliconflowModel"],
+            "siliconflowImageModel": view["siliconflowImageModel"],
+            "supportedImageModels": [{"id": mid, "label": label} for mid, label in SUPPORTED_IMAGE_MODELS],
             "zhihuLive": active_deps.zhihu.enabled,
             "zhihuSecretConfigured": view["zhihuSecretConfigured"],
-            "llmKeyConfigured": view["llmKeyConfigured"],
+            "llmKeyConfigured": view["llmKeyConfigured"] or active_deps.siliconflow.enabled,
         }
 
     register_product_api(app)
+    register_ai_api(app)
+    register_ecosystem_api(app)
 
     dist: Path = active_deps.settings.web_dist
     if (dist / "index.html").exists():

@@ -171,6 +171,32 @@ export interface CulturalFinding {
   selectedOption: string | null;
 }
 
+export interface RedTeamReviewItem {
+  id: string;
+  persona: string;
+  roleTag: string;
+  riskLevel: "high" | "medium" | "low";
+  misreading: string;
+  targetField: "headline" | "subheadline" | "bullet:0" | "bullet:1" | "bullet:2" | "cta" | "disclaimer";
+  excerpt: string;
+  suggestedFix: string;
+  zhihuTopic: string;
+  applied?: boolean;
+}
+
+export interface RedTeamReport {
+  mode: string;
+  overallScore: number;
+  summary: string;
+  reviews: RedTeamReviewItem[];
+}
+
+export interface ZhihuFeedbackBundle {
+  mode: string;
+  questions: { title: string; url: string; source: string }[];
+  draft: string;
+}
+
 export interface ProjectData {
   id: string;
   name: string;
@@ -184,6 +210,10 @@ export interface ProjectData {
   sources: SourceFile[];
   facts: FactItem[];
   insights: InsightItem[];
+  zhihuConsensusSummary?: string;
+  redteamReport?: RedTeamReport;
+  zhihuFeedback?: ZhihuFeedbackBundle;
+  zhihuFeedbackTopics?: string[];
   productCopy?: ProductAdCopy;
   productGuardHistory?: { field: ProductCopyKey; excerpt: string; replacement?: string }[];
   dramaCues?: DramaCue[];
@@ -397,7 +427,57 @@ class ProjectStore {
     this.projects = structuredClone(INITIAL_PROJECTS);
   }
 
-  save(): boolean {
+  private syncTimers = new Map<string, number>();
+
+  private queueBackendSync(projectId?: string): void {
+    if (typeof window === "undefined" || typeof fetch === "undefined") return;
+    const targets = projectId
+      ? this.projects.filter((p) => p.id === projectId)
+      : this.projects;
+    for (const proj of targets) {
+      const prev = this.syncTimers.get(proj.id);
+      if (prev) window.clearTimeout(prev);
+      const timer = window.setTimeout(() => {
+        this.syncTimers.delete(proj.id);
+        fetch(`/api/projects/${encodeURIComponent(proj.id)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ project: proj }),
+        }).catch(() => {});
+      }, 180);
+      this.syncTimers.set(proj.id, timer);
+    }
+  }
+
+  async hydrateFromBackend(): Promise<boolean> {
+    if (typeof fetch === "undefined") return false;
+    try {
+      const resp = await fetch("/api/projects");
+      if (!resp.ok) return false;
+      const data = (await resp.json()) as { ok?: boolean; projects?: ProjectData[] };
+      if (!data.ok || !Array.isArray(data.projects) || data.projects.length === 0) return false;
+      // 合并 SQLite 中已持久化的项目（后端记录优先，保留前端缺失的默认示例）
+      const byId = new Map<string, ProjectData>();
+      for (const proj of data.projects) {
+        if (proj && typeof proj.id === "string") byId.set(proj.id, proj);
+      }
+      for (const local of this.projects) {
+        if (!byId.has(local.id)) byId.set(local.id, local);
+      }
+      this.projects = Array.from(byId.values());
+      try {
+        if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, JSON.stringify(this.projects));
+      } catch {
+        // ignore quota errors; SQLite holds the full payload
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  save(projectId?: string): boolean {
+    this.queueBackendSync(projectId);
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, JSON.stringify(this.projects));
       return true;
@@ -411,7 +491,7 @@ class ProjectStore {
     if (!copy) return false;
     const previous = copy.productImageDataUrl;
     copy.productImageDataUrl = image;
-    if (this.save()) return true;
+    if (this.save(projectId)) return true;
     copy.productImageDataUrl = previous;
     return false;
   }
@@ -432,6 +512,9 @@ class ProjectStore {
 
   deleteProject(id: string): void {
     this.projects = this.projects.filter((p) => p.id !== id);
+    if (typeof fetch !== "undefined") {
+      fetch(`/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+    }
     if (this.projects.length === 0) this.projects = structuredClone(INITIAL_PROJECTS);
     this.save();
   }

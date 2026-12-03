@@ -5,6 +5,8 @@ import { wrapDialog } from "../views/modals";
 import { confirmedProductFacts, zhihuSearchUrl } from "./evidence";
 import { normalizeProductInsights } from "./insights";
 import { buildProductPosterSvg, posterPdf, posterPng, productPosterLayouts, productPosterRatios, productPosterSize, productPosterThemes } from "./posterPro";
+import type { PosterRatio } from "./posterThemes";
+import { buildZipBlob, type ZipEntry } from "./zipPack";
 import { readProductField, type ProductTextField } from "./relapseGuard";
 import {
   chosenTreatment, factDecision, markdownLine as md, markdownRow, productComplianceReport,
@@ -146,7 +148,7 @@ function zhihuDraft(p: ProjectData, review: ExportReview, active: InsightItem[])
 
 function knowledgeDocuments(p: ProjectData, review: ExportReview) {
   const active = normalizeProductInsights(p.insights).filter((item) => item.enabled);
-  const draft = zhihuDraft(p, review, active);
+  const draft = p.zhihuFeedback?.draft?.trim() || zhihuDraft(p, review, active);
   const full = [
     "# 中英术语口径表 · " + md(p.name),
     "",
@@ -213,7 +215,18 @@ function posterPanel(copy: ProductAdCopy, project: ProjectData) {
             </div>
           </div>`;
         }).join("")}
-        ${exportButton("all-png", "一键下载全部 3 种画幅 PNG", { primary: true })}
+        <div class="space-y-1 rounded-lg border border-border p-2.5">
+          <p class="text-sm font-medium">9:16 竖屏 Story/Reels <span class="text-xs text-muted-foreground">1080×1920</span></p>
+          <div class="flex flex-wrap gap-2">
+            ${exportButton("png", "2× 高清 PNG", { ratio: "story", aria: "9:16 竖屏 Story 2× 高清 PNG" })}
+            ${exportButton("svg", "矢量 SVG", { ratio: "story", aria: "9:16 竖屏 Story 矢量 SVG" })}
+            ${exportButton("pdf", "高清 PDF", { ratio: "story", aria: "9:16 竖屏 Story 高清 PDF" })}
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          ${exportButton("all-png", "一键下载全部 3 种画幅 PNG", { primary: true })}
+          ${exportButton("zip-kit", icon("download", "size-3.5") + " 导出全平台 ZIP 投放包")}
+        </div>
       </div>
     </div>`;
 }
@@ -244,6 +257,18 @@ export function renderProductExportModal(projectId: string, rawTab: string | nul
   const body = tab === "posters" ? p.productCopy ? posterPanel(p.productCopy, p)
     : '<p class="rounded-lg bg-muted p-3 text-sm text-muted-foreground">进入文案与海报后可预览并下载海报。</p>'
     : `${tab === "primary" ? reviewBanner(p, review) : ""}
+      ${tab === "knowledge" ? `
+        <div class="space-y-2 rounded-lg border border-primary/25 bg-secondary/30 p-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold text-secondary-foreground">回流知乎社区 · 匹配相关问题并生成实战复盘</span>
+            <button type="button" id="zhihu-feedback-gen-btn" class="btn h-8 whitespace-nowrap" data-variant="secondary" data-size="sm"
+              onclick="window.zbGenerateZhihuFeedback?.('${esc(p.id)}')">${icon("sparkles", "size-3.5")} 匹配知乎问题 & AI 撰写复盘</button>
+          </div>
+          ${p.zhihuFeedback?.questions?.length ? `
+            <ul class="space-y-1 pt-1">
+              ${p.zhihuFeedback.questions.map((q) => `<li><a href="${esc(q.url)}" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline font-medium">${esc(q.title)} ↗</a></li>`).join("")}
+            </ul>` : '<p class="text-muted-foreground">点击上方按钮，自动发现知乎最匹配的出海讨论问题，并基于本次拍板、避坑与海外压力测试记录生成可直接发布的复盘回答。</p>'}
+        </div>` : ""}
       ${markdownPreview(content)}
       <div class="flex flex-wrap gap-2">
         ${exportButton("copy", tab === "knowledge" ? "复制全部" : "复制内容", { source: previewId })}
@@ -264,7 +289,8 @@ export function renderProductExportModal(projectId: string, rawTab: string | nul
           ${tab === key ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-card hover:text-foreground"}">${label}</button>`).join("")}
       </nav>
       <div class="min-w-0 space-y-3">${body}</div>
-      <div class="flex flex-wrap justify-end border-t border-border pt-3">
+      <div class="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+        ${p.productCopy ? exportButton("zip-kit", icon("download", "size-3.5") + " 一键打包全平台素材 (.zip)") : ""}
         ${exportButton("text", icon("download", "size-3.5") + " 下载完整交付文档 (.md)", { source: fullId, file: "delivery" })}
       </div>
       <pre id="${fullId}" hidden>${esc([primary, compliance, knowledge.full].join("\n\n---\n\n"))}</pre>
@@ -312,10 +338,48 @@ export async function handleProductExportAction(event: MouseEvent, toast: (messa
   }
 
   const copy = p.productCopy;
-  const ratio = productPosterRatios.find(([key]) => key === button.dataset.ratio);
-  const sizes = action === "all-png" ? productPosterRatios : ratio ? [ratio] : [];
+  if (action === "zip-kit") {
+    if (!copy) return;
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    try {
+      const enc = new TextEncoder();
+      const review = readProductExportReview(p);
+      const knowledge = knowledgeDocuments(p, review);
+      const entries: ZipEntry[] = [
+        { name: "01-ad-copy.md", data: enc.encode(primaryDocument(p, review)) },
+        { name: "02-compliance-report.md", data: enc.encode(productComplianceReport(p, review)) },
+        { name: "03-zhihu-feedback-draft.md", data: enc.encode(knowledge.full) },
+      ];
+      const allRatios: PosterRatio[] = ["portrait", "square", "landscape", "story"];
+      for (const ratioKey of allRatios) {
+        const svg = buildProductPosterSvg({ ...copy, posterRatio: ratioKey }, "export-poster", p);
+        if (ratioKey === copy.posterRatio) {
+          entries.push({ name: `posters/poster-${ratioKey}.svg`, data: enc.encode(svg) });
+        }
+        const pngBlob = await posterPng(svg);
+        entries.push({
+          name: `posters/poster-${ratioKey}-2x.png`,
+          data: new Uint8Array(await pngBlob.arrayBuffer()),
+        });
+      }
+      const zipBlob = buildZipBlob(entries);
+      downloadBlob(`${filename}-campaign-kit.zip`, zipBlob);
+      toast("已打包下载全平台 ZIP 投放包（4 画幅 2× PNG + SVG + 3 份文档）");
+    } catch {
+      toast("ZIP 打包失败，请稍后重试");
+    } finally {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+    return;
+  }
+
+  const extraStory = button.dataset.ratio === "story" ? (["story", "9:16 竖屏 Story"] as const) : undefined;
+  const ratio = productPosterRatios.find(([key]) => key === button.dataset.ratio) ?? extraStory;
+  const sizes: readonly (readonly [PosterRatio, string])[] = action === "all-png" ? productPosterRatios : ratio ? [ratio] : [];
   if (!copy || !sizes.length) return;
-  const buttons = [...panel.querySelectorAll<HTMLButtonElement>('[data-product-export-action="png"], [data-product-export-action="svg"], [data-product-export-action="pdf"], [data-product-export-action="all-png"]')];
+  const buttons = [...panel.querySelectorAll<HTMLButtonElement>('[data-product-export-action="png"], [data-product-export-action="svg"], [data-product-export-action="pdf"], [data-product-export-action="all-png"], [data-product-export-action="zip-kit"]')];
   buttons.forEach((item) => { item.disabled = true; });
   button.setAttribute("aria-busy", "true");
   let completed = 0;

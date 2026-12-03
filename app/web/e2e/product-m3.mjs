@@ -28,9 +28,15 @@ try {
     await route.fulfill({ json: { ok: true, mode: "seed", items: [{ source: "zhihu_search_link",
       url: "https://www.zhihu.com/search?q=" + encodeURIComponent(query) }] } });
   });
-  await page.route("**/api/local-agent/chat", (route) => route.fulfill({ json: {
-    ok: true, content: JSON.stringify({ headline: "FDA approved — #1 smart ring", cta: "Discover PulseRing", disclaimer: "ignored" }),
+  await page.route("**/api/health", (route) => route.fulfill({ json: {
+    ok: true, status: "ok", siliconflowConfigured: true, siliconflowModel: "deepseek-ai/DeepSeek-V3.2",
+    siliconflowImageModel: "Kwai-Kolors/Kolors", zhihuLive: false,
   } }));
+  const mockRewrite = (route) => route.fulfill({ json: {
+    ok: true, content: JSON.stringify({ headline: "FDA approved — #1 smart ring", cta: "Discover PulseRing", disclaimer: "ignored" }),
+  } });
+  await page.route("**/api/ai/chat", mockRewrite);
+  await page.route("**/api/local-agent/chat", mockRewrite);
   const currentCopy = () => page.evaluate(async () => (await import("/src/mock/store.ts")).store.get("pulsering-x1").productCopy);
   const button = (name) => page.getByRole("button", { name });
   const tab = (name) => page.getByRole("tab", { name });
