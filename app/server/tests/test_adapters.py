@@ -1,9 +1,11 @@
-"""知乎开放平台适配器测试：全部使用 httpx.MockTransport，不发出任何真实网络请求。"""
+"""知乎与 OpenAI 兼容适配器测试，使用 httpx.MockTransport。"""
 import asyncio
+import json
 
 import httpx
 import pytest
 
+from bridge.adapters.llm_openai import LLMError, OpenAICompatibleLLM
 from bridge.adapters.zhihu import ZhihuClient, ZhihuError
 from bridge.core.store import Store
 
@@ -70,11 +72,49 @@ async def test_zhihu_search_parses_real_shaped_payload(make_settings, tmp_path):
         assert h["Authorization"] == "Bearer test-secret-not-real" and h["X-Request-Timestamp"].isdigit()  # scan:allow-fake
         assert seen[0].url.params["Query"] == "雷劫 渡劫" and seen[0].url.params["Count"] == "10"
         # 第二次同查询命中缓存，不再请求
-        items2, src2 = await c.search("雷劫  渡劫")
+        items2, src2 = await c.search(" 雷劫　渡劫 ")
         assert src2 == "cache" and len(seen) == 1 and len(items2) == 1
     finally:
         await c.close()
         c.store.close()
+
+
+async def test_openai_compatible_json_task(make_settings):
+    settings = make_settings(
+        LLM_BASE_URL="https://llm.example/v1",
+        LLM_API_KEY="test-key",  # scan:allow-fake
+        LLM_MAIN_MODEL="text-model",
+    )
+
+    def handler(request):
+        assert request.url == "https://llm.example/v1/chat/completions"
+        assert request.headers["Authorization"] == "Bearer test-key"
+        body = json.loads(request.content)
+        assert body["model"] == "text-model"
+        assert body["response_format"] == {"type": "json_object"}
+        return httpx.Response(200, json={"choices": [{"message": {"content": '```json\n{"ok": true}\n```'}}]})
+
+    llm = OpenAICompatibleLLM(settings, transport=httpx.MockTransport(handler))
+    try:
+        assert await llm.task_json("Return a JSON object.", "Test input.") == {"ok": True}
+    finally:
+        await llm.close()
+
+
+async def test_openai_compatible_reports_rate_limit(make_settings):
+    settings = make_settings(
+        LLM_BASE_URL="https://llm.example/v1",
+        LLM_API_KEY="test-key",  # scan:allow-fake
+        LLM_MAIN_MODEL="text-model",
+    )
+    transport = httpx.MockTransport(lambda request: httpx.Response(429, headers={"Retry-After": "12"}))
+    llm = OpenAICompatibleLLM(settings, transport=transport)
+    try:
+        with pytest.raises(LLMError) as caught:
+            await llm.task_json("Return a JSON object.", "Test input.")
+        assert (caught.value.kind, caught.value.retry_after) == ("rate_limit", 12)
+    finally:
+        await llm.close()
 
 
 @pytest.mark.parametrize(

@@ -1,10 +1,4 @@
-"""知乎开放平台适配器（V6 §1.3、§6.5）。接口与配额均为【V5 记录·待复核】，全部配置化。
-
-默认 ZHIHU_LIVE_ENABLED=false：本阶段**未真实调用**知乎；单元测试用 httpx.MockTransport 覆盖解析与错误路径。
-- 调用前先查缓存（规范化查询词，TTL 24h），相同查询的在途请求合并；
-- 调用前在 SQLite 里“检查并 +1”日预算，失败也计数；
-- 30001/30002/30003 与超时 → 不重试、降级；20001 → 鉴权失败告警，全站切换为精选证据。
-"""
+"""知乎开放平台适配器，提供检索、知乎直答、知识库和创作查询。"""
 from __future__ import annotations
 
 import asyncio
@@ -13,15 +7,15 @@ import hashlib
 import html
 import re
 import time
+import unicodedata
 from typing import Any, Optional
 from urllib.parse import urlsplit
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from ..core.text import normalize_text
-
 NOISE = re.compile(r"第\s*[0-9一二三四五六七八九十百千]+\s*章|穿书|系统")
+QUERY_WHITESPACE_RE = re.compile(r"\s+")
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 DEC_ID_RE = re.compile(r"^[0-9]{1,32}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -339,7 +333,8 @@ class ZhihuClient:
         return env.Data or {}
 
     async def _merged(self, kind: str, query: str, fetch):
-        key = (kind + self._namespace, normalize_text(query))
+        normalized_query = QUERY_WHITESPACE_RE.sub(" ", unicodedata.normalize("NFKC", query or "")).strip()
+        key = (kind + self._namespace, normalized_query)
         cached = self.store.cache_get(*key)
         if cached is not None:
             return cached, "cache"

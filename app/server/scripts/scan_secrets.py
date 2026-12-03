@@ -1,4 +1,4 @@
-"""凭证扫描（V6 §6.10，回归表第 12 项）：扫描 app/ 下源码、配置、fixtures 与构建产物，发现疑似密钥即失败。"""
+"""扫描 app/ 源码、配置、夹具与构建产物，发现疑似密钥即失败。"""
 import re
 import sys
 from pathlib import Path

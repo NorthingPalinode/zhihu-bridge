@@ -1,4 +1,4 @@
-"""G0 知乎能力实测（PLAN_V1.4 §1.6）：只做读取类调用，不上传、不发布。
+"""探测知乎开放平台的读取能力。
 
 凭证只从环境变量 ZHIHU_ACCESS_SECRET 读取，报告里不出现凭证。
 用法：ZHIHU_ACCESS_SECRET=... python scripts/zhihu_capability_check.py <raw.json> <report.md>

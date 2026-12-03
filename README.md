@@ -14,7 +14,7 @@ python start.py
 
 Windows 也可直接运行 `app/start.bat` 或 `app/start.ps1`。启动后访问 [http://127.0.0.1:8787/](http://127.0.0.1:8787/)。
 
-修改前端后，使用 Node.js 20+ 重新构建：
+修改前端后，使用 Node.js 20.19+（20.x）或 22.12+ 重新构建：
 
 ```bash
 cd app/web
@@ -24,8 +24,8 @@ npm run build
 
 ## 目录结构
 
-- `app/server/`：精简 FastAPI 后端（双引擎 PDF/DOCX/CSV/MD/TXT 资料解析、知乎开放平台检索与 SQLite 缓存、SPA 静态托管）。
-- `app/web/`：Vite + TypeScript + Tailwind v4 + Basecoat + HTMX 前端应用（官网落地页 + 全屏工作台 App Shell + 右侧实时 Mondo 海报与改动留痕面板）。
+- `app/server/`：FastAPI 托管前端，提供资料解析、知乎检索和社区反馈、硅基流动文本与生图接口。SQLite 存储项目、缓存和知乎预算。适配器目录还提供可独立使用的 OpenAI 兼容文本客户端。
+- `app/web/`：Vite、TypeScript 和 HTMX 前端。产品广告工作台支持实时 Mondo 海报、改动留痕和四个导出页签。短剧工作台支持逐条编辑字幕、CPS 校验和双语 SRT 下载。
 - `app/fixtures/workbench/claim_rules.json`：宣称核验与合规规则库。
 - `product_materials/PulseRing_X1/`：智能戒指五份真实格式示例资料包（`.md` / `.csv` / `.txt` / `.docx` / `.pdf`）。
 - `sample_inputs/`：短剧字幕与多品类产品示例输入文件。

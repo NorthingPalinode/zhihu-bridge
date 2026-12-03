@@ -5,7 +5,7 @@
 ## 1. 环境要求
 
 - **Python**：3.10 及以上（推荐 3.12）
-- **Node.js / npm**：仅修改前端源码时需要（仓库附带已构建的 `web/dist/`）
+- **Node.js / npm**：构建与前端测试需要 Node.js 20.19+（20.x）或 22.12+。仓库附带已构建的 `web/dist/`。
 - **浏览器**：现代桌面浏览器（Chrome / Edge / Safari / Firefox）
 
 ## 2. 一键启动
@@ -38,22 +38,24 @@ npm ci
 npm run dev   # http://127.0.0.1:5173/ ，/api 自动代理到 127.0.0.1:8787
 ```
 
-## 4. 环境变量（知乎开放平台 / LLM）
+## 4. 环境变量（知乎开放平台 / 模型）
 
 本项目不会自动读取 `.env` 文件，请在启动前设置环境变量（全部键名见 `.env.example`）：
 
 ```powershell
 $env:ZHIHU_LIVE_ENABLED = 'true'
 $env:ZHIHU_ACCESS_SECRET = '<你的知乎 Access Secret>'
+$env:SILICONFLOW_API_KEY = '<你的硅基流动 API Key>'
 .\start.ps1
 ```
+
+硅基流动用于 V2 文本推理和生图，可通过 `SILICONFLOW_MODEL` 与 `SILICONFLOW_IMAGE_MODEL` 选择模型。工作台通过 `/api/projects` 将项目同步到 SQLite，数据库默认位于 `app/var/bridge.sqlite3`。Python 的 OpenAI 兼容文本适配器读 `LLM_BASE_URL`、`LLM_API_KEY` 与 `LLM_MAIN_MODEL`，可单独调用。
 
 ## 5. 测试与验收
 
 **后端单测与凭证扫描**（Windows PowerShell）：
 
 ```powershell
-$env:PYTHONPATH = "$PWD\server"
 .\.venv-win\Scripts\python.exe -m pytest server/tests -q
 .\.venv-win\Scripts\python.exe server/scripts/scan_secrets.py
 ```
@@ -62,12 +64,17 @@ $env:PYTHONPATH = "$PWD\server"
 
 ```powershell
 cd web
+npm ci
 npm run build
 npm run test:product
 ```
 
-**一键冒烟验收**：
+E2E 默认使用仓库内的 Python 虚拟环境和本机 Chrome、Edge 或 Chromium。可用 `ZB_PYTHON` 和 `ZB_BROWSER` 指定可执行文件。
+
+**一键冒烟验收**（在 `app/` 下执行）：
 
 ```powershell
-python start.py --smoke --skip-install
+.\.venv-win\Scripts\python.exe start.py --smoke --skip-install
 ```
+
+冒烟覆盖首页、健康检查、知乎检索回退和真实样本解析，结束后自动关闭服务。
