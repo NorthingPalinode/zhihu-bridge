@@ -13,7 +13,7 @@ import { handleProductEdit, rewriteProductCopy, uploadProductImage } from "./pro
 import { confirmProductRisk } from "./product/step3View";
 import { downloadBlob, handleProductExportAction } from "./product/export";
 import { posterPdf, posterPng } from "./product/posterPro";
-import type { PosterRatio } from "./engine/poster";
+import type { PosterRatio } from "./product/posterThemes";
 import { escapeHtml } from "./views/home";
 
 declare global {

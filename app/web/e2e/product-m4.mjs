@@ -10,7 +10,8 @@ import { chromium } from "playwright-core";
 const app = fileURLToPath(new URL("../../", import.meta.url));
 const server = join(app, "server");
 const dist = join(app, "web", "dist");
-const python = process.env.ZB_PYTHON || fileURLToPath(new URL("../../../../app/.venv-win/Scripts/python.exe", import.meta.url));
+const defaultVenvRel = process.platform === "win32" ? "../../.venv-win/Scripts/python.exe" : "../../.venv/bin/python";
+const python = process.env.ZB_PYTHON || fileURLToPath(new URL(defaultVenvRel, import.meta.url));
 const executablePath = [
   process.env.ZB_BROWSER,
   "C:/Program Files/Google/Chrome/Application/chrome.exe",

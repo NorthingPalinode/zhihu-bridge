@@ -1,27 +1,24 @@
 #!/usr/bin/env python3
-"""Zhihu Bridge 本地启动器（Windows / Linux / macOS 通用，只用 Python 标准库）。
+"""Zhihu Bridge 本地启动器（Windows / Linux / macOS 通用，仅用 Python 标准库）。
 
-做的事（全部只在本目录内）：
+职责（全部限定在本目录内）：
   1. 在 app/.venv（Windows 为 app/.venv-win）创建或复用虚拟环境；
-  2. 按 server/requirements.txt 安装依赖，版本受 server/requirements.lock.txt 约束（依赖文件不变时跳过）；
-  3. 若 web/dist 不存在（或指定 --rebuild-web），用 npm 构建前端（需要 Node.js）；
-  4. 用 uvicorn 的 app factory 启动后端：bridge.api.app:get_app --factory --app-dir server，
-     只绑定 127.0.0.1；后端同时托管 web/dist，浏览器打开 http://127.0.0.1:<port>/ 即可。
-
-默认 LLM_PROVIDER=disabled、ZHIHU_LIVE_ENABLED=false：可查看已收录证据，生成和实时检索须配置后启用。
+  2. 按 server/requirements.txt 安装依赖，版本受 server/requirements.lock.txt 约束（未变更时跳过）；
+  3. 若 web/dist 不存在（或指定 --rebuild-web），用 npm 构建前端；
+  4. 用 uvicorn 启动后端（bridge.api.app:get_app --factory），仅绑定 127.0.0.1 并托管 web/dist。
 
 用法：
   python start.py                 启动（默认端口 8787）
   python start.py --port 9000
-  python start.py --offline       不启动后端，只用静态服务器打开离线包（http://127.0.0.1:8788/）
-  python start.py --smoke         启动 → 自动检查关键接口 → 关闭（用于验收）
-  python start.py --rebuild-web   重新导出离线包并重新构建前端（需要 Node.js / npm）
+  python start.py --smoke         启动 → 自动检查关键接口 → 关闭（验收用）
+  python start.py --rebuild-web   重新构建前端（需要 Node.js / npm）
   python start.py --with-dev      额外安装测试依赖（pytest 等）
   python start.py --skip-install  跳过依赖检查
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -37,7 +34,7 @@ APP = Path(__file__).resolve().parent
 SERVER = APP / "server"
 WEB = APP / "web"
 DIST = Path(os.environ.get("WEB_DIST") or WEB / "dist").resolve()
-HOST = "127.0.0.1"  # 只绑定本机回环地址；本阶段不部署、不对外暴露
+HOST = "127.0.0.1"  # 只绑定本机回环地址
 IS_WIN = os.name == "nt"
 DEFAULT_VENV = APP / (".venv-win" if IS_WIN else ".venv")
 REQ = SERVER / "requirements.txt"
@@ -64,12 +61,14 @@ def ensure_venv(venv_dir: Path) -> Path:
     if py.exists():
         return py
     if venv_dir.exists() and any(venv_dir.iterdir()):
-        fail(f"{venv_dir} 已存在但不是当前系统可用的虚拟环境（缺少 {py.relative_to(venv_dir)}）。"
-             f"请换一个目录：python start.py --venv <新目录>")
+        fail(
+            f"{venv_dir} 已存在但不是当前系统可用的虚拟环境（缺少 {py.relative_to(venv_dir)}）。"
+            f"请换一个目录：python start.py --venv <新目录>"
+        )
     say(f"创建虚拟环境：{venv_dir}")
     r = subprocess.run([sys.executable, "-m", "venv", str(venv_dir)])
     if r.returncode != 0 or not py.exists():
-        fail("创建虚拟环境失败。Debian/Ubuntu 可能缺少 python3-venv（需要系统管理员安装，本脚本不会使用 sudo）。")
+        fail("创建虚拟环境失败。Debian/Ubuntu 可能缺少 python3-venv。")
     return py
 
 
@@ -90,15 +89,12 @@ def ensure_deps(py: Path, venv_dir: Path, with_dev: bool) -> None:
     marker.write_text(digest)
 
 
-def ensure_web(py: Path, rebuild: bool) -> None:
+def ensure_web(rebuild: bool) -> None:
     if (DIST / "index.html").exists() and not rebuild:
         return
     npm = shutil.which("npm")
     if not npm:
         fail("web/dist 不存在且找不到 npm。请安装 Node.js 18+ 后重试，或使用随附的 web/dist。")
-    say("导出离线包数据")
-    if subprocess.run([str(py), str(SERVER / "scripts" / "export_offline_bundle.py")], cwd=SERVER).returncode != 0:
-        fail("导出离线包失败")
     for args in (["ci", "--no-fund", "--no-audit"], ["run", "build", "--", "--outDir", str(DIST)]):
         say("npm " + " ".join(args))
         if subprocess.run([npm, *args], cwd=WEB).returncode != 0:
@@ -115,10 +111,6 @@ def server_env() -> dict:
 
 def backend_cmd(py: Path, port: int) -> list[str]:
     return [str(py), "-m", "uvicorn", FACTORY, "--factory", "--app-dir", str(SERVER), "--host", HOST, "--port", str(port)]
-
-
-def offline_cmd(py: Path, port: int) -> list[str]:
-    return [str(py), "-m", "http.server", str(port), "--bind", HOST, "--directory", str(DIST)]
 
 
 # ---------------- 冒烟检查 ----------------
@@ -144,21 +136,10 @@ def wait_up(url: str, proc: subprocess.Popen, seconds: float = 40) -> None:
             _OPENER.open(url, timeout=2).read()
             return
         except urllib.error.HTTPError:
-            return  # 有响应（哪怕 404）即说明已监听
+            return
         except Exception:  # noqa: BLE001
             time.sleep(0.4)
     fail("服务在限定时间内没有就绪")
-
-
-def sse_ready(base: str, body: dict) -> dict:
-    status, text = http("POST", f"{base}/api/runs", body, timeout=60)
-    if status != 200:
-        raise AssertionError(f"/api/runs HTTP {status}: {text[:200]}")
-    events = [json.loads(line[6:]) for line in text.splitlines() if line.startswith("data: ")]
-    types = [e["type"] for e in events]
-    if types != ["started", "terms", "evidence", "ready"]:
-        raise AssertionError(f"SSE 事件顺序异常：{types}")
-    return events[-1]["payload"]
 
 
 def smoke_backend(base: str) -> list[tuple[str, bool, str]]:
@@ -174,77 +155,53 @@ def smoke_backend(base: str) -> list[tuple[str, bool, str]]:
     def health():
         s, t = http("GET", f"{base}/api/health")
         h = json.loads(t)
-        assert s == 200 and h["ok"] and h["generationMode"] == "dev_stub" and h["zhihuLive"] is False, t
-        return f"generationMode={h['generationMode']} llmProvider={h['llmProvider']} replayCount={h['replayCount']}"
+        assert s == 200 and h.get("ok") is True and h.get("status") == "ok", t
+        return f"llmProvider={h['llmProvider']} zhihuLive={h['zhihuLive']}"
 
-    def cases():
-        s, t = http("GET", f"{base}/api/cases")
-        labels = [c["label"] for c in json.loads(t)["cases"]]
-        assert s == 200 and labels == ["仙侠字幕 · 广深短剧", "硬件文案 · 智能穿戴众筹", "草本茶 · 岭南品牌"], labels
-        return " / ".join(labels)
-
-    state: dict = {}
-
-    def case_a():
-        snap = sse_ready(base, {"text": "此乃天道因果，若扛不过九重雷劫，便只能魂飞魄散。", "audienceId": "a_genre", "caseId": "case_a"})
-        assert snap["mode"] == "dev_stub" and snap["provenance"] == "dev_stub", snap["mode"]
-        genre = next(v for v in snap["variants"] if v["level"] == "genre")
-        assert genre["exportState"] == "exportable"
-        state["run"] = snap["runId"]
-        return "mode=dev_stub recommended=" + snap["recommendedLevel"] + " evidenceSource=" + snap["evidenceSource"]
-
-    def test_a():
-        s, t = http("POST", f"{base}/api/runs/{state['run']}/tests", {"revision": 1, "level": "genre", "keyPointIds": ["KP1", "KP2", "KP3"]})
+    def zhihu_search():
+        s, t = http("POST", f"{base}/api/zhihu-search", {"query": "硬件众筹"})
         r = json.loads(t)
-        assert s == 200 and r["completed"] == r["expected"] == 6 and r["provenance"] == "dev_stub", t[:200]
-        return f"completed={r['completed']}/{r['expected']} provenance={r['provenance']}"
+        assert s == 200 and r.get("ok") is True and len(r.get("items", [])) >= 1, t[:200]
+        return f"mode={r['mode']} items={len(r['items'])}"
 
-    def draft_a():
-        s, t = http("POST", f"{base}/api/questions/draft", {"source": {"kind": "reader_misreading", "text": "A huge thunderstorm is coming.", "keyPointId": "KP2"},
-                                                            "caseId": "case_a", "runId": state["run"], "termIds": ["T2"]})
-        d = json.loads(t)
-        assert s == 200 and d["sourceLabel"] == "模拟读者误解（非真实用户）" and d["existingSource"] == "cache", t[:200]
-        return f"existingSource={d['existingSource']} existing={len(d['existing'])} recommendation={d['recommendation']}"
-
-    def case_c():
-        snap = sse_ready(base, {"text": "回南天祛湿茶，清热解毒，拯救熬夜上火。", "audienceId": "c_shopper", "caseId": "case_c"})
-        single = next(v for v in snap["variants"] if v["level"] == "single")
-        final = "".join(s["text"] for s in single["segments"])
-        assert final == "A light, refreshing herbal tea for humid days — cooling and soothing to rescue you from late-night burnout." and single["exportState"] == "exportable", final
-        return f"final={final!r} claims={[c['label'] for c in single['checks'] if c['kind'] == 'claim']}"
+    def parse_files():
+        sample = APP.parent / "product_materials" / "PulseRing_X1" / "PulseRing_X1_认证清单.pdf"
+        if sample.is_file():
+            raw = sample.read_bytes()
+            name = sample.name
+            expected = "海外认证与测试进度清单"
+        else:
+            raw = "机身重量：3.6 g".encode("utf-8")
+            name = "smoke.md"
+            expected = "3.6 g"
+        payload = {"files": [{"name": name, "content_b64": base64.b64encode(raw).decode("ascii")}]}
+        s, t = http("POST", f"{base}/api/product/parse-files", payload)
+        r = json.loads(t)
+        assert s == 200 and r.get("ok") is True, t[:200]
+        item = r["files"][0]
+        assert item["status"] == "parsed" and expected in item["content"], item
+        return f"file={item['name']} status={item['status']}"
 
     def index():
         s, t = http("GET", f"{base}/")
-        assert s == 200 and '<div id="app">' in t, s
+        assert s == 200 and 'id="main-view"' in t, f"HTTP {s}"
         return "web/dist 由后端托管"
 
-    for name, fn in [("GET /api/health", health), ("GET /api/cases", cases), ("POST /api/runs 案例 A（a_genre）", case_a),
-                     ("POST /api/runs/{id}/tests", test_a), ("POST /api/questions/draft", draft_a),
-                     ("POST /api/runs 案例 C", case_c), ("GET / 前端页面", index)]:
+    for name, fn in [
+        ("GET /api/health", health),
+        ("POST /api/zhihu-search", zhihu_search),
+        ("POST /api/product/parse-files", parse_files),
+        ("GET / 前端页面", index),
+    ]:
         check(name, fn)
-    return out
-
-
-def smoke_offline(base: str) -> list[tuple[str, bool, str]]:
-    out = []
-    s, t = http("GET", f"{base}/?offline=1")
-    out.append(("GET /?offline=1 前端页面", s == 200 and '<div id="app">' in t, f"HTTP {s}"))
-    s, t = http("GET", f"{base}/offline/bundle.json")
-    bundle = json.loads(t) if s == 200 else {}
-    provenance = bundle.get("provenance")
-    ok = provenance in ("dev_stub", "mixed", "real_run") and bool(bundle.get("runs"))
-    out.append(("GET /offline/bundle.json", ok, f"HTTP {s} provenance={provenance}"))
-    s, _ = http("GET", f"{base}/api/health")
-    out.append(("GET /api/health 在静态服务中不可用", s == 404, f"HTTP {s}"))
     return out
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Zhihu Bridge 本地启动器（只绑定 127.0.0.1）")
-    ap.add_argument("--port", type=int, default=None)
-    ap.add_argument("--offline", action="store_true", help="只用静态服务器打开离线包，不启动后端")
+    ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--smoke", action="store_true", help="启动后自动检查关键接口，然后关闭")
-    ap.add_argument("--rebuild-web", action="store_true", help="重新导出离线包并构建前端（需要 npm）")
+    ap.add_argument("--rebuild-web", action="store_true", help="重新构建前端（需要 npm）")
     ap.add_argument("--with-dev", action="store_true", help="额外安装测试依赖")
     ap.add_argument("--skip-install", action="store_true", help="跳过依赖检查")
     ap.add_argument("--venv", type=Path, default=DEFAULT_VENV, help=f"虚拟环境目录（默认 {DEFAULT_VENV.name}）")
@@ -252,31 +209,27 @@ def main() -> int:
 
     if sys.version_info < (3, 10):
         fail(f"需要 Python 3.10+，当前为 {sys.version.split()[0]}")
-    port = a.port if a.port is not None else (8788 if a.offline else 8787)
-    if not 1 <= port <= 65535:
+    if not 1 <= a.port <= 65535:
         ap.error("--port 必须在 1–65535 之间")
-    if a.offline and not a.rebuild_web:
-        if not (DIST / "index.html").is_file() or not (DIST / "offline" / "bundle.json").is_file():
-            fail("未找到完整的离线构建。请使用随附的 web/dist，或联网后用 --rebuild-web 构建。")
-        py = Path(sys.executable)
-    else:
-        venv_dir = a.venv.resolve()
-        py = ensure_venv(venv_dir)
-        if not a.skip_install:
-            ensure_deps(py, venv_dir, a.with_dev)
-        ensure_web(py, a.rebuild_web)
 
-    cmd = offline_cmd(py, port) if a.offline else backend_cmd(py, port)
-    base = f"http://{HOST}:{port}"
-    say(("离线包模式（静态服务器）：" if a.offline else "后端 + 前端：") + base + ("/?offline=1" if a.offline else "/"))
+    venv_dir = a.venv.resolve()
+    py = ensure_venv(venv_dir)
+    if not a.skip_install:
+        ensure_deps(py, venv_dir, a.with_dev)
+    ensure_web(a.rebuild_web)
+
+    cmd = backend_cmd(py, a.port)
+    base = f"http://{HOST}:{a.port}"
+    say(f"后端 + 前端：{base}/")
     env = server_env()
-    if a.smoke and not a.offline:
-        # 自动冒烟使用开发占位和独立的库，避免调用外部接口或占用产品预算。
+    if a.smoke:
         (APP / "var").mkdir(exist_ok=True)
-        env.update(LLM_PROVIDER="fake", ZHIHU_LIVE_ENABLED="false", FAKE_FAILURE="none",
-                   DB_PATH=str(APP / "var" / f"smoke-{int(time.time())}.sqlite3"))
-    if not a.offline:
-        say("模式：LLM_PROVIDER=" + env["LLM_PROVIDER"] + "，ZHIHU_LIVE_ENABLED=" + env["ZHIHU_LIVE_ENABLED"])
+        env.update(
+            LLM_PROVIDER="disabled",
+            ZHIHU_LIVE_ENABLED="false",
+            DB_PATH=str(APP / "var" / f"smoke-{int(time.time())}.sqlite3"),
+        )
+    say("模式：LLM_PROVIDER=" + env["LLM_PROVIDER"] + "，ZHIHU_LIVE_ENABLED=" + env["ZHIHU_LIVE_ENABLED"])
     say("命令：" + " ".join(cmd))
 
     if not a.smoke:
@@ -289,7 +242,7 @@ def main() -> int:
     proc = subprocess.Popen(cmd, cwd=APP, env=env)
     try:
         wait_up(base + "/", proc)
-        results = smoke_offline(base) if a.offline else smoke_backend(base)
+        results = smoke_backend(base)
     finally:
         if proc.poll() is None:
             proc.terminate()

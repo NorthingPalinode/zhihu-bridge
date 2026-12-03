@@ -5,17 +5,44 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from pypdf import PageObject, PdfWriter
-from pypdf.generic import DecodedStreamObject
+from PIL import Image
+from pypdf import PageObject
 
 from bridge.adapters.zhihu import ZhihuClient
-from bridge.api.app import create_app
+from bridge.api.app import build_deps, create_app
 
 MATERIALS = Path(__file__).resolve().parents[3] / "product_materials" / "PulseRing_X1"
 
 
 def upload(name: str, raw: bytes) -> dict:
     return {"name": name, "content_b64": base64.b64encode(raw).decode("ascii")}
+
+
+def test_health_and_spa_fallback(make_settings, tmp_path):
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text('<!doctype html><div id="app">ok</div>', encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log('ok');", encoding="utf-8")
+    deps = build_deps(make_settings(WEB_DIST=str(dist)))
+    try:
+        with TestClient(create_app(deps=deps)) as client:
+            health = client.get("/api/health")
+            assert health.status_code == 200
+            body = health.json()
+            assert body["ok"] is True
+            assert body["status"] == "ok"
+            assert body["zhihuLive"] is False
+            assert body["llmProvider"] == "disabled"
+
+            root = client.get("/")
+            assert root.status_code == 200
+            assert '<div id="app">ok</div>' in root.text
+
+            asset = client.get("/assets/app.js")
+            assert asset.status_code == 200
+            assert "console.log('ok')" in asset.text
+    finally:
+        deps.store.close()
 
 
 def test_parse_real_product_materials(deps):
@@ -58,18 +85,13 @@ def test_pdfplumber_recovers_real_pdf_body_and_table(deps, monkeypatch, primary_
 
 
 def test_image_only_pdf_is_unsupported(deps):
-    writer = PdfWriter()
-    page = writer.add_blank_page(width=120, height=120)
-    # Inline grayscale image, no PDF text operators or OCR layer.
-    stream = DecodedStreamObject()
-    stream.set_data(b"q 100 0 0 100 10 10 cm BI /W 2 /H 2 /BPC 8 /CS /G ID \x00\xff\xff\x00 EI Q")
-    page.replace_contents(stream)
     raw = BytesIO()
-    writer.write(raw)
+    Image.new("RGB", (120, 120), (245, 245, 245)).save(raw, format="PDF")
     with TestClient(create_app(deps=deps)) as client:
-        response = client.post("/api/product/parse-files", json={"files": [
-            upload("PulseRing_X1_认证清单.pdf", raw.getvalue()),
-        ]})
+        response = client.post(
+            "/api/product/parse-files",
+            json={"files": [upload("PulseRing_X1_认证清单.pdf", raw.getvalue())]},
+        )
     assert response.status_code == 200
     item = response.json()["files"][0]
     assert item["status"] == "unsupported"
@@ -79,13 +101,18 @@ def test_image_only_pdf_is_unsupported(deps):
 
 def test_broken_files_are_reported_separately(deps):
     with TestClient(create_app(deps=deps)) as client:
-        response = client.post("/api/product/parse-files", json={"files": [
-            upload("损坏.docx", b"PK\x03\x04"),
-            upload("损坏.pdf", b"not a pdf"),
-            upload("乱码.txt", b"\x00\xff\x05"),
-            {"name": "错误.md", "content_b64": "***"},
-            upload("正常.md", "重量：3.6 克".encode()),
-        ]})
+        response = client.post(
+            "/api/product/parse-files",
+            json={
+                "files": [
+                    upload("损坏.docx", b"PK\x03\x04"),
+                    upload("损坏.pdf", b"not a pdf"),
+                    upload("乱码.txt", b"\x00\xff\x05"),
+                    {"name": "错误.md", "content_b64": "***"},
+                    upload("正常.md", "重量：3.6 克".encode()),
+                ]
+            },
+        )
 
     assert response.status_code == 200
     results = response.json()["files"]
@@ -125,10 +152,18 @@ def test_search_adapter_maps_live_cache_and_failure(deps, personal):
         assert request.url.path.endswith("/zhihu_search")
         if request.url.params["Query"] == "失败":
             return httpx.Response(503)
-        return httpx.Response(200, json={"Code": 0, "Data": {"Items": [
-            {"Title": "<b>硬件经验</b>", "Url": "https://www.zhihu.com/question/660654857", "ContentText": "示例摘要"},
-            {"Title": "外部跳转", "Url": "https://zhihu.com.example.org/path"},
-        ]}})
+        return httpx.Response(
+            200,
+            json={
+                "Code": 0,
+                "Data": {
+                    "Items": [
+                        {"Title": "<b>硬件经验</b>", "Url": "https://www.zhihu.com/question/660654857", "ContentText": "示例摘要"},
+                        {"Title": "外部跳转", "Url": "https://zhihu.com.example.org/path"},
+                    ]
+                },
+            },
+        )
 
     deps.zhihu = ZhihuClient(deps.settings, deps.store, transport=httpx.MockTransport(handle))
     body = {"query": "硬件众筹", **({"accessSecret": "fixture-secret"} if personal else {})}

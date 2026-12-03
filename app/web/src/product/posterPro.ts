@@ -1,7 +1,14 @@
-import type { PosterRatio, PosterTheme } from "../engine/poster";
 import type { ProductAdCopy } from "../mock/store";
 import ringHero from "./assets/pulsering-hero.png?inline";
-import { posterFont as font, posterMono, posterPalettes, pressMarks, type PosterPalette } from "./posterThemes";
+import {
+  posterFont as font,
+  posterMono,
+  posterPalettes,
+  pressMarks,
+  type PosterPalette,
+  type PosterRatio,
+  type PosterTheme,
+} from "./posterThemes";
 
 export { productPosterThemes } from "./posterThemes";
 

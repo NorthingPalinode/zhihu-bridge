@@ -6,7 +6,7 @@ import {
   type UploadedFilePayload,
 } from "../engine/parser";
 import type { ProductPosterLayout } from "../product/posterPro";
-import type { PosterRatio, PosterTheme } from "../engine/poster";
+import type { PosterRatio, PosterTheme } from "../product/posterThemes";
 import { applyProductFinding, scanProductCompliance, type ProductCopyKey } from "../product/compliance";
 import { productComplianceReport, productRiskLines } from "../product/report";
 import { demoProductInsights, normalizeProductInsights } from "../product/insights";

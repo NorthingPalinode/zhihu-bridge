@@ -8,7 +8,8 @@ import { createServer } from "vite";
 const web = fileURLToPath(new URL("../", import.meta.url));
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const serverDir = fileURLToPath(new URL("../../server/", import.meta.url));
-const python = process.env.ZB_PYTHON || fileURLToPath(new URL("../../../../app/.venv-win/Scripts/python.exe", import.meta.url));
+const defaultVenvRel = process.platform === "win32" ? "../../.venv-win/Scripts/python.exe" : "../../.venv/bin/python";
+const python = process.env.ZB_PYTHON || fileURLToPath(new URL(defaultVenvRel, import.meta.url));
 
 const parsed = spawnSync(python, ["-X", "utf8", "-c", [
   "import json",

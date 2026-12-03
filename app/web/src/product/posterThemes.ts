@@ -1,4 +1,13 @@
-import type { PosterTheme } from "../engine/poster";
+export type PosterRatio = "portrait" | "square" | "landscape";
+export type PosterTheme =
+  | "zhihu-blue"
+  | "clean-light"
+  | "dark-editorial"
+  | "warm-luxury"
+  | "swiss-grid"
+  | "cyber-neon"
+  | "botanical-fresh"
+  | "sunset-promo";
 
 export const posterFont = "Arial, 'Microsoft YaHei', sans-serif";
 export const posterMono = "'Courier New', 'Microsoft YaHei', monospace";
