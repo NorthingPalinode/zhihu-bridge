@@ -11,6 +11,7 @@ import { applyProductFinding, scanProductCompliance, type ProductCopyKey } from 
 import { productComplianceReport, productRiskLines } from "../product/report";
 import { demoProductInsights, normalizeProductInsights } from "../product/insights";
 import { demoFacts, demoPosterLayout, demoSources } from "../product/demo";
+import { REAL_PRODUCT_PROJECTS } from "../product/realDemos";
 import { extractProductFacts, isFactPending, isSpecification } from "../product/facts";
 
 export type StepKey = "materials" | "insights" | "content" | "review";
@@ -224,6 +225,7 @@ export interface ProjectData {
 const STORAGE_KEY = "zb-projects-v5";
 
 const INITIAL_PROJECTS: ProjectData[] = [
+  ...REAL_PRODUCT_PROJECTS,
   {
     id: "pulsering-x1",
     name: "PulseRing X1 智能戒指 · 出海广告与海报",
@@ -406,7 +408,7 @@ class ProjectStore {
               }
               return project;
             }
-            const base = INITIAL_PROJECTS[0];
+            const base = INITIAL_PROJECTS.find((item) => item.id === "pulsering-x1") ?? INITIAL_PROJECTS[0];
             return {
               ...project,
               sources: [...structuredClone(demoSources), ...project.sources.filter((source) => !["s1", "s2"].includes(source.id))],
@@ -418,6 +420,12 @@ class ProjectStore {
               },
             };
           });
+          // 为已有本地缓存的旧会话平滑补入真实出海案例（RingConn Gen 2 / Shokz OpenRun Pro 2），保持置顶
+          const existingIds = new Set(this.projects.map((p) => p.id));
+          const missingReal = REAL_PRODUCT_PROJECTS.filter((p) => !existingIds.has(p.id));
+          if (missingReal.length > 0 && this.projects.some((p) => p.id === "pulsering-x1")) {
+            this.projects = [...structuredClone(missingReal), ...this.projects];
+          }
           return;
         }
       }

@@ -169,7 +169,7 @@ function renderCurvedSteppedArcSvg(): string {
 }
 
 function renderMondoWall(): string {
-  const demo = store.get("pulsering-x1");
+  const demo = store.get("ringconn-gen2");
   if (demo.scenario !== "product") return "";
   const variants = [
     { uid: "landing-mondo-kilian", theme: "zhihu-blue", layout: "editorial", label: "Kilian 科技蓝 · Mondo 大片", cls: "-rotate-2" },
@@ -312,9 +312,9 @@ export function renderLanding(): string {
                   class="zb-banner-btn" style="min-height:2.75rem;padding:0 1.5rem;font-size:0.875rem">
                   <span>开始使用</span>${icon("arrowRight", "size-4")}
                 </button>
-                <button type="button" hx-get="/hx/workbench/pulsering-x1/materials" hx-target="#main-view" hx-swap="innerHTML"
+                <button type="button" hx-get="/hx/workbench/ringconn-gen2/materials" hx-target="#main-view" hx-swap="innerHTML"
                   class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[0.65rem] bg-white/10 px-5 text-sm font-semibold text-white ring-1 ring-white/30 transition-colors hover:bg-white/18">
-                  体验产品海报示例
+                  体验 RingConn Gen 2 真实案例
                 </button>
               </div>
               <p class="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#03112a]/55 px-3 py-2 text-[12px] font-semibold text-[#cfe1ff] ring-1 ring-white/10">
@@ -332,7 +332,7 @@ export function renderLanding(): string {
               ${wall
                 ? `<div class="zb-hero-wall mx-auto grid max-w-[30rem] grid-cols-2 gap-4 sm:gap-5">${wall}</div>`
                 : `<img src="/assets/feature-poster-func.png" alt="中文规格表转化为英文智能戒指海报示意" class="mx-auto w-80 max-w-full rounded-2xl" />`}
-              <span class="zb-kicker absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#03112a]/80 px-3 py-1 text-[10px] text-[#9cc6ff] ring-1 ring-white/15 backdrop-blur-sm">Live render · PulseRing X1 · 4:5</span>
+              <span class="zb-kicker absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#03112a]/80 px-3 py-1 text-[10px] text-[#9cc6ff] ring-1 ring-white/15 backdrop-blur-sm">Live render · RingConn Gen 2 · 4:5</span>
             </div>
           </div>
 
@@ -382,7 +382,7 @@ export function renderLanding(): string {
                 class="btn zb-btn-glow" data-variant="primary" data-size="sm">
                 <span>新建广告与海报项目</span>${icon("arrowRight", "size-3.5")}
               </button>
-              <button type="button" hx-get="/hx/workbench/pulsering-x1/materials" hx-target="#main-view" hx-swap="innerHTML"
+              <button type="button" hx-get="/hx/workbench/ringconn-gen2/materials" hx-target="#main-view" hx-swap="innerHTML"
                 class="btn" data-variant="ghost" data-size="sm">体验示例</button>
             </div>
           </div>
@@ -504,7 +504,7 @@ export function renderLanding(): string {
             <div class="flex flex-col gap-2">
               <button type="button" data-landing-section="hero-interactive-zone" class="cursor-pointer text-left transition-colors hover:text-white">产品功能概览</button>
               <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">项目进度看板</button>
-              <button type="button" hx-get="/hx/workbench/pulsering-x1/materials" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">产品海报示例</button>
+              <button type="button" hx-get="/hx/workbench/ringconn-gen2/materials" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">产品海报示例</button>
               <button type="button" hx-get="/hx/workbench/heir-ep01/materials" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">AI 短剧示例</button>
             </div>
           </div>

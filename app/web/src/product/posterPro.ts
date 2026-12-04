@@ -198,7 +198,7 @@ interface PosterContext {
 
 function productArtwork(copy: ProductAdCopy, project: PosterContext, uid: string, size: number, paint: PosterPalette) {
   const identity = [project.name, copy.brand, copy.eyebrow].filter(Boolean).join(" ");
-  const ring = /\bpulse[ -]?ring\b|\bsmart(?:[ -]+\w+){0,2}[ -]+ring\b|\bwearables?\b|戒指|指輪|可穿戴/i.test(identity);
+  const ring = /\bringconn\b|\bpulse[ -]?ring\b|\bsmart(?:[ -]+\w+){0,2}[ -]+ring\b|\bwearables?\b|戒指|指輪|可穿戴/i.test(identity);
   const uploaded = safeProductImage(copy.productImageDataUrl);
   const source = uploaded ? copy.productImageDataUrl! : ring ? ringHero : undefined;
   if (source) {
