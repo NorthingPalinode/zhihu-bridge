@@ -190,9 +190,10 @@ function renderSpecs(base: string, specs: FactItem[]): string {
   return `
     <div class="surface-card rounded-2xl p-4">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-sm font-bold">明确规格事实</h3>
           <span class="zb-chip ${confirmed === specs.length ? "zb-tone-ok" : "zb-tone-info"}">已确认 <span class="zb-num">${confirmed}/${specs.length}</span></span>
+          <span class="text-[11px] text-muted-foreground">已自动去重并过滤页眉/版本号/操作步骤等冗余行</span>
         </div>
         <button type="button" hx-post="${base}/facts/confirm-all" ${target} ${outline} ${confirmed === specs.length ? "disabled" : ""}>一键全部确认</button>
       </div>
