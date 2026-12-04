@@ -1,6 +1,18 @@
 import { hasLiveLlm, loadLlmConfig } from "../engine/llm";
 import { buildPosterSvg } from "../engine/poster";
-import { MARKET_META, SCENARIO_META, store, type MarketKey, type ScenarioKey } from "../mock/store";
+import {
+  DEFAULT_TONE,
+  LANG_META,
+  MARKET_META,
+  PLATFORM_META,
+  SCENARIO_META,
+  store,
+  TONE_OPTIONS,
+  type LangKey,
+  type MarketKey,
+  type PlatformKey,
+  type ScenarioKey,
+} from "../mock/store";
 import { icon } from "../ui/icons";
 import { escapeHtml } from "./home";
 
@@ -34,10 +46,12 @@ function wrapDialog(title: string, subtitle: string, bodyHtml: string, maxWidth 
 
 export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"): string {
   const markets: MarketKey[] = ["US", "GCC", "JP", "EU"];
+  const langs: LangKey[] = ["en", "ja", "ar", "es"];
+  const platforms: PlatformKey[] = ["general", "tiktok", "youtube", "bilibili", "meta"];
 
   return wrapDialog(
     "新建出海项目",
-    "上传真实文档/SRT 字幕或粘贴中文内容，系统将立即解析并生成可编辑成品。",
+    "上传真实文档/SRT 字幕或粘贴中文内容，先选目标地区（筛选禁忌与民俗）再选目标语种与发布平台。",
     `
       <form
         hx-post="/hx/projects/create"
@@ -45,12 +59,11 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
         hx-swap="innerHTML"
         class="space-y-4"
       >
-        <div class="space-y-1.5">
-          <label for="proj-name" class="text-xs font-medium text-foreground">项目名称</label>
-          <input id="proj-name" name="name" type="text" required placeholder="${defaultScenario === "drama" ? "例如：《逆袭千金》第 2 集" : "例如：AeroBuds 降噪耳机海外海报"}" class="input w-full" />
-        </div>
-
         <div class="grid gap-3 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label for="proj-name" class="text-xs font-medium text-foreground">项目名称</label>
+            <input id="proj-name" name="name" type="text" required placeholder="${defaultScenario === "drama" ? "例如：《逆袭千金》第 2 集" : "例如：AeroBuds 降噪耳机海外海报"}" class="input w-full" />
+          </div>
           <div class="space-y-1.5">
             <label for="proj-scenario" class="text-xs font-medium text-foreground">项目类型</label>
             <select
@@ -63,10 +76,36 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
               <option value="drama" ${defaultScenario === "drama" ? "selected" : ""}>${SCENARIO_META.drama.label}</option>
             </select>
           </div>
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-2">
           <div class="space-y-1.5">
-            <label for="proj-market" class="text-xs font-medium text-foreground">目标市场（法规与风俗基准）</label>
-            <select id="proj-market" name="market" class="select w-full">
+            <label for="proj-market" class="text-xs font-medium text-foreground">目标地区（民俗与法规）</label>
+            <select
+              id="proj-market"
+              name="market"
+              class="select w-full"
+              onchange="var lg=document.getElementById('proj-lang'); if(lg){ lg.value = this.value==='JP' ? 'ja' : this.value==='GCC' ? 'ar' : 'en'; }"
+            >
               ${markets.map((m) => `<option value="${m}">${MARKET_META[m].label}</option>`).join("")}
+            </select>
+          </div>
+          <div class="space-y-1.5">
+            <label for="proj-lang" class="text-xs font-medium text-foreground">目标语种（转译输出）</label>
+            <select id="proj-lang" name="targetLang" class="select w-full">
+              ${langs.map((lg) => `<option value="${lg}">${LANG_META[lg].label}</option>`).join("")}
+            </select>
+          </div>
+          <div class="space-y-1.5">
+            <label for="proj-platform" class="text-xs font-medium text-foreground">发布平台（防限流词库）</label>
+            <select id="proj-platform" name="platform" class="select w-full">
+              ${platforms.map((pl) => `<option value="${pl}" ${(defaultScenario === "drama" && pl === "tiktok") || (defaultScenario === "product" && pl === "general") ? "selected" : ""}>${PLATFORM_META[pl].label}</option>`).join("")}
+            </select>
+          </div>
+          <div class="space-y-1.5">
+            <label for="proj-tone" class="text-xs font-medium text-foreground">表达语气（默认自然生活化）</label>
+            <select id="proj-tone" name="tone" class="select w-full">
+              ${TONE_OPTIONS.map((t) => `<option value="${t}" ${t === DEFAULT_TONE ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </div>
         </div>
@@ -156,7 +195,7 @@ export function renderApiSettingsModal(): string {
             id="llm-provider"
             name="provider"
             class="select w-full"
-            onchange="var ext=document.getElementById('llm-external-fields'),u=document.getElementById('llm-url'),m=document.getElementById('llm-model'); if(this.value==='codex-cli'){if(ext)ext.classList.add('hidden');if(m)m.value='codex-cli (本地后台)';}else{if(ext)ext.classList.remove('hidden');if(this.value==='gemini'){if(u)u.value='https://generativelanguage.googleapis.com/v1beta';if(m)m.value='gemini-2.5-flash';}else{if(u)u.value='https://api.siliconflow.cn/v1';if(m)m.value='deepseek-ai/DeepSeek-V3';}}"
+            onchange="var ext=document.getElementById('llm-external-fields'),u=document.getElementById('llm-url'),m=document.getElementById('llm-model'); if(this.value==='codex-cli'){if(ext)ext.classList.add('hidden');if(m)m.value='codex-cli (本地后台)';}else{if(ext)ext.classList.remove('hidden');if(this.value==='gemini'){if(u)u.value='https://generativelanguage.googleapis.com/v1beta';if(m)m.value='gemini-4-neon-medium';}else{if(u)u.value='https://api.siliconflow.cn/v1';if(m)m.value='deepseek-ai/DeepSeek-V3';}}"
           >
             <option value="codex-cli" ${cfg.provider === "codex-cli" ? "selected" : ""}>本机 Codex Agent（免 Key · 自动调用后台 CLI）</option>
             <option value="gemini" ${cfg.provider === "gemini" ? "selected" : ""}>Google Gemini 原生 API</option>

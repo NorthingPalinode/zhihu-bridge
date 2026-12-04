@@ -1,7 +1,18 @@
+import type { CorpusPackKey } from "../engine/knowledgeBase";
 import { saveLlmConfig } from "../engine/llm";
 import { localTranslateLine } from "../engine/parser";
 import type { PosterRatio, PosterTheme } from "../engine/poster";
-import { store, type MarketKey, type ReviewTab, type ScenarioKey, type StepKey } from "./store";
+import {
+  LANG_META,
+  PLATFORM_META,
+  store,
+  type LangKey,
+  type MarketKey,
+  type PlatformKey,
+  type ReviewTab,
+  type ScenarioKey,
+  type StepKey,
+} from "./store";
 import { renderProjectsPage } from "../views/home";
 import { renderLanding } from "../views/landing";
 import {
@@ -80,6 +91,15 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     const scenario: ScenarioKey = bodyParams.get("scenario") === "drama" ? "drama" : "product";
     const mkRaw = bodyParams.get("market");
     const market: MarketKey = mkRaw === "GCC" || mkRaw === "JP" || mkRaw === "EU" ? mkRaw : "US";
+    const lgRaw = bodyParams.get("targetLang");
+    const targetLang: LangKey | undefined =
+      lgRaw === "en" || lgRaw === "ja" || lgRaw === "ar" || lgRaw === "es" ? lgRaw : undefined;
+    const plRaw = bodyParams.get("platform");
+    const platform: PlatformKey | undefined =
+      plRaw === "general" || plRaw === "tiktok" || plRaw === "youtube" || plRaw === "bilibili" || plRaw === "meta"
+        ? plRaw
+        : undefined;
+    const toneRaw = (bodyParams.get("tone") ?? "").trim() || undefined;
     let uploadedFiles = [];
     try {
       uploadedFiles = JSON.parse(bodyParams.get("filesJson") ?? "[]");
@@ -91,11 +111,14 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
       scenario,
       market,
       bodyParams.get("rawText") ?? "",
-      Array.isArray(uploadedFiles) ? uploadedFiles : []
+      Array.isArray(uploadedFiles) ? uploadedFiles : [],
+      targetLang,
+      platform,
+      toneRaw
     );
     return {
       html: renderWorkbench(proj.id, "materials"),
-      toast: `已创建项目「${proj.name}」（共 ${proj.sources.length} 份素材，请先核验事实）`,
+      toast: `已创建项目「${proj.name}」（语气：${proj.tone} · 正在调用 AI 提取核心事实）`,
       closeModal: true,
       navigateTo: `/hx/workbench/${proj.id}/materials`,
     };
@@ -136,13 +159,70 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     store.toggleFact(factToggleMatch[1], factToggleMatch[2]);
     return { html: renderWorkbench(factToggleMatch[1], "materials"), toast: "已更新核验状态" };
   }
+  const factUpdateMatch = path.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/update$/);
+  if (method === "POST" && factUpdateMatch) {
+    store.updateFact(
+      factUpdateMatch[1],
+      factUpdateMatch[2],
+      bodyParams.get("label") ?? "",
+      bodyParams.get("value") ?? ""
+    );
+    return { html: renderWorkbench(factUpdateMatch[1], "materials"), toast: "已保存核心事实矫正并确认" };
+  }
   const factDelMatch = path.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/delete$/);
   if (method === "POST" && factDelMatch) {
     store.deleteFact(factDelMatch[1], factDelMatch[2]);
     return { html: renderWorkbench(factDelMatch[1], "materials"), toast: "已删除该项" };
   }
 
-  // Insight CRUD
+  // Insight CRUD, Single-Item Corpus Toggle, Character Consistency & Timeline Overlap Fix
+  const insEntryMatch = path.match(/^\/hx\/workbench\/([^/]+)\/insights\/entry$/);
+  if (method === "POST" && insEntryMatch) {
+    const entryId = q.get("entry") ?? "";
+    const res = store.toggleCorpusEntry(insEntryMatch[1], entryId);
+    return {
+      html: renderWorkbench(insEntryMatch[1], "insights"),
+      toast: res.term ? (res.added ? `已选用语料「${res.term}」（不影响已有 AI 检索结果）` : `已取消选用「${res.term}」`) : "语料未变更",
+    };
+  }
+  const charSaveMatch = path.match(/^\/hx\/workbench\/([^/]+)\/characters\/save$/);
+  if (method === "POST" && charSaveMatch) {
+    store.updateCharacter(
+      charSaveMatch[1],
+      bodyParams.get("speaker") ?? "",
+      bodyParams.get("targetName") ?? "",
+      bodyParams.get("voiceStyle") ?? ""
+    );
+    return { html: renderWorkbench(charSaveMatch[1], "insights"), toast: "已锁定该角色全集译名与口吻" };
+  }
+  const tlUndoMatch = path.match(/^\/hx\/workbench\/([^/]+)\/timeline\/undo$/);
+  if (method === "POST" && tlUndoMatch) {
+    const restored = store.undoTimelineFix(tlUndoMatch[1]);
+    return {
+      html: renderWorkbench(tlUndoMatch[1], "insights"),
+      toast: restored > 0 ? `已撤销本次修改，恢复 ${restored} 条原始时间轴` : "暂无可撤销的时间轴记录",
+    };
+  }
+  const tlFixMatch = path.match(/^\/hx\/workbench\/([^/]+)\/timeline\/fix$/);
+  if (method === "POST" && tlFixMatch) {
+    const mode = q.get("mode") === "all" ? "all" : "overlaps";
+    const res = store.fixTimelineOverlaps(tlFixMatch[1], mode);
+    return {
+      html: renderWorkbench(tlFixMatch[1], "insights"),
+      toast: res.count > 0 ? res.summary : "当前时间轴无需调整",
+    };
+  }
+  const insPackMatch = path.match(/^\/hx\/workbench\/([^/]+)\/insights\/pack$/);
+  if (method === "POST" && insPackMatch) {
+    const packRaw = q.get("pack");
+    const validPacks: CorpusPackKey[] = ["idioms", "drama_tropes", "platform_redlines", "pr_customs"];
+    const pack: CorpusPackKey = validPacks.includes(packRaw as CorpusPackKey) ? (packRaw as CorpusPackKey) : "idioms";
+    const added = store.applyCorpusPack(insPackMatch[1], pack);
+    return {
+      html: renderWorkbench(insPackMatch[1], "insights"),
+      toast: added > 0 ? `已挂载 ${added} 条预置语料规则（可在下方自由停用或编辑）` : "该语料包中的规则已全部挂载",
+    };
+  }
   const insAddMatch = path.match(/^\/hx\/workbench\/([^/]+)\/insights\/add$/);
   if (method === "POST" && insAddMatch) {
     store.addInsight(
@@ -236,18 +316,50 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     return { html: renderWorkbench(customsMatch[1], "review", { reviewTab: "customs" }), toast: "已应用礼节改写并同步更新正文" };
   }
 
-  // Settings
+  // Settings (Target Language, Platform Anti-Shadowban Lexicon, Market, Tone)
   const settingsMatch = path.match(/^\/hx\/workbench\/([^/]+)\/settings$/);
   if (method === "POST" && settingsMatch) {
     const stepRaw = q.get("step") ?? "materials";
     const step = VALID_STEPS.includes(stepRaw as StepKey) ? (stepRaw as StepKey) : "materials";
     const reviewTab: ReviewTab = q.get("reviewTab") === "customs" ? "customs" : "adlaw";
+    const prev = store.get(settingsMatch[1]);
+    const prevMarket = prev.market;
+    const prevPlatform = prev.platform ?? "general";
+    const prevLang = store.getTargetLang(prev);
+
     const mkRaw = bodyParams.get("market");
     const market = mkRaw === "US" || mkRaw === "GCC" || mkRaw === "JP" || mkRaw === "EU" ? mkRaw : undefined;
-    store.updateSettings(settingsMatch[1], market, bodyParams.get("tone") ?? undefined);
+    const lgRaw = bodyParams.get("targetLang");
+    const targetLang: LangKey | undefined =
+      lgRaw === "en" || lgRaw === "ja" || lgRaw === "ar" || lgRaw === "es" ? lgRaw : undefined;
+    const plRaw = bodyParams.get("platform");
+    const platform: PlatformKey | undefined =
+      plRaw === "general" || plRaw === "tiktok" || plRaw === "youtube" || plRaw === "bilibili" || plRaw === "meta"
+        ? plRaw
+        : undefined;
+
+    // Only treat targetLang as explicitly changed if it actually differs from prevLang
+    const explicitLang = targetLang && targetLang !== prevLang ? targetLang : undefined;
+    store.updateSettings(settingsMatch[1], market, bodyParams.get("tone") ?? undefined, platform, explicitLang);
+
+    const updatedLang = store.getTargetLang(store.get(settingsMatch[1]));
+    const updatedProj = store.get(settingsMatch[1]);
+    const shouldAutoTranslate =
+      Boolean(explicitLang) && step === "content" && updatedProj.scenario === "drama";
+    const toast =
+      explicitLang
+        ? shouldAutoTranslate
+          ? `已切换为「${LANG_META[explicitLang].label}」，正在并发精译全集字幕…`
+          : `已切换目标语种为「${LANG_META[explicitLang].label}」（已保留你原有的 AI 检索结果）`
+        : platform && platform !== prevPlatform
+          ? `已切换发布平台为「${PLATFORM_META[platform].label}」，已按专属防限流词库重扫`
+          : market && market !== prevMarket
+            ? `已切换目标市场为 ${market}（语种同步为 ${LANG_META[updatedLang].short}，AI 检索结果已保留）`
+            : "已更新语气配置（点击 AI 精译即可按新语气重译）";
+
     return {
-      html: renderWorkbench(settingsMatch[1], step, { reviewTab }),
-      toast: market ? `已切换目标市场为 ${market}，规则已同步` : "已更新语气配置",
+      html: renderWorkbench(settingsMatch[1], step, { reviewTab, autoTranslate: shouldAutoTranslate }),
+      toast,
     };
   }
 

@@ -1,9 +1,51 @@
 import { defineConfig, type Plugin, type ViteDevServer, type PreviewServer } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const CODEX_LOGS_DIR = resolve(import.meta.dirname, ".codex-logs");
+const NATIVE_CODEX_SESSIONS_DIR = join(homedir(), ".codex", "sessions");
+
+function writeAgentCallLog(record: {
+  task: string;
+  engine: string;
+  ok: boolean;
+  durationMs: number;
+  systemPrompt: string;
+  userPrompt: string;
+  content?: string;
+  error?: string;
+}): string | null {
+  try {
+    mkdirSync(CODEX_LOGS_DIR, { recursive: true });
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+    const safeTask = record.task.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 28) || "chat";
+    const statusTag = record.ok ? "ok" : "err";
+    const filename = `${stamp}_${safeTask}_${statusTag}.json`;
+    const fullPath = join(CODEX_LOGS_DIR, filename);
+    writeFileSync(
+      fullPath,
+      JSON.stringify(
+        {
+          timestamp: now.toISOString(),
+          ...record,
+          nativeCodexSessionsDir: NATIVE_CODEX_SESSIONS_DIR,
+        },
+        null,
+        2
+      ),
+      "utf-8"
+    );
+    return fullPath;
+  } catch (e) {
+    console.error("[zhihu-bridge] Failed to persist agent log:", e);
+    return null;
+  }
+}
 
 function findBinary(name: string): string | null {
   try {
@@ -13,14 +55,25 @@ function findBinary(name: string): string | null {
   }
 }
 
-function runCodexPrompt(codexBin: string, prompt: string, timeoutMs = 45000): Promise<string> {
-  return new Promise((resolve, reject) => {
+function runCodexPrompt(codexBin: string, prompt: string, timeoutMs = 90000): Promise<string> {
+  return new Promise((resolvePromise, reject) => {
     const dir = mkdtempSync(join(tmpdir(), "zb-codex-"));
     const outFile = join(dir, "last.txt");
 
+    // Persist native Codex sessions in ~/.codex/sessions/ (no --ephemeral) while staying strictly read-only
     const child = spawn(
       codexBin,
-      ["exec", "--ephemeral", "--sandbox", "read-only", "--skip-git-repo-check", "-o", outFile, "-"],
+      [
+        "exec",
+        "--sandbox",
+        "read-only",
+        "--skip-git-repo-check",
+        "-c",
+        'model_reasoning_effort="low"',
+        "-o",
+        outFile,
+        "-",
+      ],
       { stdio: ["pipe", "ignore", "pipe"] }
     );
 
@@ -32,7 +85,7 @@ function runCodexPrompt(codexBin: string, prompt: string, timeoutMs = 45000): Pr
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
       rmSync(dir, { recursive: true, force: true });
-      reject(new Error("Codex Agent timeout"));
+      reject(new Error(`Codex Agent timeout after ${Math.round(timeoutMs / 1000)}s`));
     }, timeoutMs);
 
     child.on("error", (err) => {
@@ -46,11 +99,11 @@ function runCodexPrompt(codexBin: string, prompt: string, timeoutMs = 45000): Pr
       try {
         const text = readFileSync(outFile, "utf-8").trim();
         rmSync(dir, { recursive: true, force: true });
-        if (code === 0 && text) resolve(text);
-        else reject(new Error(stderr.slice(-200) || `codex exited with code ${code}`));
+        if (code === 0 && text) resolvePromise(text);
+        else reject(new Error(stderr.slice(-400) || `codex exited with code ${code}`));
       } catch {
         rmSync(dir, { recursive: true, force: true });
-        reject(new Error(stderr.slice(-200) || `codex produced no output (code ${code})`));
+        reject(new Error(stderr.slice(-400) || `codex produced no output (code ${code})`));
       }
     });
 
@@ -72,6 +125,8 @@ function attachLocalAgentMiddleware(server: ViteDevServer | PreviewServer): void
           codex: Boolean(codexBin),
           gemini: Boolean(geminiBin),
           defaultAgent: codexBin ? "codex" : geminiBin ? "gemini" : null,
+          logsDir: CODEX_LOGS_DIR,
+          nativeCodexSessionsDir: NATIVE_CODEX_SESSIONS_DIR,
         })
       );
       return;
@@ -79,19 +134,72 @@ function attachLocalAgentMiddleware(server: ViteDevServer | PreviewServer): void
 
     if (req.url === "/api/local-agent/chat" && req.method === "POST") {
       res.setHeader("Content-Type", "application/json; charset=utf-8");
-      if (!codexBin) {
+      const geminiKey = (process.env.GEMINI_API_KEY || "").trim();
+      const geminiModel = (process.env.GEMINI_MODEL || "gemini-4-neon-medium").trim();
+      const startedAt = Date.now();
+
+      if (!geminiKey && !codexBin) {
+        const errMsg = "No local AI engine configured (set GEMINI_API_KEY or install codex CLI)";
+        console.error("[zhihu-bridge AI ERROR]", errMsg);
         res.statusCode = 503;
-        res.end(JSON.stringify({ ok: false, error: "Local codex CLI not found" }));
+        res.end(JSON.stringify({ ok: false, error: errMsg }));
         return;
       }
 
       const chunks: Buffer[] = [];
       for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      let body: { systemPrompt?: string; userPrompt?: string; task?: string } = {};
       try {
-        const body = JSON.parse(Buffer.concat(chunks).toString("utf-8")) as {
+        body = JSON.parse(Buffer.concat(chunks).toString("utf-8")) as {
           systemPrompt?: string;
           userPrompt?: string;
+          task?: string;
         };
+        const task = (body.task || "chat").trim();
+
+        // 1. Prefer Google Gemini API (gemini-4-neon-medium) when GEMINI_API_KEY is configured in backend env
+        if (geminiKey) {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+          const apiResp = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: body.systemPrompt ? { parts: [{ text: body.systemPrompt }] } : undefined,
+              contents: [{ role: "user", parts: [{ text: body.userPrompt || "" }] }],
+              generationConfig: { temperature: 0.3, maxOutputTokens: 1024 },
+            }),
+          });
+          if (apiResp.ok) {
+            const data = (await apiResp.json()) as {
+              candidates?: { content?: { parts?: { text?: string }[] } }[];
+            };
+            const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+            if (text) {
+              const logFile = writeAgentCallLog({
+                task,
+                engine: `Gemini (${geminiModel})`,
+                ok: true,
+                durationMs: Date.now() - startedAt,
+                systemPrompt: body.systemPrompt || "",
+                userPrompt: body.userPrompt || "",
+                content: text,
+              });
+              res.end(JSON.stringify({ ok: true, content: text, engine: `Gemini (${geminiModel})`, logFile }));
+              return;
+            }
+          } else {
+            console.error(`[zhihu-bridge AI WARN] Gemini HTTP ${apiResp.status}, falling back to local Codex CLI...`);
+          }
+        }
+
+        // 2. Seamless zero-Key fallback: local authenticated Codex CLI
+        if (!codexBin) {
+          const errMsg = "Gemini API failed and local codex CLI not found";
+          console.error("[zhihu-bridge AI ERROR]", errMsg);
+          res.statusCode = 502;
+          res.end(JSON.stringify({ ok: false, error: errMsg }));
+          return;
+        }
         const fullPrompt = [
           body.systemPrompt ? `System instructions:\n${body.systemPrompt}` : "",
           body.userPrompt ? `User request:\n${body.userPrompt}` : "",
@@ -101,10 +209,30 @@ function attachLocalAgentMiddleware(server: ViteDevServer | PreviewServer): void
           .join("\n\n");
 
         const content = await runCodexPrompt(codexBin, fullPrompt);
-        res.end(JSON.stringify({ ok: true, content, engine: "Codex Agent (本地 CLI)" }));
+        const logFile = writeAgentCallLog({
+          task,
+          engine: "Codex Agent (本地 CLI)",
+          ok: true,
+          durationMs: Date.now() - startedAt,
+          systemPrompt: body.systemPrompt || "",
+          userPrompt: body.userPrompt || "",
+          content,
+        });
+        res.end(JSON.stringify({ ok: true, content, engine: "Codex Agent (本地 CLI)", logFile }));
       } catch (err) {
+        const errMsg = err instanceof Error ? err.message : "Agent error";
+        const logFile = writeAgentCallLog({
+          task: body.task || "chat",
+          engine: codexBin ? "Codex Agent (本地 CLI)" : "unknown",
+          ok: false,
+          durationMs: Date.now() - startedAt,
+          systemPrompt: body.systemPrompt || "",
+          userPrompt: body.userPrompt || "",
+          error: errMsg,
+        });
+        console.error(`[zhihu-bridge AI ERROR] task=${body.task || "chat"}:`, errMsg);
         res.statusCode = 500;
-        res.end(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : "Agent error" }));
+        res.end(JSON.stringify({ ok: false, error: errMsg, logFile }));
       }
       return;
     }
@@ -150,39 +278,20 @@ function attachLocalAgentMiddleware(server: ViteDevServer | PreviewServer): void
           }
         }
 
-        // 2. Fallback: Curated Zhihu answers & direct Zhihu search URL (always clickable!)
-        const searchUrl = `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(q || "出海 本地化 广告合规")}`;
-        const curated = [
-          {
-            match: /硬件|主板|PCB|戒指|耳机|FDA|医疗|众筹|Kickstarter/i,
-            title: "知乎高赞回答：硬件出海 Kickstarter 与 FDA 合规避坑指南",
-            url: "https://www.zhihu.com/question/660654857/answer/3557939752",
-            excerpt: "海外众筹与欧美硬件推广中，必须区分一般健康追踪（Wellness）与医疗器械宣称。",
-          },
-          {
-            match: /精华|美妆|护肤|脸黄|淡纹|Meta|TikTok|广告/i,
-            title: "知乎高赞回答：出海美妆投放 Meta/TikTok 常见拒审与广告法红线",
-            url: "https://www.zhihu.com/question/12738104656/answer/1890340978193314383",
-            excerpt: "避免直接断言用户外貌缺陷（Personal Attributes），以及无临床依据的速效承诺。",
-          },
-          {
-            match: /短剧|字幕|跪下|磕头|彩礼|中东|香槟|晚宴|仙侠/i,
-            title: "知乎高赞回答：中国短剧出海欧美与中东的文化梗改写与礼节雷区",
-            url: "https://www.zhihu.com/question/656480787/answer/2056415269065643594",
-            excerpt: "欧美观众反感下跪羞辱桥段，中东市场严禁酒精与暴露镜头，需按目标市场重构冲突。",
-          },
-        ];
-        const hit = curated.find((c) => c.match.test(q));
+        // 2. Honest fallback when ZHIHU_ACCESS_SECRET is not set:
+        //    Never inject unrelated hardcoded mock answers (e.g. beauty ads for a drama project).
+        //    Return an exact, live clickable Zhihu search link scoped to the actual query.
+        const cleanQuery = q || "出海 本地化 合规";
+        const searchUrl = `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(cleanQuery)}`;
         const items = [
-          ...(hit ? [{ ...hit, source: "zhihu_seed" }] : []),
           {
-            title: `在知乎站内检索「${q.slice(0, 24) || "出海合规"}」相关回答`,
+            title: `知乎站内检索：${cleanQuery.slice(0, 24)}`,
             url: searchUrl,
-            excerpt: "点击直接跳转知乎搜索页查看最新高赞讨论与避坑案例。",
+            excerpt: "点击跳转知乎站内查看该主题的真实最新高赞回答与避坑实操（配置 ZHIHU_ACCESS_SECRET 后可自动拉取摘要）。",
             source: "zhihu_search_link",
           },
         ];
-        res.end(JSON.stringify({ ok: true, mode: "seed", items }));
+        res.end(JSON.stringify({ ok: true, mode: "search_link", items }));
       } catch (err) {
         res.statusCode = 500;
         res.end(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : "Zhihu search error" }));

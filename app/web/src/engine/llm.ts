@@ -44,7 +44,7 @@ export function loadLlmConfig(): LlmConfig {
         provider,
         baseUrl: parsed.baseUrl ?? "https://generativelanguage.googleapis.com/v1beta",
         apiKey: parsed.apiKey ?? "",
-        model: parsed.model ?? (provider === "codex-cli" ? "codex-cli (本地后台)" : "gemini-2.5-flash"),
+        model: parsed.model ?? (provider === "codex-cli" ? "codex-cli (本地后台)" : "gemini-4-neon-medium"),
       };
     }
   } catch {
@@ -82,7 +82,8 @@ export function activeEngineLabel(): string {
 export async function callLlmChat(
   systemPrompt: string,
   userPrompt: string,
-  maxTokens = 320
+  maxTokens = 320,
+  task = "chat"
 ): Promise<string | null> {
   const cfg = loadLlmConfig();
 
@@ -91,11 +92,19 @@ export async function callLlmChat(
     const resp = await fetch("/api/local-agent/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ systemPrompt, userPrompt }),
+      body: JSON.stringify({ systemPrompt, userPrompt, task }),
     });
-    if (!resp.ok) throw new Error(`Codex Agent HTTP ${resp.status}`);
-    const data = (await resp.json()) as { ok?: boolean; content?: string; error?: string };
-    if (!data.ok || !data.content) throw new Error(data.error || "Empty response");
+    const rawText = await resp.text();
+    let data: { ok?: boolean; content?: string; error?: string; logFile?: string } = {};
+    try {
+      data = JSON.parse(rawText) as typeof data;
+    } catch {
+      if (!resp.ok) throw new Error(`Codex Agent HTTP ${resp.status}: ${rawText.slice(0, 180)}`);
+      throw new Error(`Codex Agent 返回了非 JSON 响应: ${rawText.slice(0, 140)}`);
+    }
+    if (!resp.ok || !data.ok || !data.content) {
+      throw new Error(data.error || `Codex Agent HTTP ${resp.status} (空响应)`);
+    }
     return data.content.trim();
   }
 
@@ -104,7 +113,7 @@ export async function callLlmChat(
   // 2. Google Gemini native REST API
   if (cfg.provider === "gemini") {
     const base = (cfg.baseUrl.trim() || "https://generativelanguage.googleapis.com/v1beta").replace(/\/+$/, "");
-    const model = cfg.model.trim() || "gemini-2.5-flash";
+    const model = cfg.model.trim() || "gemini-4-neon-medium";
     const endpoint = `${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey.trim())}`;
 
     const resp = await fetch(endpoint, {
@@ -116,7 +125,10 @@ export async function callLlmChat(
         generationConfig: { temperature: 0.3, maxOutputTokens: maxTokens },
       }),
     });
-    if (!resp.ok) throw new Error(`Gemini HTTP ${resp.status}`);
+    if (!resp.ok) {
+      const detail = await resp.text().catch(() => "");
+      throw new Error(`Gemini HTTP ${resp.status}: ${detail.slice(0, 160)}`);
+    }
     const data = (await resp.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] } }[];
     };
@@ -141,7 +153,10 @@ export async function callLlmChat(
       ],
     }),
   });
-  if (!resp.ok) throw new Error(`API HTTP ${resp.status}`);
+  if (!resp.ok) {
+    const detail = await resp.text().catch(() => "");
+    throw new Error(`API HTTP ${resp.status}: ${detail.slice(0, 160)}`);
+  }
   const data = (await resp.json()) as { choices?: { message?: { content?: string } }[] };
   return data.choices?.[0]?.message?.content?.trim() ?? null;
 }

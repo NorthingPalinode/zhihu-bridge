@@ -3,10 +3,14 @@ import type {
   CulturalFinding,
   DramaCue,
   FactItem,
+  LangKey,
   MarketKey,
+  PlatformKey,
   ProductAdCopy,
+  ScenarioKey,
 } from "../mock/store";
-import { MARKET_META } from "../mock/store";
+import { LANG_META, MARKET_META } from "../mock/store";
+import { IDIOM_PROVERB_CORPUS, scanWithKnowledgeBase } from "./knowledgeBase";
 
 export interface UploadedFilePayload {
   name: string;
@@ -45,40 +49,69 @@ const SENTENCE_RULES: [RegExp, string][] = [
   [/5\s*ATM.*防水/, "5 ATM water resistance (164 ft) for daily swim tracking"],
 ];
 
-export function localTranslateLine(zh: string): string {
+export function localTranslateLine(zh: string, lang: LangKey = "en"): string {
   const clean = zh.replace(/^[-*•\d.\s]+/, "").trim();
   if (!clean) return "";
   if (!/[\u4e00-\u9fa5]/.test(clean)) return clean;
 
-  for (const [re, en] of SENTENCE_RULES) {
-    if (re.test(clean)) return en;
+  if (lang === "en") {
+    for (const [re, en] of SENTENCE_RULES) {
+      if (re.test(clean)) return en;
+    }
+  }
+
+  for (const entry of IDIOM_PROVERB_CORPUS) {
+    if (entry.pattern.test(clean)) {
+      const target = entry.localizedByLang[lang] || entry.localized;
+      return target.split("/")[0].trim();
+    }
   }
 
   // Extract ASCII/numeric specs cleanly if present
   const tokens = clean.match(/[A-Za-z0-9][A-Za-z0-9.%/-]{1,24}/g) ?? [];
-  if (tokens.length > 0) {
-    return `Verified feature: ${tokens.join(" · ")} (ready for fine-tuning)`;
+  if (tokens.length > 0 && lang === "en") {
+    return `${tokens.join(" · ")}`;
   }
-  return "Localized English line ready for review and editing.";
+
+  // Concise target-language placeholder (never triggers false 47-char CPL/CPS red alarms!)
+  if (lang === "ja") return `（日本語訳待ち：${clean.slice(0, 10)}）`;
+  if (lang === "ar") return `（بانتظار الترجمة العربية）`;
+  if (lang === "es") return `(Pendiente de traducción)`;
+  return `(Pending AI translation)`;
 }
 
-export function extractStructuredFacts(raw: string, fallbackSource: string): FactItem[] {
-  const lines = raw
-    .replace(/\r\n/g, "\n")
+const SRT_TIMECODE_LINE_RE = /^\d{1,2}:\d{2}:\d{2}[,.]\d{2,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{2,3}/;
+const DRAMA_META_KEYS_RE = /^(剧名|片名|题材|类型|主角|角色设定|人物关系|故事背景|核心冲突|集数|世界观|禁忌|备注|目标市场|出品方|关键词)$/;
+
+export function extractStructuredFacts(
+  raw: string,
+  fallbackSource: string,
+  scenario: ScenarioKey = "product"
+): FactItem[] {
+  const normalized = raw.replace(/\r\n/g, "\n");
+  const isSrtPayload = /\d{1,2}:\d{2}:\d{2}[,.]\d{2,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{2,3}/.test(normalized);
+  const lines = normalized
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith("#"));
+    .filter((l) => l && !l.startsWith("#") && !/^\d+$/.test(l) && !SRT_TIMECODE_LINE_RE.test(l) && !l.includes("-->"));
 
   const facts: FactItem[] = [];
   const seen = new Set<string>();
 
   for (const line of lines) {
     const cleaned = line.replace(/^[-*•]\s*/, "").trim();
+    // Never parse raw timecodes or speaker dialogue lines in SRT as key-value metadata
+    if (/^\d{1,2}[:：]\d{2}/.test(cleaned)) continue;
     const kv = cleaned.match(/^([^：:]{2,14})[：:]\s*(.{3,120})$/);
     if (kv) {
       const label = kv[1].trim();
       const value = kv[2].trim();
-      if (!seen.has(label) && !/^(角色|台词|注)$/.test(label)) {
+      if (/^\d+$/.test(label)) continue;
+      if (isSrtPayload || scenario === "drama") {
+        // In SRT / drama scripts, only accept explicit metadata keys — never treat spoken lines ("spk0 (平静)：...") as facts!
+        if (!DRAMA_META_KEYS_RE.test(label)) continue;
+      }
+      if (!seen.has(label) && !/^(角色|台词|注|spk\d+)/i.test(label)) {
         seen.add(label);
         facts.push({
           id: `f-${Date.now().toString(36)}-${facts.length + 1}`,
@@ -93,14 +126,34 @@ export function extractStructuredFacts(raw: string, fallbackSource: string): Fac
   }
 
   if (facts.length === 0) {
-    const firstBody = lines.find((l) => l.length > 4) ?? "已导入初始资料";
-    facts.push({
-      id: `f-${Date.now().toString(36)}-1`,
-      label: "核心内容摘要",
-      value: firstBody.replace(/^[-*•]\s*/, "").slice(0, 90),
-      source: fallbackSource,
-      status: "pending",
-    });
+    if (isSrtPayload || scenario === "drama") {
+      // Lightweight non-bogus summary while AI Agent extracts deep drama facts asynchronously
+      const cueCount = (normalized.match(/\d{1,2}:\d{2}:\d{2}[,.]\d{2,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{2,3}/g) ?? []).length;
+      const sampleDialogue = lines
+        .filter((l) => !/^spk\d+/i.test(l) && l.length >= 4)
+        .slice(0, 2)
+        .join(" / ")
+        .slice(0, 86);
+      facts.push({
+        id: `f-${Date.now().toString(36)}-srt-meta`,
+        label: "SRT 字幕规模",
+        value:
+          cueCount > 0
+            ? `已识别 ${cueCount} 条字幕时间轴${sampleDialogue ? `（首段对白：${sampleDialogue}…）` : ""}，等待 AI Agent 提取人物与核心设定`
+            : sampleDialogue || "已导入剧本素材，等待 AI Agent 提取核心剧情设定",
+        source: fallbackSource,
+        status: "pending",
+      });
+    } else {
+      const firstBody = lines.find((l) => l.length > 4) ?? "已导入初始资料";
+      facts.push({
+        id: `f-${Date.now().toString(36)}-1`,
+        label: "核心内容摘要",
+        value: firstBody.replace(/^[-*•]\s*/, "").slice(0, 90),
+        source: fallbackSource,
+        status: "pending",
+      });
+    }
   }
 
   return facts;
@@ -160,7 +213,167 @@ export function buildProductCopyFromRaw(name: string, market: MarketKey, raw: st
   };
 }
 
-export function parseSrtOrScript(raw: string): DramaCue[] {
+export interface TimecodeRange {
+  startSec: number;
+  endSec: number;
+  durationSec: number;
+}
+
+export function parseTimecodeRange(tc: string): TimecodeRange | null {
+  const m = tc.match(/(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})/);
+  if (!m) return null;
+  const startSec = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
+  const endSec = Number(m[5]) * 3600 + Number(m[6]) * 60 + Number(m[7]) + Number(m[8]) / 1000;
+  return {
+    startSec: +startSec.toFixed(3),
+    endSec: +endSec.toFixed(3),
+    durationSec: +Math.max(0.2, endSec - startSec).toFixed(2),
+  };
+}
+
+export interface DramaCueMetrics {
+  startSec: number;
+  endSec: number;
+  durationSec: number;
+  cps: number;
+  cpl: number;
+  maxChars: number;
+  cpsOk: boolean;
+  cplOk: boolean;
+  tooShort: boolean;
+  overlap: boolean;
+  needsFix: boolean;
+}
+
+export function analyzeDramaCue(cue: DramaCue, prevEndSec?: number, lang: LangKey = "en"): DramaCueMetrics {
+  const langMeta = LANG_META[lang];
+  const parsed = parseTimecodeRange(cue.timecode);
+  const startSec = parsed?.startSec ?? 0;
+  const endSec = parsed?.endSec ?? cue.durationSec;
+  const durationSec = parsed ? parsed.durationSec : Math.max(0.4, cue.durationSec);
+  const cleanEn = cue.en.trim();
+  const lines = cleanEn.split("\n").map((l) => l.trim());
+  const cpl = lines.reduce((acc, l) => Math.max(acc, l.length), 0);
+  const cps = +(cleanEn.replace(/\n/g, " ").length / Math.max(durationSec, 0.4)).toFixed(1);
+  const maxChars = Math.max(lang === "ja" ? 14 : 24, Math.min(langMeta.maxCpl, Math.floor(durationSec * langMeta.maxCps)));
+  const cpsOk = cps <= langMeta.maxCps;
+  const cplOk = cpl <= langMeta.maxCpl;
+  const tooShort = durationSec < 0.8;
+  const overlap = prevEndSec !== undefined && parsed !== null && prevEndSec - startSec >= 0.05;
+  return {
+    startSec,
+    endSec,
+    durationSec,
+    cps,
+    cpl,
+    maxChars,
+    cpsOk,
+    cplOk,
+    tooShort,
+    overlap,
+    needsFix: !cpsOk || !cplOk || tooShort || overlap,
+  };
+}
+
+export function localCondenseEnglish(en: string, maxChars: number): string {
+  let out = en
+    .replace(/\s+/g, " ")
+    .replace(/\b(just|really|actually|literally|basically|very|right now|everyone|please)\b/gi, "")
+    .replace(/\bdo not\b/gi, "don't")
+    .replace(/\bcannot\b/gi, "can't")
+    .replace(/\byou are\b/gi, "you're")
+    .replace(/\bi am\b/gi, "I'm")
+    .replace(/\bit is\b/gi, "it's")
+    .replace(/\s+([.,!?—])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  if (out.length <= maxChars) return out || en;
+  const words = out.split(" ");
+  let acc = "";
+  for (const w of words) {
+    if ((acc ? `${acc} ${w}` : w).length > maxChars - 1) break;
+    acc = acc ? `${acc} ${w}` : w;
+  }
+  const trimmed = acc.replace(/[,;:\-]+$/, "").trim();
+  if (!trimmed) return out.slice(0, maxChars).trim();
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+export type DramaExportFormat = "srt-bi" | "srt-en" | "vtt" | "ass";
+
+function toAssTime(tc: string): string {
+  const m = tc.match(/(\d{2}):(\d{2}):(\d{2})[,.](\d{3})/);
+  if (!m) return "0:00:00.00";
+  const h = Number(m[1]);
+  const cs = Math.floor(Number(m[4]) / 10);
+  return `${h}:${m[2]}:${m[3]}.${String(cs).padStart(2, "0")}`;
+}
+
+export function buildDramaExport(
+  cues: DramaCue[],
+  format: DramaExportFormat,
+  title: string
+): { ext: string; label: string; content: string } {
+  if (format === "srt-en") {
+    return {
+      ext: "srt",
+      label: "纯英文 SRT（上架/投流）",
+      content: cues.map((c, i) => `${i + 1}\n${c.timecode}\n${c.en}`).join("\n\n"),
+    };
+  }
+  if (format === "vtt") {
+    const body = cues
+      .map((c, i) => `${i + 1}\n${c.timecode.replace(/,/g, ".")}\n${c.en}\n${c.zh}`)
+      .join("\n\n");
+    return {
+      ext: "vtt",
+      label: "WebVTT 双语字幕",
+      content: `WEBVTT\n\n${body}`,
+    };
+  }
+  if (format === "ass") {
+    const header = [
+      "[Script Info]",
+      `Title: ${title}`,
+      "ScriptType: v4.00+",
+      "PlayResX: 1080",
+      "PlayResY: 1920",
+      "WrapStyle: 2",
+      "ScaledBorderAndShadow: yes",
+      "",
+      "[V4+ Styles]",
+      "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+      // 9:16 Vertical Short Drama Safe-Zone Style (MarginR:150 avoids TikTok/ReelShort right bar, MarginV:340 avoids bottom caption)
+      "Style: EnMain,Inter,54,&H00FFFFFF,&H000000FF,&H00121826,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,2,60,150,340,1",
+      "Style: ZhSub,PingFang SC,36,&H00D8E2F0,&H000000FF,&H00121826,&H80000000,0,0,0,0,100,100,0,0,1,2,0,2,60,150,285,1",
+      "",
+      "[Events]",
+      "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ];
+    const events: string[] = [];
+    for (const c of cues) {
+      const [sRaw, eRaw] = c.timecode.split("-->").map((x) => x.trim());
+      const start = toAssTime(sRaw ?? "");
+      const end = toAssTime(eRaw ?? "");
+      const enSafe = c.en.replace(/\n/g, "\\N");
+      const zhSafe = c.zh.replace(/\n/g, "\\N");
+      events.push(`Dialogue: 0,${start},${end},EnMain,${c.speaker},0,0,0,,${enSafe}`);
+      events.push(`Dialogue: 0,${start},${end},ZhSub,${c.speaker},0,0,0,,${zhSafe}`);
+    }
+    return {
+      ext: "ass",
+      label: "9:16 竖屏 ASS（含安全区边距）",
+      content: [...header, ...events].join("\n"),
+    };
+  }
+  return {
+    ext: "srt",
+    label: "中英双语 SRT",
+    content: cues.map((c, i) => `${i + 1}\n${c.timecode}\n${c.en}\n${c.zh}`).join("\n\n"),
+  };
+}
+
+export function parseSrtOrScript(raw: string, lang: LangKey = "en"): DramaCue[] {
   const text = raw.replace(/\r\n/g, "\n").trim();
   if (!text) return [];
 
@@ -183,14 +396,18 @@ export function parseSrtOrScript(raw: string): DramaCue[] {
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean);
-    const zh = lines[0] ?? "";
-    const en = lines[1] ?? localTranslateLine(zh);
+    const rawLine0 = lines[0] ?? "";
+    // Extract speaker prefix if present, e.g. "spk0（惊讶）：这个江风怎么回事？" or "管家：三年之期已到"
+    const spkMatch = rawLine0.match(/^([^：:]{1,14})[：:]\s*(.+)$/);
+    const speaker = spkMatch ? spkMatch[1].trim() : `角色 ${idx}`;
+    const zh = spkMatch ? spkMatch[2].trim() : rawLine0;
+    const en = lines[1] ?? localTranslateLine(zh, lang);
     cues.push({
       id: `cue-${Date.now().toString(36)}-${idx}`,
       index: idx,
       timecode: `${start} --> ${end}`,
       durationSec: dur,
-      speaker: `角色 ${idx}`,
+      speaker,
       zh,
       en,
       note: "已从 SRT 时间轴自动解析",
@@ -219,7 +436,7 @@ export function parseSrtOrScript(raw: string): DramaCue[] {
       durationSec: 3.0,
       speaker,
       zh,
-      en: localTranslateLine(zh),
+      en: localTranslateLine(zh, lang),
       note: "已从剧本文本自动拆句生成",
     };
   });
@@ -228,235 +445,9 @@ export function parseSrtOrScript(raw: string): DramaCue[] {
 export function scanComplianceRules(
   fullText: string,
   market: MarketKey,
-  projectName: string
+  projectName: string,
+  scenario: ScenarioKey = "product",
+  platform: PlatformKey = "general"
 ): { adLaw: AdLawFinding[]; cultural: CulturalFinding[] } {
-  const adLaw: AdLawFinding[] = [];
-  const cultural: CulturalFinding[] = [];
-  const uid = Date.now().toString(36);
-
-  // Strip explicit parenthetical disclaimer notes like (注：无 3 天...) before matching claims
-  const claimText = fullText.replace(/[（(]注[：:][^）)]*[）)]/g, "");
-
-  // 1. Ad Law Rules
-  const medMatch = claimText.match(/(医疗级[^\n。！,，]{0,10}|medical[- ]?grade|clinical[- ]?grade|3\s*天抚平法令纹|逆转肌龄)/i);
-  if (medMatch) {
-    adLaw.push({
-      id: `law-med-${uid}`,
-      market,
-      severity: "blocker",
-      clause: market === "JP" ? "日本《药机法》第 66 条" : "US FTC §255 & FDA Wellness Policy",
-      title: "越界医疗/速效宣称（无临床认证）",
-      location: `${projectName} · 检出正文`,
-      excerpt: medMatch[0],
-      reason: "普通消费品与护肤品禁止宣称医疗诊断或改变生理结构，须限定在日常健康追踪或视觉保湿体验。",
-      options: [
-        { id: "opt-med-a", label: "改为日常健康/视觉体验（推荐）", preview: "Helps visibly hydrate and smooth skin texture over 28 days." },
-        { id: "opt-med-b", label: "仅保留温和实测参数描述", preview: "Dermatologist-tested gentle formula for everyday comfort." },
-      ],
-      selectedOption: null,
-    });
-  }
-
-  const absMatch = claimText.match(/(全网最强|行业第一|吊打[^\n。！,，]{0,10}|100%\s*保证见效|guaranteed)/i);
-  if (absMatch) {
-    adLaw.push({
-      id: `law-abs-${uid}`,
-      market,
-      severity: market === "JP" ? "blocker" : "high",
-      clause:
-        market === "JP"
-          ? "日本《景品表示法》第 5 条 · 优良误认"
-          : market === "GCC"
-            ? "UAE Media Council · Art. 19"
-            : "US FTC Endorsement Guides §255",
-      title: "绝对化/贬损竞品宣称缺少第三方依据",
-      location: `${projectName} · 核心卖点`,
-      excerpt: absMatch[0],
-      reason: "缺少独立第三方检测样本说明的绝对化用词与贬损对比，在欧美/日本极易触发监管处罚或拒审。",
-      options: [
-        { id: "opt-abs-a", label: "转为具体工艺与价值表达（推荐）", preview: "Luxury-grade craft without the retail markup." },
-        { id: "opt-abs-b", label: "补充测试条件边界", preview: "Verified under standard internal lab testing conditions." },
-      ],
-      selectedOption: null,
-    });
-  }
-
-  const attrMatch = claimText.match(/(你是不是也[^\n。？！]{0,14}|免费看全集|限时\s*50%\s*OFF|100%\s*Eco-friendly)/i);
-  if (attrMatch) {
-    const isEuPromo = /50%\s*OFF|Eco-friendly/i.test(attrMatch[0]);
-    adLaw.push({
-      id: `law-attr-${uid}`,
-      market,
-      severity: "blocker",
-      clause: isEuPromo ? "EU Omnibus Directive 2019/2161" : "Meta / TikTok Ads · Personal Attributes",
-      title: isEuPromo ? "限时折扣与泛化环保词缺少法定依据" : "触碰平台个人特征断言或诱导解锁红线",
-      location: `${projectName} · 钩子/引导文案`,
-      excerpt: attrMatch[0],
-      reason: isEuPromo
-        ? "欧盟要求划线折扣标注近 30 天最低价，且禁止无认证的 100% Eco-friendly 洗绿宣称。"
-        : "Meta/TikTok 严禁反问用户外貌缺陷，也禁止对付费解锁短剧使用「免费看全集」误导文案。",
-      options: isEuPromo
-        ? [
-            { id: "opt-eu-a", label: "规范促销与认证材料表述（推荐）", preview: "Launch offer valid through Sunday. FSC-certified packaging." },
-            { id: "opt-eu-b", label: "聚焦 2 年欧盟法定质保", preview: "Direct pricing with 2-year EU statutory warranty." },
-          ]
-        : [
-            { id: "opt-attr-a", label: "转为正向愿望/试看引导（推荐）", preview: "Ready for a brighter daily routine? Watch Episodes 1–5 free." },
-            { id: "opt-attr-b", label: "改为第一人称体验分享", preview: "Why I upgraded my everyday routine—try it risk-free." },
-          ],
-      selectedOption: null,
-    });
-  }
-
-  if (adLaw.length === 0) {
-    adLaw.push({
-      id: `law-ok-${uid}`,
-      market,
-      severity: "medium",
-      clause:
-        market === "GCC"
-          ? "UAE Media Council · Art. 19"
-          : market === "JP"
-            ? "日本《景品表示法》合规建议"
-            : market === "EU"
-              ? "EU Omnibus Directive 2019/2161"
-              : "US FTC Truth-in-Advertising",
-      title: "未检出高危违禁词，建议保留标准免责声明",
-      location: `${projectName} · 全文扫描`,
-      excerpt: "当前文案基础合规",
-      reason: "建议在发布页底部保留标准退换或免责声明，确保投放零拒审。",
-      options: [
-        { id: "opt-ok-a", label: "保持当前合规文案（推荐）", preview: "Standard consumer terms and 30-day return policy apply." },
-        { id: "opt-ok-b", label: "追加适用条件脚注", preview: "Results may vary depending on individual usage." },
-      ],
-      selectedOption: "opt-ok-a",
-    });
-  }
-
-  // 2. Cultural Customs Rules (5 Dimensions)
-  const deiMatch = claimText.match(/(跪下磕头[^\n。！]{0,6}|野丫头|脸黄暗沉|白到发光|kowtow)/i);
-  if (deiMatch) {
-    cultural.push({
-      id: `cul-dei-${uid}`,
-      market,
-      dimension: "价值观与 DEI",
-      severity: "blocker",
-      title: /脸黄|白到发光/.test(deiMatch[0]) ? "肤色焦虑/美白表述易触碰欧美 Colorism 敏感线" : "下跪羞辱/封建压迫桥段易触发海外差评",
-      location: `${projectName} · 台词/文案`,
-      excerpt: deiMatch[0],
-      reason: /脸黄|白到发光/.test(deiMatch[0])
-        ? "欧美市场忌讳将“去黄/变白”等同于美，应改为提亮光泽（radiance / even tone）。"
-        : "欧美观众对人格羞辱与下跪顺从高度反感，建议转为法律协议、资产控制权等现代冲突。",
-      zhihuCite: "知乎海外本地化踩坑复盘 · 1.8k 赞同",
-      options: /脸黄|白到发光/.test(deiMatch[0])
-        ? [
-            { id: "opt-dei-a", label: "改为透亮光泽表达（推荐）", preview: "Supports a visibly brighter, more even-looking glow." },
-            { id: "opt-dei-b", label: "聚焦水润通透感", preview: "Deep hydration for a fresh, dewy finish." },
-          ]
-        : [
-            { id: "opt-dei-a", label: "改为法律/财务压迫感（推荐）", preview: "Drop the act and sign the settlement right now." },
-            { id: "opt-dei-b", label: "改为冷峻驱逐台词", preview: "You don't belong here. Leave before I call security." },
-          ],
-      selectedOption: null,
-    });
-  }
-
-  const gccMatch = claimText.match(/(香槟[^\n。！]{0,6}|顶级红酒|晚宴露肩礼服|猪肉|champagne|wine)/i);
-  if (market === "GCC" || gccMatch) {
-    cultural.push({
-      id: `cul-gcc-${uid}`,
-      market,
-      dimension: "宗教与节庆",
-      severity: market === "GCC" ? "blocker" : "medium",
-      title: "饮酒/着装画面在中东市场存在宗教与风俗禁忌",
-      location: `${projectName} · 场景/道具`,
-      excerpt: gccMatch?.[0] ?? "社交宴会/饮品画面",
-      reason: "海湾地区（GCC）严禁酒精饮品、猪肉及暴露着装画面，需替换为无酒精饮品与得体着装。",
-      zhihuCite: "知乎中东出海避坑清单 · 1.6k 赞同",
-      options: [
-        { id: "opt-gcc-a", label: "替换为无酒精晚宴/阿拉伯咖啡（推荐）", preview: "Sparkling date juice toast with modest evening attire." },
-        { id: "opt-gcc-b", label: "使用中景人物对话规避道具", preview: "Focus framing on facial expressions without drink props." },
-      ],
-      selectedOption: null,
-    });
-  }
-
-  const jpMatch = claimText.match(/(4\s*大必买|不买就亏了|白菊)/i);
-  if (market === "JP" || jpMatch) {
-    cultural.push({
-      id: `cul-jp-${uid}`,
-      market,
-      dimension: "符号数字色彩",
-      severity: "high",
-      title: "日本受众忌讳数字「4」与压迫式催单语气",
-      location: `${projectName} · 编号与 CTA`,
-      excerpt: jpMatch?.[0] ?? "数字 4 / 强推销语气",
-      reason: "日本文化忌讳数字 4（谐音死），且受众反感压迫式催单，偏好克制礼貌的「ご提案」口吻。",
-      zhihuCite: "知乎日本跨境营销专栏 · 980 赞同",
-      options: [
-        { id: "opt-jp-a", label: "精简为 3 大亮点 + 礼貌引导（推荐）", preview: "3 Key Features — Discover how it fits your daily run." },
-        { id: "opt-jp-b", label: "取消数字编号改为场景展示", preview: "Engineered for running, swimming, and everyday comfort." },
-      ],
-      selectedOption: null,
-    });
-  }
-
-  if (/(彩礼|过门|金丹期|宗门大比)/.test(claimText)) {
-    cultural.push({
-      id: `cul-ctx-${uid}`,
-      market,
-      dimension: "幽默与语境",
-      severity: "medium",
-      title: "中式特定文化词（彩礼/修仙境界）需对齐海外认知锚点",
-      location: `${projectName} · 剧情台词`,
-      excerpt: claimText.match(/(彩礼|金丹期|宗门大比)/)?.[0] ?? "中式文化词",
-      reason: "直接字面翻译易让海外观众一头雾水，建议转为婚前协议（Pre-nup）或海外网文通用境界词（Golden Core）。",
-      zhihuCite: "知乎跨文化影视/网文出海讨论 · 1.1k 赞同",
-      options: [
-        { id: "opt-ctx-a", label: "采用海外通用锚点词（推荐）", preview: "Align with Pre-nup / Golden Core standard overseas terms." },
-        { id: "opt-ctx-b", label: "保留原词并补充简短语境", preview: "Keep original term with a brief contextual cue." },
-      ],
-      selectedOption: null,
-    });
-  }
-
-  if (/(lbs|oz|°F)/.test(claimText) && market === "EU") {
-    cultural.push({
-      id: `cul-eu-u-${uid}`,
-      market,
-      dimension: "度量衡习惯",
-      severity: "medium",
-      title: "欧盟市场检测到英制单位（lbs/oz），需转为公制（g/ml）",
-      location: `${projectName} · 规格参数`,
-      excerpt: claimText.match(/[0-9.]+\s*(lbs|oz)/i)?.[0] ?? "lbs / oz",
-      reason: "欧洲消费者习惯公制单位（g / kg / ml / °C），保留美式英制会显著降低本地信任感。",
-      zhihuCite: "知乎欧洲独立站本地化清单 · 640 赞同",
-      options: [
-        { id: "opt-euu-a", label: "自动换算为公制单位（推荐）", preview: "Lightweight 360g portable body with USB-C fast charging." },
-        { id: "opt-euu-b", label: "公英制双标兼容英国用户", preview: "360g (0.8 lbs) portable body with USB-C fast charging." },
-      ],
-      selectedOption: null,
-    });
-  }
-
-  if (cultural.length === 0) {
-    cultural.push({
-      id: `cul-unit-${uid}`,
-      market,
-      dimension: "度量衡习惯",
-      severity: "medium",
-      title: market === "US" ? "美区建议补充盎司/英尺等英制换算" : "建议统一目标地区度量衡与日期格式",
-      location: `${projectName} · 参数与时间`,
-      excerpt: "公英制/日期格式校验",
-      reason: "符合当地日常度量衡习惯可显著提升海外用户的专业信任感。",
-      zhihuCite: "知乎出海本地化细节清单 · 860 赞同",
-      options: [
-        { id: "opt-u-a", label: "采用目标市场本地单位（推荐）", preview: market === "US" ? "Use US imperial + metric dual units (e.g. 0.13 oz / 3.8 g)." : "Use standard metric units and DD/MM/YYYY date format." },
-        { id: "opt-u-b", label: "保持国际标准公制", preview: "Keep clean international metric units." },
-      ],
-      selectedOption: "opt-u-a",
-    });
-  }
-
-  return { adLaw, cultural };
+  return scanWithKnowledgeBase(fullText, market, projectName, scenario, platform);
 }
