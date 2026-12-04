@@ -601,15 +601,16 @@ export function renderWorkbench(
     body = p.scenario === "product" ? renderProductReviewStep(p, tab) : renderReviewStep(p, tab);
   }
 
+  const statusTone = open ? "zb-tone-warn" : "zb-tone-ok";
   const header = `
     <div class="px-4 sm:px-6">
       <div class="flex h-16 items-center justify-between gap-2">
         <div class="flex min-w-0 items-center gap-2">
           ${workspaceMenuButton()}
-          <div class="flex min-w-0 items-center gap-2">
-            <h1 class="min-w-0 truncate text-base font-semibold tracking-tight text-foreground sm:text-xl" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h1>
-            <span class="badge shrink-0 max-lg:hidden" data-variant="secondary">${scMeta.short}</span>
-            <span class="badge shrink-0 max-lg:hidden" data-variant="outline">${badgeLabel}</span>
+          <div class="flex min-w-0 items-center gap-2.5">
+            <h1 class="min-w-0 truncate text-base font-extrabold tracking-[-0.02em] text-foreground sm:text-xl" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h1>
+            <span class="zb-chip zb-tone-info shrink-0 max-lg:hidden">${scMeta.short}</span>
+            <span class="zb-chip ${statusTone} shrink-0 max-lg:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span>${badgeLabel}</span>
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -619,7 +620,7 @@ export function renderWorkbench(
             hx-get="/hx/modal/export/${p.id}"
             hx-target="#modal-root"
             hx-swap="innerHTML"
-            class="btn"
+            class="btn ${nextStep ? "" : "zb-btn-glow"}"
             data-variant="${nextStep ? "outline" : "primary"}"
             data-size="sm"
           >
@@ -631,7 +632,7 @@ export function renderWorkbench(
               ? `<button
                   type="button"
                   onclick="window.zbAdvanceStep?.('${p.id}', '${nextStep.key}')"
-                  class="btn"
+                  class="btn zb-btn-glow"
                   data-variant="primary"
                   data-size="sm"
                 >
@@ -642,39 +643,44 @@ export function renderWorkbench(
           }
         </div>
       </div>
-      <div class="flex h-11 items-center justify-between gap-2">
-        <div class="flex min-w-0 self-stretch items-stretch gap-1 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="工作台四步流程">
-          ${STEPS.map((s) => {
+      <div class="flex h-12 items-center justify-between gap-2">
+        <div class="flex min-w-0 items-center gap-1 overflow-x-auto py-1 [scrollbar-width:none]" role="tablist" aria-label="工作台四步流程">
+          ${STEPS.map((s, i) => {
             const active = s.key === step;
             const unlocked = store.isStepUnlocked(p, s.key);
+            const following = STEPS[i + 1];
+            const done = unlocked && !active && Boolean(following && store.isStepUnlocked(p, following.key));
             const label = s.key === "content" ? (p.scenario === "drama" ? "双语字幕" : "文案与海报") : s.label;
+            const link = i ? '<span class="zb-step-link" aria-hidden="true"></span>' : "";
             if (!unlocked) {
-              return `
+              return `${link}
                 <button
                   type="button"
                   role="tab"
                   disabled
                   aria-disabled="true"
+                  data-state="locked"
                   title="请先点击右上角「下一步」由 AI 生成本步骤内容"
-                  class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-2.5 first:pl-0 sm:px-3.5 text-sm text-muted-foreground/50 cursor-not-allowed select-none"
+                  class="zb-step select-none"
                 >
-                  <span class="font-mono text-xs">${s.num}</span>
+                  <span class="zb-step-num">${s.num}</span>
                   <span>${label}</span>
+                  ${icon("lock", "size-3 opacity-70")}
                 </button>`;
             }
-            return `
+            const state = active ? "active" : done ? "done" : "open";
+            return `${link}
               <button
                 type="button"
                 role="tab"
                 aria-selected="${active}"
+                data-state="${state}"
                 hx-get="/hx/workbench/${p.id}/${s.key}"
                 hx-target="#main-view"
                 hx-swap="innerHTML"
-                class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2.5 first:pl-0 sm:px-3.5 text-sm transition-colors cursor-pointer ${
-                  active ? "border-primary text-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"
-                }"
+                class="zb-step cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <span class="font-mono text-xs ${active ? "text-primary" : "text-muted-foreground"}">${s.num}</span>
+                <span class="zb-step-num">${state === "done" ? `${icon("check", "size-3")}<span class="sr-only">${s.num}</span>` : s.num}</span>
                 <span>${label}</span>
               </button>`;
           }).join("")}
@@ -706,7 +712,7 @@ export function renderWorkbench(
     activeProjectId: p.id,
     step,
     header,
-    body: `<section role="tabpanel" class="px-4 py-5 sm:px-6 sm:py-6">${body}</section>`,
+    body: `<section role="tabpanel" class="@container px-4 py-5 sm:px-6 sm:py-6">${body}</section>`,
     rightPanel: p.scenario === "product" ? renderProductLivePanel(p, step, opts?.reviewTab ?? "adlaw") : undefined,
   });
 }

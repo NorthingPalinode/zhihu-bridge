@@ -1,4 +1,6 @@
 import { MARKET_META, SCENARIO_META, store, type ProjectData, type ScenarioKey, type StepKey } from "../mock/store";
+import { assembleProductCopy } from "../product/generator";
+import { buildProductPosterSvg } from "../product/posterPro";
 import { icon } from "../ui/icons";
 import { escapeHtml } from "../ui/html";
 import { nextResumeStep, renderWorkspaceShell, workspaceMenuButton } from "./workspaceShell";
@@ -14,50 +16,149 @@ const STEP_LABELS: [StepKey, string][] = [
 
 function renderStepPills(p: ProjectData): string {
   return `
-    <div class="flex flex-wrap items-center gap-1.5">
+    <div class="flex flex-wrap items-center gap-1">
       ${STEP_LABELS.map(([key, label]) => {
         const unlocked = store.isStepUnlocked(p, key);
-        return `<span class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-mono ${
-          unlocked
-            ? "bg-secondary text-secondary-foreground font-medium"
-            : "bg-muted text-muted-foreground/65"
-        }">${unlocked ? icon("check", "size-2.5") : icon("lock", "size-2.5")}<span>${label}</span></span>`;
+        return `<span class="zb-chip zb-chip-mono ${unlocked ? "zb-tone-ok" : "zb-tone-neutral"}">${unlocked ? icon("check", "size-2.5") : icon("lock", "size-2.5")}<span>${label}</span></span>`;
       }).join("")}
     </div>
   `;
 }
 
+function productThumb(p: ProjectData): string {
+  let poster = "";
+  try {
+    const copy = p.productCopy ?? assembleProductCopy(p, { preserveUserEdits: true });
+    poster = buildProductPosterSvg(copy, "thumb-" + p.id, p);
+  } catch {
+    poster = "";
+  }
+  return `
+    <div class="zb-thumb relative h-44 overflow-hidden">
+      <div class="absolute inset-x-0 top-4 mx-auto w-[56%] max-w-[13rem]">
+        <div class="zb-pedestal-frame zb-thumb-poster rotate-[-1.5deg] transition-transform duration-300 group-hover:rotate-0 group-hover:-translate-y-1">${poster}</div>
+      </div>
+      <span class="zb-kicker absolute left-3 top-3 rounded-md bg-white/12 px-1.5 py-0.5 text-[10px] text-[#d6e6ff] backdrop-blur-sm">Mondo · ${escapeHtml(p.productCopy?.posterRatio === "square" ? "1:1" : p.productCopy?.posterRatio === "landscape" ? "16:9" : "4:5")}</span>
+      <div class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#071a38] to-transparent"></div>
+    </div>`;
+}
+
+function dramaThumb(p: ProjectData): string {
+  const cues = (p.dramaCues ?? []).slice(0, 3);
+  return `
+    <div class="zb-film relative flex h-44 flex-col justify-center gap-2 overflow-hidden px-4 py-5">
+      ${cues.map((cue, i) => `
+        <div class="flex min-w-0 items-center gap-2.5 ${i ? "opacity-80" : ""}">
+          <span class="shrink-0 rounded bg-white/12 px-1.5 font-mono text-[10px] leading-5 text-[#c9d8ff]">${escapeHtml(cue.timecode.split(" ")[0] ?? "")}</span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-[12.5px] font-semibold text-white">${escapeHtml(cue.en)}</span>
+            <span class="block truncate text-[11px] text-[#aab8de]">${escapeHtml(cue.zh)}</span>
+          </span>
+        </div>`).join("") || '<p class="text-xs text-[#aab8de]">导入剧本或 SRT 后生成双语时间轴</p>'}
+      <span class="zb-kicker absolute right-3 top-3 rounded-md bg-white/12 px-1.5 py-0.5 text-[10px] text-[#d6e6ff]">SRT · ${(p.dramaCues ?? []).length} cues</span>
+    </div>`;
+}
+
+function projectCard(p: ProjectData): string {
+  const pct = store.progressPct(p);
+  const open = store.openCount(p);
+  const targetStep = nextResumeStep(p);
+  const go = `hx-get="/hx/workbench/${p.id}/${targetStep}" hx-target="#main-view" hx-swap="innerHTML"`;
+  return `
+    <article class="surface-card zb-lift group flex min-w-0 flex-col overflow-hidden rounded-2xl">
+      <div ${go} aria-hidden="true" class="cursor-pointer">${p.scenario === "product" ? productThumb(p) : dramaThumb(p)}</div>
+      <div class="flex flex-1 flex-col gap-3 p-4">
+        <div class="flex items-start justify-between gap-2">
+          <button type="button" ${go}
+            class="min-w-0 cursor-pointer text-left text-[15px] font-bold leading-snug tracking-tight text-foreground transition-colors hover:text-primary">${escapeHtml(p.name)}</button>
+          <span class="zb-chip ${open === 0 ? "zb-tone-ok" : "zb-tone-warn"} shrink-0">${open === 0 ? "可导出" : `待处理 ${open}`}</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <span class="zb-chip zb-tone-info">${SCENARIO_META[p.scenario].short}</span>
+          <span class="zb-chip zb-tone-neutral zb-chip-mono">${MARKET_META[p.market].short}</span>
+          <span class="ml-auto">${escapeHtml(p.updatedAt)}</span>
+        </div>
+        ${renderStepPills(p)}
+        <div class="mt-auto flex items-center gap-3 pt-1">
+          <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+            <div class="h-full rounded-full bg-gradient-to-r from-[#0f6ae6] to-[#4c9aff] transition-all" style="width:${pct}%"></div>
+          </div>
+          <span class="zb-num w-9 text-right text-xs text-foreground">${pct}%</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 border-t border-border pt-3">
+          <button type="button" ${go} class="btn" data-variant="outline" data-size="sm">
+            <span>进入工作台</span>
+            ${icon("arrowRight", "size-3.5")}
+          </button>
+          <button
+            type="button"
+            hx-post="/hx/projects/${p.id}/delete"
+            hx-target="#main-view"
+            hx-swap="innerHTML"
+            class="btn text-muted-foreground hover:text-destructive"
+            data-variant="ghost"
+            data-size="icon-sm"
+            title="删除项目"
+            aria-label="删除项目"
+          >${icon("trash", "size-3.5")}</button>
+        </div>
+      </div>
+    </article>`;
+}
+
 export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string {
   const projects = store.list(filter);
+  const all = store.list();
+  const ready = all.filter((p) => store.openCount(p) === 0).length;
 
   const header = `
     <div class="mx-auto flex min-h-16 max-w-6xl items-center gap-2 px-4 sm:px-6">
       ${workspaceMenuButton()}
-      <h1 class="text-lg font-semibold tracking-tight">工作台 · 项目总览</h1>
+      <h1 class="text-lg font-extrabold tracking-[-0.02em]">工作台 · 项目总览</h1>
+      <div class="ml-auto hidden items-center gap-2 sm:flex">
+        <span class="zb-chip zb-tone-info"><span class="zb-num">${all.length}</span> 个项目</span>
+        <span class="zb-chip zb-tone-ok"><span class="zb-num">${ready}</span> 可导出</span>
+        <span class="zb-chip zb-tone-warn"><span class="zb-num">${all.length - ready}</span> 进行中</span>
+      </div>
     </div>`;
 
   const body = `
-    <div id="project-board" class="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 sm:py-7">
-      <section class="grid gap-3 sm:grid-cols-2" aria-label="快速启动">
-        ${[
-          ["product", "新建产品广告海报", "核验产品资料，生成合规的海外广告文案与海报。", "file"],
-          ["drama", "新建 AI 短剧字幕", "转译剧情与台词，交付双语字幕。", "layers"],
-        ].map(([scenario, title, description, glyph]) => `
-          <button type="button" hx-get="/hx/modal/new-project?scenario=${scenario}" hx-target="#modal-root"
-            aria-labelledby="quick-start-${scenario}" aria-describedby="quick-start-${scenario}-description"
-            class="surface-card group flex min-w-0 cursor-pointer items-start gap-3 rounded-xl p-4 text-left transition-colors hover:border-primary/40 hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-ring">
-            <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">${icon(glyph)}</span>
-            <span class="min-w-0 flex-1">
-              <span id="quick-start-${scenario}" class="block text-sm font-semibold">${title}</span>
-              <span id="quick-start-${scenario}-description" class="mt-1 block text-xs leading-relaxed text-muted-foreground">${description}</span>
-            </span>
-            ${icon("plus", "mt-0.5 size-4 text-muted-foreground group-hover:text-primary")}
-          </button>`).join("")}
+    <div id="project-board" class="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-7">
+      <section class="grid gap-4 md:grid-cols-[1.25fr_1fr]" aria-label="快速启动">
+        <button type="button" hx-get="/hx/modal/new-project?scenario=product" hx-target="#modal-root"
+          aria-labelledby="quick-start-product" aria-describedby="quick-start-product-description"
+          class="zb-banner group flex min-w-0 cursor-pointer flex-col gap-4 p-5 text-left transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#9cc6ff] sm:p-6">
+          <span class="flex items-center justify-between gap-3">
+            <span class="zb-kicker text-[#9cc6ff]">Scenario 01 · 产品出海</span>
+            <span class="flex size-9 items-center justify-center rounded-xl bg-white text-[#0450b0] shadow-lg transition-transform group-hover:rotate-90">${icon("plus")}</span>
+          </span>
+          <span class="min-w-0">
+            <span id="quick-start-product" class="block text-xl font-extrabold tracking-[-0.02em]">新建产品广告海报</span>
+            <span id="quick-start-product-description" class="zb-banner-muted mt-1.5 block text-[13px] leading-relaxed">核验产品资料，生成合规的海外广告文案与海报。</span>
+          </span>
+          <span class="flex flex-wrap gap-1.5" aria-hidden="true">
+            ${["事实仲裁", "知乎转译", "法规排雷", "Mondo 海报"].map((t, i) => `<span class="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#e3eeff]"><span class="font-mono text-[#9cc6ff]">0${i + 1}</span> ${t}</span>`).join("")}
+          </span>
+        </button>
+        <button type="button" hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root"
+          aria-labelledby="quick-start-drama" aria-describedby="quick-start-drama-description"
+          class="surface-card zb-lift group flex min-w-0 cursor-pointer flex-col gap-4 rounded-[1.1rem] p-5 text-left focus-visible:outline-2 focus-visible:outline-ring sm:p-6">
+          <span class="flex items-center justify-between gap-3">
+            <span class="zb-kicker text-secondary-foreground">Scenario 02 · 短剧出海</span>
+            <span class="flex size-9 items-center justify-center rounded-xl bg-[var(--navy)] text-white shadow-md transition-transform group-hover:rotate-90 dark:bg-secondary dark:text-secondary-foreground">${icon("plus")}</span>
+          </span>
+          <span class="min-w-0">
+            <span id="quick-start-drama" class="block text-xl font-extrabold tracking-[-0.02em]">新建 AI 短剧字幕</span>
+            <span id="quick-start-drama-description" class="mt-1.5 block text-[13px] leading-relaxed text-muted-foreground">转译剧情与台词，交付双语字幕。</span>
+          </span>
+          <span class="flex items-center gap-1.5" aria-hidden="true">
+            ${["00:01", "00:04", "00:08"].map((tc, i) => `<span class="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg bg-muted px-2 py-1.5"><span class="font-mono text-[10px] text-muted-foreground">${tc}</span><span class="h-1.5 flex-1 rounded-full ${i === 1 ? "bg-[var(--warn)]" : "bg-primary/60"}"></span></span>`).join("")}
+          </span>
+        </button>
       </section>
 
-      <!-- Filter Bar -->
       <section class="flex flex-wrap items-center justify-between gap-3">
-        <div class="inline-flex items-center rounded-lg bg-muted p-0.5">
+        <div class="inline-flex items-center rounded-xl border border-border bg-card p-1 shadow-xs">
           ${(
             [
               ["all", "全部"],
@@ -73,8 +174,8 @@ export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string 
               hx-target="#main-view"
               hx-swap="innerHTML"
               aria-pressed="${filter === key}"
-              class="px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                filter === key ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+              class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                filter === key ? "bg-[var(--navy)] text-white shadow-sm dark:bg-secondary dark:text-secondary-foreground" : "text-muted-foreground hover:text-foreground"
               }"
             >${label}</button>`
             )
@@ -82,22 +183,21 @@ export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string 
         </div>
 
         <div class="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>共 ${projects.length} 个项目</span>
+          <span>共 <span class="zb-num text-foreground">${projects.length}</span> 个项目</span>
           <span class="h-3 w-px bg-border"></span>
           <button
             type="button"
             hx-post="/hx/projects/reset"
             hx-target="#main-view"
             hx-swap="innerHTML"
-            class="hover:text-primary transition-colors cursor-pointer"
+            class="cursor-pointer transition-colors hover:text-primary"
           >重置示例数据</button>
         </div>
       </section>
 
-      <!-- Project list -->
       ${
         projects.length === 0
-          ? `<div class="px-6 py-20 text-center space-y-3">
+          ? `<div class="surface-card space-y-3 rounded-2xl px-6 py-20 text-center">
               <p class="text-sm text-muted-foreground">当前分类下暂无项目</p>
               <button
                 type="button"
@@ -109,74 +209,7 @@ export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string 
                 data-size="sm"
               >${icon("plus", "size-3.5")}<span>新建项目</span></button>
             </div>`
-          : `<div class="space-y-2.5">
-              ${projects
-                .map((p) => {
-                  const pct = store.progressPct(p);
-                  const open = store.openCount(p);
-                  const targetStep = nextResumeStep(p);
-                  return `
-                  <article class="surface-card rounded-xl p-4 transition-colors hover:bg-muted/25">
-                    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                      <div class="space-y-2.5 min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            hx-get="/hx/workbench/${p.id}/${targetStep}"
-                            hx-target="#main-view"
-                            hx-swap="innerHTML"
-                            class="text-base font-semibold text-foreground hover:text-primary transition-colors text-left cursor-pointer"
-                          >${escapeHtml(p.name)}</button>
-                          <span class="badge" data-variant="secondary">${SCENARIO_META[p.scenario].short}</span>
-                          <span class="badge" data-variant="outline">${MARKET_META[p.market].short}</span>
-                          <span class="text-xs text-muted-foreground">${escapeHtml(p.updatedAt)}</span>
-                        </div>
-                        ${renderStepPills(p)}
-                      </div>
-
-                      <div class="flex flex-wrap items-center justify-between gap-4 lg:justify-end shrink-0">
-                        <div class="flex items-center gap-2.5 w-32">
-                          <div class="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
-                            <div class="h-full rounded-full bg-primary transition-all" style="width:${pct}%"></div>
-                          </div>
-                          <span class="text-xs font-mono tabular-nums text-muted-foreground w-8 text-right">${pct}%</span>
-                        </div>
-
-                        <span class="badge" data-variant="${open === 0 ? "secondary" : "outline"}">
-                          ${open === 0 ? "可导出" : `待处理 ${open}`}
-                        </span>
-
-                        <div class="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            hx-get="/hx/workbench/${p.id}/${targetStep}"
-                            hx-target="#main-view"
-                            hx-swap="innerHTML"
-                            class="btn"
-                            data-variant="outline"
-                            data-size="sm"
-                          >
-                            <span>进入工作台</span>
-                            ${icon("arrowRight", "size-3.5")}
-                          </button>
-                          <button
-                            type="button"
-                            hx-post="/hx/projects/${p.id}/delete"
-                            hx-target="#main-view"
-                            hx-swap="innerHTML"
-                            class="btn text-muted-foreground hover:text-destructive"
-                            data-variant="ghost"
-                            data-size="icon-sm"
-                            title="删除项目"
-                            aria-label="删除项目"
-                          >${icon("trash", "size-3.5")}</button>
-                        </div>
-                      </div>
-                    </div>
-                  </article>`;
-                })
-                .join("")}
-            </div>`
+          : `<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">${projects.map(projectCard).join("")}</div>`
       }
     </div>
   `;

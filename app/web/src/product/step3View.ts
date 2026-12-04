@@ -1,40 +1,43 @@
 import { CULTURAL_DIMS, type AdLawFinding, type CulturalFinding, type ProjectData, type ReviewTab } from "../mock/store";
-import { escapeHtml as esc } from "../views/home";
+import { escapeHtml as esc } from "../ui/html";
+import { icon } from "../ui/icons";
 import { PRODUCT_MARKET_FRAMEWORK, productFindingLink, scanProductCompliance } from "./compliance";
 
 const target = 'hx-target="#main-view" hx-swap="innerHTML"';
+type Finding = AdLawFinding | CulturalFinding;
 
-function findingCard(p: ProjectData, finding: AdLawFinding | CulturalFinding, tab: ReviewTab): string {
+function findingCard(p: ProjectData, finding: Finding, tab: ReviewTab): string {
   const base = "/hx/workbench/" + esc(p.id) + "/review/" + tab + "/" + encodeURIComponent(finding.id);
   const numeric = "category" in finding && finding.category === "numeric_guard";
   const blocker = finding.severity === "blocker" && !finding.selectedOption;
+  const done = Boolean(finding.selectedOption);
   const context = "clause" in finding ? finding.clause : finding.dimension;
-  return `<article class="rounded-xl border bg-card p-4 ${blocker ? "border-destructive/40" : "border-border"}">
+  const tone = blocker ? "zb-tone-danger" : done ? "zb-tone-ok" : "zb-tone-warn";
+  const status = numeric ? "数值守门 · " + (done ? "已应用" : "待处理") : blocker ? "阻断发布" : done ? "已应用" : "待处理";
+  return `<article class="surface-card ${tone} relative overflow-hidden rounded-2xl p-4 pl-5 ${blocker ? "border-[color-mix(in_srgb,var(--danger)_40%,transparent)]" : ""}">
+    <span aria-hidden="true" class="absolute inset-y-0 left-0 w-1 bg-[var(--tone)]"></span>
     <div class="flex flex-wrap items-center gap-2">
-      <span class="badge ${blocker ? "bg-destructive text-white" : ""}"
-        data-variant="${blocker ? "default" : "secondary"}">
-        ${numeric ? "数值守门 · " + (finding.selectedOption ? "已应用" : "待处理")
-          : blocker ? "阻断发布" : finding.selectedOption ? "已应用" : "待处理"}
-      </span>
-      <span class="badge font-mono" data-variant="secondary">${esc(context)}</span>
-      <span class="text-xs text-muted-foreground">${esc(finding.location)}</span>
+      <span class="zb-chip"${blocker ? ' style="background:var(--danger);color:#fff"' : ""}>${icon(blocker ? "alert" : done ? "check" : "shield", "size-3")}${status}</span>
+      <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${esc(context)}"><span>${esc(context)}</span></span>
+      <span class="min-w-0 truncate text-xs text-muted-foreground">${esc(finding.location)}</span>
     </div>
-    <h3 class="mt-3 break-words text-base font-semibold">${esc(finding.title)}</h3>
-    <p class="mt-1 break-words text-sm text-muted-foreground">命中原文 · ${esc(finding.excerpt)}</p>
-    <p class="mt-1 break-words text-xs text-muted-foreground">${esc(finding.reason)}</p>
-    <a class="mt-1.5 inline-block text-xs font-medium text-primary hover:underline" href="${esc(productFindingLink(p, finding))}" target="_blank" rel="noopener noreferrer">
-      ${tab === "adlaw" ? "查看知乎合规检索" : "查看知乎礼节检索"} ↗
-    </a>
-    <div class="mt-3 grid gap-2.5 sm:grid-cols-2">
+    <h3 class="mt-3 break-words text-base font-bold">${esc(finding.title)}</h3>
+    <p class="mt-2 break-words text-sm leading-relaxed text-muted-foreground"><span class="mr-1.5 text-xs font-semibold">命中原文</span><mark class="zb-hit ${done ? "zb-tone-ok" : tone}">${esc(finding.excerpt)}</mark></p>
+    <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs">
+      <p class="min-w-0 flex-1 basis-60 break-words text-muted-foreground">${esc(finding.reason)}</p>
+      <a class="zb-chip zb-tone-info shrink-0 hover:border-primary" href="${esc(productFindingLink(p, finding))}" target="_blank" rel="noopener noreferrer">
+        ${tab === "adlaw" ? "查看知乎合规检索" : "查看知乎礼节检索"} ↗
+      </a>
+    </div>
+    <div class="mt-3 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
       ${finding.options.map((option) => {
         const checked = finding.selectedOption === option.id;
         return `<button type="button" aria-pressed="${checked}" hx-post="${base}?option=${encodeURIComponent(option.id)}" ${target}
-          class="flex min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-left hover:border-primary focus-visible:outline-2 focus-visible:outline-primary
-          ${checked ? "border-primary bg-secondary/50" : "border-border bg-card"}">
-          <span aria-hidden="true" class="mt-0.5 size-4 shrink-0 rounded-full border ${checked ? "border-4 border-primary" : "border-muted-foreground/60"}"></span>
+          class="zb-option">
+          <span aria-hidden="true" class="zb-radio"></span>
           <span class="min-w-0 break-words">
-            <span class="block text-sm font-medium">${esc(option.label)}</span>
-            ${option.preview ? '<span class="mt-1 block text-xs text-muted-foreground">' + esc(option.preview) + '</span>' : ""}
+            <span class="block text-sm font-semibold">${esc(option.label)}</span>
+            ${option.preview ? '<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">' + esc(option.preview) + '</span>' : ""}
           </span>
         </button>`;
       }).join("")}
@@ -42,55 +45,84 @@ function findingCard(p: ProjectData, finding: AdLawFinding | CulturalFinding, ta
   </article>`;
 }
 
+function renderRadar(law: Finding[], customs: Finding[], blockers: number, pending: number, resolved: number, tab: ReviewTab): string {
+  const total = law.length + customs.length;
+  const open = (list: Finding[]) => list.filter((finding) => !finding.selectedOption).length;
+  const width = (n: number) => total ? (n / total * 100).toFixed(2) + "%" : "0%";
+  const tiles = [
+    ["zb-tone-danger", "未解除阻断项", String(blockers), blockers ? "必须先处理" : "红线已清零"],
+    ["zb-tone-warn", "广告法与数值待处理", open(law) + "/" + law.length, "条款与数值"],
+    ["zb-tone-warn", "礼节风俗待处理", open(customs) + "/" + customs.length, "五维礼节"],
+    ["zb-tone-ok", "已通过", resolved + "/" + total, "已选定方案"],
+  ] as const;
+  let guide = `<p class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4")}<span><strong>红线已全部排除</strong>：点击右上角「下一步」，生成英文文案与海报。</span></p>`;
+  if (blockers) {
+    guide = `<p class="zb-guide zb-tone-danger">${icon("alert", "mt-0.5 size-4")}<span><strong>先解除 ${blockers} 项阻断</strong>：在红色卡片里点选一个处理方案，右侧海报会立刻换成安全表达。</span></p>`;
+  } else if (pending) {
+    guide = `<p class="zb-guide zb-tone-warn">${icon("arrowRight", "mt-0.5 size-4")}<span><strong>还有 ${pending} 项建议处理</strong>：不阻断发布，但处理后海外投放更稳；${tab === "adlaw" ? "也别忘了切到「当地礼节习俗排查」" : "可切回「当地广告法排查」复核"}。</span></p>`;
+  }
+  return `<div class="space-y-3">
+    <div class="grid grid-cols-2 gap-2.5 @2xl:grid-cols-4">
+      ${tiles.map(([tone, label, value, note]) => `<div class="zb-stat ${tone} min-w-0">
+        <div class="text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${label}</div>
+        <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5"><span class="zb-num text-[1.6rem]">${value}</span><span class="text-[11px] font-medium text-[var(--tone-ink)]">${note}</span></div>
+      </div>`).join("")}
+    </div>
+    <div class="zb-meter" role="img" aria-label="风险雷达：阻断 ${blockers}，待处理 ${pending}，已通过 ${resolved}">
+      <span style="width:${width(blockers)};background:var(--danger)"></span>
+      <span style="width:${width(pending)};background:var(--warn)"></span>
+      <span style="width:${width(resolved)};background:var(--ok)"></span>
+    </div>
+    ${guide}
+  </div>`;
+}
+
 export function renderProductReviewStep(p: ProjectData, tab: ReviewTab): string {
   const { adLaw: law, cultural: customs } = scanProductCompliance(p);
-  const open = (list: (AdLawFinding | CulturalFinding)[]) => list.filter((finding) => !finding.selectedOption).length;
-  const blockers = [...law, ...customs].filter((finding) => finding.severity === "blocker" && !finding.selectedOption).length;
+  const open = (list: Finding[]) => list.filter((finding) => !finding.selectedOption).length;
+  const all = [...law, ...customs];
+  const blockers = all.filter((finding) => finding.severity === "blocker" && !finding.selectedOption).length;
+  const pending = open(all) - blockers;
+  const resolved = all.length - open(all);
   const base = "/hx/workbench/" + esc(p.id) + "/review";
   const active = tab === "adlaw" ? law : customs;
-  const tabs = [["adlaw", "当地广告法排查", law.length], ["customs", "当地礼节习俗排查", customs.length]] as const;
-  const summary = [
-    ["广告法与数值待处理", open(law) + "/" + law.length],
-    ["礼节风俗待处理", open(customs) + "/" + customs.length],
-    ["未解除阻断项", blockers],
-  ] as const;
+  const tabs = [["adlaw", "当地广告法排查", law], ["customs", "当地礼节习俗排查", customs]] as const;
   const usFt = p.market === "US" && p.productCopy
     ? [p.productCopy.subheadline, ...p.productCopy.bullets].join(" ").match(/(?:\d+(?:\.\d+)?)\s*ft\b/i)?.[0] : undefined;
   return `
     <section class="space-y-4">
-      <dl class="surface-card grid grid-cols-3 divide-x divide-border rounded-xl py-2.5">
-        ${summary.map(([label, count]) => `<div class="px-2 py-1 sm:px-5">
-          <dt class="text-xs font-medium sm:text-sm">${label}</dt>
-          <dd class="text-xl font-semibold tabular-nums sm:text-2xl ${typeof count === "number" && count > 0 ? "text-destructive" : ""}">${count}</dd>
-        </div>`).join("")}
-      </dl>
+      ${renderRadar(law, customs, blockers, pending, resolved, tab)}
       <div class="flex flex-wrap items-center justify-between gap-2.5">
-        <div role="group" aria-label="排查类别" class="inline-flex flex-wrap gap-0.5 rounded-lg bg-muted p-0.5">
-          ${tabs.map(([key, label, count]) => `
+        <div role="group" aria-label="排查类别" class="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-xs">
+          ${tabs.map(([key, label, list]) => {
+            const left = open(list);
+            return `
             <button type="button" hx-get="${base}?tab=${key}" ${target} aria-pressed="${tab === key}"
-              class="cursor-pointer rounded-md px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-primary
-              ${tab === key ? "bg-card font-semibold text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}">
-              ${label} (${count})
-            </button>`).join("")}
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-primary
+              ${tab === key ? "bg-[var(--navy)] font-semibold text-white shadow-sm dark:bg-primary dark:text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}">
+              ${label} (${list.length})${left ? `<span aria-hidden="true" class="size-1.5 rounded-full bg-[var(--warn)]"></span>` : ""}
+            </button>`;
+          }).join("")}
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
-          <span class="text-xs text-muted-foreground">适用 · ${esc(PRODUCT_MARKET_FRAMEWORK[p.market])}</span>
+          <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${esc(PRODUCT_MARKET_FRAMEWORK[p.market])}"><span>适用 · ${esc(PRODUCT_MARKET_FRAMEWORK[p.market])}</span></span>
           <button type="button" hx-post="${base}/rescan?tab=${tab}" ${target}
-            class="btn" data-variant="outline" data-size="sm">重新扫描当前内容</button>
+            class="btn" data-variant="outline" data-size="sm">${icon("refresh", "size-3.5")}重新扫描当前内容</button>
         </div>
       </div>
 
       <div class="space-y-3">
         ${active.map((finding) => findingCard(p, finding, tab)).join("") ||
-          '<p class="surface-card rounded-xl p-5 text-sm text-muted-foreground">当前内容未命中此类排查规则。</p>'}
+          `<p class="surface-card flex items-center gap-2 rounded-2xl p-5 text-sm text-muted-foreground">${icon("check", "size-4 text-[var(--ok)]")}当前内容未命中此类排查规则。</p>`}
       </div>
 
-      <ul aria-label="五维礼节状态" class="surface-card bottom-3 z-10 flex flex-wrap items-center justify-between gap-y-2 divide-x divide-border rounded-xl py-2 text-xs lg:sticky">
+      <ul aria-label="五维礼节状态" class="zb-header bottom-3 z-10 grid grid-cols-2 gap-1.5 rounded-2xl border border-border p-1.5 text-xs @2xl:grid-cols-5 lg:sticky">
         ${CULTURAL_DIMS.map((dimension) => {
           const findings = customs.filter((finding) => finding.dimension === dimension);
-          const pending = open(findings);
+          const left = open(findings);
           const status = dimension === "度量衡习惯" && usFt ? " · 美区已补 " + esc(usFt) : "";
-          return `<li class="grow px-3 text-center">${dimension}<span class="${pending ? "text-secondary-foreground" : "text-muted-foreground"}">${pending ? " · " + pending + " 待处理" : findings.length && !status ? " · 已处理" : ""}${status}</span></li>`;
+          const tone = left ? "zb-tone-warn" : findings.length || status ? "zb-tone-ok" : "zb-tone-neutral";
+          return `<li class="${tone} flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--tone-soft)] px-2 py-1.5 text-center font-medium text-foreground"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span class="min-w-0 break-words">${dimension}<span class="text-[var(--tone-ink)]">${left ? " · " + left + " 待处理" : findings.length && !status ? " · 已处理" : ""}${status}</span></span></li>`;
         }).join("")}
       </ul>
     </section>`;
