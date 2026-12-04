@@ -2,6 +2,8 @@ import htmx from "htmx.org";
 import { callLlmChat, cutoutProductImage, generateProductHeroImage, hasLiveLlm } from "../engine/llm";
 import { MARKET_META, store, type ProjectData, type ReviewTab, type StepKey } from "../mock/store";
 import { runWithAiTransition } from "../ui/aiLoader";
+import { confirmedProductFacts, getDraftSourcesText, getProductWorkflowMode, isDraftEvidence } from "./evidence";
+import { assembleProductCopy } from "./generator";
 import { buildProductPosterSvg, encodeProductImage } from "./posterPro";
 import { editProductFields, productTextFields, scanProductCopyGuard } from "./relapseGuard";
 import { renderProductGuard } from "./step4View";
@@ -120,6 +122,122 @@ export async function rewriteProductCopy(projectId: string, toast: (msg: string)
         message = "AI 润色未完成，已重新检查文案";
       }
     },
+  );
+  refreshStudio(projectId);
+  toast(message);
+}
+
+export async function generateOrAuditProductCopy(projectId: string, toast: (msg: string) => void) {
+  const p = store.get(projectId);
+  if (p.id !== projectId || p.scenario !== "product") return;
+  const mode = getProductWorkflowMode(p);
+  const draftText = getDraftSourcesText(p);
+  const market = p.market;
+  const verifiedFacts = confirmedProductFacts(p)
+    .filter((f) => !isDraftEvidence(p, f))
+    .map((f) => `- ${f.label}: ${f.value}（来源：${f.source}）`)
+    .slice(0, 12)
+    .join("\n");
+  const insightsText = p.insights
+    .filter((i) => i.enabled)
+    .map((i) => `- ${i.term} → ${i.localized}（${i.reason}）`)
+    .slice(0, 8)
+    .join("\n");
+
+  let message = mode === "audit"
+    ? "已按原始素材与合规规则完成推广文案审核改写"
+    : "已根据原始素材与知乎转译从零生成海外推广文案";
+
+  await runWithAiTransition(
+    mode === "audit" ? "正在对照原始素材审核并修改您的宣传推广文案…" : "正在根据原始产品素材从零生成海外宣传推广文案…",
+    mode === "audit"
+      ? ["读取已核验原始素材事实", "逐句比对用户上传的宣传推广文案与法规红线", "输出合规改写版英文海报文案并执行风控守门"]
+      : ["读取已核验原始素材事实与知乎语境策略", "从零撰写高转化海外英文推广文案", "执行实时风控守门并刷新 Mondo 海报"],
+    async () => {
+      const baseCopy = assembleProductCopy(p, { preserveUserEdits: false });
+      if (!hasLiveLlm()) {
+        store.updateProductCopy(projectId, baseCopy);
+        return;
+      }
+      try {
+        const systemPrompt = mode === "audit"
+          ? `You are a senior cross-border product copy compliance auditor for ${MARKET_META[market].label} (${MARKET_META[market].lawFramework}).
+Review the user's promotional draft strictly against the Verified Ground-Truth Facts.
+1. Remove or rewrite every exaggerated, unverified, or legally risky claim (e.g., false waterproof claims, superlatives like "#1/best", unverified medical diagnosis claims).
+2. Preserve the core marketing intent of the draft while keeping EVERY number and boundary 100% faithful to the Verified Facts.
+3. Tone: ${p.tone}. Output natural, idiomatic English (no Chinese characters) in strict JSON:
+{"headline":"...","subheadline":"...","bullets":["...","...","..."],"cta":"...","disclaimer":"..."}`
+          : `You are a senior cross-border hardware marketing copywriter for ${MARKET_META[market].label} (${MARKET_META[market].lawFramework}).
+No promotional draft was provided. Generate a compelling, compliant overseas ad & poster copy FROM SCRATCH using ONLY the Verified Ground-Truth Facts and Zhihu Localization Insights below.
+1. Never invent specs, numbers, certifications, or superlatives not in Verified Facts.
+2. Include appropriate units for ${MARKET_META[market].label} (e.g. ft/oz for US when relevant) and an accurate short disclaimer if boundaries exist.
+3. Tone: ${p.tone}. Output natural, idiomatic English (no Chinese characters) in strict JSON:
+{"headline":"...","subheadline":"...","bullets":["...","...","..."],"cta":"...","disclaimer":"..."}`;
+
+        const userPayload = [
+          `Product: ${p.name}`,
+          `Verified Ground-Truth Facts:\n${verifiedFacts || "(No confirmed facts yet; keep copy conservative)"}`,
+          insightsText ? `Zhihu Localization Rules:\n${insightsText}` : "",
+          mode === "audit" ? `User's Promotional Draft to Audit & Revise:\n${draftText.slice(0, 3500)}` : "",
+        ].filter(Boolean).join("\n\n");
+
+        const reply = await callLlmChat(systemPrompt, userPayload, 700);
+        const parsed = JSON.parse(reply?.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as {
+          headline?: string;
+          subheadline?: string;
+          bullets?: string[];
+          cta?: string;
+          disclaimer?: string;
+        };
+
+        const nextCopy = { ...baseCopy, bullets: [...baseCopy.bullets], userEditedFields: [] as string[] };
+        const rejected: NonNullable<ProjectData["productGuardHistory"]> = [];
+        const cleanEn = (v: unknown) => typeof v === "string" && v.trim() && !/\p{Script=Han}/u.test(v) ? v.trim() : "";
+
+        for (const field of ["headline", "subheadline", "cta", "disclaimer"] as const) {
+          const val = cleanEn(parsed[field]);
+          if (!val) continue;
+          const candidate = { ...nextCopy, [field]: val };
+          const warn = scanProductCopyGuard({ ...p, productCopy: candidate }).find((w) => w.fieldKey === field);
+          if (warn) {
+            rejected.push({ field, excerpt: warn.excerpt });
+          } else {
+            nextCopy[field] = val;
+          }
+        }
+        if (Array.isArray(parsed.bullets)) {
+          parsed.bullets.slice(0, 3).forEach((b, idx) => {
+            const val = cleanEn(b);
+            if (!val) return;
+            const bullets = [...nextCopy.bullets];
+            bullets[idx] = val;
+            const candidate = { ...nextCopy, bullets };
+            const warn = scanProductCopyGuard({ ...p, productCopy: candidate }).find((w) => w.fieldKey === `bullet:${idx}`);
+            if (warn) {
+              rejected.push({ field: `bullet:${idx}`, excerpt: warn.excerpt });
+            } else {
+              nextCopy.bullets[idx] = val;
+            }
+          });
+        }
+        store.updateProductCopy(projectId, nextCopy);
+        if (rejected.length) {
+          store.recordProductGuard(p, rejected);
+          message = mode === "audit"
+            ? "AI 审核修改完成（风控守门器额外拦截了高风险词）"
+            : "AI 已按原始素材生成文案（风控守门器额外拦截了高风险词）";
+        } else {
+          message = mode === "audit"
+            ? "AI 已对照原始素材完成推广文案审核与合规改写"
+            : "AI 已基于原始素材从零生成海外推广文案并刷新海报";
+        }
+      } catch {
+        store.updateProductCopy(projectId, baseCopy);
+        message = mode === "audit"
+          ? "已由确定性规则引擎完成推广文案合规改写"
+          : "已由确定性规则引擎依据原始素材生成推广文案";
+      }
+    }
   );
   refreshStudio(projectId);
   toast(message);

@@ -16,6 +16,8 @@ export interface UploadedFilePayload {
   status?: "parsed" | "unsupported" | "failed";
   note?: string;
   bytes?: number;
+  role?: "evidence" | "draft";
+  category?: string;
 }
 
 // Clean natural English translation rules (zero ugly [Localized Draft] prefixes)

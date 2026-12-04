@@ -91,21 +91,33 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     const mkRaw = bodyParams.get("market");
     const market: MarketKey = mkRaw === "GCC" || mkRaw === "JP" || mkRaw === "EU" ? mkRaw : "US";
     let uploadedFiles = [];
+    let draftFiles = [];
     try {
       uploadedFiles = JSON.parse(bodyParams.get("filesJson") ?? "[]");
     } catch {
       uploadedFiles = [];
     }
+    try {
+      draftFiles = JSON.parse(bodyParams.get("draftFilesJson") ?? "[]");
+    } catch {
+      draftFiles = [];
+    }
+    const draftText = bodyParams.get("draftText") ?? "";
     const proj = store.createProject(
       bodyParams.get("name") ?? "",
       scenario,
       market,
       bodyParams.get("rawText") ?? "",
-      Array.isArray(uploadedFiles) ? uploadedFiles : []
+      Array.isArray(uploadedFiles) ? uploadedFiles : [],
+      draftText,
+      Array.isArray(draftFiles) ? draftFiles : []
     );
+    const hasDraft = (Array.isArray(draftFiles) && draftFiles.length > 0) || Boolean(draftText.trim());
     return {
       html: renderWorkbench(proj.id, "materials"),
-      toast: `已创建项目「${proj.name}」（共 ${proj.sources.length} 份素材，请先核验事实）`,
+      toast: scenario === "product"
+        ? `已创建「${proj.name}」（${hasDraft ? "文案审核修改模式" : "从原始素材生成文案模式"} · 共 ${proj.sources.length} 份文件）`
+        : `已创建项目「${proj.name}」（共 ${proj.sources.length} 份素材，请先核验事实）`,
       closeModal: true,
     };
   }
@@ -130,20 +142,55 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     };
   }
 
-  // Product material recovery and decisions
-  const productAction = path.match(/^\/hx\/workbench\/([^/]+)\/(sources|facts)\/([^/]+)\/(paste|decide)$/);
+  // Product material paste-new (evidence or draft)
+  const pasteNewMatch = path.match(/^\/hx\/workbench\/([^/]+)\/sources\/paste-new$/);
+  if (method === "POST" && pasteNewMatch) {
+    const projectId = pasteNewMatch[1];
+    const role = bodyParams.get("role") === "draft" ? "draft" : "evidence";
+    const ok = store.addPastedProductSource(
+      projectId,
+      bodyParams.get("title") ?? "",
+      bodyParams.get("text") ?? "",
+      role,
+      bodyParams.get("category") ?? undefined
+    );
+    return {
+      html: renderWorkbench(projectId, "materials"),
+      toast: ok
+        ? role === "draft"
+          ? "已添加宣传推广文案，已切换为「审核修改模式」并提取冲突"
+          : "已添加原始产品素材并重新提取事实"
+        : "请输入有效正文内容后再保存",
+    };
+  }
+
+  // Product material recovery, role switch, delete, and decisions
+  const productAction = path.match(/^\/hx\/workbench\/([^/]+)\/(sources|facts)\/([^/]+)\/(paste|decide|delete|role)$/);
   if (method === "POST" && productAction) {
     const [, projectId, group, itemId, action] = productAction;
     const project = store.list("product").find((item) => item.id === projectId);
     if (!project) return { html: renderProjectsPage("all"), toast: "找不到产品项目" };
     const success = group === "sources" && action === "paste"
       ? store.pasteProductSource(projectId, itemId, bodyParams.get("text") ?? "")
-      : group === "facts" && action === "decide"
-        ? store.decideProductFact(projectId, itemId, bodyParams.get("optionId") ?? "", bodyParams.get("customValue") ?? "")
-        : false;
+      : group === "sources" && action === "delete"
+        ? store.deleteProductSource(projectId, itemId)
+        : group === "sources" && action === "role"
+          ? store.toggleProductSourceRole(projectId, itemId)
+          : group === "facts" && action === "decide"
+            ? store.decideProductFact(projectId, itemId, bodyParams.get("optionId") ?? "", bodyParams.get("customValue") ?? "")
+            : false;
+    const toastMsg = !success
+      ? "提交未保存，请检查内容后重试"
+      : action === "paste"
+        ? "已补录正文并重新提取事实"
+        : action === "delete"
+          ? "已移除该文件并重新计算工作模式"
+          : action === "role"
+            ? "已切换文件归属（原始素材 ⇄ 宣传推广文案）"
+            : "已保存拍板";
     return {
       html: renderWorkbench(projectId, "materials"),
-      toast: success ? (action === "paste" ? "已补录正文并重新提取事实" : "已保存拍板") : "提交未保存，请检查内容后重试",
+      toast: toastMsg,
     };
   }
 

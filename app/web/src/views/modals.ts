@@ -33,10 +33,13 @@ export function wrapDialog(title: string, subtitle: string, bodyHtml: string, ma
 
 export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"): string {
   const markets: MarketKey[] = ["US", "GCC", "JP", "EU"];
+  const isProduct = defaultScenario === "product";
 
   return wrapDialog(
     "新建出海项目",
-    "上传真实文档/SRT 字幕或粘贴中文内容，系统将立即解析并生成可编辑成品。",
+    isProduct
+      ? "原始产品素材与宣传推广文案分开上传：有推广文案时审核修改，无文案时根据原始素材直接生成。"
+      : "上传真实文档/SRT 字幕或粘贴中文内容，系统将立即解析并生成可编辑成品。",
     `
       <form
         hx-post="/hx/projects/create"
@@ -46,7 +49,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
       >
         <div class="space-y-1.5">
           <label for="proj-name" class="text-xs font-medium text-foreground">项目名称</label>
-          <input id="proj-name" name="name" type="text" required placeholder="${defaultScenario === "drama" ? "例如：《逆袭千金》第 2 集" : "例如：AeroBuds 降噪耳机海外海报"}" class="input w-full" />
+          <input id="proj-name" name="name" type="text" required placeholder="${defaultScenario === "drama" ? "例如：《逆袭千金》第 2 集" : "例如：DJI Osmo Action 5 Pro 北美投放"}" class="input w-full" />
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
@@ -56,10 +59,10 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
               id="proj-scenario"
               name="scenario"
               class="select w-full"
-              onchange="var t=document.getElementById('proj-text'); if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '输入中文产品卖点或广告初稿（例如：核心成分：2%植物胜肽；防水等级：5ATM）'; window.zbChangeUploadScenario?.(this);"
+              onchange="var t=document.getElementById('proj-text'),d=document.getElementById('proj-draft-section'),p=document.getElementById('proj-evidence-picks'); if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '可补充粘贴原始产品参数、研发说明或知乎评测长文（留空亦可仅靠上方上传的文件）'; if(d) d.classList.toggle('hidden', this.value==='drama'); if(p) p.classList.toggle('hidden', this.value==='drama'); window.zbChangeUploadScenario?.(this);"
             >
-              <option value="product" ${defaultScenario === "product" ? "selected" : ""}>${SCENARIO_META.product.label}</option>
-              <option value="drama" ${defaultScenario === "drama" ? "selected" : ""}>${SCENARIO_META.drama.label}</option>
+              <option value="product" ${isProduct ? "selected" : ""}>${SCENARIO_META.product.label}</option>
+              <option value="drama" ${!isProduct ? "selected" : ""}>${SCENARIO_META.drama.label}</option>
             </select>
           </div>
           <div class="space-y-1.5">
@@ -70,44 +73,86 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
           </div>
         </div>
 
-        <div class="space-y-1.5">
-          <span class="text-xs font-medium text-foreground block">上传多份素材文件（支持一次多选或连续追加）</span>
+        <div class="space-y-2 rounded-xl border border-border bg-muted/20 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-foreground">${isProduct ? "① 原始产品素材（事实底座 · 自己选择文件上传）" : "上传素材文件（支持一次多选或连续追加）"}</span>
+            <span class="zb-chip zb-tone-info text-[10px]">作为核验依据</span>
+          </div>
+          <div id="proj-evidence-picks" class="${isProduct ? "flex" : "hidden"} flex-wrap gap-1.5">
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','.pdf','产品说明书/白皮书')">📄 说明书/白皮书 (.pdf)</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','.csv','硬件规格表')">📊 规格表 (.csv)</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','.md,.txt,.docx','研发说明/文档')">📝 工程文档 (.md/.txt/.docx)</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','.pdf','认证/检测报告')">🛡️ 合规认证 (.pdf)</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','.srt,.md,.txt,.csv,.docx,.pdf','原始产品素材')">📁 全部格式多选</button>
+          </div>
           <label
             for="proj-file-input"
-            class="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/30 px-4 py-4 text-center cursor-pointer hover:border-primary/50 hover:bg-secondary/30 transition-colors"
+            class="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-card/80 px-4 py-3 text-center cursor-pointer hover:border-primary/50 hover:bg-secondary/30 transition-colors"
           >
-            <span class="text-primary">${icon("upload", "size-5")}</span>
-            <span id="proj-file-label" class="text-xs font-medium text-foreground">点击选择一份或多份 ${defaultScenario === "drama" ? ".srt / .md / .txt / .csv" : ".srt / .md / .txt / .csv / .docx / .pdf"} 文件</span>
-            <span class="text-[11px] text-muted-foreground">创建后将自动进入「01 资料与设定」核验所有素材与提取事实</span>
+            <span class="text-primary">${icon("upload", "size-4")}</span>
+            <span id="proj-file-label" class="text-xs font-medium text-foreground">点击选择一份或多份 ${!isProduct ? ".srt / .md / .txt / .csv" : ".pdf / .csv / .md / .txt / .docx"} 原始素材</span>
+            <span class="text-[11px] text-muted-foreground">可按上方类型快捷筛选，也可直接点击此区域批量多选</span>
             <input
               id="proj-file-input"
               type="file"
               multiple
-              accept="${defaultScenario === "drama" ? ".srt,.md,.txt,.csv" : ".srt,.md,.txt,.csv,.docx,.pdf"}"
+              accept="${!isProduct ? ".srt,.md,.txt,.csv" : ".srt,.md,.txt,.csv,.docx,.pdf"}"
               class="sr-only"
               onchange="window.zbReadUploadFiles?.(this)"
             />
             <input id="proj-files-json" type="hidden" name="filesJson" value="[]" />
           </label>
-          <div id="proj-file-list" class="flex flex-wrap gap-1.5 empty:hidden pt-1"></div>
+          <div id="proj-file-list" class="flex flex-wrap gap-1.5 empty:hidden pt-0.5"></div>
+          <div class="space-y-1 pt-1">
+            <label for="proj-text" class="text-[11px] font-medium text-muted-foreground">${!isProduct ? "短剧字幕 / 剧本内容" : "或直接粘贴原始产品资料（可选）"}</label>
+            <textarea
+              id="proj-text"
+              name="rawText"
+              rows="2"
+              placeholder="${
+                !isProduct
+                  ? "可直接粘贴标准 SRT 时间轴，或按行输入：\n管家：三年之期已到，恭迎大小姐回府！\n继母：还不快跪下磕头认错！"
+                  : "可补充粘贴产品规格参数、工程笔记或知乎评测长文（已上传文件时可留空）"
+              }"
+              class="textarea w-full text-xs"
+            ></textarea>
+          </div>
         </div>
 
-        <div class="space-y-1.5">
-          <label for="proj-text" class="text-xs font-medium text-foreground">中文产品资料 / 知乎硬核评测长文 / 短剧字幕内容</label>
+        <div id="proj-draft-section" class="${isProduct ? "space-y-2" : "hidden space-y-2"} rounded-xl border border-dashed border-[color-mix(in_srgb,var(--primary)_35%,transparent)] bg-[var(--info-soft)]/45 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-foreground">② 宣传推广文案（可选 · 分开上传或粘贴）</span>
+            <span id="proj-mode-badge" class="zb-chip zb-tone-ok text-[10px]">留空 = 根据原始素材生成文案</span>
+          </div>
+          <p class="text-[11px] leading-relaxed text-muted-foreground">
+            <strong>有推广文案</strong>：系统将对照上方原始素材审核并合规修改；<strong>留空不传</strong>：系统将直接根据上方原始素材为您生成海外推广文案。
+          </p>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('draft','.docx','待审宣传文案')">📝 上传 Word 初稿 (.docx)</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('draft','.md,.txt','待审宣传文案')">📄 上传文本稿 (.md/.txt)</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('draft','.docx,.md,.txt,.pdf','待审宣传文案')">📁 其他文档格式</button>
+            <input
+              id="proj-draft-file-input"
+              type="file"
+              multiple
+              accept=".docx,.md,.txt,.pdf"
+              class="sr-only"
+              onchange="window.zbReadDraftFiles?.(this)"
+            />
+            <input id="proj-draft-files-json" type="hidden" name="draftFilesJson" value="[]" />
+          </div>
+          <div id="proj-draft-file-list" class="flex flex-wrap gap-1.5 empty:hidden"></div>
           <textarea
-            id="proj-text"
-            name="rawText"
-            rows="4"
-            placeholder="${
-              defaultScenario === "drama"
-                ? "可直接粘贴标准 SRT 时间轴，或按行输入：\n管家：三年之期已到，恭迎大小姐回府！\n继母：还不快跪下磕头认错！"
-                : "输入中文产品卖点、广告初稿，或直接粘贴你在知乎发表的产品评测/科普长文，一键转为海外广告与 Mondo 海报"
-            }"
-            class="textarea w-full text-sm"
+            id="proj-draft-text"
+            name="draftText"
+            rows="2"
+            oninput="window.zbSyncModalModeBadge?.()"
+            placeholder="如有现成宣传推广文案，可粘贴在此（系统将逐条审核修改）；留空则自动根据原始素材从零生成推广文案"
+            class="textarea w-full bg-card text-xs"
           ></textarea>
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-2">
+        <div class="flex items-center justify-end gap-2 pt-1">
           <button
             type="button"
             hx-get="/hx/modal/close"
@@ -120,7 +165,8 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
           <button type="submit" class="btn" data-variant="primary" data-size="sm">创建并进入工作台</button>
         </div>
       </form>
-    `
+    `,
+    "max-w-2xl"
   );
 }
 

@@ -2,6 +2,7 @@ import { CULTURAL_DIMS, type AdLawFinding, type CulturalFinding, type ProjectDat
 import { escapeHtml as esc } from "../ui/html";
 import { icon } from "../ui/icons";
 import { PRODUCT_MARKET_FRAMEWORK, productFindingLink, scanProductCompliance } from "./compliance";
+import { getProductWorkflowMode } from "./evidence";
 
 const target = 'hx-target="#main-view" hx-swap="innerHTML"';
 type Finding = AdLawFinding | CulturalFinding;
@@ -89,8 +90,13 @@ export function renderProductReviewStep(p: ProjectData, tab: ReviewTab): string 
   const tabs = [["adlaw", "当地广告法排查", law], ["customs", "当地礼节习俗排查", customs]] as const;
   const usFt = p.market === "US" && p.productCopy
     ? [p.productCopy.subheadline, ...p.productCopy.bullets].join(" ").match(/(?:\d+(?:\.\d+)?)\s*ft\b/i)?.[0] : undefined;
+  const mode = getProductWorkflowMode(p);
+  const modeNote = mode === "audit"
+    ? `<p class="zb-guide zb-tone-info">${icon("shield", "mt-0.5 size-4")}<span><strong>文案审核修改模式</strong>：正在审核您上传的宣传推广文案（对照原始产品素材与 ${esc(PRODUCT_MARKET_FRAMEWORK[p.market])}），点选方案即可直接改写违规项。</span></p>`
+    : `<p class="zb-guide zb-tone-ok">${icon("sparkles", "mt-0.5 size-4")}<span><strong>从零生成模式 · 预检</strong>：当前未上传待审推广文案，系统正在对基于原始素材生成的海外文案执行合规与礼节预检。</span></p>`;
   return `
     <section class="space-y-4">
+      ${modeNote}
       ${renderRadar(law, customs, blockers, pending, resolved, tab)}
       <div class="flex flex-wrap items-center justify-between gap-2.5">
         <div role="group" aria-label="排查类别" class="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-xs">

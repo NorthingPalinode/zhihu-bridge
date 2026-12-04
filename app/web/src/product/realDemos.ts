@@ -6,6 +6,8 @@ const djiActionSources: SourceFile[] = [
     name: "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf",
     size: "2862.4 KB",
     type: "PDF",
+    role: "evidence",
+    category: "产品说明书/白皮书",
     status: "parsed",
     content: `[官方简体中文原件节选 · 来源：https://dl.djicdn.com/downloads/DJI_Osmo_Action_5_Pro/UM/20250627/DJI_Osmo_Action_5_Pro_User_Manual_v1.0_chs.pdf · 原文件 10,907 字纯中文]
 
@@ -39,6 +41,8 @@ const djiActionSources: SourceFile[] = [
     name: "DJI_Osmo_Action_多功能充电手柄_官方中文指南.pdf",
     size: "467.6 KB",
     type: "PDF",
+    role: "evidence",
+    category: "官方配件指南",
     status: "parsed",
     content: `[官方简体中文原件节选 · 来源：https://dl.djicdn.com/downloads/DJI_Osmo_Action_5_Pro/AC/20240919/DJI_Osmo_Action_Multifunctional_Charging_Handle_User_Guide_chs.pdf · 原文件 2,728 字纯中文]
 
@@ -52,6 +56,8 @@ Osmo Action 多功能充电手柄 使用说明（型号：OSMO-AF-457）
     name: "DJI_Osmo_Action_5_Pro_官方中文发布记录.pdf",
     size: "209.1 KB",
     type: "PDF",
+    role: "evidence",
+    category: "官方固件记录",
     status: "parsed",
     content: `[官方简体中文原件节选 · 来源：https://dl.djicdn.com/downloads/DJI_Osmo_Action_5_Pro/RN/20260316/DJI_Osmo_Action_5_Pro_Release_Notes_cn.pdf · 原文件 4,689 字纯中文]
 
@@ -62,6 +68,8 @@ DJI Osmo Action 5 Pro 官方固件发布记录（更新至 2026.02.09 · 固件�
     name: "【模拟待审广告初稿】北美运动相机推广文案_非官方原件.docx",
     size: "1.5 KB",
     type: "DOCX",
+    role: "draft",
+    category: "待审宣传文案",
     status: "parsed",
     content: `【模拟内部待审广告初稿 — 非大疆官方发布文件】
 说明：本文件为模拟出海运营撰写的待审推广初稿，故意植入常见夸大与漏标错误，用于演示系统如何依据同目录 3 份大疆官方中文 PDF 原件自动抓取事实冲突与合规红线。
@@ -220,6 +228,8 @@ const shokzOpenFitSources: SourceFile[] = [
     name: "Shokz_OpenFit_2_T921_官方中文用户指南.pdf",
     size: "1870.1 KB",
     type: "PDF",
+    role: "evidence",
+    category: "产品说明书/白皮书",
     status: "parsed",
     content: `[官方简体中文原件节选 · 来源：https://img.shokz.com.cn/static/pdf/OpenFit2.pdf（韶音中国官网直链）· 38 页原件，4,690 字纯中文，0 乱码]
 
@@ -242,6 +252,8 @@ SHOKZ T921（OpenFit 2 / 2+）官方中文用户指南
     name: "Shokz_OpenFit_2_T921_EU_Declaration_of_Conformity_Official.pdf",
     size: "171.7 KB",
     type: "PDF",
+    role: "evidence",
+    category: "认证/检测报告",
     status: "parsed",
     content: `[官方原件节选 · 来源：https://cdn.shopify.com/s/files/1/0074/1890/4612/files/SHOKZ_T921__Declaration_of_Conformity.pdf（Shokz 官方 Shopify CDN 直链）· 原文件 20,250 字符]
 
@@ -259,6 +271,8 @@ Directives & Standards:
     name: "【模拟待审广告初稿】欧美开放式耳机推广文案_非官方原件.docx",
     size: "1.5 KB",
     type: "DOCX",
+    role: "draft",
+    category: "待审宣传文案",
     status: "parsed",
     content: `【模拟内部待审广告初稿 — 非韶音官方发布文件】
 说明：本文件为模拟出海运营撰写的待审推广初稿，故意包含防水与续航夸大表述，用于演示系统如何依据同目录韶音官方中文用户指南与欧盟 DoC 原件进行合规拦截。
@@ -392,6 +406,8 @@ const ringConnSources: SourceFile[] = [
     name: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
     size: "605.6 KB",
     type: "PDF",
+    role: "evidence",
+    category: "认证/检测报告",
     status: "parsed",
     content: `[官方原件节选 · 来源：https://www.accessdata.fda.gov/cdrh_docs/pdf26/K260490.pdf · 原文件 24,017 字符]
 
@@ -413,6 +429,8 @@ Wireless, non-invasive, stand-alone pulse oximeter for spot-check and/or continu
     name: "RingConn_Official_Regulatory_Compliance.pdf",
     size: "1001.8 KB",
     type: "PDF",
+    role: "evidence",
+    category: "认证/检测报告",
     status: "parsed",
     content: `[官方原件节选 · 来源：https://cdn.shopify.com/s/files/1/0850/1769/0420/files/RingConn_regulatory.pdf?v=1741142113 · 原文件 20,771 字符]
 
@@ -423,6 +441,8 @@ Shenzhen Ninenovo Technology Limited declares that the radio equipment type Smar
     name: "【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
     size: "1.5 KB",
     type: "DOCX",
+    role: "draft",
+    category: "待审宣传文案",
     status: "parsed",
     content: `【模拟内部待审广告初稿 — 非 RingConn 官方发布文件】
 标题候选：全球第一智能血氧戒指！FDA 全面认证医疗级诊断神器，整套设备（含充电盒）IP68 深度防水，免处方开箱即用！

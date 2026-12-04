@@ -1,6 +1,7 @@
 import type { ProductBulletTrace, ProjectData, RedTeamReport } from "../mock/store";
 import { escapeHtml } from "../ui/html";
 import { icon } from "../ui/icons";
+import { getDraftSourcesText, getProductWorkflowMode } from "./evidence";
 import { computeProductUpstreamFingerprint } from "./generator";
 import { normalizeProductInsights } from "./insights";
 import { productFieldLabel, productFieldLabels as fieldLabels, scanProductCopyGuard } from "./relapseGuard";
@@ -126,6 +127,32 @@ export function renderProductContentStep(p: ProjectData): string {
         ? `<textarea class="textarea w-full resize-y text-sm" ${field} rows="3" maxlength="4800">${value}</textarea>`
         : `<input class="input h-9 w-full text-sm ${name === "headline" ? "font-semibold" : ""}" ${field} value="${value}" maxlength="${name === "disclaimer" ? 1500 : 400}">`}</label>`;
   };
+  const mode = getProductWorkflowMode(p);
+  const draftText = mode === "audit" ? getDraftSourcesText(p) : "";
+  const modeBanner = mode === "audit"
+    ? `<div class="rounded-xl border border-[color-mix(in_srgb,var(--primary)_30%,transparent)] bg-[var(--info-soft)]/50 p-3 text-xs space-y-2" data-studio-mode="audit">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 font-semibold text-foreground">
+            ${icon("shield", "size-3.5 text-primary")}
+            <span>文案审核与修改模式</span>
+            <span class="zb-chip zb-tone-info">已上传宣传推广文案</span>
+          </div>
+          <button type="button" class="btn h-7 whitespace-nowrap" data-variant="primary" data-size="xs"
+            onclick="window.zbAiGenerateOrAuditProduct?.('${p.id}')">${icon("sparkles", "size-3")}AI 审核并修改原推广文案</button>
+        </div>
+        <details class="rounded-lg border border-border bg-card/90 px-2.5 py-1.5 text-muted-foreground">
+          <summary class="cursor-pointer font-medium text-foreground">展开对照：您上传的原始宣传推广文案</summary>
+          <pre class="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed">${escapeHtml(draftText.slice(0, 2500))}</pre>
+        </details>
+      </div>`
+    : `<div class="rounded-xl border border-[color-mix(in_srgb,var(--ok)_35%,transparent)] bg-[var(--ok-soft)]/60 p-3 text-xs flex flex-wrap items-center justify-between gap-2" data-studio-mode="generate">
+        <div class="min-w-0 flex-1">
+          <p class="flex items-center gap-1.5 font-semibold text-foreground">${icon("sparkles", "size-3.5 text-[var(--ok)]")}<span>从零生成模式 · 未上传推广文案</span></p>
+          <p class="mt-0.5 text-muted-foreground">系统将完全基于已核验的原始产品素材与知乎转译策略，为您从零撰写合规的海外宣传推广文案。</p>
+        </div>
+        <button type="button" class="btn h-7 whitespace-nowrap" data-variant="primary" data-size="xs"
+          onclick="window.zbAiGenerateOrAuditProduct?.('${p.id}')">${icon("sparkles", "size-3")}AI 根据原始素材生成推广文案</button>
+      </div>`;
   return `
     <section data-product-studio="${p.id}" class="min-w-0 space-y-4">
       ${renderTelemetry(p)}
@@ -141,6 +168,7 @@ export function renderProductContentStep(p: ProjectData): string {
               onclick="window.zbAiRewriteProduct?.('${p.id}')">${icon("sparkles", "size-3.5")}AI 一键润色</button>
           </div>
         </header>
+        ${modeBanner}
         ${outdated ? `<div class="zb-guide zb-tone-warn flex-wrap items-center justify-between">
           <span class="flex items-center gap-1.5 font-semibold">${icon("refresh", "size-3.5")}上游事实/转译/排查已更新</span>
           <div class="flex flex-wrap gap-2">

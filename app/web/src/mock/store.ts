@@ -56,6 +56,8 @@ export interface SourceFile {
   content?: string;
   status?: "parsed" | "unsupported" | "failed";
   note?: string;
+  role?: "evidence" | "draft";
+  category?: string;
 }
 
 export interface FactItem {
@@ -881,7 +883,9 @@ class ProjectStore {
         size: f.size,
         type: f.type,
         content: f.content,
-        ...(p.scenario === "product" ? { status: f.status, note: f.note } : {}),
+        ...(p.scenario === "product"
+          ? { status: f.status, note: f.note, ...(f.role ? { role: f.role } : {}), ...(f.category ? { category: f.category } : {}) }
+          : {}),
       });
       if (p.scenario === "product") continue;
       const extraFacts = extractStructuredFacts(f.content, f.name);
@@ -897,8 +901,60 @@ class ProjectStore {
     }
     if (p.scenario === "product") this.updateProductFacts(p, previous);
     p.updatedAt = "已追加素材";
-    this.save();
+    this.save(projectId);
     return p;
+  }
+
+  deleteProductSource(projectId: string, sourceId: string): boolean {
+    const p = this.projects.find((project) => project.id === projectId && project.scenario === "product");
+    const target = p?.sources.find((item) => item.id === sourceId);
+    if (!p || !target) return false;
+    const previous = extractProductFacts(p.sources);
+    p.sources = p.sources.filter((item) => item.id !== sourceId);
+    // Remove facts exclusively sourced from the deleted file
+    p.facts = p.facts.filter((fact) => fact.source !== target.name);
+    this.updateProductFacts(p, previous);
+    p.updatedAt = "已移除素材";
+    this.save(projectId);
+    return true;
+  }
+
+  toggleProductSourceRole(projectId: string, sourceId: string): boolean {
+    const p = this.projects.find((project) => project.id === projectId && project.scenario === "product");
+    const target = p?.sources.find((item) => item.id === sourceId);
+    if (!p || !target) return false;
+    const previous = extractProductFacts(p.sources);
+    const currentlyDraft = target.role === "draft" || (!target.role && /初稿|营销|推广|文案|投放|ad_draft/i.test(target.name));
+    target.role = currentlyDraft ? "evidence" : "draft";
+    target.category = target.role === "draft" ? "待审宣传文案" : "原始产品素材";
+    this.updateProductFacts(p, previous);
+    p.updatedAt = "已切换素材归属";
+    this.save(projectId);
+    return true;
+  }
+
+  addPastedProductSource(
+    projectId: string,
+    title: string,
+    text: string,
+    role: "evidence" | "draft",
+    category?: string
+  ): boolean {
+    const p = this.projects.find((project) => project.id === projectId && project.scenario === "product");
+    const content = text.trim();
+    if (!p || !content || content.length > 200_000) return false;
+    const cleanTitle = title.trim() || (role === "draft" ? "粘贴宣传推广文案.txt" : "粘贴原始产品资料.md");
+    const ext = cleanTitle.includes(".") ? cleanTitle.split(".").pop()!.toUpperCase() : role === "draft" ? "TXT" : "MD";
+    this.appendSources(projectId, [{
+      name: cleanTitle,
+      size: `${content.length} 字`,
+      type: ext,
+      content,
+      status: "parsed",
+      role,
+      category: category || (role === "draft" ? "待审宣传文案" : "粘贴原始资料"),
+    }]);
+    return true;
   }
 
   createProject(
@@ -906,23 +962,40 @@ class ProjectStore {
     scenario: ScenarioKey,
     market: MarketKey,
     rawText: string,
-    uploadedFiles: UploadedFilePayload[] = []
+    uploadedFiles: UploadedFilePayload[] = [],
+    draftText = "",
+    draftFiles: UploadedFilePayload[] = []
   ): ProjectData {
     const id = `proj-${Date.now().toString(36)}${scenario === "product" ? "-" + Math.random().toString(36).slice(2, 9) : ""}`;
     const cleanName = name.trim() || (scenario === "drama" ? "未命名短剧字幕" : "未命名产品广告");
     const meta = SCENARIO_META[scenario];
-    const filesContent = uploadedFiles.map((f) => f.content).filter(Boolean).join("\n\n").trim();
-    const combinedRaw = scenario === "product" ? [rawText.trim(), filesContent].filter(Boolean).join("\n\n") : (rawText.trim() || filesContent).trim();
+    const allFiles = scenario === "product"
+      ? [
+          ...uploadedFiles,
+          ...draftFiles.map((f) => ({ ...f, role: "draft" as const, category: f.category || "待审宣传文案" })),
+        ]
+      : uploadedFiles;
+    const filesContent = allFiles.map((f) => f.content).filter(Boolean).join("\n\n").trim();
+    const combinedRaw = scenario === "product"
+      ? [rawText.trim(), draftText.trim(), filesContent].filter(Boolean).join("\n\n")
+      : (rawText.trim() || filesContent).trim();
 
     const sources: SourceFile[] =
-      uploadedFiles.length > 0
-        ? uploadedFiles.map((f, i) => ({
+      allFiles.length > 0
+        ? allFiles.map((f, i) => ({
             id: `s-${id}-${i + 1}`,
             name: f.name,
             size: f.size,
             type: f.type,
             content: f.content,
-            ...(scenario === "product" ? { status: f.status, note: f.note } : {}),
+            ...(scenario === "product"
+              ? {
+                  status: f.status,
+                  note: f.note,
+                  ...(f.role ? { role: f.role } : {}),
+                  ...(f.category ? { category: f.category } : {}),
+                }
+              : {}),
           }))
         : [
             {
@@ -931,15 +1004,40 @@ class ProjectStore {
               size: `${Math.max(1, Math.ceil((combinedRaw.length || 200) / 1024))} KB`,
               type: scenario === "drama" ? "SRT" : "MD",
               content: combinedRaw,
+              ...(scenario === "product" ? { role: "evidence" as const, status: "parsed" as const } : {}),
             },
           ];
 
     if (scenario === "product") {
-      if (uploadedFiles.length && rawText.trim()) {
+      if (allFiles.length && rawText.trim()) {
         const content = rawText.trim();
-        sources.push({ id: `s-${id}-paste`, name: "粘贴产品资料.md", size: `${content.length} 字`, type: "MD", content, status: "parsed" });
-      } else if (!uploadedFiles.length && !rawText.trim()) {
+        sources.push({
+          id: `s-${id}-paste`,
+          name: "粘贴产品资料.md",
+          size: `${content.length} 字`,
+          type: "MD",
+          content,
+          status: "parsed",
+          role: "evidence",
+          category: "粘贴原始资料",
+        });
+      } else if (!allFiles.length && !rawText.trim() && !draftText.trim()) {
         sources.length = 0;
+      } else if (!allFiles.length && !rawText.trim() && draftText.trim()) {
+        sources.length = 0;
+      }
+      if (draftText.trim()) {
+        const dContent = draftText.trim();
+        sources.push({
+          id: `s-${id}-draft-paste`,
+          name: "粘贴宣传推广文案.txt",
+          size: `${dContent.length} 字`,
+          type: "TXT",
+          content: dContent,
+          status: "parsed",
+          role: "draft",
+          category: "待审宣传文案",
+        });
       }
     }
     const primarySourceName = sources[0]?.name ?? "初始输入";

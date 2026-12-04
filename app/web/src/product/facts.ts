@@ -19,9 +19,10 @@ function idFor(...parts: string[]): string {
 function rank(source: SourceFile): number {
   const name = source.name;
   const version = Number(name.match(/(?:EVT|DVT|PVT|v)(\d+(?:\.\d+)?)/i)?.[1] ?? 0);
+  if (source.role === "draft") return version;
   if (/规格表|spec|BOM/i.test(name)) return 300 + version;
-  if (/工程|实测|EVT|DVT|PVT/i.test(name)) return 200 + version;
-  if (/营销|初稿|文案/.test(name)) return version;
+  if (/工程|实测|EVT|DVT|PVT|官方|FDA|手册|指南/i.test(name)) return 200 + version;
+  if (source.role !== "evidence" && /营销|初稿|推广|文案/.test(name)) return version;
   return 100 + version;
 }
 

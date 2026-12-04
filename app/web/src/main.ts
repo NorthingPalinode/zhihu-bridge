@@ -12,6 +12,7 @@ import { assembleProductCopy } from "./product/generator";
 import {
   cutoutCurrentProductImage,
   generateHeroImageForProject,
+  generateOrAuditProductCopy,
   handleProductEdit,
   rewriteProductCopy,
   uploadProductImage,
@@ -37,7 +38,12 @@ declare global {
     zbDownloadPosterPng: (filename: string, svgHtml: string) => void;
     zbDownloadPosterPdf: (filename: string, svgHtml: string, ratio: PosterRatio) => Promise<void>;
     zbChangeUploadScenario: (select: HTMLSelectElement) => void;
+    zbPickModalFiles: (role: "evidence" | "draft", accept: string, category: string) => void;
     zbReadUploadFiles: (input: HTMLInputElement) => Promise<void>;
+    zbReadDraftFiles: (input: HTMLInputElement) => Promise<void>;
+    zbRemoveModalFile: (role: "evidence" | "draft", index: number) => void;
+    zbSyncModalModeBadge: () => void;
+    zbTriggerWorkbenchUpload: (projectId: string, role: "evidence" | "draft", accept: string, category: string) => void;
     zbAppendProjectFiles: (projectId: string, input: HTMLInputElement) => Promise<void>;
     zbAdvanceStep: (projectId: string, nextStep: StepKey) => Promise<void>;
     zbRescanWithAi: (projectId: string, reviewTab: ReviewTab) => Promise<void>;
@@ -51,6 +57,7 @@ declare global {
     zbQueueZhihuTopic: (projectId: string, reviewId: string) => void;
     zbGenerateZhihuFeedback: (projectId: string) => Promise<void>;
     zbAiRewriteProduct: (projectId: string) => Promise<void>;
+    zbAiGenerateOrAuditProduct: (projectId: string) => Promise<void>;
     zbAiTranslateDrama: (projectId: string) => Promise<void>;
   }
 }
@@ -136,6 +143,69 @@ async function readFilesAsPayloads(fileList: FileList): Promise<UploadedFilePayl
   );
 }
 
+function renderModalFileChips(role: "evidence" | "draft", files: UploadedFilePayload[]): void {
+  const listEl = document.getElementById(role === "draft" ? "proj-draft-file-list" : "proj-file-list");
+  if (!listEl) return;
+  listEl.innerHTML = files
+    .map(
+      (f, idx) =>
+        `<span class="inline-flex items-center gap-1 rounded-md ${role === "draft" ? "bg-primary/15 text-primary" : "bg-secondary text-secondary-foreground"} px-2 py-0.5 text-[11px] font-medium">${f.category ? `<span class="opacity-70">[${escapeHtml(f.category)}]</span> ` : ""}${escapeHtml(f.name)} (${escapeHtml(f.size)})${f.status && f.status !== "parsed" ? ` <span title="${escapeHtml(f.note ?? "")}" class="text-destructive">无法读出文字</span>` : ""}<button type="button" class="ml-0.5 cursor-pointer opacity-70 hover:opacity-100" aria-label="移除 ${escapeHtml(f.name)}" onclick="window.zbRemoveModalFile?.('${role}',${idx})">×</button></span>`
+    )
+    .join("");
+}
+
+window.zbSyncModalModeBadge = () => {
+  const badge = document.getElementById("proj-mode-badge");
+  if (!badge) return;
+  const draftHidden = document.getElementById("proj-draft-files-json") as HTMLInputElement | null;
+  const draftText = document.getElementById("proj-draft-text") as HTMLTextAreaElement | null;
+  let draftCount = 0;
+  try {
+    const arr = JSON.parse(draftHidden?.value || "[]");
+    if (Array.isArray(arr)) draftCount = arr.length;
+  } catch {
+    draftCount = 0;
+  }
+  const hasDraft = draftCount > 0 || Boolean(draftText?.value.trim());
+  badge.className = `zb-chip ${hasDraft ? "zb-tone-info" : "zb-tone-ok"} text-[10px]`;
+  badge.textContent = hasDraft ? "审核修改模式 · 将审改您的推广文案" : "留空 = 根据原始素材生成文案";
+};
+
+window.zbPickModalFiles = (role: "evidence" | "draft", accept: string, category: string) => {
+  const input = document.getElementById(role === "draft" ? "proj-draft-file-input" : "proj-file-input") as HTMLInputElement | null;
+  if (!input) return;
+  input.dataset.uploadCategory = category;
+  input.dataset.uploadRole = role;
+  const restore = role === "draft" ? ".docx,.md,.txt,.pdf" : PRODUCT_FILE_ACCEPT;
+  input.accept = accept || restore;
+  const resetAccept = () => {
+    window.setTimeout(() => {
+      if (input.isConnected) input.accept = restore;
+    }, 300);
+  };
+  window.addEventListener("focus", resetAccept, { once: true });
+  input.click();
+};
+
+window.zbRemoveModalFile = (role: "evidence" | "draft", index: number) => {
+  const hidden = document.getElementById(role === "draft" ? "proj-draft-files-json" : "proj-files-json") as HTMLInputElement | null;
+  if (!hidden) return;
+  let arr: UploadedFilePayload[] = [];
+  try {
+    arr = JSON.parse(hidden.value || "[]");
+  } catch {
+    arr = [];
+  }
+  arr.splice(index, 1);
+  hidden.value = JSON.stringify(arr);
+  renderModalFileChips(role, arr);
+  if (role === "evidence") {
+    const label = document.getElementById("proj-file-label");
+    if (label) label.textContent = arr.length ? `已选择 ${arr.length} 份文件（可继续点击追加）` : "点击选择一份或多份 .pdf / .csv / .md / .txt / .docx 原始素材";
+  }
+  window.zbSyncModalModeBadge?.();
+};
+
 window.zbChangeUploadScenario = (select: HTMLSelectElement) => {
   const input = select.form?.querySelector<HTMLInputElement>("#proj-file-input");
   if (input) input.accept = select.value === "drama" ? ".srt,.md,.txt,.csv" : PRODUCT_FILE_ACCEPT;
@@ -144,7 +214,7 @@ window.zbChangeUploadScenario = (select: HTMLSelectElement) => {
   if (label && stored?.value === "[]") label.textContent = "点击选择文件（" + input?.accept + "）";
 };
 
-// Multi-file FileReader for New Project modal (supports selecting multiple files or appending)
+// Multi-file FileReader for New Project modal (evidence materials)
 window.zbReadUploadFiles = async (input: HTMLInputElement) => {
   if (!input.files || input.files.length === 0) return;
   const selected = Array.from(input.files);
@@ -152,9 +222,13 @@ window.zbReadUploadFiles = async (input: HTMLInputElement) => {
   const scenario = form?.querySelector<HTMLSelectElement>("#proj-scenario");
   const product = scenario?.value === "product";
   const hidden = document.getElementById("proj-files-json") as HTMLInputElement | null;
-  const listEl = document.getElementById("proj-file-list");
   const label = document.getElementById("proj-file-label");
   const textarea = document.getElementById("proj-text") as HTMLTextAreaElement | null;
+  const category = input.dataset.uploadCategory || "";
+  const explicitRole = input.dataset.uploadRole === "evidence" ? ("evidence" as const) : undefined;
+  delete input.dataset.uploadCategory;
+  delete input.dataset.uploadRole;
+  if (product) input.accept = PRODUCT_FILE_ACCEPT;
 
   let existing: UploadedFilePayload[] = [];
   try {
@@ -170,7 +244,11 @@ window.zbReadUploadFiles = async (input: HTMLInputElement) => {
     if (scenario) scenario.disabled = true;
     if (label) label.textContent = "正在读取素材…";
     try {
-      newFiles = await parseProductFiles(selected, existing);
+      newFiles = (await parseProductFiles(selected, existing)).map((f) => ({
+        ...f,
+        ...(explicitRole ? { role: explicitRole } : {}),
+        ...(category ? { category } : {}),
+      }));
     } catch (error) {
       if (label) label.textContent = "点击选择文件（可继续追加）";
       showToast(error instanceof Error ? error.message : "无法读取文件");
@@ -188,32 +266,95 @@ window.zbReadUploadFiles = async (input: HTMLInputElement) => {
   const merged = [...existing, ...newFiles];
   if (hidden) hidden.value = JSON.stringify(merged);
   if (label) label.textContent = `已选择 ${merged.length} 份文件（可继续点击追加）`;
-  if (listEl) {
-    listEl.innerHTML = merged
-      .map(
-        (f) =>
-          `<span class="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">${escapeHtml(f.name)} (${escapeHtml(f.size)})${f.status && f.status !== "parsed" ? ` <span title="${escapeHtml(f.note ?? "")}" class="text-destructive">无法读出文字</span>` : ""}</span>`
-      )
-      .join("");
-  }
+  renderModalFileChips("evidence", merged);
   if (textarea && !product) {
     const joined = merged.map((f) => f.content).filter(Boolean).join("\n\n");
     if (joined) textarea.value = joined.slice(0, 10000);
   }
   input.value = "";
-  showToast(`已读取 ${newFiles.length} 份文件（共 ${merged.length} 份）`);
+  showToast(`已读取 ${newFiles.length} 份原始素材（共 ${merged.length} 份）`);
+};
+
+// Separate promotional draft uploader in New Project modal
+window.zbReadDraftFiles = async (input: HTMLInputElement) => {
+  if (!input.files || input.files.length === 0) return;
+  const selected = Array.from(input.files);
+  const form = input.form;
+  const hidden = document.getElementById("proj-draft-files-json") as HTMLInputElement | null;
+  const category = input.dataset.uploadCategory || "待审宣传文案";
+  delete input.dataset.uploadCategory;
+  delete input.dataset.uploadRole;
+  input.accept = ".docx,.md,.txt,.pdf";
+
+  let existing: UploadedFilePayload[] = [];
+  try {
+    existing = JSON.parse(hidden?.value || "[]");
+  } catch {
+    existing = [];
+  }
+  const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+  input.disabled = true;
+  if (submit) submit.disabled = true;
+  showToast("正在解析宣传推广文案…");
+  let newFiles: UploadedFilePayload[];
+  try {
+    newFiles = (await parseProductFiles(selected, existing)).map((f) => ({
+      ...f,
+      role: "draft" as const,
+      category,
+    }));
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : "无法读取推广文案文件");
+    return;
+  } finally {
+    input.disabled = false;
+    if (submit) submit.disabled = false;
+    input.value = "";
+  }
+  if (!input.isConnected) return;
+  const merged = [...existing, ...newFiles];
+  if (hidden) hidden.value = JSON.stringify(merged);
+  renderModalFileChips("draft", merged);
+  window.zbSyncModalModeBadge?.();
+  showToast(`已读取 ${newFiles.length} 份宣传推广文案（将进入审核修改模式）`);
+};
+
+// Trigger the single shared workbench file input with user-selected role & format filter
+window.zbTriggerWorkbenchUpload = (_projectId: string, role: "evidence" | "draft", accept: string, category: string) => {
+  const input = document.getElementById("wb-upload-input") as HTMLInputElement | null;
+  if (!input) return;
+  input.dataset.uploadRole = role;
+  input.dataset.uploadCategory = category;
+  input.accept = accept || PRODUCT_FILE_ACCEPT;
+  const resetAccept = () => {
+    window.setTimeout(() => {
+      if (input.isConnected) input.accept = PRODUCT_FILE_ACCEPT;
+    }, 300);
+  };
+  window.addEventListener("focus", resetAccept, { once: true });
+  input.click();
 };
 
 // Append additional files directly inside Step 1 Materials
 window.zbAppendProjectFiles = async (projectId: string, input: HTMLInputElement) => {
   if (!input.files || input.files.length === 0) return;
   const product = store.get(projectId).scenario === "product";
+  const role: "evidence" | "draft" = input.dataset.uploadRole === "draft" ? "draft" : "evidence";
+  const category = input.dataset.uploadCategory || (role === "draft" ? "待审宣传文案" : "");
+  input.dataset.uploadRole = "evidence";
+  input.dataset.uploadCategory = "";
+  if (product) input.accept = PRODUCT_FILE_ACCEPT;
+
   let files: UploadedFilePayload[];
   if (product) {
     input.disabled = true;
-    showToast("正在解析素材…");
+    showToast(role === "draft" ? "正在解析宣传推广文案…" : "正在解析原始素材…");
     try {
-      files = await parseProductFiles(Array.from(input.files));
+      files = (await parseProductFiles(Array.from(input.files))).map((f) => ({
+        ...f,
+        role,
+        ...(category ? { category } : {}),
+      }));
     } catch (error) {
       showToast(error instanceof Error ? error.message : "无法读取文件");
       return;
@@ -231,7 +372,13 @@ window.zbAppendProjectFiles = async (projectId: string, input: HTMLInputElement)
     htmx.ajax("get", `/hx/workbench/${projectId}/materials`, { target: "#main-view", swap: "innerHTML" });
   }
   const unreadable = files.filter((file) => file.status && file.status !== "parsed").length;
-  showToast(unreadable ? `已追加 ${files.length} 份素材，${unreadable} 份需要补录` : `已追加 ${files.length} 份素材并提取新事实`);
+  showToast(
+    unreadable
+      ? `已追加 ${files.length} 份文件，${unreadable} 份需要补录`
+      : role === "draft"
+        ? `已上传 ${files.length} 份宣传推广文案，进入「审核修改模式」`
+        : `已上传 ${files.length} 份原始素材并提取新事实`
+  );
 };
 
 // Smooth AI Step Progression (with optional lightweight Gemini/OpenAI call)
@@ -404,6 +551,7 @@ window.zbCutoutProductImage = (projectId: string, step: StepKey, reviewTab: Revi
 
 window.zbRunZhihuConsensus = (projectId: string) => runZhihuConsensusForProject(projectId, showToast);
 window.zbRunProductRedTeam = (projectId: string) => runRedTeamForProject(projectId, showToast);
+window.zbAiGenerateOrAuditProduct = (projectId: string) => generateOrAuditProductCopy(projectId, showToast);
 window.zbApplyRedTeamFix = (projectId: string, reviewId: string) =>
   applyRedTeamFixForProject(projectId, reviewId, showToast);
 window.zbQueueZhihuTopic = (projectId: string, reviewId: string) =>
