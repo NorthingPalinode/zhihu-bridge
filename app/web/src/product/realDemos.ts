@@ -1,5 +1,391 @@
 import type { FactItem, InsightItem, ProjectData, SourceFile } from "../mock/store";
 
+const djiActionSources: SourceFile[] = [
+  {
+    id: "dji-s1",
+    name: "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf",
+    size: "2862.4 KB",
+    type: "PDF",
+    status: "parsed",
+    content: `[官方简体中文原件节选 · 来源：https://dl.djicdn.com/downloads/DJI_Osmo_Action_5_Pro/UM/20250627/DJI_Osmo_Action_5_Pro_User_Manual_v1.0_chs.pdf · 原文件 10,907 字纯中文]
+
+深圳市大疆创新科技有限公司（DJI）— Osmo Action 5 Pro 用户手册 v1.0 (2024.09)
+
+4.4 语音控制：
+语音命令支持中文（普通话）和英语两种语言。中文语音命令列表为：开始录像，停止录像，拍张照片，关闭相机。
+
+4.7 超级慢动作（第 22 页）：
+• 超级慢动作可进行 4 倍插帧慢放，最高可以生成 960fps 慢速的视频。
+• 一个视频素材中最多可以添加 6 个超级慢动作镜头。
+• 超级慢动作仅支持帧率不低于 100fps 的 4K/2.7K/1080P 16:9 视频素材，生成的超级慢动作视频均为 1080p 格式。
+• 视频的第 1.5 秒和最后的 2 秒不支持生成超级慢动作。
+
+4.9 麦克风拓展 & 4.11 深度与海拔设置（第 23–24 页）：
+• 产品支持通过蓝牙方式同时连接两个 DJI 无线麦克风，实现稳定的无线收音和远程控制拍录。
+• 内置压力传感器，可设置潜水或登山/跳伞场景下的深度与海拔参数，并通过 DJI Mimo App 仪表盘可视化叠加。
+
+5.2 入水使用注意事项（第 26–27 页）：
+• 产品裸机防水深度最大为 20 米。推荐配合 Osmo Action 60 米防水壳使用，防水深度最大为 60 米。
+• 相机在搭配 Osmo Action 遮光罩使用时不防水。
+• 请勿在温泉、腐蚀性液体、极端水环境、不明液体环境中使用产品。
+• 禁止用吹风机吹干设备，否则将导致麦克风膜及内置透气膜破裂而进水。
+• 触摸屏在水下无法正常使用，此时通过相机的按键进行拍录。在未安装 Osmo Action 60 米防水壳时，相机在水下超过 10 米将自动进入拍摄按键保护状态。
+
+5.4 电池使用注意事项（第 27–28 页）：
+• 严禁使用非 DJI Osmo 官方提供的电池。若超过 10 天不使用电池，请将电池放电至 40%-65% 电量存放。`,
+  },
+  {
+    id: "dji-s2",
+    name: "DJI_Osmo_Action_多功能充电手柄_官方中文指南.pdf",
+    size: "467.6 KB",
+    type: "PDF",
+    status: "parsed",
+    content: `[官方简体中文原件节选 · 来源：https://dl.djicdn.com/downloads/DJI_Osmo_Action_5_Pro/AC/20240919/DJI_Osmo_Action_Multifunctional_Charging_Handle_User_Guide_chs.pdf · 原文件 2,728 字纯中文]
+
+Osmo Action 多功能充电手柄 使用说明（型号：OSMO-AF-457）
+• 2.3 麦克风拓展：产品背部配备 3.5 mm TRS 输入接口，用于外接 3.5mm 三段式麦克风；不支持连接 3.5mm 耳机。
+• 2.4 使用注意事项（第 8 页）：产品不防水，请勿在水下使用。使用时，请安装充电口防护盖，并保证背部 USB-C 接口保护盖完全闭合。
+• 3.2 规格参数（第 10 页）：电压 3.6 V；USB 输出 5 V/1.5 A；工作环境温度 -20℃至 45℃；充电环境温度 5℃至 40℃；适用 DJI 30W / 65W USB-C 充电器。`,
+  },
+  {
+    id: "dji-s3",
+    name: "DJI_Osmo_Action_5_Pro_官方中文发布记录.pdf",
+    size: "209.1 KB",
+    type: "PDF",
+    status: "parsed",
+    content: `[官方简体中文原件节选 · 来源：https://dl.djicdn.com/downloads/DJI_Osmo_Action_5_Pro/RN/20260316/DJI_Osmo_Action_5_Pro_Release_Notes_cn.pdf · 原文件 4,689 字纯中文]
+
+DJI Osmo Action 5 Pro 官方固件发布记录（更新至 2026.02.09 · 固件版本 01.06.01.04 · DJI Mimo App V2.7.2）：持续优化拍摄稳定性、无线麦克风直连体验与运动场景性能。`,
+  },
+  {
+    id: "dji-s4",
+    name: "【模拟待审广告初稿】北美运动相机推广文案_非官方原件.docx",
+    size: "1.5 KB",
+    type: "DOCX",
+    status: "parsed",
+    content: `【模拟内部待审广告初稿 — 非大疆官方发布文件】
+说明：本文件为模拟出海运营撰写的待审推广初稿，故意植入常见夸大与漏标错误，用于演示系统如何依据同目录 3 份大疆官方中文 PDF 原件自动抓取事实冲突与合规红线。
+
+标题候选：全球最强旗舰运动相机！原生 4K 960fps 超慢动作，裸机 60 米深潜 + 充电手柄全套水下畅拍，温泉海浪通吃！
+卖点 1：自带 4K 960fps 超级慢动作，水下 20 米直接触屏操作无压力，搭配多功能充电手柄一起下水续航翻倍。
+卖点 2：彻底秒杀 GoPro，出水后用吹风机一吹即干，全天候零故障。`,
+  },
+];
+
+const djiActionFacts: FactItem[] = [
+  {
+    id: "dji-f-waterproof",
+    kind: "conflict",
+    label: "防水深度与配件涉水边界冲突",
+    value: "裸机 20 米 / 加防水壳 60 米 / 充电手柄不防水（禁温泉） vs 裸机 60 米 + 充电手柄水下畅拍 + 温泉通吃",
+    source: "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf / DJI_Osmo_Action_多功能充电手柄_官方中文指南.pdf",
+    status: "pending",
+    why: "大疆官方中文手册第 26 页写明裸机最大 20 米、配合防水壳最大 60 米且严禁温泉/水下触屏；充电手柄手册第 8 页白纸黑字写明“产品不防水，请勿在水下使用”。",
+    options: [
+      {
+        id: "dji-wp-exact",
+        label: "严格按官方中文手册：裸机 20 m (65 ft) / 60 m 防水壳（充电手柄不防水）",
+        value: "20 m (65 ft) waterproof standalone; up to 60 m (196 ft) with Waterproof Case (Charging Handle is not waterproof; avoid hot springs)",
+        source: "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf",
+        recommended: true,
+      },
+      {
+        id: "dji-wp-body",
+        label: "仅强调裸机 20 m (65 ft) 防水，不提水下配件与温泉",
+        value: "Waterproof down to 20 m (65 ft) without a case (freshwater rinse after use)",
+        source: "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf",
+      },
+    ],
+    selectedOption: null,
+  },
+  {
+    id: "dji-f-slowmo",
+    kind: "conflict",
+    label: "超级慢动作分辨率口径冲突",
+    value: "4 倍插帧最高 960fps（输出均为 1080p） vs 原生 4K 960fps 超慢动作",
+    source: "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf / 【模拟待审广告初稿】北美运动相机推广文案_非官方原件.docx",
+    status: "pending",
+    why: "官方中文手册第 22 页明确标注“超级慢动作可进行 4 倍插帧慢放，最高可以生成 960fps 慢速的视频…生成的超级慢动作视频均为 1080p 格式”，写“原生 4K 960fps”属于虚假技术参数宣称。",
+    options: [
+      {
+        id: "dji-sm-exact",
+        label: "照实写：机内 4× 插帧超级慢动作，最高 960fps（1080p 输出）",
+        value: "In-camera 4× frame-interpolated Super Slow Motion up to 960fps (1080p output from ≥100fps footage)",
+        source: "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf",
+        recommended: true,
+      },
+      {
+        id: "dji-sm-short",
+        label: "简洁表述：最高 960fps 超级慢动作（1080p）",
+        value: "Up to 960fps Super Slow Motion (1080p)",
+        source: "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf",
+      },
+    ],
+    selectedOption: null,
+  },
+  {
+    id: "dji-spec-0",
+    label: "裸机与防水壳深潜规格（官方中文手册第 26 页）",
+    value: "裸机最大 20 米（65 ft）防水 · 配合 60 米防水壳可达 60 米（196 ft）",
+    source: "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf",
+    quote: "产品裸机防水深度最大为 20 米。推荐配合 Osmo Action 60 米防水壳使用，防水深度最大为 60 米。",
+    status: "confirmed",
+  },
+  {
+    id: "dji-spec-1",
+    label: "双 DJI 无线麦克风蓝牙直连（官方中文手册第 23 页）",
+    value: "蓝牙同时直连两个 DJI 无线麦克风，支持稳定收音与远程控制拍录",
+    source: "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf",
+    quote: "产品支持通过蓝牙方式同时连接两个 DJI 无线麦克风，实现稳定的无线收音和远程控制拍录。",
+    status: "confirmed",
+  },
+  {
+    id: "dji-spec-2",
+    label: "内置压力传感器 · 深度与海拔仪表盘（官方中文手册第 24 页）",
+    value: "支持潜水深度与登山/跳伞海拔记录，通过 DJI Mimo App 仪表盘可视化叠加",
+    source: "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf",
+    quote: "可设置潜水或登山/跳伞场景下的参数。记录的数据还可以通过 DJI Mimo App 的仪表盘功能以可视化的形式添加至视频素材中",
+    status: "confirmed",
+  },
+  {
+    id: "dji-spec-3",
+    label: "充电手柄低温与供电规格（官方中文指南第 10 页）",
+    value: "OSMO-AF-457 工作温度 -20℃ 至 45℃（-4°F 至 113°F），支持 5V/1.5A 输出与 3.5 mm TRS 麦克风输入",
+    source: "DJI_Osmo_Action_多功能充电手柄_官方中文指南.pdf",
+    quote: "型号 OSMO-AF-457 · USB 输出 5 V/1.5 A · 工作环境温度 -20℃至 45℃ · 3.5 mm TRS 输入接口",
+    status: "confirmed",
+  },
+  {
+    id: "dji-claim-0",
+    kind: "unverified_claim",
+    label: "全球最强 / 彻底秒杀 GoPro",
+    value: "全球最强旗舰运动相机 / 彻底秒杀 GoPro",
+    source: "【模拟待审广告初稿】北美运动相机推广文案_非官方原件.docx",
+    why: "未经第三方实验室证实的绝对化排名与拉踩竞品表述，直接触犯美国 FTC 比较广告红线与欧盟 UCPD 规定。",
+    status: "pending",
+  },
+  {
+    id: "dji-claim-1",
+    kind: "unverified_claim",
+    label: "出水后用吹风机一吹即干 / 水下 20 米直接触屏操作",
+    value: "水下 20 米直接触屏操作 / 出水后用吹风机一吹即干",
+    source: "【模拟待审广告初稿】北美运动相机推广文案_非官方原件.docx",
+    why: "与大疆官方中文手册第 26–27 页正面冲突：水下触摸屏无法正常使用（超 10 米自动进按键保护），且明确禁止用吹风机吹干以免透气膜破裂进水。",
+    status: "pending",
+  },
+];
+
+const djiActionInsights: InsightItem[] = [
+  {
+    id: "dji-ins-1",
+    term: "裸机 20 米深潜防水（加壳 60 米）",
+    literal: "Bare machine 20 meters deep dive waterproof",
+    localized: "Waterproof to 20 m (65 ft) without a case — 60 m (196 ft) with Waterproof Case",
+    reason: "欧美潜水与户外买家习惯英尺单位，补充 65 ft / 196 ft 且明确区分裸机与防水壳可大幅降低退货争议。",
+    zhihuCite: "知乎大疆 Action 5 Pro 潜水实测与海外评测讨论",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=Osmo+Action+5+Pro+%E6%BD%9C%E6%B0%B4+%E9%98%B2%E6%B0%B4",
+    sourceMode: "seed",
+    factRef: "官方中文手册第 26 页入水规范",
+    enabled: true,
+  },
+  {
+    id: "dji-ins-2",
+    term: "双 DJI 无线麦直连收音",
+    literal: "Connect two wireless microphones directly by Bluetooth",
+    localized: "Dual DJI Wireless Mic direct Bluetooth audio — no receiver needed",
+    reason: "北美 MotoVlog 与双人访谈创作者最痛恨外挂接收器，点出 no receiver needed 转化率最高。",
+    zhihuCite: "知乎 Osmo Action 5 Pro 直连 DJI Mic 2 评测",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=Osmo+Action+5+Pro+DJI+Mic+%E7%9B%B4%E8%BF%9E",
+    sourceMode: "seed",
+    factRef: "官方中文手册第 23 页麦克风拓展",
+    enabled: true,
+  },
+  {
+    id: "dji-ins-3",
+    term: "内置气压计深度与海拔仪表盘",
+    literal: "Depth and altitude dashboard overlay",
+    localized: "Built-in pressure sensor logs real-time depth & altitude telemetry overlays",
+    reason: "英文户外/潜水圈用 telemetry overlays 表达运动数据仪表盘，专业度远高于直译 dashboard。",
+    zhihuCite: "知乎运动相机潜水深度计与骑行码表叠加讨论",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=Osmo+Action+5+Pro+%E6%B7%B1%E5%BA%A6+%E4%BB%AA%E8%A1%A8%E7%9B%98",
+    sourceMode: "seed",
+    factRef: "官方中文手册第 24 页深度与海拔设置",
+    enabled: true,
+  },
+];
+
+const shokzOpenFitSources: SourceFile[] = [
+  {
+    id: "of2-s1",
+    name: "Shokz_OpenFit_2_T921_官方中文用户指南.pdf",
+    size: "1870.1 KB",
+    type: "PDF",
+    status: "parsed",
+    content: `[官方简体中文原件节选 · 来源：https://img.shokz.com.cn/static/pdf/OpenFit2.pdf（韶音中国官网直链）· 38 页原件，4,690 字纯中文，0 乱码]
+
+SHOKZ T921（OpenFit 2 / 2+）官方中文用户指南
+
+• Shokz App（第 2 页）：支持切换音效模式、双设备连接、开启杜比音效、自定义按键、固件升级、寻找耳机、提示音音量设置。
+• 无线充电与双设备连接（第 25–28 页）：支持为充电盒无线充电；通过 Shokz App 一键开启双设备连接，同时管理两台蓝牙设备。
+• 杜比音效（第 29 页）：在 Shokz App 中开启/关闭 Dolby Audio；*开启杜比音效后，耳机续航将缩短约 2 小时。
+• 自动回连（第 30 页）：10m 可连接范围内自动回连（超距断开 3 分钟内自动回连，超过 3 分钟单击任一实体按键回连）。
+• 查找耳机（第 31 页）：支持左耳/右耳响铃查找；*注意：请勿在佩戴时使用响铃功能。
+• 清洁注意（第 34 页）：本产品不支持用水冲洗，请勿直接用水冲耳机或使用超声波清洗。
+• 防护等级（第 35 页）：
+  - 在受控实验室条件下经测试，本产品耳机可防尘、抗汗、抗水，其效果在 GB/T 4208-2017 标准下达到 IP55 级别。
+  - IP55 防尘、抗汗、抗水条件仅适用于耳机机身，不适用于充电盒部分。
+  - 其防尘、抗汗、抗水功能并非永久有效，可能会随着日常使用的磨损而下降。
+  - 请勿将本产品浸入水中或长时间暴露在潮湿环境下，或在游泳、滑水、冲浪等水上运动中佩戴。`,
+  },
+  {
+    id: "of2-s2",
+    name: "Shokz_OpenFit_2_T921_EU_Declaration_of_Conformity_Official.pdf",
+    size: "171.7 KB",
+    type: "PDF",
+    status: "parsed",
+    content: `[官方原件节选 · 来源：https://cdn.shopify.com/s/files/1/0074/1890/4612/files/SHOKZ_T921__Declaration_of_Conformity.pdf（Shokz 官方 Shopify CDN 直链）· 原文件 20,250 字符]
+
+EU Declaration of Conformity — Radio Equipment
+Product Name: Bluetooth headset (OPENFIT 2+) | Model: SHOKZ T921
+Manufacturer: SHOKZ (SINGAPORE) PTE. LTD., 11 North Buona Vista Drive #16-09, The Metropolis, Singapore
+Directives & Standards:
+- Radio Equipment Directive (RED) 2014/53/EU (TÜV Rheinland LGA Products GmbH, NB No.: 0197)
+- Common Charger (Art. 3(4)): EN IEC 62680-1-3:2022 (USB-C 欧盟通用充电规范)
+- Personal Data & Privacy (Art. 3.3(e)): EN 18031-2:2024 (欧盟 RED 网络安全与隐私新规)
+- RoHS Directive 2015/863 amending 2011/65/EU`,
+  },
+  {
+    id: "of2-s3",
+    name: "【模拟待审广告初稿】欧美开放式耳机推广文案_非官方原件.docx",
+    size: "1.5 KB",
+    type: "DOCX",
+    status: "parsed",
+    content: `【模拟内部待审广告初稿 — 非韶音官方发布文件】
+说明：本文件为模拟出海运营撰写的待审推广初稿，故意包含防水与续航夸大表述，用于演示系统如何依据同目录韶音官方中文用户指南与欧盟 DoC 原件进行合规拦截。
+
+标题候选：全球第一开放式蓝牙耳机！全套（含充电盒）IP55 永久防水，戴着游泳冲浪、直接水洗无压力！
+卖点 1：开启杜比音效（Dolby Audio）音质炸裂且续航完全不打折，彻底秒杀所有竞品。
+卖点 2：全套耳机与充电仓均支持 IP55 永久防尘防水，运动后直接放在水龙头下冲洗更干净。`,
+  },
+];
+
+const shokzOpenFitFacts: FactItem[] = [
+  {
+    id: "of2-f-ip55",
+    kind: "conflict",
+    label: "IP55 防护范围与清洗方式严重冲突",
+    value: "仅耳机本体 IP55（充电盒不防水、非永久有效、禁游泳/水冲） vs 全套含充电盒永久防水、游泳冲浪、水龙头冲洗",
+    source: "Shokz_OpenFit_2_T921_官方中文用户指南.pdf / 【模拟待审广告初稿】欧美开放式耳机推广文案_非官方原件.docx",
+    status: "pending",
+    why: "韶音官方中文指南第 34–35 页明确规定：IP55 仅适用于耳机机身（不适用于充电盒）、非永久有效、禁止游泳/冲浪、不支持用水冲洗。",
+    options: [
+      {
+        id: "of2-ip-strict",
+        label: "严格按官方中文指南：耳机本体 IP55 防汗抗水（充电盒不防水 · 不可游泳/水冲）",
+        value: "IP55 sweat & water resistance on earbuds only (charging case not water-resistant; not for swimming or rinsing)",
+        source: "Shokz_OpenFit_2_T921_官方中文用户指南.pdf",
+        recommended: true,
+      },
+      {
+        id: "of2-ip-short",
+        label: "简洁表述：耳机本体 IP55 防汗防泼溅（非涉水运动）",
+        value: "IP55 sweat-resistant earbuds built for daily workouts (keep charging case dry)",
+        source: "Shokz_OpenFit_2_T921_官方中文用户指南.pdf",
+      },
+    ],
+    selectedOption: null,
+  },
+  {
+    id: "of2-f-dolby",
+    kind: "conflict",
+    label: "杜比音效续航影响口径冲突",
+    value: "开启杜比音效后续航缩短约 2 小时 vs 开启杜比音效续航完全不打折",
+    source: "Shokz_OpenFit_2_T921_官方中文用户指南.pdf / 【模拟待审广告初稿】欧美开放式耳机推广文案_非官方原件.docx",
+    status: "pending",
+    why: "韶音官方中文指南第 29 页明确提示“*开启杜比音效后，耳机续航将缩短约2小时”，宣称“续航完全不打折”在欧美极易遭 FTC 虚假陈述投诉。",
+    options: [
+      {
+        id: "of2-dolby-exact",
+        label: "照实标注：支持 Shokz App 开关 Dolby Audio（开启后续航约减 2 小时）",
+        value: "Immersive Dolby Audio toggleable in the Shokz App (battery life is approx. 2 hrs shorter with Dolby Audio on)",
+        source: "Shokz_OpenFit_2_T921_官方中文用户指南.pdf",
+        recommended: true,
+      },
+      {
+        id: "of2-dolby-simple",
+        label: "突出 App 一键开关杜比音效，附注续航因音效模式而异",
+        value: "Toggle Dolby Audio anytime via the Shokz App (battery varies by audio mode)",
+        source: "Shokz_OpenFit_2_T921_官方中文用户指南.pdf",
+      },
+    ],
+    selectedOption: null,
+  },
+  {
+    id: "of2-spec-0",
+    label: "实体按键 + 双设备连接 + 无线充电（官方中文指南）",
+    value: "实体按键精准操控 + Shokz App 双设备无缝切换 + 充电盒支持无线充电 + 10m 自动回连",
+    source: "Shokz_OpenFit_2_T921_官方中文用户指南.pdf",
+    quote: "支持切换音效模式、双设备连接、开启杜比音效、自定义按键、固件升级、寻找耳机；为充电盒无线充电",
+    status: "confirmed",
+  },
+  {
+    id: "of2-spec-1",
+    label: "欧盟 RED + 通用充电 + 网络隐私合规（DoC 原件）",
+    value: "SHOKZ T921 通过 EU RED 2014/53/EU（TÜV NB 0197）、EN IEC 62680-1-3 通用充电与 EN 18031-2:2024 隐私安全标准",
+    source: "Shokz_OpenFit_2_T921_EU_Declaration_of_Conformity_Official.pdf",
+    quote: "TUV Rheinland LGA Products GmbH, NB No.: 0197 · EN IEC 62680-1-3:2022 · EN 18031-2:2024 · RoHS 2015/863",
+    status: "confirmed",
+  },
+  {
+    id: "of2-claim-0",
+    kind: "unverified_claim",
+    label: "全球第一 / 彻底秒杀所有竞品",
+    value: "全球第一开放式蓝牙耳机 / 彻底秒杀所有竞品",
+    source: "【模拟待审广告初稿】欧美开放式耳机推广文案_非官方原件.docx",
+    why: "绝对化最高级与贬损竞品用语，触犯美国 FTC 广告证实规则与欧盟 UCPD 合规红线。",
+    status: "pending",
+  },
+];
+
+const shokzOpenFitInsights: InsightItem[] = [
+  {
+    id: "of2-ins-1",
+    term: "开放式不入耳 + 杜比沉浸音效",
+    literal: "Open-ear not entering ear canal + Dolby explosive sound",
+    localized: "Open-ear comfort with toggleable Dolby Audio via the Shokz App",
+    reason: "欧美通勤与健身用户追求全天候不胀耳 + 随时切沉浸音效，用 open-ear comfort + toggleable Dolby Audio 克制且高级。",
+    zhihuCite: "知乎韶音 OpenFit 2 佩戴舒适度与杜比音效评测",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=Shokz+OpenFit+2+%E6%9D%9C%E6%AF%94%E9%9F%B3%E6%95%88",
+    sourceMode: "seed",
+    factRef: "官方中文指南第 29 页 Dolby Audio",
+    enabled: true,
+  },
+  {
+    id: "of2-ins-2",
+    term: "实体按键防误触 + 双设备切换",
+    literal: "Physical buttons + dual device connection",
+    localized: "Tactile physical controls & seamless Multipoint Pairing with wireless charging case",
+    reason: "海外跑者普遍吐槽触控耳机出汗误触，tactile physical controls 直击高频痛点。",
+    zhihuCite: "知乎开放式耳机实体按键与多设备切换体验",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=OpenFit+2+%E5%AE%9E%E4%BD%93%E6%8C%89%E9%94%AE+%E5%8F%8C%E8%AE%BE%E5%A4%87",
+    sourceMode: "seed",
+    factRef: "官方中文指南第 25–30 页",
+    enabled: true,
+  },
+  {
+    id: "of2-ins-3",
+    term: "耳机本体 IP55 防汗（非充电盒）",
+    literal: "Whole set IP55 waterproof",
+    localized: "IP55 sweat-resistant earbuds (keep wireless charging case dry)",
+    reason: "清晰界定耳机与充电盒防护边界，符合欧盟与美区 FTC 真实披露要求。",
+    zhihuCite: "知乎真无线耳机 IP55 充电盒进水避坑讨论",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=IP55+%E5%85%85%E7%94%B5%E7%9B%92+%E9%98%B2%E6%B0%B4",
+    sourceMode: "seed",
+    factRef: "官方中文指南第 35 页防护等级",
+    enabled: true,
+  },
+];
+
 const ringConnSources: SourceFile[] = [
   {
     id: "rc-s1",
@@ -12,25 +398,15 @@ const ringConnSources: SourceFile[] = [
 U.S. Food & Drug Administration (CDRH) — 510(k) Clearance & Summary
 Re: K260490 | Dated: October 2, 2026
 Submitter: Shenzhen Ninenovo Technology Limited (Shenzhen, 518055, China)
-Trade/Device Name: Ninenovo Blood Oxygen Ring (BORMB-01-6, BORMB-01-7, BORMB-01-8, BORMB-01-9, BORMB-01-10, BORMB-01-11, BORMB-01-12, BORMB-01-13, BORMB-01-14)
+Trade/Device Name: Ninenovo Blood Oxygen Ring (BORMB-01-6 ~ BORMB-01-14)
 Regulation: 21 CFR 870.2700 | Oximeter | Class II | Product Code: DQA | Prescription (NOT OTC)
 
 Indications for Use:
-The Ninenovo Blood Oxygen Ring is a wireless, non-invasive, and stand-alone pulse oximeter intended to be used for spot-check and/or continuous data collection of oxygen saturation of arterial hemoglobin (SpO2) and pulse rate (PR) through the index finger in adult patients. It can be used in hospitals and home environments for up to twelve hours in non-motion and well perfused conditions. It is not intended for single-use and out-of-hospital transport use and does not have alarms.
-- Not for life-supporting or life-sustaining, not for implant.
-- Does not support the measurement in the condition of low perfusion.
-- FDA Warning: Device labeling must be truthful and not misleading (21 CFR 807.97 Misbranding by reference to premarket notification).
-
-Hardware & Performance Specs (510(k) Summary):
-- Ring Sizes: Inner diameter 16.5 mm ~ 23.1 mm × Width 7.8 mm (US Sizes 6–14).
-- Contacting Materials: Outer: titanium alloy; Inner: epoxy resin (ISO 10993-1 Cytotoxicity, Skin Sensitization, Skin Irritation).
-- Measurement Wavelength: Red 660 nm ± 10 nm; Infrared 940 nm ± 20 nm (Reflective Light).
-- Interface & Battery: Bluetooth 5.2 BLE; 3.7 V Lithium Battery; 5 V DC (minimum).
+Wireless, non-invasive, stand-alone pulse oximeter for spot-check and/or continuous data collection of SpO2 and PR through the index finger in adult patients, up to 12 hours in non-motion and well perfused conditions; no alarms; not for low perfusion or life-supporting.
+- Contacting Materials: Outer: titanium alloy; Inner: epoxy resin (ISO 10993-1).
+- Wavelengths & BLE: Red 660 nm ± 10 nm, Infrared 940 nm ± 20 nm; Bluetooth 5.2 BLE; US sizes 6–14 (16.5–23.1 mm).
 - IP Classification: Smart Ring: IP68; Charge case: IP22.
-- SpO2 Range & Accuracy: 70%–100% (±2% overall; 70%–80%: ±3%; 80%–100%: ±2%; 0%–69%: not defined), ISO 80601-2-61.
-- PR Range & Accuracy: 30 to 240 bpm (±2 bpm or ±2%, whichever is greater).
-- Operating Temp: 5°C to 40°C; Normal Service Life: 2 Years (537 battery cycles tested).
-- Clinical Data: 19 healthy adult volunteer subjects (ages 18–45 yr, Fitzpatrick Types I–VI), 475 paired SpO2/SaO2 observations vs CO-Oximetry, Arms < 3% over 70%–100% SaO2 during steady-state non-motion conditions.`,
+- Clinical Data: 19 healthy adult volunteer subjects (Fitzpatrick Types I–VI), 475 paired SpO2/SaO2 observations, Arms < 3% over 70%–100% SaO2.`,
   },
   {
     id: "rc-s2",
@@ -38,14 +414,9 @@ Hardware & Performance Specs (510(k) Summary):
     size: "1001.8 KB",
     type: "PDF",
     status: "parsed",
-    content: `[官方原件节选 · 来源：https://cdn.shopify.com/s/files/1/0850/1769/0420/files/RingConn_regulatory.pdf?v=1741142113（RingConn 官网 /pages/user-manual 直链）· 原文件 20,771 字符]
+    content: `[官方原件节选 · 来源：https://cdn.shopify.com/s/files/1/0850/1769/0420/files/RingConn_regulatory.pdf?v=1741142113 · 原文件 20,771 字符]
 
-Shenzhen Ninenovo Technology Limited — Official Regulatory & Compliance Notice:
-- EU Radio Equipment Directive: Hereby, Shenzhen Ninenovo Technology Limited declares that the radio equipment type Smart Health Monitoring Ring is in compliance with Directive 2014/53/EU. Full EU Declaration of Conformity: https://ringconn.com/pages/euro-compliance
-- EMC Directive: Meets the essential requirements of the Electromagnetic Compatibility Directive (2014/30/EU).
-- FCC RF Exposure & Part 15: Designed not to exceed emission limits for exposure to RF energy set by the Federal Communications Commission. Must not be co-located or operating in conjunction with any other antenna or transmitter.
-- ISED Canada (IC): Contains licence-exempt transmitter(s)/receiver(s) complying with Innovation, Science and Economic Development Canada's licence-exempt RSS(s).
-- WEEE / Battery Recycling: Dispose separately from household trash in accordance with local laws and regulations.`,
+Shenzhen Ninenovo Technology Limited declares that the radio equipment type Smart Health Monitoring Ring complies with EU RED 2014/53/EU, EMC 2014/30/EU, FCC RF Exposure / Part 15, and ISED Canada RSS.`,
   },
   {
     id: "rc-s3",
@@ -54,8 +425,6 @@ Shenzhen Ninenovo Technology Limited — Official Regulatory & Compliance Notice
     type: "DOCX",
     status: "parsed",
     content: `【模拟内部待审广告初稿 — 非 RingConn 官方发布文件】
-说明：本文件为模拟运营团队撰写的待审出海广告初稿，故意包含常见违规表述，用于演示系统如何依据同目录下的 U.S. FDA K260490 官方原件与 RingConn 官方合规 PDF 进行事实核查与合规拦截。
-
 标题候选：全球第一智能血氧戒指！FDA 全面认证医疗级诊断神器，整套设备（含充电盒）IP68 深度防水，免处方开箱即用！
 卖点 1：已获美国 FDA 510(k) K260490 认证，直接用于居家全天候医疗级诊断睡眠呼吸暂停、预警心血管疾病，带实时危险警报。
 卖点 2：全套戒指与充电仓均达到 IP68 级防护，钛合金外壳，支持低灌注与剧烈运动下精准血氧诊断，电池终身免衰减。`,
@@ -70,7 +439,7 @@ const ringConnFacts: FactItem[] = [
     value: "戒指 IP68 / 充电盒仅 IP22 vs 整套（含充电盒）IP68 深度防水",
     source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf / 【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
     status: "pending",
-    why: "U.S. FDA K260490 官方 510(k) Summary 第 8 页明确写明 Smart Ring 为 IP68，但 Charge case 仅为 IP22，初稿写成“整套含充电盒 IP68”会引发进水客诉与 FTC 虚假宣传风险。",
+    why: "U.S. FDA K260490 官方 510(k) Summary 第 8 页明确写明 Smart Ring 为 IP68，但 Charge case 仅为 IP22。",
     options: [
       {
         id: "rc-ip-split",
@@ -92,15 +461,15 @@ const ringConnFacts: FactItem[] = [
     id: "rc-f-fda-scope",
     kind: "conflict",
     label: "FDA K260490 适用范围与处方属性冲突",
-    value: "Class II 处方级静息 SpO2/PR 采集（无警报、12h 内） vs 免处方医疗级诊断神器（带实时警报）",
+    value: "Class II 处方级静息 SpO2/PR 采集（无警报） vs 免处方医疗级诊断神器（带实时警报）",
     source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf / 【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
     status: "pending",
-    why: "FDA K260490 原件第 3–5 页白纸黑字注明 Prescription（处方）、non-motion & well perfused、no alarms、not for low perfusion，且警告 21 CFR 807.97 禁止借 510(k) 夸大宣传。",
+    why: "FDA K260490 原件注明 Prescription（处方）、non-motion & well perfused、no alarms，且受 21 CFR 807.97 禁止误导宣传约束。",
     options: [
       {
         id: "rc-fda-strict",
         label: "严格按 K260490 原文：静息态 SpO2/PR 数据采集（不含实时警报）",
-        value: "FDA 510(k) K260490 cleared (Rx) for non-motion SpO2 & pulse rate data collection (no alarms); consumer wellness models not intended to diagnose or treat disease",
+        value: "FDA 510(k) K260490 cleared (Rx) for non-motion SpO2 & PR collection (no alarms); consumer wellness models not intended to diagnose disease",
         source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
         recommended: true,
       },
@@ -116,59 +485,26 @@ const ringConnFacts: FactItem[] = [
   {
     id: "rc-spec-0",
     label: "FDA 510(k) 临床血氧精度（官方实证）",
-    value: "SpO2 70%–100% 实测 Arms < 3%（19 名成人受试者 · Fitzpatrick I–VI · 475 组配对采样）",
+    value: "SpO2 70%–100% 实测 Arms < 3%（19 名受试者 · Fitzpatrick I–VI · 475 组配对）",
     source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
-    quote: "19 healthy adult volunteer subjects (ages 18-45yr, Fitzpatrick Types I–VI), 475 paired SpO2/SaO2 observations... Arms less than 3% over 70-100%",
+    quote: "19 healthy adult volunteer subjects (Fitzpatrick Types I–VI), 475 paired SpO2/SaO2 observations, Arms < 3%",
     status: "confirmed",
   },
   {
     id: "rc-spec-1",
-    label: "接触材质与生物相容性（官方原件）",
-    value: "外壳钛合金（Titanium alloy）+ 内衬环氧树脂（Epoxy resin），通过 ISO 10993-1",
-    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
-    quote: "Contacting Materials: Outer: titanium alloy; Inner: epoxy resin (ISO 10993-1 Cytotoxicity, Skin Sensitization, Skin Irritation)",
-    status: "confirmed",
-  },
-  {
-    id: "rc-spec-2",
-    label: "双波长光学与连接规格（官方原件）",
-    value: "红光 660 nm ± 10 nm + 红外 940 nm ± 20 nm · Bluetooth 5.2 BLE · 美码 6–14（内径 16.5–23.1 mm）",
-    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
-    quote: "Red 660nm±10nm; Infrared 940nm±20nm; Bluetooth 5.2 BLE; Inner diameter 16.5mm~23.1mm × Width 7.8mm",
-    status: "confirmed",
-  },
-  {
-    id: "rc-spec-3",
-    label: "电池循环寿命与设计服役期（官方原件）",
-    value: "标称服役期 2 年（实测完成 537 次充放电循环）",
-    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
-    quote: "Normal Service Life: 2 Years — supported by battery cycle testing (537 cycles completed)",
-    status: "confirmed",
-  },
-  {
-    id: "rc-spec-4",
-    label: "欧盟 / 美国 / 加拿大无线合规（官方原件）",
-    value: "符合 EU RED 2014/53/EU、EMC 2014/30/EU、FCC RF Exposure 及 ISED RSS",
+    label: "接触材质与无线合规（官方原件）",
+    value: "外壳钛合金 + ISO 10993-1 环氧树脂内衬 · EU RED 2014/53/EU & FCC Part 15",
     source: "RingConn_Official_Regulatory_Compliance.pdf",
-    quote: "Shenzhen Ninenovo Technology Limited declares that the radio equipment type Smart Health Monitoring Ring is in compliance with Directive 2014/53/EU",
+    quote: "Smart Health Monitoring Ring complies with EU RED 2014/53/EU, EMC 2014/30/EU, FCC RF Exposure",
     status: "confirmed",
   },
   {
     id: "rc-claim-0",
     kind: "unverified_claim",
-    label: "FDA 全面认证医疗级诊断神器（带实时危险警报）",
+    label: "FDA 全面认证医疗级诊断神器（带实时警报）",
     value: "FDA 全面认证医疗级诊断神器，带实时危险警报",
     source: "【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
-    why: "直接违背 FDA K260490 原件说明（无警报、仅限静息良好灌注下数据采集、处方级且受 21 CFR 807.97 约束），严禁跨界用于消费级医疗诊断承诺。",
-    status: "pending",
-  },
-  {
-    id: "rc-claim-1",
-    kind: "unverified_claim",
-    label: "全球第一 / 电池终身免衰减",
-    value: "全球第一智能血氧戒指 / 电池终身免衰减",
-    source: "【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
-    why: "“全球第一”触犯 US FTC 绝对化排名禁令；FDA 原件明确写明 Normal Service Life 为 2 Years（537 cycles），宣称“终身免衰减”与官方原件矛盾。",
+    why: "违背 FDA K260490 处方与无警报限定，严禁用于消费级医疗诊断承诺。",
     status: "pending",
   },
 ];
@@ -176,34 +512,22 @@ const ringConnFacts: FactItem[] = [
 const ringConnInsights: InsightItem[] = [
   {
     id: "rc-ins-1",
-    term: "钛合金外壳 + ISO 10993 亲肤内衬",
-    literal: "Titanium alloy shell + medical epoxy resin inside",
-    localized: "Titanium alloy exterior with ISO 10993-tested epoxy inner lining",
-    reason: "直接引用 FDA K260490 原件的 ISO 10993-1 生物相容性测试背书，比空泛的“航空级黑科技”更有说服力。",
-    zhihuCite: "知乎智能戒指海外合规与材质评测讨论",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=RingConn+%E9%92%9B%E5%90%88%E9%87%91+%E4%BD%A9%E6%88%B4",
-    sourceMode: "seed",
-    factRef: "Titanium alloy + Epoxy resin (ISO 10993-1)",
-    enabled: true,
-  },
-  {
-    id: "rc-ins-2",
-    term: "临床验证血氧精度（Arms < 3%）",
+    term: "临床验证双波长血氧（Fitzpatrick I–VI）",
     literal: "Medical grade blood oxygen diagnosis",
     localized: "Dual-wavelength (660/940 nm) optical SpO2 sensing validated across Fitzpatrick skin types I–VI",
-    reason: "北美医疗/穿戴极客极度看重深肤色校准（Fitzpatrick I–VI）与双波长光学原理，且不触碰“诊断疾病”红线。",
-    zhihuCite: "知乎医疗穿戴出海 FDA 510(k) 血氧合规讨论",
+    reason: "北美穿戴极客高度重视深肤色验证（Fitzpatrick I–VI），且不越界医疗诊断红线。",
+    zhihuCite: "知乎智能戒指出海 FDA 510(k) 合规讨论",
     zhihuUrl: "https://www.zhihu.com/search?type=content&q=%E6%99%BA%E8%83%BD%E6%88%92%E6%8C%87+FDA+510k+%E8%A1%80%E6%B0%A7",
     sourceMode: "seed",
     factRef: "19 受试者 · 475 组配对 · Arms < 3%",
     enabled: true,
   },
   {
-    id: "rc-ins-3",
+    id: "rc-ins-2",
     term: "戒指 IP68 · 充电盒 IP22",
     literal: "Whole set IP68 deep waterproof",
     localized: "IP68 water-resistant ring (keep IP22 charging case dry)",
-    reason: "如实区分戒指本体与充电盒防护等级，符合欧美 FTC 真实标注要求并大幅降低充电盒进水退货率。",
+    reason: "如实区分戒指本体与充电盒防护等级，符合欧美 FTC 真实标注规范。",
     zhihuCite: "知乎跨境数码产品防水标注避坑总结",
     zhihuUrl: "https://www.zhihu.com/search?type=content&q=IP68+%E5%85%85%E7%94%B5%E7%9B%92+%E5%87%BA%E6%B5%B7+%E5%AE%A2%E8%AF%89",
     sourceMode: "seed",
@@ -212,218 +536,91 @@ const ringConnInsights: InsightItem[] = [
   },
 ];
 
-const shokzSources: SourceFile[] = [
-  {
-    id: "sh-s1",
-    name: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
-    size: "9903.9 KB",
-    type: "PDF",
-    status: "parsed",
-    content: `[官方原件节选 · 来源：https://btpi.com/wp-content/uploads/2025/01/OpenRun-Pro2-User-Guide.pdf · 35 页 Shokz S820/S821 原版说明书，原文件 12,882 字符]
-
-User Guide — SHOKZ S820 / SHOKZ S821 (OpenRun Pro 2 by Shokz)
-Online Reference: https://userguide.shokz.net/openrunpro2
-
-Controls & Features:
-- Wearing: Position wraparound frame behind the base of your neck; transducers rest in front of your ears.
-- EQ Modes (4 built-in): Standard Mode (balanced daily), Vocal Mode (enhanced mid frequency for e-books/online courses), Increase Bass (enhanced low frequency for sports), Increase Treble (high frequency). Switch via holding Volume+ & Volume- or via Shokz App.
-- Multipoint Pairing: Switch seamlessly between two Bluetooth devices simultaneously.
-- Built-in Prompt Languages (4): Chinese, English, Japanese, and Korean.
-- Charging: USB-C Charging Cable; headset automatically shuts down while charging; LED turns red -> blue when complete.
-
-Storage, Maintenance & Hard Safety Boundaries (Pages 30–32):
-- IP55 Water & Dust Resistance: "The headphones' liquid and dust resistance level is IP55. It can be used in non-water sports and exercises and is not fully waterproof. Do not place the headphones in water. IP55 is not a permanent protection rating and may be reduced by normal wear and tear."
-- Working Temperature: 0~40°C (32–102°F). Keep away from heat sources and prolonged direct sunlight.
-- Charging Safety: "Always confirm that the charging port is dry before connecting the device to the charging cable... Do not charge right after exercising in case there's sweat inside the charging port, which could lead to circuit burning while charging."
-- Hearing & Driving Warnings: Avoid long-term high-volume listening; obey local traffic laws when operating vehicles.`,
-  },
-  {
-    id: "sh-s2",
-    name: "Shokz_OpenRun_Pro_2_S820_EU_Declaration_of_Conformity_Official.pdf",
-    size: "171.9 KB",
-    type: "PDF",
-    status: "parsed",
-    content: `[官方原件节选 · 来源：https://cdn.shopify.com/s/files/1/0857/5574/files/OpenRun_Pro_2_SHOKZ_S820_Declaration_of_Conformity.pdf?v=1746696887（Shokz 官方 Shopify CDN 直链）· 原文件 17,914 字符]
-
-EU Declaration of Conformity & UK Declaration of Conformity (Radio Equipment)
-Product Name: Bluetooth headset (OpenRun Pro 2) | Model: SHOKZ S820
-Manufacturer: SHOKZ (SINGAPORE) PTE. LTD., 11 North Buona Vista Drive #16-09, The Metropolis, Singapore
-Signed by: Xiang Shi, Chairman (Shenzhen, China — EU: 2024/05/17; UK: 2024/05/20)
-
-EU Harmonisation Legislation:
-- Radio Equipment Directive (RED) 2014/53/EU
-- RoHS Directive 2015/863 amending 2011/65/EU
-- Standards: EN 50360:2017, EN 62209:2016, EN IEC 62368-1:2020+A11:2020, EN 301 489-1 V2.2.3, EN 301 489-17 V3.2.4, EN 300 328 V2.2.2
-- Notified Body: SGS North America, Inc. (NB2906) — EU-type examination certificate: NB2906.2024.000205
-
-UK Conformity (UKCA):
-- Radio Equipment Regulations 2017 (UK SI 2017 No. 1206) & RoHS Regulations (SI 2012/3032)
-- Third Party: SGS-CSTC Standards Technical Services Co., Ltd. — Certificate: UKCA SZCR2402000419ATV`,
-  },
-  {
-    id: "sh-s3",
-    name: "【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx",
-    size: "1.5 KB",
-    type: "DOCX",
-    status: "parsed",
-    content: `【模拟内部待审广告初稿 — 非 Shokz 官方发布文件】
-说明：本文件为模拟运营团队撰写的待审出海推广初稿，故意包含防水夸大与绝对化用词，用于演示系统如何依据同目录下的 Shokz 官方 S820/S821 说明书原件与欧盟 DoC 原件进行合规拦截。
-
-标题候选：全球最强开放式运动耳机！IP55 永久全防水泳池畅游无压力，暴汗后直接插 USB-C 秒充！
-卖点 1：秒杀所有竞品的开放式音质，支持内置中英日韩四语提示音与 4 种 EQ 模式。
-卖点 2：IP55 永久防水，戴着游泳、浮潜、高温桑拿（60°C）全场景通吃，大音量长时间听歌零负担。`,
-  },
-];
-
-const shokzFacts: FactItem[] = [
-  {
-    id: "sh-f-ip55",
-    kind: "conflict",
-    label: "IP55 防护与使用场景严重冲突",
-    value: "非涉水运动防汗防尘、非永久防护、严禁浸水 vs IP55 永久全防水泳池游泳浮潜",
-    source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf / 【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx",
-    status: "pending",
-    why: "官方说明书第 30 页明确写明 IP55 仅适用于 non-water sports，not fully waterproof，Do not place in water，且非永久防护；初稿宣称游泳浮潜将直接触发退货与 FTC 处罚。",
-    options: [
-      {
-        id: "sh-ip-strict",
-        label: "严格按官方说明书：IP55 防汗防尘抗雨淋（仅限非涉水运动，不可游泳）",
-        value: "IP55 sweat and dust resistant for non-water sports (not for swimming or submersion)",
-        source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
-        recommended: true,
-      },
-      {
-        id: "sh-ip-short",
-        label: "仅强调防汗抗雨跑训，附注不可浸水",
-        value: "IP55 sweat-resistant design for road running and workouts (do not submerge)",
-        source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
-      },
-    ],
-    selectedOption: null,
-  },
-  {
-    id: "sh-f-charge-temp",
-    kind: "conflict",
-    label: "充电安全与工作温度冲突",
-    value: "充电口须干燥且工作温度 0~40°C (32–102°F) vs 暴汗后直接插 USB-C + 60°C 桑拿",
-    source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf / 【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx",
-    status: "pending",
-    why: "官方说明书第 30–31 页明确禁止运动后带汗充电（可能引发电路烧毁）以及超过 40°C 高温环境使用。",
-    options: [
-      {
-        id: "sh-ct-safe",
-        label: "按官方安全口径：USB-C 便捷充电（确保接口干燥）· 适用 0~40°C",
-        value: "Convenient USB-C charging (ensure port is dry before charging); rated for 0–40°C (32–102°F)",
-        source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
-        recommended: true,
-      },
-      {
-        id: "sh-ct-simple",
-        label: "仅保留 USB-C 充电卖点，删去“暴汗直充”与“桑拿”场景",
-        value: "Easy USB-C charging for everyday training",
-        source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
-      },
-    ],
-    selectedOption: null,
-  },
-  {
-    id: "sh-spec-0",
-    label: "官方 EQ 模式与多点连接（说明书原件）",
-    value: "4 种内置 EQ（Standard / Vocal / Increase Bass / Increase Treble）+ 双设备多点连接 + Shokz App",
-    source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
-    quote: "EQ Modes: Standard Mode, Vocal Mode, Increase Bass, Increase Treble; Multipoint Pairing: Switch between two devices seamlessly",
-    status: "confirmed",
-  },
-  {
-    id: "sh-spec-1",
-    label: "内置四语提示音（说明书原件）",
-    value: "内置中文、英文、日文、韩文 4 种语音提示，可一键切换",
-    source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
-    quote: "Your headphones have four built-in languages: Chinese, English, Japanese and Korean.",
-    status: "confirmed",
-  },
-  {
-    id: "sh-spec-2",
-    label: "欧盟 RED 与英国 UKCA 官方认证（DoC 原件）",
-    value: "SHOKZ S820 已获 EU RED 2014/53/EU（SGS NB2906.2024.000205）与 UKCA（SZCR2402000419ATV）及 RoHS 2015/863",
-    source: "Shokz_OpenRun_Pro_2_S820_EU_Declaration_of_Conformity_Official.pdf",
-    quote: "SGS North America, Inc., NB2906... NB2906.2024.000205; UKCA SZCR2402000419ATV; RoHS Directive 2015/863",
-    status: "confirmed",
-  },
-  {
-    id: "sh-claim-0",
-    kind: "unverified_claim",
-    label: "全球最强 / 秒杀所有竞品",
-    value: "全球最强开放式运动耳机 / 秒杀所有竞品",
-    source: "【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx",
-    why: "绝对化最高级与无证据贬低竞品表述，触犯美国 FTC 广告证实规则与欧盟不公平商业行为指令（UCPD）。",
-    status: "pending",
-  },
-  {
-    id: "sh-claim-1",
-    kind: "unverified_claim",
-    label: "大音量长时间听歌零负担",
-    value: "大音量长时间听歌零负担",
-    source: "【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx",
-    why: "与官方说明书第 9 & 30 页听力保护警告（Please do not listen with headphones at high volume for a long time）正面冲突。",
-    status: "pending",
-  },
-];
-
-const shokzInsights: InsightItem[] = [
-  {
-    id: "sh-ins-1",
-    term: "开放式不入耳安全佩戴",
-    literal: "Open-ear not entering ear canal safe wearing",
-    localized: "Open-ear wraparound design keeps transducers in front of your ears for situational awareness",
-    reason: "结合官方说明书第 8 页佩戴说明（transducers rest in front of your ears），用 situational awareness 直击欧美路跑者安全痛点。",
-    zhihuCite: "知乎韶音 OpenRun Pro 2 路跑安全与佩戴体验评测",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=Shokz+OpenRun+Pro+2+%E8%B7%AF%E8%B7%91+%E4%BD%A9%E6%88%B4",
-    sourceMode: "seed",
-    factRef: "Shokz S820/S821 官方说明书第 8 页",
-    enabled: true,
-  },
-  {
-    id: "sh-ins-2",
-    term: "4 种场景化 EQ + 双设备无缝切换",
-    literal: "4 EQ modes and two devices pairing",
-    localized: "4 tailored EQ modes & seamless Multipoint Pairing via the Shokz App",
-    reason: "办公通勤切电脑+手机与运动增低频（Increase Bass）双场景兼顾，比堆砌参数更有转化率。",
-    zhihuCite: "知乎 OpenRun Pro 2 多点连接与 EQ 调音讨论",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=OpenRun+Pro+2+EQ+%E5%A4%9A%E7%82%B9%E8%BF%9E%E6%8E%A5",
-    sourceMode: "seed",
-    factRef: "4 种内置 EQ + Multipoint Pairing",
-    enabled: true,
-  },
-  {
-    id: "sh-ins-3",
-    term: "IP55 防汗防尘（非涉水运动）",
-    literal: "IP55 full waterproof for swimming",
-    localized: "IP55 sweat & dust resistance built for road runs and workouts (not for swimming)",
-    reason: "如实界定非涉水运动边界，既体现抗汗耐用又彻底规避欧美涉水退货与合规投诉。",
-    zhihuCite: "知乎运动耳机 IP55 与 IP68 游泳边界科普",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=%E9%9F%B6%E9%9F%B3+IP55+%E6%B8%B8%E6%B3%B3",
-    sourceMode: "seed",
-    factRef: "官方说明书第 30 页 IP55 边界条款",
-    enabled: true,
-  },
-];
-
 export const REAL_PRODUCT_PROJECTS: ProjectData[] = [
   {
+    id: "dji-action-5-pro",
+    name: "DJI Osmo Action 5 Pro · 大疆官方中文原件出海案例",
+    scenario: "product",
+    market: "US",
+    channel: "Amazon US / YouTube & Meta Ads",
+    tone: "克制专业",
+    updatedAt: "中文官方原件",
+    isDemo: true,
+    sources: djiActionSources,
+    facts: djiActionFacts,
+    insights: djiActionInsights,
+    zhihuConsensusSummary:
+      "基于大疆官网 3 份简体中文原件 PDF：北美运动相机投放务必将 20 m / 60 m 同步换算为 65 ft / 196 ft，清晰区分裸机防水与不防水的充电手柄（OSMO-AF-457），如实标注 960fps 为 1080p 插帧输出，直击 MotoVlog 与潜水创作者痛点。",
+    productCopy: {
+      brand: "DJI OSMO ACTION 5 PRO",
+      eyebrow: "Flagship Action Camera · Verified Specs",
+      headline: "Dive to 65 ft. Dual Wireless Audio Built In.",
+      subheadline:
+        "20 m (65 ft) standalone waterproofing, direct dual DJI wireless mic Bluetooth connection, and real-time depth & altitude telemetry.",
+      bullets: [
+        "20 m (65 ft) waterproof standalone — up to 60 m (196 ft) with Waterproof Case",
+        "Direct Bluetooth link to two DJI wireless mics + built-in pressure telemetry",
+        "In-camera 4× Super Slow Motion up to 960fps (1080p output) · -20°C to 45°C handle",
+      ],
+      cta: "Explore Osmo Action 5 Pro",
+      disclaimer:
+        "Standalone camera rated to 20 m (65 ft); Multifunctional Charging Handle (OSMO-AF-457) is not waterproof. Do not use in hot springs or dry with a hair dryer.",
+      posterRatio: "portrait",
+      posterTheme: "zhihu-blue",
+      posterLayout: "editorial",
+    },
+    adLawFindings: [],
+    culturalFindings: [],
+  },
+  {
+    id: "shokz-openfit-2",
+    name: "Shokz OpenFit 2（T921）· 韶音官方中文指南 + 欧盟 DoC 案例",
+    scenario: "product",
+    market: "US",
+    channel: "Amazon US / EU / Strava & Meta Ads",
+    tone: "克制专业",
+    updatedAt: "中文官方原件",
+    isDemo: true,
+    sources: shokzOpenFitSources,
+    facts: shokzOpenFitFacts,
+    insights: shokzOpenFitInsights,
+    zhihuConsensusSummary:
+      "基于韶音中国官网 OpenFit 2 简体中文用户指南与欧盟 T921 DoC 原件：海外推广主打实体按键防误触 + Dolby Audio 一键切换 + 无线充电双设备连接，同时如实披露 IP55 仅限耳机本体（充电盒不防水、不可水冲）及开启杜比音效续航约减 2 小时。",
+    productCopy: {
+      brand: "SHOKZ OPENFIT 2",
+      eyebrow: "Open-Ear True Wireless · SHOKZ T921",
+      headline: "Open-Ear Comfort. Tactile Control. Dolby Audio.",
+      subheadline:
+        "Physical buttons, seamless Multipoint Pairing, wireless charging case, and EU RED / EN 18031-2 privacy compliance.",
+      bullets: [
+        "Open-ear comfort with toggleable Dolby Audio in the Shokz App",
+        "Tactile physical controls, Multipoint Pairing & wireless charging case",
+        "IP55 sweat-resistant earbuds (earbuds only) · EU RED & EN 18031-2 certified",
+      ],
+      cta: "Explore OpenFit 2",
+      disclaimer:
+        "IP55 applies to earbuds only (charging case is not water-resistant); do not rinse or swim. Battery life is approx. 2 hours shorter with Dolby Audio enabled.",
+      posterRatio: "portrait",
+      posterTheme: "dark-editorial",
+      posterLayout: "split-visual",
+    },
+    adLawFindings: [],
+    culturalFindings: [],
+  },
+  {
     id: "ringconn-gen2",
-    name: "RingConn / Ninenovo 智能戒指 · 官方 FDA + 合规原件案例",
+    name: "RingConn / Ninenovo · 美国 FDA 510(k) + 官方合规原件案例",
     scenario: "product",
     market: "US",
     channel: "Kickstarter / Amazon US / Meta Ads",
     tone: "克制专业",
-    updatedAt: "官方原件",
+    updatedAt: "FDA 英文原件",
     isDemo: true,
     sources: ringConnSources,
     facts: ringConnFacts,
     insights: ringConnInsights,
     zhihuConsensusSummary:
-      "基于 U.S. FDA 510(k) K260490 官方原件与 RingConn 官网合规文件：消费级海外广告切忌将处方级 SpO2 批文泛化为“医疗级诊断/带警报”，须严格区分戒指 IP68 与充电盒 IP22，并突出钛合金 + ISO 10993 亲肤内衬与双波长光学实测背书。",
+      "基于 U.S. FDA 510(k) K260490 官方原件与 RingConn 官网合规文件：严格区分处方级 SpO2 批文与消费级健康监测口径，区分戒指 IP68 与充电盒 IP22，突出 ISO 10993 亲肤内衬与 Fitzpatrick I–VI 临床验证。",
     productCopy: {
       brand: "RINGCONN · NINENOVO",
       eyebrow: "Titanium Smart Ring · Verified Specs",
@@ -439,41 +636,8 @@ export const REAL_PRODUCT_PROJECTS: ProjectData[] = [
       disclaimer:
         "Consumer wellness tracking is not intended to diagnose, treat, cure, or prevent any disease. FDA K260490 applies strictly to Rx Ninenovo BORMB-01 models for non-motion SpO2/PR collection without alarms.",
       posterRatio: "portrait",
-      posterTheme: "zhihu-blue",
-      posterLayout: "editorial",
-    },
-    adLawFindings: [],
-    culturalFindings: [],
-  },
-  {
-    id: "shokz-openrun-pro2",
-    name: "Shokz OpenRun Pro 2（S820/S821）· 官方说明书 + 欧盟 DoC 原件案例",
-    scenario: "product",
-    market: "US",
-    channel: "Amazon US / EU / Strava & Meta Ads",
-    tone: "克制专业",
-    updatedAt: "官方原件",
-    isDemo: true,
-    sources: shokzSources,
-    facts: shokzFacts,
-    insights: shokzInsights,
-    productCopy: {
-      brand: "SHOKZ OPENRUN PRO 2",
-      eyebrow: "Open-Ear Sports Audio · S820 / S821",
-      headline: "Open-Ear Awareness. Built for Every Run.",
-      subheadline:
-        "Wraparound open-ear comfort with 4 tailored EQ modes, seamless Multipoint Pairing, USB-C charging, and EU RED / UKCA certification.",
-      bullets: [
-        "4 built-in EQ modes (Standard, Vocal, Increase Bass, Increase Treble) + Shokz App",
-        "Seamless Multipoint Pairing & 4 built-in voice prompt languages (EN/ZH/JA/KO)",
-        "IP55 sweat & dust resistance for non-water sports · Certified EU RED & UKCA",
-      ],
-      cta: "Explore OpenRun Pro 2",
-      disclaimer:
-        "IP55 rated for sweat and light rain in non-water sports only; do not submerge or use for swimming. Ensure USB-C port is dry before charging. Operating temp: 0–40°C (32–102°F).",
-      posterRatio: "portrait",
-      posterTheme: "dark-editorial",
-      posterLayout: "split-visual",
+      posterTheme: "swiss-grid",
+      posterLayout: "minimal-spec",
     },
     adLawFindings: [],
     culturalFindings: [],

@@ -219,9 +219,18 @@ function productArtwork(copy: ProductAdCopy, project: PosterContext, uid: string
   } else if (/\b(coffee|espresso|portafilter)\b|咖啡/i.test(identity)) {
     symbol = `<path d="M-45-20h43v12l-7 15h-28l-8-15zM-4-14h61v13H-4zM-30 7h13v13h-13z"/>
       <path d="M-49 35h50l-12 20h-27zM-44-33h43v6h-43zM-25 24h4v7h-4z"/>`;
-  } else if (/\b(headphones?|earbuds?|headsets?|earphones?)\b|耳机|耳機/i.test(identity)) {
+  } else if (/\b(headphones?|earbuds?|headsets?|earphones?|shokz|openfit|openrun)\b|耳机|耳機/i.test(identity)) {
     symbol = `<path d="M-49 10v-13a49 49 0 0198 0v13h-9V-3a40 40 0 00-80 0v13zM-48 15h18v36h-10l-8-11zM48 15H30v36h10l8-11z"/>
       <path d="M-19 27h7m6-9v19m12-14v9m6-5h7" fill="none" stroke="${paint.ink}" stroke-width="3"/>`;
+  } else if (/\b(action|camera|osmo|dji)\b|相机|相機/i.test(identity)) {
+    symbol = `<rect x="-54" y="-32" width="108" height="72" rx="14"/>
+      <rect x="-40" y="-42" width="22" height="10" rx="3"/>
+      <circle cx="-18" cy="4" r="24" fill="${paint.paper}"/>
+      <circle cx="-18" cy="4" r="16" fill="${paint.ink}"/>
+      <circle cx="-18" cy="4" r="7" fill="${paint.paper}"/>
+      <circle cx="-13" cy="-2" r="2.5" fill="${paint.ink}"/>
+      <rect x="14" y="-16" width="28" height="36" rx="4" fill="${paint.paper}"/>
+      <rect x="19" y="-11" width="18" height="26" rx="2" fill="${paint.ink}"/>`;
   } else {
     symbol = `<path d="M0-59 54-29v58L0 59l-54-30v-58z"/>
       <path d="M-54-29 0 2l54-31M0 2v57M-30-28 0-45l30 17" fill="none" stroke="${paint.paper}" stroke-width="3"/>`;

@@ -77,19 +77,28 @@ def test_parse_real_world_ringconn_and_shokz_materials(deps):
     base = MATERIALS.parent
     cases = [
         (
+            base / "DJI_Osmo_Action_5_Pro",
+            {
+                "DJI_Osmo_Action_5_Pro_官方中文用户手册_v1.0.pdf": "裸机防水深度最大为 20 米",
+                "DJI_Osmo_Action_多功能充电手柄_官方中文指南.pdf": "产品不防水，请勿在水下使用",
+                "DJI_Osmo_Action_5_Pro_官方中文发布记录.pdf": "DJI Osmo Action 5 Pro",
+                "【模拟待审广告初稿】北美运动相机推广文案_非官方原件.docx": "960fps",
+            },
+        ),
+        (
+            base / "Shokz_OpenFit_2",
+            {
+                "Shokz_OpenFit_2_T921_官方中文用户指南.pdf": "仅适用于耳机机身，不适用于充电盒部分",
+                "Shokz_OpenFit_2_T921_EU_Declaration_of_Conformity_Official.pdf": "SHOKZ T921",
+                "【模拟待审广告初稿】欧美开放式耳机推广文案_非官方原件.docx": "杜比音效",
+            },
+        ),
+        (
             base / "RingConn_Gen2",
             {
                 "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf": "Shenzhen Ninenovo Technology Limited",
                 "RingConn_Official_Regulatory_Compliance.pdf": "Directive 2014/53/EU",
                 "【模拟待审广告初稿】出海预热营销文案_非官方原件.docx": "K260490",
-            },
-        ),
-        (
-            base / "Shokz_OpenRun_Pro_2",
-            {
-                "Shokz_OpenRun_Pro_2_S820_EU_Declaration_of_Conformity_Official.pdf": "SHOKZ (SINGAPORE) PTE. LTD.",
-                "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf": "not fully waterproof",
-                "【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx": "IP55",
             },
         ),
     ]

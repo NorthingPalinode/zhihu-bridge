@@ -169,7 +169,7 @@ function renderCurvedSteppedArcSvg(): string {
 }
 
 function renderMondoWall(): string {
-  const demo = store.get("ringconn-gen2");
+  const demo = store.get("dji-action-5-pro");
   if (demo.scenario !== "product") return "";
   const variants = [
     { uid: "landing-mondo-kilian", theme: "zhihu-blue", layout: "editorial", label: "Kilian 科技蓝 · Mondo 大片", cls: "-rotate-2" },
@@ -312,9 +312,9 @@ export function renderLanding(): string {
                   class="zb-banner-btn" style="min-height:2.75rem;padding:0 1.5rem;font-size:0.875rem">
                   <span>开始使用</span>${icon("arrowRight", "size-4")}
                 </button>
-                <button type="button" hx-get="/hx/workbench/ringconn-gen2/materials" hx-target="#main-view" hx-swap="innerHTML"
+                <button type="button" hx-get="/hx/workbench/dji-action-5-pro/materials" hx-target="#main-view" hx-swap="innerHTML"
                   class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[0.65rem] bg-white/10 px-5 text-sm font-semibold text-white ring-1 ring-white/30 transition-colors hover:bg-white/18">
-                  体验 RingConn Gen 2 真实案例
+                  体验 DJI Action 5 Pro 中文原件案例
                 </button>
               </div>
               <p class="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#03112a]/55 px-3 py-2 text-[12px] font-semibold text-[#cfe1ff] ring-1 ring-white/10">
@@ -332,7 +332,7 @@ export function renderLanding(): string {
               ${wall
                 ? `<div class="zb-hero-wall mx-auto grid max-w-[30rem] grid-cols-2 gap-4 sm:gap-5">${wall}</div>`
                 : `<img src="/assets/feature-poster-func.png" alt="中文规格表转化为英文智能戒指海报示意" class="mx-auto w-80 max-w-full rounded-2xl" />`}
-              <span class="zb-kicker absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#03112a]/80 px-3 py-1 text-[10px] text-[#9cc6ff] ring-1 ring-white/15 backdrop-blur-sm">Live render · RingConn Gen 2 · 4:5</span>
+              <span class="zb-kicker absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#03112a]/80 px-3 py-1 text-[10px] text-[#9cc6ff] ring-1 ring-white/15 backdrop-blur-sm">Live render · DJI Osmo Action 5 Pro · 4:5</span>
             </div>
           </div>
 
