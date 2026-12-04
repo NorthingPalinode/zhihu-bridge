@@ -25,6 +25,8 @@ const pulseFiles = JSON.parse(parsed.stdout);
 assert.equal(pulseFiles.length, 5);
 assert.ok(pulseFiles.every((source) => source.status === "parsed"));
 
+const isolateBackend = (route) => route.fulfill({ status: 503, json: { ok: false, detail: "e2e 不连接本机后端" } });
+
 const cases = [
   ["PulseRing X1 智能戒指", "US", "hardware", pulseFiles, /堆料|协议|功耗/],
   ["GlowDrop 胜肽精华", "US", "skincare", "product_us_glowdrop_serum.md", /胜肽|玻尿酸|提亮/],
@@ -206,6 +208,8 @@ try {
     }] } });
   });
   await page.route("**/api/local-agent/chat", (route) => route.fulfill({ json: { ok: false } }));
+  // 隔离开发机上可能正在运行的 :8787 后端，避免读写真实 SQLite 项目。
+  await page.route("**/api/projects**", isolateBackend);
   await page.goto(url + "/#/landing");
   const landingHeader = page.locator("[data-landing-header]");
   const sidebar = page.getByRole("complementary", { name: "工作台侧边栏" });
@@ -341,6 +345,7 @@ try {
   try {
     await clean.route("**/api/zhihu-search", (route) => route.fulfill({ json: { ok: true, mode: "seed", items: [] } }));
     await clean.route("**/api/local-agent/chat", (route) => route.fulfill({ json: { ok: false } }));
+    await clean.route("**/api/projects**", isolateBackend);
     await clean.goto(url + "/#/workbench/pulsering-x1/materials");
     await clean.getByRole("button", { name: /下一步.*知乎转译/ }).click();
     await clean.getByRole("button", { name: /下一步.*法规与礼节排查/ }).click();

@@ -21,6 +21,8 @@ try {
   const origin = "http://127.0.0.1:" + vite.httpServer.address().port;
   browser = await chromium.launch({ executablePath, headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  // 隔离开发机上可能正在运行的 :8787 后端，避免读写真实 SQLite 项目。
+  await page.route("**/api/projects**", (route) => route.fulfill({ status: 503, json: { ok: false, detail: "e2e 不连接本机后端" } }));
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/zhihu-search", async (route) => {
