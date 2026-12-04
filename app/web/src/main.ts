@@ -176,14 +176,7 @@ window.zbPickModalFiles = (role: "evidence" | "draft", accept: string, category:
   if (!input) return;
   input.dataset.uploadCategory = category;
   input.dataset.uploadRole = role;
-  const restore = role === "draft" ? ".docx,.md,.txt,.pdf" : PRODUCT_FILE_ACCEPT;
-  input.accept = accept || restore;
-  const resetAccept = () => {
-    window.setTimeout(() => {
-      if (input.isConnected) input.accept = restore;
-    }, 300);
-  };
-  window.addEventListener("focus", resetAccept, { once: true });
+  input.accept = accept || PRODUCT_FILE_ACCEPT;
   input.click();
 };
 
@@ -284,7 +277,7 @@ window.zbReadDraftFiles = async (input: HTMLInputElement) => {
   const category = input.dataset.uploadCategory || "待审宣传文案";
   delete input.dataset.uploadCategory;
   delete input.dataset.uploadRole;
-  input.accept = ".docx,.md,.txt,.pdf";
+  input.accept = PRODUCT_FILE_ACCEPT;
 
   let existing: UploadedFilePayload[] = [];
   try {
@@ -319,19 +312,13 @@ window.zbReadDraftFiles = async (input: HTMLInputElement) => {
   showToast(`已读取 ${newFiles.length} 份宣传推广文案（将进入审核修改模式）`);
 };
 
-// Trigger the single shared workbench file input with user-selected role & format filter
+// Trigger the single shared workbench file input with user-selected role & category (all supported formats allowed)
 window.zbTriggerWorkbenchUpload = (_projectId: string, role: "evidence" | "draft", accept: string, category: string) => {
   const input = document.getElementById("wb-upload-input") as HTMLInputElement | null;
   if (!input) return;
   input.dataset.uploadRole = role;
   input.dataset.uploadCategory = category;
   input.accept = accept || PRODUCT_FILE_ACCEPT;
-  const resetAccept = () => {
-    window.setTimeout(() => {
-      if (input.isConnected) input.accept = PRODUCT_FILE_ACCEPT;
-    }, 300);
-  };
-  window.addEventListener("focus", resetAccept, { once: true });
   input.click();
 };
 

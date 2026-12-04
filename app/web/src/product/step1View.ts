@@ -93,56 +93,51 @@ function renderSource(base: string, source: SourceFile, isDraft: boolean): strin
 function renderUploadMenu(projectId: string, role: "evidence" | "draft"): string {
   const pid = encodeURIComponent(projectId);
   if (role === "evidence") {
+    const items = [
+      ["📄", "产品说明书 / 白皮书", "产品说明书/白皮书"],
+      ["📊", "硬件规格 / 参数表", "硬件规格表"],
+      ["📝", "研发说明 / 工程文档", "研发说明/文档"],
+      ["🛡️", "合规认证 / 检测报告", "认证/检测报告"],
+    ] as const;
     return `
       <details class="relative">
         <summary class="btn cursor-pointer list-none text-primary" data-variant="outline" data-size="xs">
           ${icon("upload", "size-3.5")} 上传原始素材 ▾
         </summary>
         <div class="absolute right-0 z-20 mt-1.5 w-56 rounded-xl border border-border bg-popover p-1.5 text-xs shadow-lg">
-          <p class="px-2 py-1 text-[10px] font-semibold text-muted-foreground">选择要上传的文件类型</p>
-          <button type="button" class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left hover:bg-muted"
-            onclick="this.closest('details')?.removeAttribute('open'); window.zbTriggerWorkbenchUpload?.('${pid}','evidence','.pdf','产品说明书/白皮书')">
-            <span>📄 产品说明书 / 白皮书</span><span class="font-mono text-[10px] text-muted-foreground">.pdf</span>
-          </button>
-          <button type="button" class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left hover:bg-muted"
-            onclick="this.closest('details')?.removeAttribute('open'); window.zbTriggerWorkbenchUpload?.('${pid}','evidence','.csv','硬件规格表')">
-            <span>📊 硬件规格 / 参数表</span><span class="font-mono text-[10px] text-muted-foreground">.csv</span>
-          </button>
-          <button type="button" class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left hover:bg-muted"
-            onclick="this.closest('details')?.removeAttribute('open'); window.zbTriggerWorkbenchUpload?.('${pid}','evidence','.md,.txt,.docx','研发说明/文档')">
-            <span>📝 研发说明 / 工程文档</span><span class="font-mono text-[10px] text-muted-foreground">.md/.txt/.docx</span>
-          </button>
-          <button type="button" class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left hover:bg-muted"
-            onclick="this.closest('details')?.removeAttribute('open'); window.zbTriggerWorkbenchUpload?.('${pid}','evidence','.pdf','认证/检测报告')">
-            <span>🛡️ 合规认证 / 检测报告</span><span class="font-mono text-[10px] text-muted-foreground">.pdf</span>
-          </button>
+          <p class="px-2 py-1 text-[10px] font-semibold text-muted-foreground">选择素材用途（不限格式）</p>
+          ${items.map(([emoji, label, cat]) => `
+            <button type="button" class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-muted"
+              onclick="this.closest('details')?.removeAttribute('open'); window.zbTriggerWorkbenchUpload?.('${pid}','evidence','${PRODUCT_FILE_ACCEPT}','${cat}')">
+              <span>${emoji}</span><span class="truncate">${label}</span>
+            </button>`).join("")}
           <div class="my-1 border-t border-border"></div>
-          <button type="button" class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left font-semibold text-primary hover:bg-muted"
+          <button type="button" class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left font-semibold text-primary hover:bg-muted"
             onclick="this.closest('details')?.removeAttribute('open'); window.zbTriggerWorkbenchUpload?.('${pid}','evidence','${PRODUCT_FILE_ACCEPT}','原始产品素材')">
-            <span>📁 批量多选任意格式</span><span class="font-mono text-[10px]">全部</span>
+            <span>📁</span><span>其他 / 批量上传原始素材</span>
           </button>
+          <p class="px-2 pt-1 text-[10px] text-muted-foreground">均支持 .pdf .docx .md .txt .csv</p>
         </div>
       </details>`;
   }
+  const draftItems = [
+    ["📣", "主推广告 / 详情页文案", "广告/详情页文案"],
+    ["🎬", "社媒 / 短视频推广稿", "社媒推广文案"],
+    ["📄", "其他待审推广文案", "待审宣传文案"],
+  ] as const;
   return `
     <details class="relative">
       <summary class="btn cursor-pointer list-none text-primary" data-variant="outline" data-size="xs">
         ${icon("upload", "size-3.5")} 上传推广文案 ▾
       </summary>
-      <div class="absolute right-0 z-20 mt-1.5 w-52 rounded-xl border border-border bg-popover p-1.5 text-xs shadow-lg">
-        <p class="px-2 py-1 text-[10px] font-semibold text-muted-foreground">选择推广文案文件类型</p>
-        <button type="button" class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left hover:bg-muted"
-          onclick="this.closest('details')?.removeAttribute('open'); window.zbTriggerWorkbenchUpload?.('${pid}','draft','.docx','待审宣传文案')">
-          <span>📝 Word 推广文案稿</span><span class="font-mono text-[10px] text-muted-foreground">.docx</span>
-        </button>
-        <button type="button" class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left hover:bg-muted"
-          onclick="this.closest('details')?.removeAttribute('open'); window.zbTriggerWorkbenchUpload?.('${pid}','draft','.md,.txt','待审宣传文案')">
-          <span>📄 纯文本 / Markdown 稿</span><span class="font-mono text-[10px] text-muted-foreground">.md/.txt</span>
-        </button>
-        <button type="button" class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left font-semibold text-primary hover:bg-muted"
-          onclick="this.closest('details')?.removeAttribute('open'); window.zbTriggerWorkbenchUpload?.('${pid}','draft','.docx,.md,.txt,.pdf','待审宣传文案')">
-          <span>📁 其他文案文件</span><span class="font-mono text-[10px]">多格式</span>
-        </button>
+      <div class="absolute right-0 z-20 mt-1.5 w-56 rounded-xl border border-border bg-popover p-1.5 text-xs shadow-lg">
+        <p class="px-2 py-1 text-[10px] font-semibold text-muted-foreground">选择推广文案类型（不限格式）</p>
+        ${draftItems.map(([emoji, label, cat]) => `
+          <button type="button" class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-muted"
+            onclick="this.closest('details')?.removeAttribute('open'); window.zbTriggerWorkbenchUpload?.('${pid}','draft','${PRODUCT_FILE_ACCEPT}','${cat}')">
+            <span>${emoji}</span><span class="truncate">${label}</span>
+          </button>`).join("")}
+        <p class="px-2 pt-1 text-[10px] text-muted-foreground">均支持 .pdf .docx .md .txt .csv</p>
       </div>
     </details>`;
 }

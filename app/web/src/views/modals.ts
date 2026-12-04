@@ -79,19 +79,19 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
             <span class="zb-chip zb-tone-info text-[10px]">作为核验依据</span>
           </div>
           <div id="proj-evidence-picks" class="${isProduct ? "flex" : "hidden"} flex-wrap gap-1.5">
-            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','.pdf','产品说明书/白皮书')">📄 说明书/白皮书 (.pdf)</button>
-            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','.csv','硬件规格表')">📊 规格表 (.csv)</button>
-            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','.md,.txt,.docx','研发说明/文档')">📝 工程文档 (.md/.txt/.docx)</button>
-            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','.pdf','认证/检测报告')">🛡️ 合规认证 (.pdf)</button>
-            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','.srt,.md,.txt,.csv,.docx,.pdf','原始产品素材')">📁 全部格式多选</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','','产品说明书/白皮书')">📄 说明书 / 白皮书</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','','硬件规格表')">📊 硬件规格 / 参数表</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','','研发说明/文档')">📝 研发说明 / 工程文档</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','','认证/检测报告')">🛡️ 合规认证 / 检测报告</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','','原始产品素材')">📁 其他 / 批量上传</button>
           </div>
           <label
             for="proj-file-input"
             class="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-card/80 px-4 py-3 text-center cursor-pointer hover:border-primary/50 hover:bg-secondary/30 transition-colors"
           >
             <span class="text-primary">${icon("upload", "size-4")}</span>
-            <span id="proj-file-label" class="text-xs font-medium text-foreground">点击选择一份或多份 ${!isProduct ? ".srt / .md / .txt / .csv" : ".pdf / .csv / .md / .txt / .docx"} 原始素材</span>
-            <span class="text-[11px] text-muted-foreground">可按上方类型快捷筛选，也可直接点击此区域批量多选</span>
+            <span id="proj-file-label" class="text-xs font-medium text-foreground">点击选择一份或多份 ${!isProduct ? ".srt / .md / .txt / .csv" : "原始素材文件（不限类别对应格式）"}</span>
+            <span class="text-[11px] text-muted-foreground">以上各类素材均支持 .pdf / .docx / .md / .txt / .csv</span>
             <input
               id="proj-file-input"
               type="file"
@@ -128,14 +128,15 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
             <strong>有推广文案</strong>：系统将对照上方原始素材审核并合规修改；<strong>留空不传</strong>：系统将直接根据上方原始素材为您生成海外推广文案。
           </p>
           <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('draft','.docx','待审宣传文案')">📝 上传 Word 初稿 (.docx)</button>
-            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('draft','.md,.txt','待审宣传文案')">📄 上传文本稿 (.md/.txt)</button>
-            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('draft','.docx,.md,.txt,.pdf','待审宣传文案')">📁 其他文档格式</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('draft','','广告/详情页文案')">📣 广告 / 详情页文案</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('draft','','社媒推广文案')">🎬 社媒 / 短视频推广稿</button>
+            <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('draft','','待审宣传文案')">📄 其他待审文案</button>
+            <span class="text-[10px] text-muted-foreground">（均支持 .pdf/.docx/.md/.txt/.csv）</span>
             <input
               id="proj-draft-file-input"
               type="file"
               multiple
-              accept=".docx,.md,.txt,.pdf"
+              accept=".srt,.md,.txt,.csv,.docx,.pdf"
               class="sr-only"
               onchange="window.zbReadDraftFiles?.(this)"
             />
