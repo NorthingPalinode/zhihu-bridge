@@ -133,7 +133,7 @@ def docx_text(data: bytes) -> list[str]:
 
 
 def _clean_pdf_text(raw: str) -> str:
-    raw = re.sub(r"\(cid:\d+\)|\ufffd", "", raw)
+    raw = re.sub(r"\(cid:\d+\)|[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]", "", raw)
     raw = re.sub(r"[ \t]+\n", "\n", raw)
     return re.sub(r"\n{3,}", "\n\n", raw).strip()
 

@@ -79,32 +79,29 @@ def test_parse_real_world_ringconn_and_shokz_materials(deps):
         (
             base / "RingConn_Gen2",
             {
-                ".md": "RingConn Gen 2",
-                ".csv": "2.5 g",
-                ".txt": "Sleep Apnea Insights",
-                ".docx": "全球第一超薄智能戒指",
-                ".pdf": "K260490",
+                "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf": "Shenzhen Ninenovo Technology Limited",
+                "RingConn_Official_Regulatory_Compliance.pdf": "Directive 2014/53/EU",
+                "【模拟待审广告初稿】出海预热营销文案_非官方原件.docx": "K260490",
             },
         ),
         (
             base / "Shokz_OpenRun_Pro_2",
             {
-                ".md": "DualPitch",
-                ".csv": "30.3 g",
-                ".docx": "全球最强开放式运动耳机",
-                ".pdf": "IP55",
+                "Shokz_OpenRun_Pro_2_S820_EU_Declaration_of_Conformity_Official.pdf": "SHOKZ (SINGAPORE) PTE. LTD.",
+                "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf": "not fully waterproof",
+                "【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx": "IP55",
             },
         ),
     ]
     with TestClient(create_app(deps=deps)) as client:
         for folder, expected in cases:
-            paths = sorted(p for p in folder.iterdir() if p.suffix in expected and p.name != "README.md")
+            paths = [folder / name for name in expected]
             resp = client.post("/api/product/parse-files", json={"files": [upload(p.name, p.read_bytes()) for p in paths]})
             assert resp.status_code == 200 and resp.json()["ok"]
             assert len(resp.json()["files"]) == len(expected)
             for path, item in zip(paths, resp.json()["files"], strict=True):
                 assert item["status"] == "parsed", (path.name, item)
-                assert expected[path.suffix] in item["content"], (path.name, expected[path.suffix])
+                assert expected[path.name] in item["content"], (path.name, expected[path.name])
                 assert "\ufffd" not in item["content"]
 
 

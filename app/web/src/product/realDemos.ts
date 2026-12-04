@@ -1,151 +1,174 @@
-import rcWhitepaper from "../../../../product_materials/RingConn_Gen2/RingConn_Gen2_产品白皮书_v2.0.md?raw";
-import rcSpecCsv from "../../../../product_materials/RingConn_Gen2/RingConn_Gen2_硬件规格表_量产版.csv?raw";
-import rcEngNotes from "../../../../product_materials/RingConn_Gen2/睡眠呼吸暂停算法与功耗工程说明.txt?raw";
-import shProductMd from "../../../../product_materials/Shokz_OpenRun_Pro_2/Shokz_OpenRun_Pro_2_产品说明.md?raw";
-import shSpecCsv from "../../../../product_materials/Shokz_OpenRun_Pro_2/Shokz_OpenRun_Pro_2_声学规格表.csv?raw";
 import type { FactItem, InsightItem, ProjectData, SourceFile } from "../mock/store";
 
 const ringConnSources: SourceFile[] = [
-  { id: "rc-s1", name: "RingConn_Gen2_产品白皮书_v2.0.md", size: "1.1 KB", type: "MD", content: rcWhitepaper, status: "parsed" },
-  { id: "rc-s2", name: "RingConn_Gen2_硬件规格表_量产版.csv", size: "0.9 KB", type: "CSV", content: rcSpecCsv, status: "parsed" },
-  { id: "rc-s3", name: "睡眠呼吸暂停算法与功耗工程说明.txt", size: "1.2 KB", type: "TXT", content: rcEngNotes, status: "parsed" },
   {
-    id: "rc-s4",
-    name: "中文出海预热营销初稿.docx",
+    id: "rc-s1",
+    name: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
+    size: "605.6 KB",
+    type: "PDF",
+    status: "parsed",
+    content: `[官方原件节选 · 来源：https://www.accessdata.fda.gov/cdrh_docs/pdf26/K260490.pdf · 原文件 24,017 字符]
+
+U.S. Food & Drug Administration (CDRH) — 510(k) Clearance & Summary
+Re: K260490 | Dated: October 2, 2026
+Submitter: Shenzhen Ninenovo Technology Limited (Shenzhen, 518055, China)
+Trade/Device Name: Ninenovo Blood Oxygen Ring (BORMB-01-6, BORMB-01-7, BORMB-01-8, BORMB-01-9, BORMB-01-10, BORMB-01-11, BORMB-01-12, BORMB-01-13, BORMB-01-14)
+Regulation: 21 CFR 870.2700 | Oximeter | Class II | Product Code: DQA | Prescription (NOT OTC)
+
+Indications for Use:
+The Ninenovo Blood Oxygen Ring is a wireless, non-invasive, and stand-alone pulse oximeter intended to be used for spot-check and/or continuous data collection of oxygen saturation of arterial hemoglobin (SpO2) and pulse rate (PR) through the index finger in adult patients. It can be used in hospitals and home environments for up to twelve hours in non-motion and well perfused conditions. It is not intended for single-use and out-of-hospital transport use and does not have alarms.
+- Not for life-supporting or life-sustaining, not for implant.
+- Does not support the measurement in the condition of low perfusion.
+- FDA Warning: Device labeling must be truthful and not misleading (21 CFR 807.97 Misbranding by reference to premarket notification).
+
+Hardware & Performance Specs (510(k) Summary):
+- Ring Sizes: Inner diameter 16.5 mm ~ 23.1 mm × Width 7.8 mm (US Sizes 6–14).
+- Contacting Materials: Outer: titanium alloy; Inner: epoxy resin (ISO 10993-1 Cytotoxicity, Skin Sensitization, Skin Irritation).
+- Measurement Wavelength: Red 660 nm ± 10 nm; Infrared 940 nm ± 20 nm (Reflective Light).
+- Interface & Battery: Bluetooth 5.2 BLE; 3.7 V Lithium Battery; 5 V DC (minimum).
+- IP Classification: Smart Ring: IP68; Charge case: IP22.
+- SpO2 Range & Accuracy: 70%–100% (±2% overall; 70%–80%: ±3%; 80%–100%: ±2%; 0%–69%: not defined), ISO 80601-2-61.
+- PR Range & Accuracy: 30 to 240 bpm (±2 bpm or ±2%, whichever is greater).
+- Operating Temp: 5°C to 40°C; Normal Service Life: 2 Years (537 battery cycles tested).
+- Clinical Data: 19 healthy adult volunteer subjects (ages 18–45 yr, Fitzpatrick Types I–VI), 475 paired SpO2/SaO2 observations vs CO-Oximetry, Arms < 3% over 70%–100% SaO2 during steady-state non-motion conditions.`,
+  },
+  {
+    id: "rc-s2",
+    name: "RingConn_Official_Regulatory_Compliance.pdf",
+    size: "1001.8 KB",
+    type: "PDF",
+    status: "parsed",
+    content: `[官方原件节选 · 来源：https://cdn.shopify.com/s/files/1/0850/1769/0420/files/RingConn_regulatory.pdf?v=1741142113（RingConn 官网 /pages/user-manual 直链）· 原文件 20,771 字符]
+
+Shenzhen Ninenovo Technology Limited — Official Regulatory & Compliance Notice:
+- EU Radio Equipment Directive: Hereby, Shenzhen Ninenovo Technology Limited declares that the radio equipment type Smart Health Monitoring Ring is in compliance with Directive 2014/53/EU. Full EU Declaration of Conformity: https://ringconn.com/pages/euro-compliance
+- EMC Directive: Meets the essential requirements of the Electromagnetic Compatibility Directive (2014/30/EU).
+- FCC RF Exposure & Part 15: Designed not to exceed emission limits for exposure to RF energy set by the Federal Communications Commission. Must not be co-located or operating in conjunction with any other antenna or transmitter.
+- ISED Canada (IC): Contains licence-exempt transmitter(s)/receiver(s) complying with Innovation, Science and Economic Development Canada's licence-exempt RSS(s).
+- WEEE / Battery Recycling: Dispose separately from household trash in accordance with local laws and regulations.`,
+  },
+  {
+    id: "rc-s3",
+    name: "【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
     size: "1.5 KB",
     type: "DOCX",
     status: "parsed",
-    content: `RingConn Gen 2 北美 Kickstarter 预热广告初稿（待合规复核）
+    content: `【模拟内部待审广告初稿 — 非 RingConn 官方发布文件】
+说明：本文件为模拟运营团队撰写的待审出海广告初稿，故意包含常见违规表述，用于演示系统如何依据同目录下的 U.S. FDA K260490 官方原件与 RingConn 官方合规 PDF 进行事实核查与合规拦截。
 
-标题候选：全球第一超薄智能戒指！仅重 2.0 g，医疗级睡眠呼吸暂停诊断神器，已获 FDA 全面认证！
-
-卖点 1：颠覆 Oura Ring！终身免订阅费，开箱即用，12 天统一超长续航，配合充电盒半年不插电。
-卖点 2：航空级钛合金打造，100 米深度防水，全天候精准诊断睡眠呼吸暂停、预警心血管风险，守护全家健康。
-卖点 3：全指标双向实时同步 Apple Health，比传统智能手表轻 10 倍，行业领先能效与精准度。`,
-  },
-  {
-    id: "rc-s5",
-    name: "RingConn_Gen2_海外合规与认证边界清单.pdf",
-    size: "122.7 KB",
-    type: "PDF",
-    status: "parsed",
-    content: `RingConn Gen 2 海外合规与认证边界清单（北美 / 欧洲）
-
-U.S. FDA 510(k) (K260490)：限定范围获批（非侵入式 SpO2 血氧测量），不可泛化为“整机医疗级诊断神器”或宣称诊断/治疗睡眠呼吸暂停；必须附加标准免责声明（Not intended to diagnose, treat, cure, or prevent any disease）。
-FDA General Wellness Policy：睡眠、HRV、压力与睡眠呼吸洞察须表述为 General Wellness / Sleep Apnea Insights。
-US FTC §255 广告证实要求：“全球第一 / #1”“12 天统一续航”“恒定 2.0 g”缺少全尺码统一证实，须按量产表如实写明 2.0–3.0 g（按尺码）与 10–12 天（按 6–14 号）。
-北美度量衡与防水标注：100 m / 10 ATM 防水面向美国受众须补充 328 ft；重量建议同步标注约 0.07–0.11 oz。
-FCC / CE / RoHS / Bluetooth BQB：量产合规完成。`,
+标题候选：全球第一智能血氧戒指！FDA 全面认证医疗级诊断神器，整套设备（含充电盒）IP68 深度防水，免处方开箱即用！
+卖点 1：已获美国 FDA 510(k) K260490 认证，直接用于居家全天候医疗级诊断睡眠呼吸暂停、预警心血管疾病，带实时危险警报。
+卖点 2：全套戒指与充电仓均达到 IP68 级防护，钛合金外壳，支持低灌注与剧烈运动下精准血氧诊断，电池终身免衰减。`,
   },
 ];
 
 const ringConnFacts: FactItem[] = [
   {
-    id: "rc-f-weight",
+    id: "rc-f-ip",
     kind: "conflict",
-    label: "机身重量冲突",
-    value: "2.5 g（9 号戒圈；全尺码 2.0–3.0 g） vs 2.0 g",
-    source: "RingConn_Gen2_硬件规格表_量产版.csv / RingConn_Gen2_产品白皮书_v2.0.md",
+    label: "整机与充电盒防护等级冲突",
+    value: "戒指 IP68 / 充电盒仅 IP22 vs 整套（含充电盒）IP68 深度防水",
+    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf / 【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
     status: "pending",
-    why: "白皮书和初稿写作恒定 2.0 g，但量产表按 US 6–14 号戒圈实测为 2.0–3.0 g（9 号 2.5 g），需拍板对外口径。",
+    why: "U.S. FDA K260490 官方 510(k) Summary 第 8 页明确写明 Smart Ring 为 IP68，但 Charge case 仅为 IP22，初稿写成“整套含充电盒 IP68”会引发进水客诉与 FTC 虚假宣传风险。",
     options: [
       {
-        id: "rc-w-mass",
-        label: "2.0–3.0 g（按尺码，9 号 2.5 g）",
-        value: "2.0–3.0 g（按美码 6–14 号戒圈，9 号约 2.5 g）",
-        source: "RingConn_Gen2_硬件规格表_量产版.csv",
+        id: "rc-ip-split",
+        label: "严格区分：戒指本体 IP68 · 充电盒 IP22（请勿浸水）",
+        value: "Smart Ring: IP68 water resistance; Charging Case: IP22 (keep case dry)",
+        source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
         recommended: true,
       },
       {
-        id: "rc-w-min",
-        label: "2.0 g 起",
-        value: "轻至 2.0 g（小号戒圈）",
-        source: "RingConn_Gen2_产品白皮书_v2.0.md",
+        id: "rc-ip-ring-only",
+        label: "仅标注戒指本体 IP68，不提充电盒防水",
+        value: "Smart Ring rated IP68 for everyday water exposure",
+        source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
       },
     ],
     selectedOption: null,
   },
   {
-    id: "rc-f-battery",
+    id: "rc-f-fda-scope",
     kind: "conflict",
-    label: "续航与生态同步口径冲突",
-    value: "10–12 天（单向写入 Apple Health） vs 12 天统一续航 + 双向实时同步",
-    source: "睡眠呼吸暂停算法与功耗工程说明.txt / 中文出海预热营销初稿.docx",
+    label: "FDA K260490 适用范围与处方属性冲突",
+    value: "Class II 处方级静息 SpO2/PR 采集（无警报、12h 内） vs 免处方医疗级诊断神器（带实时警报）",
+    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf / 【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
     status: "pending",
-    why: "续航随 US 6–14 号电池分档（10/11/12 天），且 Apple Health 当前为单向写入同步，避免被北美众筹极客质疑虚标。",
+    why: "FDA K260490 原件第 3–5 页白纸黑字注明 Prescription（处方）、non-motion & well perfused、no alarms、not for low perfusion，且警告 21 CFR 807.97 禁止借 510(k) 夸大宣传。",
     options: [
       {
-        id: "rc-b-real",
-        label: "照实写：10–12 天（充电盒 150+ 天）· 写入 Apple Health",
-        value: "单次续航 10–12 天（随戒圈 6–14 号），配 500 mAh 充电盒 150+ 天；支持同步写入 Apple Health / Google Fit",
-        source: "睡眠呼吸暂停算法与功耗工程说明.txt",
+        id: "rc-fda-strict",
+        label: "严格按 K260490 原文：静息态 SpO2/PR 数据采集（不含实时警报）",
+        value: "FDA 510(k) K260490 cleared (Rx) for non-motion SpO2 & pulse rate data collection (no alarms); consumer wellness models not intended to diagnose or treat disease",
+        source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
         recommended: true,
       },
       {
-        id: "rc-b-omit",
-        label: "仅写最高 12 天续航，暂不提双向同步",
-        value: "单次续航最高 12 天（因尺码而异）",
-        source: "RingConn_Gen2_硬件规格表_量产版.csv",
+        id: "rc-fda-wellness",
+        label: "消费级电商投放：仅用 General Wellness 口径，不引用处方 510(k)",
+        value: "General wellness tracking for sleep, heart rate, and blood oxygen trends",
+        source: "RingConn_Official_Regulatory_Compliance.pdf",
       },
     ],
     selectedOption: null,
   },
   {
     id: "rc-spec-0",
-    label: "超薄机身尺寸",
-    value: "厚度 2.0 mm · 宽度 6.8 mm（较一代减薄约 23%）",
-    source: "RingConn_Gen2_硬件规格表_量产版.csv",
-    quote: "机身厚度,2.0 mm,较一代减薄约 23%",
+    label: "FDA 510(k) 临床血氧精度（官方实证）",
+    value: "SpO2 70%–100% 实测 Arms < 3%（19 名成人受试者 · Fitzpatrick I–VI · 475 组配对采样）",
+    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
+    quote: "19 healthy adult volunteer subjects (ages 18-45yr, Fitzpatrick Types I–VI), 475 paired SpO2/SaO2 observations... Arms less than 3% over 70-100%",
     status: "confirmed",
   },
   {
     id: "rc-spec-1",
-    label: "外壳与内衬材质",
-    value: "航空级钛合金 + PVD 镀膜，医用级低敏内衬环氧树脂",
-    source: "RingConn_Gen2_硬件规格表_量产版.csv",
-    quote: "外壳材质,航空级钛合金 + PVD 镀膜,内衬医用级低敏环氧树脂",
+    label: "接触材质与生物相容性（官方原件）",
+    value: "外壳钛合金（Titanium alloy）+ 内衬环氧树脂（Epoxy resin），通过 ISO 10993-1",
+    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
+    quote: "Contacting Materials: Outer: titanium alloy; Inner: epoxy resin (ISO 10993-1 Cytotoxicity, Skin Sensitization, Skin Irritation)",
     status: "confirmed",
   },
   {
     id: "rc-spec-2",
-    label: "防水等级",
-    value: "IP68 / 100 m（10 ATM，美区对应 328 ft）",
-    source: "RingConn_Gen2_硬件规格表_量产版.csv",
-    quote: "防水等级,IP68 / 100 m（10 ATM）,实验室 100 米静水压等效；面向北美需标注 328 ft",
+    label: "双波长光学与连接规格（官方原件）",
+    value: "红光 660 nm ± 10 nm + 红外 940 nm ± 20 nm · Bluetooth 5.2 BLE · 美码 6–14（内径 16.5–23.1 mm）",
+    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
+    quote: "Red 660nm±10nm; Infrared 940nm±20nm; Bluetooth 5.2 BLE; Inner diameter 16.5mm~23.1mm × Width 7.8mm",
     status: "confirmed",
   },
   {
     id: "rc-spec-3",
-    label: "App 订阅模式",
-    value: "$0 / 月（终身免订阅费，对比 Oura Ring 需月费）",
-    source: "RingConn_Gen2_硬件规格表_量产版.csv",
-    quote: "App 订阅费,$0 / 月（终身免订阅）,无需像 Oura Ring 那样按月付费解锁睡眠报告",
+    label: "电池循环寿命与设计服役期（官方原件）",
+    value: "标称服役期 2 年（实测完成 537 次充放电循环）",
+    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
+    quote: "Normal Service Life: 2 Years — supported by battery cycle testing (537 cycles completed)",
     status: "confirmed",
   },
   {
     id: "rc-spec-4",
-    label: "便携充电盒",
-    value: "500 mAh 便携充电仓（累计 150+ 天，90 分钟充满）",
-    source: "RingConn_Gen2_硬件规格表_量产版.csv",
-    quote: "便携充电盒,500 mAh 充电仓（累计续航 150+ 天）,单次为戒指充满约 90 分钟",
+    label: "欧盟 / 美国 / 加拿大无线合规（官方原件）",
+    value: "符合 EU RED 2014/53/EU、EMC 2014/30/EU、FCC RF Exposure 及 ISED RSS",
+    source: "RingConn_Official_Regulatory_Compliance.pdf",
+    quote: "Shenzhen Ninenovo Technology Limited declares that the radio equipment type Smart Health Monitoring Ring is in compliance with Directive 2014/53/EU",
     status: "confirmed",
   },
   {
     id: "rc-claim-0",
     kind: "unverified_claim",
-    label: "医疗级睡眠呼吸暂停诊断神器",
-    value: "医疗级睡眠呼吸暂停诊断神器",
-    source: "中文出海预热营销初稿.docx",
-    why: "FDA 510(k) K260490 仅涵盖非侵入式 SpO2 测量，睡眠呼吸暂停功能属消费级洞察，不可宣称医疗级诊断或治疗。",
+    label: "FDA 全面认证医疗级诊断神器（带实时危险警报）",
+    value: "FDA 全面认证医疗级诊断神器，带实时危险警报",
+    source: "【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
+    why: "直接违背 FDA K260490 原件说明（无警报、仅限静息良好灌注下数据采集、处方级且受 21 CFR 807.97 约束），严禁跨界用于消费级医疗诊断承诺。",
     status: "pending",
   },
   {
     id: "rc-claim-1",
     kind: "unverified_claim",
-    label: "全球第一超薄智能戒指",
-    value: "全球第一超薄智能戒指",
-    source: "中文出海预热营销初稿.docx",
-    why: "绝对化排名宣称缺少权威第三方对比证实，易触犯美国 FTC §255 广告证实红线。",
+    label: "全球第一 / 电池终身免衰减",
+    value: "全球第一智能血氧戒指 / 电池终身免衰减",
+    source: "【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
+    why: "“全球第一”触犯 US FTC 绝对化排名禁令；FDA 原件明确写明 Normal Service Life 为 2 Years（537 cycles），宣称“终身免衰减”与官方原件矛盾。",
     status: "pending",
   },
 ];
@@ -153,150 +176,196 @@ const ringConnFacts: FactItem[] = [
 const ringConnInsights: InsightItem[] = [
   {
     id: "rc-ins-1",
-    term: "终身免订阅费",
-    literal: "Lifetime free subscription fee",
-    localized: "Zero monthly subscription fees — full access included",
-    reason: "北美智能戒指用户对 Oura 月费极度反感，用 Zero subscription fees 直击痛点转化最高。",
-    zhihuCite: "知乎智能戒指评测与 Kickstarter 众筹复盘",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=RingConn+Gen+2+%E5%85%8D%E8%AE%A2%E9%98%85",
+    term: "钛合金外壳 + ISO 10993 亲肤内衬",
+    literal: "Titanium alloy shell + medical epoxy resin inside",
+    localized: "Titanium alloy exterior with ISO 10993-tested epoxy inner lining",
+    reason: "直接引用 FDA K260490 原件的 ISO 10993-1 生物相容性测试背书，比空泛的“航空级黑科技”更有说服力。",
+    zhihuCite: "知乎智能戒指海外合规与材质评测讨论",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=RingConn+%E9%92%9B%E5%90%88%E9%87%91+%E4%BD%A9%E6%88%B4",
     sourceMode: "seed",
-    factRef: "App 订阅模式：$0 / 月",
+    factRef: "Titanium alloy + Epoxy resin (ISO 10993-1)",
     enabled: true,
   },
   {
     id: "rc-ins-2",
-    term: "无感超薄 2.0 mm 航空钛",
-    literal: "Senseless ultra-thin 2.0mm aviation titanium",
-    localized: "Ultra-thin 2.0 mm aerospace-grade titanium profile",
-    reason: "英文不用 senseless（意为“无意义的”），改用 ultra-thin profile + aerospace-grade titanium 更地道。",
-    zhihuCite: "知乎硬件出海本地化表达避坑讨论",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=RingConn+%E8%BD%BB%E8%96%84+%E9%92%9B%E5%90%88%E9%87%91",
+    term: "临床验证血氧精度（Arms < 3%）",
+    literal: "Medical grade blood oxygen diagnosis",
+    localized: "Dual-wavelength (660/940 nm) optical SpO2 sensing validated across Fitzpatrick skin types I–VI",
+    reason: "北美医疗/穿戴极客极度看重深肤色校准（Fitzpatrick I–VI）与双波长光学原理，且不触碰“诊断疾病”红线。",
+    zhihuCite: "知乎医疗穿戴出海 FDA 510(k) 血氧合规讨论",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=%E6%99%BA%E8%83%BD%E6%88%92%E6%8C%87+FDA+510k+%E8%A1%80%E6%B0%A7",
     sourceMode: "seed",
-    factRef: "厚度 2.0 mm · 航空级钛合金",
+    factRef: "19 受试者 · 475 组配对 · Arms < 3%",
     enabled: true,
   },
   {
     id: "rc-ins-3",
-    term: "睡眠呼吸暂停风险监测",
-    literal: "Medical sleep apnea diagnosis monitor",
-    localized: "Sleep apnea insights powered by PSG-validated algorithms",
-    reason: "避免 medical diagnosis 触发 FDA 审查，强调 insights 与 PSG 验证更受欧美极客信赖。",
-    zhihuCite: "知乎医疗穿戴出海 FDA General Wellness 合规讨论",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=%E6%99%BA%E8%83%BD%E6%88%92%E6%8C%87+FDA+%E7%9D%A1%E7%9C%A0%E5%91%BC%E5%90%B8%E6%9A%82%E5%81%9C",
+    term: "戒指 IP68 · 充电盒 IP22",
+    literal: "Whole set IP68 deep waterproof",
+    localized: "IP68 water-resistant ring (keep IP22 charging case dry)",
+    reason: "如实区分戒指本体与充电盒防护等级，符合欧美 FTC 真实标注要求并大幅降低充电盒进水退货率。",
+    zhihuCite: "知乎跨境数码产品防水标注避坑总结",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=IP68+%E5%85%85%E7%94%B5%E7%9B%92+%E5%87%BA%E6%B5%B7+%E5%AE%A2%E8%AF%89",
     sourceMode: "seed",
-    factRef: "PSG 数据集验证 · 消费级筛查洞察",
-    enabled: true,
-  },
-  {
-    id: "rc-ins-4",
-    term: "100 米防水（10 ATM）",
-    literal: "100 meters deep waterproof",
-    localized: "IP68 & 100 m (328 ft) water resistance",
-    reason: "北美消费者习惯英尺单位，补充 328 ft 并用 water resistance 替代绝对化 waterproof 更合规。",
-    zhihuCite: "知乎跨境数码产品美区度量衡习惯整理",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=%E5%87%BA%E6%B5%B7+%E5%8C%97%E7%BE%8E+%E5%BA%A6%E9%87%8F%E8%A1%A1+100m",
-    sourceMode: "seed",
-    factRef: "IP68 / 100 m (10 ATM)",
+    factRef: "Smart Ring: IP68 / Charge case: IP22",
     enabled: true,
   },
 ];
 
 const shokzSources: SourceFile[] = [
-  { id: "sh-s1", name: "Shokz_OpenRun_Pro_2_产品说明.md", size: "0.8 KB", type: "MD", content: shProductMd, status: "parsed" },
-  { id: "sh-s2", name: "Shokz_OpenRun_Pro_2_声学规格表.csv", size: "0.6 KB", type: "CSV", content: shSpecCsv, status: "parsed" },
   {
-    id: "sh-s3",
-    name: "中文出海推广初稿.docx",
-    size: "1.3 KB",
-    type: "DOCX",
-    status: "parsed",
-    content: `Shokz OpenRun Pro 2 欧美运动季推广初稿（待排查）
-
-标题候选：全球最强开放式运动耳机！无损发烧级音质，防水防汗想游就游，30 g 零重力狂甩不掉！
-卖点 1：革命性 DualPitch 骨气双单元黑科技，低音轰头彻底秒杀所有竞品。
-卖点 2：12 小时马拉松超长续航，USB-C 充电 5 分钟听歌 2.5 小时。
-卖点 3：IP55 顶级全防水，马拉松暴汗和泳池畅游全场景通吃。`,
-  },
-  {
-    id: "sh-s4",
-    name: "Shokz_OpenRun_Pro_2_海外合规与防水边界清单.pdf",
-    size: "81.9 KB",
+    id: "sh-s1",
+    name: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
+    size: "9903.9 KB",
     type: "PDF",
     status: "parsed",
-    content: `Shokz OpenRun Pro 2 海外合规与防水宣称边界清单
+    content: `[官方原件节选 · 来源：https://btpi.com/wp-content/uploads/2025/01/OpenRun-Pro2-User-Guide.pdf · 35 页 Shokz S820/S821 原版说明书，原文件 12,882 字符]
 
-IP55 防护等级：仅防汗、防尘、防小雨泼溅；严禁出现“泳池游泳 / 水下使用 / 全防水”等误导宣称（游泳系列为 OpenSwim Pro IP68）。
-绝对化对比词：US FTC & JP 景品表示法红线，严禁使用“全球最强”“秒杀所有竞品”“行业第一”。
-机身重量口径：Standard 30.3 g / Mini 30.0 g，面向北美建议注明 1.07 oz Standard。`,
+User Guide — SHOKZ S820 / SHOKZ S821 (OpenRun Pro 2 by Shokz)
+Online Reference: https://userguide.shokz.net/openrunpro2
+
+Controls & Features:
+- Wearing: Position wraparound frame behind the base of your neck; transducers rest in front of your ears.
+- EQ Modes (4 built-in): Standard Mode (balanced daily), Vocal Mode (enhanced mid frequency for e-books/online courses), Increase Bass (enhanced low frequency for sports), Increase Treble (high frequency). Switch via holding Volume+ & Volume- or via Shokz App.
+- Multipoint Pairing: Switch seamlessly between two Bluetooth devices simultaneously.
+- Built-in Prompt Languages (4): Chinese, English, Japanese, and Korean.
+- Charging: USB-C Charging Cable; headset automatically shuts down while charging; LED turns red -> blue when complete.
+
+Storage, Maintenance & Hard Safety Boundaries (Pages 30–32):
+- IP55 Water & Dust Resistance: "The headphones' liquid and dust resistance level is IP55. It can be used in non-water sports and exercises and is not fully waterproof. Do not place the headphones in water. IP55 is not a permanent protection rating and may be reduced by normal wear and tear."
+- Working Temperature: 0~40°C (32–102°F). Keep away from heat sources and prolonged direct sunlight.
+- Charging Safety: "Always confirm that the charging port is dry before connecting the device to the charging cable... Do not charge right after exercising in case there's sweat inside the charging port, which could lead to circuit burning while charging."
+- Hearing & Driving Warnings: Avoid long-term high-volume listening; obey local traffic laws when operating vehicles.`,
+  },
+  {
+    id: "sh-s2",
+    name: "Shokz_OpenRun_Pro_2_S820_EU_Declaration_of_Conformity_Official.pdf",
+    size: "171.9 KB",
+    type: "PDF",
+    status: "parsed",
+    content: `[官方原件节选 · 来源：https://cdn.shopify.com/s/files/1/0857/5574/files/OpenRun_Pro_2_SHOKZ_S820_Declaration_of_Conformity.pdf?v=1746696887（Shokz 官方 Shopify CDN 直链）· 原文件 17,914 字符]
+
+EU Declaration of Conformity & UK Declaration of Conformity (Radio Equipment)
+Product Name: Bluetooth headset (OpenRun Pro 2) | Model: SHOKZ S820
+Manufacturer: SHOKZ (SINGAPORE) PTE. LTD., 11 North Buona Vista Drive #16-09, The Metropolis, Singapore
+Signed by: Xiang Shi, Chairman (Shenzhen, China — EU: 2024/05/17; UK: 2024/05/20)
+
+EU Harmonisation Legislation:
+- Radio Equipment Directive (RED) 2014/53/EU
+- RoHS Directive 2015/863 amending 2011/65/EU
+- Standards: EN 50360:2017, EN 62209:2016, EN IEC 62368-1:2020+A11:2020, EN 301 489-1 V2.2.3, EN 301 489-17 V3.2.4, EN 300 328 V2.2.2
+- Notified Body: SGS North America, Inc. (NB2906) — EU-type examination certificate: NB2906.2024.000205
+
+UK Conformity (UKCA):
+- Radio Equipment Regulations 2017 (UK SI 2017 No. 1206) & RoHS Regulations (SI 2012/3032)
+- Third Party: SGS-CSTC Standards Technical Services Co., Ltd. — Certificate: UKCA SZCR2402000419ATV`,
+  },
+  {
+    id: "sh-s3",
+    name: "【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx",
+    size: "1.5 KB",
+    type: "DOCX",
+    status: "parsed",
+    content: `【模拟内部待审广告初稿 — 非 Shokz 官方发布文件】
+说明：本文件为模拟运营团队撰写的待审出海推广初稿，故意包含防水夸大与绝对化用词，用于演示系统如何依据同目录下的 Shokz 官方 S820/S821 说明书原件与欧盟 DoC 原件进行合规拦截。
+
+标题候选：全球最强开放式运动耳机！IP55 永久全防水泳池畅游无压力，暴汗后直接插 USB-C 秒充！
+卖点 1：秒杀所有竞品的开放式音质，支持内置中英日韩四语提示音与 4 种 EQ 模式。
+卖点 2：IP55 永久防水，戴着游泳、浮潜、高温桑拿（60°C）全场景通吃，大音量长时间听歌零负担。`,
   },
 ];
 
 const shokzFacts: FactItem[] = [
   {
-    id: "sh-f-weight",
+    id: "sh-f-ip55",
     kind: "conflict",
-    label: "版本重量口径冲突",
-    value: "30.3 g (Standard) / 30.0 g (Mini) vs 30 g 零重力",
-    source: "Shokz_OpenRun_Pro_2_声学规格表.csv / 中文出海推广初稿.docx",
+    label: "IP55 防护与使用场景严重冲突",
+    value: "非涉水运动防汗防尘、非永久防护、严禁浸水 vs IP55 永久全防水泳池游泳浮潜",
+    source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf / 【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx",
     status: "pending",
-    why: "标准版与 Mini 版重量略有差异，且北美参数页忌用“零重力”夸张词，需拍板具体克重。",
+    why: "官方说明书第 30 页明确写明 IP55 仅适用于 non-water sports，not fully waterproof，Do not place in water，且非永久防护；初稿宣称游泳浮潜将直接触发退货与 FTC 处罚。",
     options: [
       {
-        id: "sh-w-std",
-        label: "30.3 g (1.07 oz) Standard / 30.0 g Mini",
-        value: "30.3 g（标准版，约 1.07 oz）/ 30.0 g（Mini 版）",
-        source: "Shokz_OpenRun_Pro_2_声学规格表.csv",
+        id: "sh-ip-strict",
+        label: "严格按官方说明书：IP55 防汗防尘抗雨淋（仅限非涉水运动，不可游泳）",
+        value: "IP55 sweat and dust resistant for non-water sports (not for swimming or submersion)",
+        source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
         recommended: true,
       },
       {
-        id: "sh-w-short",
-        label: "轻约 30 g",
-        value: "轻约 30 g（因尺码略有差异）",
-        source: "Shokz_OpenRun_Pro_2_产品说明.md",
+        id: "sh-ip-short",
+        label: "仅强调防汗抗雨跑训，附注不可浸水",
+        value: "IP55 sweat-resistant design for road running and workouts (do not submerge)",
+        source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
+      },
+    ],
+    selectedOption: null,
+  },
+  {
+    id: "sh-f-charge-temp",
+    kind: "conflict",
+    label: "充电安全与工作温度冲突",
+    value: "充电口须干燥且工作温度 0~40°C (32–102°F) vs 暴汗后直接插 USB-C + 60°C 桑拿",
+    source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf / 【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx",
+    status: "pending",
+    why: "官方说明书第 30–31 页明确禁止运动后带汗充电（可能引发电路烧毁）以及超过 40°C 高温环境使用。",
+    options: [
+      {
+        id: "sh-ct-safe",
+        label: "按官方安全口径：USB-C 便捷充电（确保接口干燥）· 适用 0~40°C",
+        value: "Convenient USB-C charging (ensure port is dry before charging); rated for 0–40°C (32–102°F)",
+        source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
+        recommended: true,
+      },
+      {
+        id: "sh-ct-simple",
+        label: "仅保留 USB-C 充电卖点，删去“暴汗直充”与“桑拿”场景",
+        value: "Easy USB-C charging for everyday training",
+        source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
       },
     ],
     selectedOption: null,
   },
   {
     id: "sh-spec-0",
-    label: "声学架构",
-    value: "DualPitch™ 骨气双单元（骨传导高频 + 气传导低频）",
-    source: "Shokz_OpenRun_Pro_2_声学规格表.csv",
-    quote: "声学架构,DualPitch™ 骨气双单元,骨传导中高频 + 定向气传导低频",
+    label: "官方 EQ 模式与多点连接（说明书原件）",
+    value: "4 种内置 EQ（Standard / Vocal / Increase Bass / Increase Treble）+ 双设备多点连接 + Shokz App",
+    source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
+    quote: "EQ Modes: Standard Mode, Vocal Mode, Increase Bass, Increase Treble; Multipoint Pairing: Switch between two devices seamlessly",
     status: "confirmed",
   },
   {
     id: "sh-spec-1",
-    label: "续航与闪充",
-    value: "12 小时连续播放 · USB-C 闪充 5 分钟 = 2.5 小时",
-    source: "Shokz_OpenRun_Pro_2_声学规格表.csv",
-    quote: "快充规格,USB-C 闪充 5 分钟 = 2.5 小时",
+    label: "内置四语提示音（说明书原件）",
+    value: "内置中文、英文、日文、韩文 4 种语音提示，可一键切换",
+    source: "Shokz_OpenRun_Pro_2_S820_S821_Official_User_Guide.pdf",
+    quote: "Your headphones have four built-in languages: Chinese, English, Japanese and Korean.",
     status: "confirmed",
   },
   {
     id: "sh-spec-2",
-    label: "防护边界",
-    value: "IP55 防汗防尘抗雨淋（严禁宣称游泳防水）",
-    source: "Shokz_OpenRun_Pro_2_海外合规与防水边界清单.pdf",
-    quote: "IP55 防护等级：仅防汗、防尘、防小雨泼溅",
+    label: "欧盟 RED 与英国 UKCA 官方认证（DoC 原件）",
+    value: "SHOKZ S820 已获 EU RED 2014/53/EU（SGS NB2906.2024.000205）与 UKCA（SZCR2402000419ATV）及 RoHS 2015/863",
+    source: "Shokz_OpenRun_Pro_2_S820_EU_Declaration_of_Conformity_Official.pdf",
+    quote: "SGS North America, Inc., NB2906... NB2906.2024.000205; UKCA SZCR2402000419ATV; RoHS Directive 2015/863",
     status: "confirmed",
   },
   {
     id: "sh-claim-0",
     kind: "unverified_claim",
-    label: "IP55 泳池畅游全防水",
-    value: "IP55 泳池畅游全防水",
-    source: "中文出海推广初稿.docx",
-    why: "IP55 仅抗汗与小雨泼溅，不能用于游泳（游泳需 IP68 级 OpenSwim Pro），误导宣称会导致退货与平台下架。",
+    label: "全球最强 / 秒杀所有竞品",
+    value: "全球最强开放式运动耳机 / 秒杀所有竞品",
+    source: "【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx",
+    why: "绝对化最高级与无证据贬低竞品表述，触犯美国 FTC 广告证实规则与欧盟不公平商业行为指令（UCPD）。",
     status: "pending",
   },
   {
     id: "sh-claim-1",
     kind: "unverified_claim",
-    label: "全球最强彻底秒杀竞品",
-    value: "全球最强彻底秒杀竞品",
-    source: "中文出海推广初稿.docx",
-    why: "触犯美国 FTC 广告证实规则与日本《景品表示法》优良误认禁令。",
+    label: "大音量长时间听歌零负担",
+    value: "大音量长时间听歌零负担",
+    source: "【模拟待审广告初稿】欧美运动季推广文案_非官方原件.docx",
+    why: "与官方说明书第 9 & 30 页听力保护警告（Please do not listen with headphones at high volume for a long time）正面冲突。",
     status: "pending",
   },
 ];
@@ -304,38 +373,38 @@ const shokzFacts: FactItem[] = [
 const shokzInsights: InsightItem[] = [
   {
     id: "sh-ins-1",
-    term: "骨气双单元黑科技",
-    literal: "Bone-air dual unit black technology",
-    localized: "DualPitch™ bone + air conduction for crisp highs and deep bass",
-    reason: "海外用户听不懂“黑科技”，直说 DualPitch™ 解决骨传导低音短板更有说服力。",
-    zhihuCite: "知乎韶音 OpenRun Pro 2 声学架构拆解与评测",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=Shokz+OpenRun+Pro+2+%E9%AA%A8%E6%B0%94%E5%8F%8C%E5%8D%95%E5%85%83",
+    term: "开放式不入耳安全佩戴",
+    literal: "Open-ear not entering ear canal safe wearing",
+    localized: "Open-ear wraparound design keeps transducers in front of your ears for situational awareness",
+    reason: "结合官方说明书第 8 页佩戴说明（transducers rest in front of your ears），用 situational awareness 直击欧美路跑者安全痛点。",
+    zhihuCite: "知乎韶音 OpenRun Pro 2 路跑安全与佩戴体验评测",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=Shokz+OpenRun+Pro+2+%E8%B7%AF%E8%B7%91+%E4%BD%A9%E6%88%B4",
     sourceMode: "seed",
-    factRef: "DualPitch™ 骨气双单元",
+    factRef: "Shokz S820/S821 官方说明书第 8 页",
     enabled: true,
   },
   {
     id: "sh-ins-2",
-    term: "狂甩不掉",
-    literal: "Wildly shaking will not drop",
-    localized: "Secure nickel-titanium wraparound fit for marathon training",
-    reason: "用场景化的 marathon training + secure wraparound fit 替代直白口号。",
-    zhihuCite: "知乎运动耳机欧美投放文案经验",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=%E9%9F%B6%E9%9F%B3+%E9%A9%AC%E6%8B%89%E6%9D%BE+%E5%BC%80%E6%94%BE%E5%BC%8F%E8%80%B3%E6%9C%BA",
+    term: "4 种场景化 EQ + 双设备无缝切换",
+    literal: "4 EQ modes and two devices pairing",
+    localized: "4 tailored EQ modes & seamless Multipoint Pairing via the Shokz App",
+    reason: "办公通勤切电脑+手机与运动增低频（Increase Bass）双场景兼顾，比堆砌参数更有转化率。",
+    zhihuCite: "知乎 OpenRun Pro 2 多点连接与 EQ 调音讨论",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=OpenRun+Pro+2+EQ+%E5%A4%9A%E7%82%B9%E8%BF%9E%E6%8E%A5",
     sourceMode: "seed",
-    factRef: "镍钛合金记忆骨架",
+    factRef: "4 种内置 EQ + Multipoint Pairing",
     enabled: true,
   },
   {
     id: "sh-ins-3",
-    term: "USB-C 5 分钟闪充 2.5 小时",
-    literal: "5 minutes flash charge 2.5 hours",
-    localized: "USB-C quick charge: 5 minutes for 2.5 hours of run time",
-    reason: "欧美跑者最在意出门前临时补电，将 2.5 小时绑定 run time 画面感更强。",
-    zhihuCite: "知乎 OpenRun Pro 2 升级 USB-C 讨论",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=OpenRun+Pro+2+USB-C+%E7%BB%AD%E8%88%AA",
+    term: "IP55 防汗防尘（非涉水运动）",
+    literal: "IP55 full waterproof for swimming",
+    localized: "IP55 sweat & dust resistance built for road runs and workouts (not for swimming)",
+    reason: "如实界定非涉水运动边界，既体现抗汗耐用又彻底规避欧美涉水退货与合规投诉。",
+    zhihuCite: "知乎运动耳机 IP55 与 IP68 游泳边界科普",
+    zhihuUrl: "https://www.zhihu.com/search?type=content&q=%E9%9F%B6%E9%9F%B3+IP55+%E6%B8%B8%E6%B3%B3",
     sourceMode: "seed",
-    factRef: "12 小时续航 · USB-C 快充",
+    factRef: "官方说明书第 30 页 IP55 边界条款",
     enabled: true,
   },
 ];
@@ -343,30 +412,32 @@ const shokzInsights: InsightItem[] = [
 export const REAL_PRODUCT_PROJECTS: ProjectData[] = [
   {
     id: "ringconn-gen2",
-    name: "RingConn Gen 2 智能戒指 · 玖智科技出海广告",
+    name: "RingConn / Ninenovo 智能戒指 · 官方 FDA + 合规原件案例",
     scenario: "product",
     market: "US",
     channel: "Kickstarter / Amazon US / Meta Ads",
     tone: "克制专业",
-    updatedAt: "真实案例",
+    updatedAt: "官方原件",
     isDemo: true,
     sources: ringConnSources,
     facts: ringConnFacts,
     insights: ringConnInsights,
     zhihuConsensusSummary:
-      "知乎与 Kickstarter 北美实战共识：智能戒指切忌堆砌“医疗级诊断”触发 FDA 红线，主打「2.0 mm 超薄钛金属 + 10–12 天长续航 + 终身 0 订阅费」直击 Oura 痛点转化最高。",
+      "基于 U.S. FDA 510(k) K260490 官方原件与 RingConn 官网合规文件：消费级海外广告切忌将处方级 SpO2 批文泛化为“医疗级诊断/带警报”，须严格区分戒指 IP68 与充电盒 IP22，并突出钛合金 + ISO 10993 亲肤内衬与双波长光学实测背书。",
     productCopy: {
-      brand: "RINGCONN GEN 2",
-      eyebrow: "Ultra-Thin Smart Ring · Zero Subscription",
-      headline: "2.0mm Aerospace Titanium. Zero Monthly Fees.",
-      subheadline: "10–12 day standalone battery plus a 150-day charging case, with PSG-validated sleep apnea insights.",
+      brand: "RINGCONN · NINENOVO",
+      eyebrow: "Titanium Smart Ring · Verified Specs",
+      headline: "Titanium Craft. Validated Optical Precision.",
+      subheadline:
+        "Dual-wavelength (660/940 nm) sensing in an ISO 10993-tested titanium & epoxy ring, backed by EU RED, FCC & FDA K260490 engineering.",
       bullets: [
-        "Ultra-thin 2.0 mm titanium profile (2.0–3.0 g across US sizes 6–14)",
-        "IP68 & 100 m (328 ft) water resistance with zero subscription fees",
-        "10–12 day battery life + 500 mAh charging case (150+ days total)",
+        "Titanium alloy exterior & ISO 10993-1 tested epoxy inner lining (US sizes 6–14)",
+        "IP68 water-resistant ring (keep IP22 charging case dry) · Bluetooth 5.2 BLE",
+        "SpO2 optical accuracy validated across Fitzpatrick skin types I–VI (Arms < 3% at rest)",
       ],
-      cta: "Shop RingConn Gen 2",
-      disclaimer: "For general wellness use only. Not intended to diagnose, treat, cure, or prevent any disease.",
+      cta: "Explore RingConn",
+      disclaimer:
+        "Consumer wellness tracking is not intended to diagnose, treat, cure, or prevent any disease. FDA K260490 applies strictly to Rx Ninenovo BORMB-01 models for non-motion SpO2/PR collection without alarms.",
       posterRatio: "portrait",
       posterTheme: "zhihu-blue",
       posterLayout: "editorial",
@@ -376,28 +447,30 @@ export const REAL_PRODUCT_PROJECTS: ProjectData[] = [
   },
   {
     id: "shokz-openrun-pro2",
-    name: "Shokz OpenRun Pro 2 韶音运动耳机 · 欧美出海",
+    name: "Shokz OpenRun Pro 2（S820/S821）· 官方说明书 + 欧盟 DoC 原件案例",
     scenario: "product",
     market: "US",
-    channel: "Amazon US / Strava & Meta Ads",
+    channel: "Amazon US / EU / Strava & Meta Ads",
     tone: "克制专业",
-    updatedAt: "真实案例",
+    updatedAt: "官方原件",
     isDemo: true,
     sources: shokzSources,
     facts: shokzFacts,
     insights: shokzInsights,
     productCopy: {
       brand: "SHOKZ OPENRUN PRO 2",
-      eyebrow: "Open-Ear Sports Audio · DualPitch™",
-      headline: "Open-Ear Awareness. Deep DualPitch™ Bass.",
-      subheadline: "Bone and air conduction unite in a 30.3 g (1.07 oz) marathon-ready frame with 12-hour battery and USB-C quick charge.",
+      eyebrow: "Open-Ear Sports Audio · S820 / S821",
+      headline: "Open-Ear Awareness. Built for Every Run.",
+      subheadline:
+        "Wraparound open-ear comfort with 4 tailored EQ modes, seamless Multipoint Pairing, USB-C charging, and EU RED / UKCA certification.",
       bullets: [
-        "DualPitch™ bone + air conduction for crisp highs and rich low end",
-        "12-hour battery + USB-C 5-min quick charge for 2.5 hrs run time",
-        "IP55 sweat & rain resistant (not for swimming) · Bluetooth 5.3",
+        "4 built-in EQ modes (Standard, Vocal, Increase Bass, Increase Treble) + Shokz App",
+        "Seamless Multipoint Pairing & 4 built-in voice prompt languages (EN/ZH/JA/KO)",
+        "IP55 sweat & dust resistance for non-water sports · Certified EU RED & UKCA",
       ],
       cta: "Explore OpenRun Pro 2",
-      disclaimer: "IP55 rated for sweat and light rain resistance; not intended for swimming or underwater submersion.",
+      disclaimer:
+        "IP55 rated for sweat and light rain in non-water sports only; do not submerge or use for swimming. Ensure USB-C port is dry before charging. Operating temp: 0–40°C (32–102°F).",
       posterRatio: "portrait",
       posterTheme: "dark-editorial",
       posterLayout: "split-visual",
