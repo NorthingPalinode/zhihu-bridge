@@ -4,6 +4,7 @@ import { escapeHtml as esc } from "../ui/html";
 import { getProductWorkflowMode, isDraftSource } from "./evidence";
 import { isSpecification } from "./facts";
 import { PRODUCT_FILE_ACCEPT } from "./fileParser";
+import { renderReconcileCard } from "./reconcileView";
 
 const target = 'hx-target="#main-view" hx-swap="innerHTML"';
 const outline = 'class="btn" data-variant="outline" data-size="xs"';
@@ -381,6 +382,7 @@ export function renderProductMaterialsStep(project: ProjectData): string {
       </aside>
 
       <section class="order-1 min-w-0 space-y-3 @4xl:order-2 @4xl:col-span-8">
+        ${draftSources.length ? renderReconcileCard(project) : ""}
         <h2 class="text-base font-bold">核心事实与设定核验</h2>
         ${conflicts.length ? `<div class="space-y-3">
           <h3 class="flex items-center gap-2 text-xs font-semibold text-muted-foreground">待拍板冲突与计划项 <span class="zb-chip ${pending ? "zb-tone-warn" : "zb-tone-ok"}">${pending} 项待定</span></h3>

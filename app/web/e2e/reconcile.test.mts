@@ -46,7 +46,7 @@ test("catches every planted problem with the matching official quote", () => {
   assert.equal(by("秒杀 GoPro")?.kind, "comparative");
   assert.equal(by("全球最强")?.kind, "absolute");
   assert.equal(by("零故障")?.kind, "absolute");
-  assert.equal(r.score, 100);
+  assert.ok(r.score >= 75, `combined risk should be high, got ${r.score}`);
   assert.equal(r.scoreAfter, 0, "fixing every finding should clear the risk");
 });
 

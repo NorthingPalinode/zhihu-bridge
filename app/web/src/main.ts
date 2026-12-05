@@ -29,6 +29,7 @@ import { downloadBlob, handleProductExportAction } from "./product/export";
 import { inlinePosterAssets, posterPdf, posterPng } from "./product/posterPro";
 import { generateAiPoster, saveAiPosterText } from "./product/aiPoster";
 import type { PosterRatio } from "./product/posterThemes";
+import { renderReconcileCard, toggleReconcileTry } from "./product/reconcileView";
 import { escapeHtml } from "./views/home";
 
 declare global {
@@ -46,6 +47,7 @@ declare global {
     zbSyncModalModeBadge: () => void;
     zbTriggerWorkbenchUpload: (projectId: string, role: "evidence" | "draft", accept: string, category: string) => void;
     zbAppendProjectFiles: (projectId: string, input: HTMLInputElement) => Promise<void>;
+    zbReconcileTry: (projectId: string, findingId: string) => void;
     zbAdvanceStep: (projectId: string, nextStep: StepKey) => Promise<void>;
     zbRescanWithAi: (projectId: string, reviewTab: ReviewTab) => Promise<void>;
     zbUploadProductImage: (projectId: string, input: HTMLInputElement) => Promise<void>;
@@ -92,6 +94,17 @@ function showToast(msg: string): void {
 }
 
 window.zbToast = showToast;
+
+// 对账卡「按此试改」：只在当前页面重算，不改项目数据，也不打断别处正在做的事
+window.zbReconcileTry = (projectId: string, findingId: string) => {
+  const project = store.get(decodeURIComponent(projectId));
+  toggleReconcileTry(project, findingId);
+  const card = document.getElementById("zb-reconcile");
+  if (!card) return;
+  const open = card.querySelector("details.zb-rc-more")?.hasAttribute("open");
+  card.outerHTML = renderReconcileCard(project);
+  if (open) document.querySelector("#zb-reconcile details.zb-rc-more")?.setAttribute("open", "");
+};
 
 window.zbDownloadText = (filename: string, content: string) => {
   const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -1192,12 +1205,11 @@ const initialUrl = hashToHxUrl(window.location.hash);
 htmx.ajax("get", initialUrl, { target: "#main-view", swap: "innerHTML" });
 
 // 异步同步后端能力状态与 SQLite 持久化项目，不阻塞首屏渲染
-void Promise.all([hydrateBackendCapabilities(), store.hydrateFromBackend()]).then(([, hydrated]) => {
-  // The first render happens before /api/health answers; redraw panels that depend on backend capabilities.
-  if (hydrated || document.getElementById("ai-poster-panel")) {
-    const current = hashToHxUrl(window.location.hash);
-    if (current.startsWith("/hx/projects") || current.startsWith("/hx/workbench/")) {
-      htmx.ajax("get", current, { target: "#main-view", swap: "innerHTML" });
-    }
+void Promise.all([hydrateBackendCapabilities(), store.hydrateFromBackend()]).then(() => {
+  // The first render happens before /api/health answers. Redraw workspace views so the engine status,
+  // poster panel and any saved projects reflect the backend — including first-time public visitors.
+  const current = hashToHxUrl(window.location.hash);
+  if (current.startsWith("/hx/projects") || current.startsWith("/hx/workbench/")) {
+    htmx.ajax("get", current, { target: "#main-view", swap: "innerHTML" });
   }
 });

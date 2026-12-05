@@ -156,7 +156,7 @@ function findNumeric(sentence: string, official: OfficialSentence[]): Omit<Recon
             officialQuote: off.text,
             officialSource: off.source,
             why: `官方原文写明「${qualifier}」对应 ${offNumbers[0]} ${m[2]}，草稿写成 ${m[1]} ${m[2]}，会让海外买家按错误的规格使用产品。`,
-            fix: `按官方原文改为：${offClause.replace(/^产品/, "")}`,
+            fix: `按官方原文改为：${stripLabel(offClause).replace(/^本?产品/, "")}`,
           });
           break;
         }
@@ -246,8 +246,10 @@ function findClaims(sentence: string): Omit<ReconcileFinding, "id" | "weight" | 
   return out;
 }
 
+/** 组合风险：每处问题按权重独立计入，0–100，改掉任何一处都会下降（不会被封顶吞掉） */
 function scoreOf(findings: ReconcileFinding[]): number {
-  return Math.min(100, findings.reduce((sum, f) => sum + f.weight, 0));
+  const safe = findings.reduce((p, f) => p * (1 - f.weight / 100), 1);
+  return Math.round((1 - safe) * 100);
 }
 
 function audit(draft: string, official: OfficialSentence[]): { findings: ReconcileFinding[]; sentences: string[] } {
