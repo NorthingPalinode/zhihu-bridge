@@ -10,7 +10,7 @@
  * 只依赖传入的文本，便于单测与在任意项目上复用。
  */
 
-export type ReconcileKind = "numeric" | "prohibition" | "comparative" | "absolute";
+export type ReconcileKind = "numeric" | "prohibition" | "market" | "comparative" | "absolute";
 
 export interface OfficialDoc {
   name: string;
@@ -33,6 +33,13 @@ export interface ReconcileFinding {
   fix: string;
   /** 用于检索知乎同行经验的关键短语（如「触摸屏」「裸机 防水深度」） */
   topic: string;
+  /** officialQuote 是「官方中文同样这样写」（国内可用、海外照搬违法），而不是推翻草稿的原文 */
+  officialEcho?: boolean;
+}
+
+export interface ReconcileOptions {
+  /** 目标市场，决定适用哪些当地法规；默认 US */
+  market?: string;
 }
 
 export interface ReconcileResult {
@@ -46,11 +53,12 @@ export interface ReconcileResult {
 export const KIND_LABEL: Record<ReconcileKind, string> = {
   numeric: "数值与官方不符",
   prohibition: "违背官方警示",
+  market: "触犯目标市场法规",
   comparative: "贬低竞品",
   absolute: "绝对化宣称",
 };
 
-const WEIGHT: Record<ReconcileKind, number> = { numeric: 22, prohibition: 20, comparative: 16, absolute: 10 };
+const WEIGHT: Record<ReconcileKind, number> = { numeric: 22, prohibition: 20, market: 22, comparative: 16, absolute: 10 };
 
 const PROHIBITION_CUE = /请勿|禁止|严禁|切勿|不得|不防水|无法正常使用|无法使用|不可用于|do not|never|not waterproof/i;
 const DRAFT_NEGATION = /请勿|禁止|严禁|切勿|不得|不要|避免|不防水|无法|不支持|do not|never|avoid/i;
@@ -63,15 +71,58 @@ const SYNONYMS: [RegExp, string][] = [
   [/吹干/g, "吹风机"],
 ];
 
-const ABSOLUTE_RE = /全球最强|史上最强|全网最强|最强|全球第一|行业第一|第一品牌|No\.?\s*1\b|#1\b|顶级|零故障|永不(?:损坏|故障|进水)|绝对(?:防水|安全)|100\s*[%％]\s*(?:防水|安全|有效)|world'?s\s+(?:best|first|strongest)|\bbest[- ]in[- ]class\b|zero\s+failures?/gi;
+const ABSOLUTE_RE = /全球最强|史上最强|全网最强|最强|全球第一|行业第一|第一品牌|No\.?\s*1\b|#1\b|顶级|零故障|零误差|永不(?:损坏|故障|进水|泄露)|绝对(?:防水|安全|隐私)|100\s*[%％]\s*(?:防水|安全|有效)|world'?s\s+(?:best|first|strongest)|\bbest[- ]in[- ]class\b|zero\s+failures?/gi;
 const COMPARATIVE_RE = /(?:彻底)?(?:秒杀|吊打|碾压|完胜|干翻|吊锤|远超|完爆|beats?|crushes|destroys|better than|outperforms?)\s*(GoPro|Insta360|影石|索尼|Sony|苹果|Apple|AirPods|Bose|Oura|三星|Samsung|华为|小米|[A-Z][A-Za-z0-9-]{2,}|所有竞品|同行|友商)/gi;
 const OUTPUT_RES_RE = /(?:均为|输出|导出|output(?:s|ted)?(?:\s+(?:at|in))?|exported\s+(?:at|in)|为)\s*(\d{3,4}\s*[pP]|\d(?:\.\d)?\s*[kK])\s*(?:格式|输出)?/g;
 const RES_TOKEN_RE = /\b(\d{3,4})\s*[pP]\b|\b(\d(?:\.\d)?)\s*[kK]\b/g;
-const SPEC_UNIT_RE = /(\d+(?:\.\d+)?)\s*(米|m\b|ft\b|英尺|小时|h\b|mAh|W\b|fps)/gi;
+const SPEC_UNIT_RE = /(\d+(?:\.\d+)?)\s*(米|m\b|ft\b|英尺|小时|h\b|mAh|W\b|fps|GB|TB)/gi;
 const QUALIFIER_SPEC: { qualifier: string; family: RegExp; topic: string }[] = [
   { qualifier: "裸机", family: /防水|深|潜|水下|waterproof|depth|dive/i, topic: "裸机 防水深度" },
   { qualifier: "单机", family: /防水|深|潜|续航|battery/i, topic: "单机 续航" },
   { qualifier: "标准模式", family: /续航|小时|battery/i, topic: "续航 实测" },
+  { qualifier: "青春版", family: /存储|内存|容量|GB|TB/i, topic: "青春版 存储" },
+  { qualifier: "旗舰版", family: /存储|内存|容量|GB|TB/i, topic: "旗舰版 存储" },
+];
+
+/** 规格名 + 数值：草稿把官方规格往有利方向夸大（续航更长、充电更快） */
+const SPEC_NOUNS: { noun: RegExp; unit: RegExp; better: "higher" | "lower"; topic: string }[] = [
+  { noun: /连续录音|连续录制|录音时长|续航|播放时长/, unit: /^(?:小时|h)$/i, better: "higher", topic: "续航 实测" },
+  { noun: /待机/, unit: /^天$/, better: "higher", topic: "待机 实测" },
+  { noun: /充满|充电时间/, unit: /^(?:小时|分钟|h|min)$/i, better: "lower", topic: "充电 时间 实测" },
+];
+const NUM_UNIT_RE = /(\d+(?:\.\d+)?)\s*(小时|h\b|天|分钟|min\b)/gi;
+const TEMP_VALUE_RE = /(零下|-|−)?\s*(\d+(?:\.\d+)?)\s*(?:℃|°C|度)/g;
+const TEMP_RANGE_RE = /(-?\d+(?:\.\d+)?)\s*(?:℃|°C|度)?\s*[-~～至到]\s*(-?\d+(?:\.\d+)?)\s*(?:℃|°C|度)/;
+
+/** 目标市场法规：照搬国内宣传语也会触犯的当地法律 */
+const MARKET_RULES: { re: RegExp; why: Record<string, string>; fix: string; topic: string }[] = [
+  {
+    re: /偷偷录|偷录|无感记录|无痕录音|对方(?:完全)?(?:察觉|发现|知道)不到|秘密录音|secretly record/,
+    why: {
+      US: "美国加州、佛罗里达、伊利诺伊等十余州实行「所有当事人同意」录音法（如加州刑法典第 632 条）。宣传「偷偷录、对方察觉不到」等同于引导违法录音，平台会下架，还可能引发集体诉讼。",
+      EU: "欧盟 GDPR 要求录音须有合法依据并告知当事人，暗中录音还可能触犯成员国刑法。",
+    },
+    fix: "改为：录音前请告知并取得在场各方同意；设备录音时有指示灯提示。",
+    topic: "美国 录音 双方同意 法律",
+  },
+  {
+    re: /性格洞察|MBTI|抗压能力.{0,6}(?:打分|评分|评估)|候选人.{0,12}(?:打分|评分)|按分数筛人/,
+    why: {
+      US: "美国 EEOC 明确：用 AI 做招聘决策同样适用反歧视法；纽约市第 144 号地方法要求自动化招聘工具做年度偏见审计并告知候选人。对候选人做性格推断并据此筛人，风险极高。",
+      EU: "欧盟《人工智能法》把用于招聘筛选的 AI 列为高风险系统，须满足严格的合规义务。",
+    },
+    fix: "删除性格、MBTI、抗压打分；改为：经候选人同意后生成面试纪要，供面试官参考，不用于自动筛选。",
+    topic: "AI 招聘 面试 性格测评 合规",
+  },
+  {
+    re: /检测团队成员|监控员工|员工.{0,6}(?:监控|监听)|谁在抱怨|关键词(?:提醒)?预警/,
+    why: {
+      US: "纽约、康涅狄格、特拉华等州要求雇主事先书面告知员工电子监控；暗中监测员工对话还可能触犯录音同意法。",
+      EU: "欧盟 GDPR 要求员工监控具备必要性和透明度，德国等国还须与劳资委员会协商。",
+    },
+    fix: "改为：团队成员知情同意后，汇总会议纪要与待办；关键词提醒须事先告知相关成员。",
+    topic: "员工监控 告知 法律",
+  },
 ];
 
 /** 警示主题 = 主语 + 共有片段 + 官方原文里的后果/场景词（进水、水下……），让知乎检索保留原意 */
@@ -160,6 +211,13 @@ function officialSentences(docs: OfficialDoc[]): OfficialSentence[] {
   });
 }
 
+/** 草稿里从限定词/规格名到数值的原文片段（如「青春版同样 64GB」），保证高亮和改写都能定位 */
+function spanFrom(clause: string, lead: string, m: RegExpMatchArray): string {
+  const start = clause.indexOf(lead);
+  const end = m.index! + m[0].length;
+  return start >= 0 && start < m.index! ? clause.slice(start, end) : m[0];
+}
+
 function findNumeric(sentence: string, official: OfficialSentence[]): Omit<ReconcileFinding, "id" | "weight" | "sentence">[] {
   const out: Omit<ReconcileFinding, "id" | "weight" | "sentence">[] = [];
   for (const clause of clausesOf(sentence)) {
@@ -175,11 +233,11 @@ function findNumeric(sentence: string, official: OfficialSentence[]): Omit<Recon
           if (!offNumbers.length || offNumbers.includes(m[1])) continue;
           out.push({
             kind: "numeric",
-            hit: `${qualifier} ${m[0]}`.replace(/\s+/g, " "),
+            hit: spanFrom(clause, qualifier, m),
             officialQuote: off.text,
             officialSource: off.source,
             why: `官方原文写明「${qualifier}」对应 ${offNumbers[0]} ${m[2]}，草稿写成 ${m[1]} ${m[2]}，会让海外买家按错误的规格使用产品。`,
-            fix: `按官方原文改为：${stripLabel(offClause).replace(/^本?产品/, "")}`,
+            fix: `按官方原文改为：${offClause.replace(/^[•·\-\s]+/, "").replace(/^本?产品/, "")}`,
             topic,
           });
           break;
@@ -211,6 +269,85 @@ function findNumeric(sentence: string, official: OfficialSentence[]): Omit<Recon
         break;
       }
     }
+    // 规则 1c：规格名 + 数值被往有利方向夸大（连续录音 100 小时 vs 官方 45 小时）
+    for (const spec of SPEC_NOUNS) {
+      const noun = clause.match(spec.noun)?.[0];
+      if (!noun) continue;
+      const hours = (value: string, unit: string) => Number(value) / (/分钟|min/i.test(unit) ? 60 : 1);
+      for (const m of clause.matchAll(NUM_UNIT_RE)) {
+        if (!spec.unit.test(m[2])) continue;
+        const draftValue = hours(m[1], m[2]);
+        for (const off of official) {
+          if (!spec.noun.test(off.text)) continue;
+          const values = [...off.text.matchAll(NUM_UNIT_RE)].filter((x) => spec.unit.test(x[2]));
+          if (!values.length) continue;
+          const nums = values.map((x) => hours(x[1], x[2]));
+          const limit = spec.better === "higher" ? Math.max(...nums) : Math.min(...nums);
+          const exaggerated = spec.better === "higher" ? draftValue > limit : draftValue < limit;
+          if (!exaggerated) break;
+          const shown = values[nums.indexOf(limit)];
+          out.push({
+            kind: "numeric",
+            hit: spanFrom(clause, noun, m),
+            officialQuote: off.text,
+            officialSource: off.source,
+            why: `官方原文写明${noun} ${shown[1]} ${shown[2]}，草稿写成 ${m[1]} ${m[2]}，属于夸大宣传，海外消费者可据此索赔。`,
+            fix: `按官方原文改为：${noun} ${shown[1]} ${shown[2]}`,
+            topic: spec.topic,
+          });
+          break;
+        }
+      }
+    }
+    // 规则 1d：宣传的使用温度超出官方极限工作温度
+    if (/温度|℃|°C|度|极寒|严寒|高温|户外/.test(clause)) {
+      const rangeOf = (o: OfficialSentence) => {
+        const m = o.norm.match(TEMP_RANGE_RE);
+        return m && /温度/.test(o.text) ? { lo: Number(m[1]), hi: Number(m[2]), off: o } : null;
+      };
+      const ranges = official.map(rangeOf).filter((r): r is NonNullable<typeof r> => Boolean(r));
+      const widest = ranges.find((r) => /极限/.test(r.off.text)) ?? ranges.sort((a, b) => (b.hi - b.lo) - (a.hi - a.lo))[0];
+      if (widest) {
+        for (const m of clause.matchAll(TEMP_VALUE_RE)) {
+          const value = (m[1] ? -1 : 1) * Number(m[2]);
+          if (value >= widest.lo && value <= widest.hi) continue;
+          out.push({
+            kind: "numeric",
+            hit: m[0].trim(),
+            officialQuote: widest.off.text,
+            officialSource: widest.off.source,
+            why: `官方原文的工作温度范围是 ${widest.lo} 至 ${widest.hi} 度，草稿宣传在 ${value} 度下使用，超出官方范围，设备可能关机或损坏。`,
+            fix: `删除超范围的使用场景，并注明官方工作温度：${stripLabel(widest.off.text)}`,
+            topic: value < widest.lo ? "低温 电池 关机" : "高温 电子设备 关机",
+          });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function findMarket(sentence: string, official: OfficialSentence[], market: string): Omit<ReconcileFinding, "id" | "weight" | "sentence">[] {
+  const out: Omit<ReconcileFinding, "id" | "weight" | "sentence">[] = [];
+  for (const rule of MARKET_RULES) {
+    const matches = [...sentence.matchAll(new RegExp(rule.re.source, "g"))];
+    if (!matches.length) continue;
+    const first = matches[0];
+    const last = matches[matches.length - 1];
+    // 命中片段覆盖同一句里所有相关说法，改掉时才能一并清除
+    const hit = sentence.slice(first.index!, last.index! + last[0].length);
+    // 同样的说法如果出自官方中文资料，就把官方原文作为「国内宣传语照搬」的出处
+    const echo = official.find((o) => matches.some((m) => o.text.includes(m[0])));
+    out.push({
+      kind: "market",
+      hit,
+      officialQuote: echo?.text,
+      officialSource: echo?.source,
+      officialEcho: Boolean(echo),
+      why: rule.why[market] ?? rule.why.US,
+      fix: rule.fix,
+      topic: rule.topic,
+    });
   }
   return out;
 }
@@ -280,11 +417,16 @@ function scoreOf(findings: ReconcileFinding[]): number {
   return Math.round((1 - safe) * 100);
 }
 
-function audit(draft: string, official: OfficialSentence[]): { findings: ReconcileFinding[]; sentences: string[] } {
+function audit(draft: string, official: OfficialSentence[], market: string): { findings: ReconcileFinding[]; sentences: string[] } {
   const sentences = draftSentences(draft);
   const findings: ReconcileFinding[] = [];
   sentences.forEach((sentence, si) => {
-    const raw = [...findNumeric(sentence, official), ...findProhibition(sentence, official), ...findClaims(sentence)];
+    const raw = [
+      ...findNumeric(sentence, official),
+      ...findProhibition(sentence, official),
+      ...findMarket(sentence, official, market),
+      ...findClaims(sentence),
+    ];
     const seen = new Set<string>();
     for (const f of raw) {
       const key = f.kind + "|" + f.hit;
@@ -302,15 +444,16 @@ export function applyFixes(draft: string, findings: ReconcileFinding[]): string 
   for (const f of findings) {
     if (!out.includes(f.hit)) continue;
     // 删除违规说法；数值类换成官方口径。不把官方警示原文塞回草稿，避免改后被重复判定
-    const replacement = f.kind === "numeric" ? f.fix.replace(/^按官方原文改为：/, "") : "";
+    const replacement = f.kind === "numeric" && f.fix.startsWith("按官方原文改为：") ? f.fix.replace(/^按官方原文改为：/, "") : "";
     out = out.replace(f.hit, replacement);
   }
   return out;
 }
 
-export function reconcileDraft(draft: string, docs: OfficialDoc[]): ReconcileResult {
+export function reconcileDraft(draft: string, docs: OfficialDoc[], options: ReconcileOptions = {}): ReconcileResult {
   const official = officialSentences(docs);
-  const { findings, sentences } = audit(draft, official);
-  const after = audit(applyFixes(draft, findings), official).findings;
+  const market = (options.market || "US").toUpperCase();
+  const { findings, sentences } = audit(draft, official, market);
+  const after = audit(applyFixes(draft, findings), official, market).findings;
   return { findings, score: scoreOf(findings), scoreAfter: scoreOf(after), sentenceCount: sentences.length };
 }

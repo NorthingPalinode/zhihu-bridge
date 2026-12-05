@@ -65,3 +65,45 @@ test("unrelated draft text produces no findings", () => {
   const r = reconcileDraft("卖点：支持双麦克风蓝牙直连，录音清晰。", docs);
   assert.equal(r.findings.length, 0);
 });
+
+// 逐字摘自钉钉官方《DingTalk A1 硬件参数表》《快速了解》（2026-12-05 抓取）
+const a1Docs = [
+  {
+    name: "DingTalk_A1_硬件参数表_钉钉官方.md",
+    content: ["- 旗舰版 存储：64 GB", "- 青春版 存储：32 GB", "- 青春版 录音时长：45 小时连续录音", "- 极限工作温度：-20-50度（超过自动关机"].join("\n"),
+  },
+  {
+    name: "DingTalk_A1_快速了解_钉钉官方.md",
+    content: [
+      "### 1、沟通小助理 - 随时随地无感记录沟通信息",
+      "60 天超长待机",
+      "个人使用无需担心频繁充电使用，超长 60 天待机，可连续录制 45 小时以上；660 毫安电池",
+      "不仅支持对候选人面试表现进行解读，还可以对候选人学习能力、抗压能力、逻辑能力、MBTI 性格等各方面进行洞察",
+    ].join("\n"),
+  },
+];
+
+test("AI recorder case: exaggerated specs, temperature and target-market law", () => {
+  const draft = [
+    "卖点 1：连续录音 100 小时，待机 180 天。",
+    "卖点 2：青春版同样 64GB 超大存储，-30℃ 极寒户外照样录。",
+    "卖点 3：随时随地无感记录沟通信息，谈判偷偷录，对方完全察觉不到。",
+    "卖点 4：AI 自动给候选人做 MBTI 性格洞察，HR 直接按分数筛人。",
+  ].join("\n");
+  const r = reconcileDraft(draft, a1Docs, { market: "US" });
+  const by = (hit: string) => r.findings.find((f) => f.hit.includes(hit));
+  assert.match(by("100 小时")!.officialQuote!, /45 小时/);
+  assert.match(by("180 天")!.officialQuote!, /60 天/);
+  assert.equal(by("64GB")?.hit, "青春版同样 64GB");
+  assert.match(by("64GB")!.officialQuote!, /青春版 存储：32 GB/);
+  assert.match(by("-30℃")!.officialQuote!, /-20-50度/);
+  const consent = by("无感记录")!;
+  assert.equal(consent.kind, "market");
+  assert.ok(consent.officialEcho, "the phrase comes from official Chinese copy");
+  assert.match(consent.why, /632/);
+  assert.equal(by("MBTI")?.kind, "market");
+  assert.equal(r.scoreAfter, 0);
+  // 已合规的写法不应被判定
+  const clean = reconcileDraft("卖点：连续录音 45 小时，待机 60 天，录音前请告知并取得各方同意。", a1Docs);
+  assert.equal(clean.findings.length, 0);
+});
