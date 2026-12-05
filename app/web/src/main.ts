@@ -29,7 +29,7 @@ import { downloadBlob, handleProductExportAction } from "./product/export";
 import { inlinePosterAssets, posterPdf, posterPng } from "./product/posterPro";
 import { generateAiPoster, saveAiPosterText } from "./product/aiPoster";
 import type { PosterRatio } from "./product/posterThemes";
-import { renderReconcileCard, toggleReconcileTry } from "./product/reconcileView";
+import { loadZhihuForFinding, renderReconcileCard, toggleReconcileTry } from "./product/reconcileView";
 import { escapeHtml } from "./views/home";
 
 declare global {
@@ -48,6 +48,7 @@ declare global {
     zbTriggerWorkbenchUpload: (projectId: string, role: "evidence" | "draft", accept: string, category: string) => void;
     zbAppendProjectFiles: (projectId: string, input: HTMLInputElement) => Promise<void>;
     zbReconcileTry: (projectId: string, findingId: string) => void;
+    zbReconcileZhihu: (projectId: string, findingId: string) => void;
     zbAdvanceStep: (projectId: string, nextStep: StepKey) => Promise<void>;
     zbRescanWithAi: (projectId: string, reviewTab: ReviewTab) => Promise<void>;
     zbUploadProductImage: (projectId: string, input: HTMLInputElement) => Promise<void>;
@@ -96,14 +97,23 @@ function showToast(msg: string): void {
 window.zbToast = showToast;
 
 // 对账卡「按此试改」：只在当前页面重算，不改项目数据，也不打断别处正在做的事
-window.zbReconcileTry = (projectId: string, findingId: string) => {
-  const project = store.get(decodeURIComponent(projectId));
-  toggleReconcileTry(project, findingId);
+function redrawReconcileCard(projectId: string): void {
   const card = document.getElementById("zb-reconcile");
   if (!card) return;
   const open = card.querySelector("details.zb-rc-more")?.hasAttribute("open");
-  card.outerHTML = renderReconcileCard(project);
+  card.outerHTML = renderReconcileCard(store.get(projectId));
   if (open) document.querySelector("#zb-reconcile details.zb-rc-more")?.setAttribute("open", "");
+}
+
+window.zbReconcileTry = (projectId: string, findingId: string) => {
+  const id = decodeURIComponent(projectId);
+  toggleReconcileTry(store.get(id), findingId);
+  redrawReconcileCard(id);
+};
+
+window.zbReconcileZhihu = (projectId: string, findingId: string) => {
+  const id = decodeURIComponent(projectId);
+  void loadZhihuForFinding(store.get(id), findingId, () => redrawReconcileCard(id));
 };
 
 window.zbDownloadText = (filename: string, content: string) => {

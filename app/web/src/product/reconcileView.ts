@@ -1,6 +1,7 @@
 import type { ProjectData } from "../mock/store";
 import { icon } from "../ui/icons";
 import { escapeHtml as esc } from "../ui/html";
+import { searchZhihuInternal, type ZhihuSearchHit } from "../engine/llm";
 import { getDraftSourcesText, isDraftSource } from "./evidence";
 import { KIND_LABEL, applyFixes, reconcileDraft, type ReconcileFinding, type ReconcileResult } from "./reconcile";
 
@@ -15,6 +16,60 @@ const VISIBLE_ROWS = 4;
 /** 评委「一键改字试测」的临时状态：只存在于当前页面，不写入项目 */
 const tried = new Map<string, Set<string>>();
 const lastDelta = new Map<string, string>();
+
+type ZhihuState = { status: "loading" } | { status: "done"; query: string; hits: ZhihuSearchHit[] };
+/** 每处问题的知乎同行经验（按需检索，后端另有 24 小时缓存） */
+const zhihu = new Map<string, ZhihuState>();
+const CATEGORY_RE = /运动相机|全景相机|无线耳机|开放式耳机|骨传导耳机|耳机|智能戒指|戒指|手表|榨汁杯|榨汁机|料理机|破壁机|吹风机|剃须刀|电动牙刷|冲牙器|扫地机|投影仪|充电宝|电饭煲|空气炸锅|相机/;
+
+function categoryOf(project: ProjectData): string {
+  const text = [project.name, getDraftSourcesText(project), ...project.sources.map((s) => (s.content ?? "").slice(0, 1500))].join(" ");
+  return text.match(CATEGORY_RE)?.[0] ?? "";
+}
+
+function zhihuQuery(project: ProjectData, f: ReconcileFinding): string {
+  if (f.kind === "comparative" || f.kind === "absolute") {
+    const market = project.market === "US" ? "美国" : project.market === "EU" ? "欧盟" : project.market === "JP" ? "日本" : "";
+    return [market, f.topic].filter(Boolean).join(" ");
+  }
+  return [categoryOf(project), f.topic].filter(Boolean).join(" ");
+}
+
+function zhihuKey(projectId: string, findingId: string): string {
+  return projectId + "|" + findingId;
+}
+
+function zhihuBlock(projectId: string, f: ReconcileFinding): string {
+  const state = zhihu.get(zhihuKey(projectId, f.id));
+  if (!state) {
+    return `<button type="button" class="zb-rc-zh-btn" onclick="window.zbReconcileZhihu?.('${encodeURIComponent(projectId)}','${esc(f.id)}')">
+      ${icon("book", "size-3")}知乎同行怎么说</button>`;
+  }
+  if (state.status === "loading") {
+    return `<p class="zb-rc-zh" role="status">${icon("refresh", "size-3 animate-spin")}正在实时检索知乎…</p>`;
+  }
+  if (!state.hits.length) {
+    return `<p class="zb-rc-zh">知乎暂无直接相关的讨论（检索词：${esc(state.query)}），不硬凑参考。</p>`;
+  }
+  return `<div class="zb-rc-zh">
+    <p class="zb-rc-zh-label">${icon("book", "size-3")}知乎同行经验 · 实时检索「${esc(state.query)}」</p>
+    <ul>${state.hits.slice(0, 2).map((hit) => `<li><a href="${esc(hit.url)}" target="_blank" rel="noopener noreferrer">${esc(hit.title.replace(/\s*-\s*知乎\s*$/, ""))}${icon("external", "size-3 inline align-[-1px] ml-0.5")}</a></li>`).join("")}</ul>
+  </div>`;
+}
+
+/** 检索某处问题的知乎同行经验；rerender 在状态变化时重绘对账卡 */
+export async function loadZhihuForFinding(project: ProjectData, findingId: string, rerender: () => void): Promise<void> {
+  const finding = reconcileProject(project)?.base.findings.find((f) => f.id === findingId);
+  if (!finding) return;
+  const key = zhihuKey(project.id, findingId);
+  if (zhihu.get(key)?.status === "loading") return;
+  const query = zhihuQuery(project, finding);
+  zhihu.set(key, { status: "loading" });
+  rerender();
+  const hits = await searchZhihuInternal(query);
+  zhihu.set(key, { status: "done", query, hits: hits.filter((h) => /zhihu\.com/.test(h.url)) });
+  rerender();
+}
 
 function officialDocs(project: ProjectData) {
   return project.sources
@@ -57,6 +112,7 @@ function row(projectId: string, f: ReconcileFinding, fixed: boolean): string {
            <p class="zb-rc-src" title="${esc(f.officialSource ?? "")}">${esc(shortSource(f.officialSource))}</p>`
         : `<p class="zb-rc-why">原始资料中没有任何依据。</p>`}
       <p class="zb-rc-why">${esc(f.why)}</p>
+      ${zhihuBlock(projectId, f)}
     </div>
     <div class="zb-rc-cell">
       <div class="zb-rc-label">${icon("check", "size-3.5")}<span>合规改法</span></div>

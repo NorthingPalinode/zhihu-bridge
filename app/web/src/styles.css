@@ -1185,3 +1185,27 @@ html.dark .studio-img {
   .zb-rc-delta { animation: none; }
   .zb-rc-row, .zb-rc-try, .zb-rc-score strong { transition: none; }
 }
+.zb-rc-zh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
+  min-height: 1.9rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--foreground);
+  background: transparent;
+  border: 1px dashed var(--card-ring);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.zb-rc-zh-btn:hover { border-color: var(--info); background: var(--info-soft); }
+.zb-rc-zh-btn:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.zb-rc-zh { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.45rem; font-size: 0.7rem; color: var(--muted-foreground); }
+p.zb-rc-zh { flex-direction: row; align-items: center; gap: 0.3rem; }
+.zb-rc-zh-label { display: flex; align-items: center; gap: 0.3rem; font-weight: 600; color: var(--info-ink); }
+.zb-rc-zh ul { margin: 0; padding-left: 1rem; list-style: disc; }
+.zb-rc-zh a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--card-ring); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.zb-rc-zh a:hover { text-decoration-color: var(--info); }
