@@ -14,6 +14,29 @@ import { demoFacts, demoPosterLayout, demoSources } from "../product/demo";
 import { REAL_PRODUCT_PROJECTS } from "../product/realDemos";
 import { extractProductFacts, isFactPending, isSpecification } from "../product/facts";
 
+const VISITOR_KEY = "zb_visitor_id";
+let visitorFallback = "";
+
+/** 浏览器级匿名访客标识：公网演示时后端据此隔离每位访客的项目，本机模式下后端忽略它。 */
+export function visitorHeaders(): Record<string, string> {
+  let id = "";
+  try {
+    id = localStorage.getItem(VISITOR_KEY) || "";
+  } catch {
+    // 隐私模式下不可用时退回内存标识
+  }
+  if (!/^[A-Za-z0-9-]{16,64}$/.test(id)) {
+    id = visitorFallback || (globalThis.crypto?.randomUUID?.() ?? `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`);
+    visitorFallback = id;
+    try {
+      localStorage.setItem(VISITOR_KEY, id);
+    } catch {
+      // ignore
+    }
+  }
+  return { "X-Bridge-Visitor": id };
+}
+
 export type StepKey = "materials" | "insights" | "content" | "review";
 export type ScenarioKey = "product" | "drama";
 export type MarketKey = "US" | "GCC" | "JP" | "EU";
@@ -517,7 +540,7 @@ class ProjectStore {
         this.syncTimers.delete(proj.id);
         fetch(`/api/projects/${encodeURIComponent(proj.id)}`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...visitorHeaders() },
           body: JSON.stringify({ project: proj }),
         }).catch(() => {});
       }, 180);
@@ -528,7 +551,7 @@ class ProjectStore {
   async hydrateFromBackend(): Promise<boolean> {
     if (typeof fetch === "undefined") return false;
     try {
-      const resp = await fetch("/api/projects");
+      const resp = await fetch("/api/projects", { headers: visitorHeaders() });
       if (!resp.ok) return false;
       const data = (await resp.json()) as { ok?: boolean; projects?: ProjectData[] };
       if (!data.ok || !Array.isArray(data.projects) || data.projects.length === 0) return false;
@@ -589,7 +612,7 @@ class ProjectStore {
   deleteProject(id: string): void {
     this.projects = this.projects.filter((p) => p.id !== id);
     if (typeof fetch !== "undefined") {
-      fetch(`/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+      fetch(`/api/projects/${encodeURIComponent(id)}`, { method: "DELETE", headers: visitorHeaders() }).catch(() => {});
     }
     if (this.projects.length === 0) this.projects = structuredClone(INITIAL_PROJECTS);
     this.save();

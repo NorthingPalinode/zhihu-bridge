@@ -67,6 +67,18 @@ class Store:
                 continue
         return out
 
+    def list_projects_with_keys(self) -> list[tuple[str, dict]]:
+        rows = self._conn.execute(
+            "SELECT id, payload_json FROM projects ORDER BY updated_at DESC"
+        ).fetchall()
+        out: list[tuple[str, dict]] = []
+        for key, raw in rows:
+            try:
+                out.append((key, json.loads(raw)))
+            except json.JSONDecodeError:
+                continue
+        return out
+
     def get_project(self, project_id: str) -> Optional[dict]:
         row = self._conn.execute(
             "SELECT payload_json FROM projects WHERE id=?", (project_id,)

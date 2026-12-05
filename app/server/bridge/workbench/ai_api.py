@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -21,6 +21,7 @@ from ..adapters.siliconflow import (
     SiliconFlowError,
 )
 from ..adapters.zhihu import ZhihuError
+from ..api.public_guard import visitor_id
 from .image_cutout import remove_studio_background
 
 SAFE_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
@@ -125,27 +126,50 @@ def register_ai_api(app: FastAPI) -> None:
     deps = app.state.deps
 
     # ---------------- SQLite 项目持久化 ----------------
+    public = deps.settings.public_mode
+
+    def storage_key(request: Request, project_id: str) -> str:
+        """公网模式下项目按访客隔离：每个浏览器只读写自己的项目，示例项目对每位访客都是初始状态。"""
+        if not public:
+            return project_id
+        visitor = visitor_id(request)
+        if visitor is None:
+            raise HTTPException(400, "缺少访客标识，请刷新页面后再试")
+        return f"{visitor}~{project_id}"
+
     @app.get("/api/projects")
-    def list_projects() -> dict:
-        return {"ok": True, "projects": deps.store.list_projects()}
+    def list_projects(request: Request) -> dict:
+        if not public:
+            return {"ok": True, "projects": deps.store.list_projects()}
+        visitor = visitor_id(request)
+        if visitor is None:
+            return {"ok": True, "projects": []}
+        prefix = f"{visitor}~"
+        return {"ok": True, "projects": [p for key, p in deps.store.list_projects_with_keys() if key.startswith(prefix)]}
 
     @app.put("/api/projects/{project_id}")
-    def upsert_project(project_id: str, body: ProjectUpsertBody) -> dict:
+    def upsert_project(project_id: str, body: ProjectUpsertBody, request: Request) -> dict:
         if not SAFE_ID_RE.match(project_id):
             raise HTTPException(422, "项目 ID 格式无效")
+        key = storage_key(request, project_id)
+        if public and deps.store.get_project(key) is None:
+            visitor = key.split("~", 1)[0]
+            owned = sum(1 for k, _ in deps.store.list_projects_with_keys() if k.startswith(f"{visitor}~"))
+            if owned >= deps.settings.public_max_projects:
+                raise HTTPException(429, f"演示环境每位访客最多保存 {deps.settings.public_max_projects} 个项目，请先删除不用的项目")
         proj = dict(body.project)
         proj["id"] = project_id
         scenario = str(proj.get("scenario") or "product")
         name = str(proj.get("name") or project_id)[:200]
         market = str(proj.get("market") or "US")
-        deps.store.upsert_project(project_id, scenario, name, market, proj)
+        deps.store.upsert_project(key, scenario, name, market, proj)
         return {"ok": True, "id": project_id}
 
     @app.delete("/api/projects/{project_id}")
-    def delete_project(project_id: str) -> dict:
+    def delete_project(project_id: str, request: Request) -> dict:
         if not SAFE_ID_RE.match(project_id):
             raise HTTPException(422, "项目 ID 格式无效")
-        deleted = deps.store.delete_project(project_id)
+        deleted = deps.store.delete_project(storage_key(request, project_id))
         return {"ok": True, "deleted": deleted, "id": project_id}
 
     # ---------------- AI 引擎 + 知乎连通性检测 ----------------
@@ -190,20 +214,29 @@ def register_ai_api(app: FastAPI) -> None:
     # ---------------- AI 引擎文本对话代理 ----------------
     @app.post("/api/ai/chat")
     async def ai_chat(body: AiChatBody):
-        sf_client = deps.siliconflow.with_key(body.apiKey) if body.apiKey.strip() else deps.siliconflow
+        own_key = bool(body.apiKey.strip())
+        sf_client = deps.siliconflow.with_key(body.apiKey) if own_key else deps.siliconflow
+        model = body.model or None
+        max_tokens = body.maxTokens
+        if public and not own_key:
+            # 用站方 key 时只允许服务端配置的模型，并限制单次输出长度，防止被当作免费大模型中转
+            allowed = {deps.settings.siliconflow_model, DEFAULT_TEXT_MODEL, deps.settings.llm_light_model} - {""}
+            if model not in allowed:
+                model = None
+            max_tokens = min(max_tokens, deps.settings.public_chat_max_tokens)
         try:
             content, mode = await sf_client.chat_text(
                 body.systemPrompt,
                 body.userPrompt,
-                model=body.model or None,
-                max_tokens=body.maxTokens,
+                model=model,
+                max_tokens=max_tokens,
                 temperature=body.temperature,
                 json_mode=body.jsonMode,
             )
             return {
                 "ok": True,
                 "content": content,
-                "model": (body.model or deps.settings.siliconflow_model or DEFAULT_TEXT_MODEL),
+                "model": (model or deps.settings.siliconflow_model or DEFAULT_TEXT_MODEL),
                 "mode": mode,
             }
         except SiliconFlowError as exc:

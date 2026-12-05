@@ -95,6 +95,26 @@ class Settings:
     budget_zhida_cap: int = field(default_factory=lambda: _int("BUDGET_ZHIDA_PUBLIC_CAP", 10))
     budget_knowledge_cap: int = field(default_factory=lambda: _int("BUDGET_KNOWLEDGE_PUBLIC_CAP", 10))
 
+    # 公网部署防护（PUBLIC_MODE=true 时生效；本机默认关闭）
+    public_mode: bool = field(default_factory=lambda: _bool("PUBLIC_MODE", False))
+    trust_proxy_hops: int = field(default_factory=lambda: _int("TRUST_PROXY_HOPS", 1))
+    max_body_mb: int = field(default_factory=lambda: _int("PUBLIC_MAX_BODY_MB", 16))
+    public_max_projects: int = field(default_factory=lambda: _int("PUBLIC_MAX_PROJECTS_PER_VISITOR", 30))
+    public_chat_max_tokens: int = field(default_factory=lambda: _int("PUBLIC_CHAT_MAX_TOKENS", 1500))
+    public_rate_per_hour: dict = field(default_factory=lambda: {
+        "llm": _int("PUBLIC_RATE_LLM_PER_HOUR", 60),
+        "zhihu": _int("PUBLIC_RATE_ZHIHU_PER_HOUR", 30),
+        "image": _int("PUBLIC_RATE_IMAGE_PER_HOUR", 6),
+        "cpu": _int("PUBLIC_RATE_CPU_PER_HOUR", 40),
+        "config": _int("PUBLIC_RATE_CONFIG_PER_HOUR", 10),
+        "write": _int("PUBLIC_RATE_WRITE_PER_HOUR", 600),
+    })
+    public_daily_cap: dict = field(default_factory=lambda: {
+        "llm": _int("PUBLIC_DAILY_LLM_CAP", 1500),
+        "zhihu": _int("PUBLIC_DAILY_ZHIHU_CAP", 400),
+        "image": _int("PUBLIC_DAILY_IMAGE_CAP", 80),
+    })
+
     def public_view(self) -> dict:
         """可写进 /api/health 和日志的非敏感视图。"""
         key_configured = {

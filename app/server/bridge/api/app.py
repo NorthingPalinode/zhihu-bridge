@@ -18,6 +18,7 @@ from ..adapters.zhihu import ZhihuClient
 from ..config import Settings
 from ..core.store import Store
 from ..workbench.ai_api import register_ai_api
+from .public_guard import install_public_guard
 from ..workbench.ecosystem_api import register_ecosystem_api
 from ..workbench.poster_ai import register_poster_ai_api
 from ..workbench.product_api import register_product_api
@@ -74,11 +75,17 @@ def create_app(settings: Optional[Settings] = None, deps: Optional[AppDeps] = No
         lifespan=lifespan,
     )
     app.state.deps = active_deps
+    if active_deps.settings.public_mode:
+        install_public_guard(app)
 
     @app.get("/api/health")
     def health() -> dict:
         view = active_deps.settings.public_view()
+        settings = active_deps.settings
         return {
+            "publicMode": settings.public_mode,
+            "zhihuSearchLeft": active_deps.store.left("zhihu_search", settings.budget_zhihu_search_cap),
+            "zhihuSearchCap": settings.budget_zhihu_search_cap,
             "ok": True,
             "status": "ok",
             "llmProvider": view["llmProvider"],

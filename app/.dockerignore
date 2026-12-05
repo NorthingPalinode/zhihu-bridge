@@ -1,0 +1,10 @@
+var/
+.venv*/
+**/__pycache__/
+**/*.pyc
+web/node_modules/
+web/src/
+web/e2e/
+server/tests/
+*.env
+.env*
