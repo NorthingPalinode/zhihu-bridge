@@ -1,4 +1,4 @@
-"""硅基流动（SiliconFlow）统一异步双模态适配器：DeepSeek 文本推理 + Kolors/Z-Image 文生图。"""
+"""默认 AI 引擎统一异步双模态适配器：DeepSeek 文本推理 + Kolors/Z-Image 文生图。"""
 from __future__ import annotations
 
 import hashlib
@@ -102,7 +102,7 @@ class SiliconFlowClient:
 
     def _headers(self) -> dict[str, str]:
         if not self._api_key:
-            raise SiliconFlowError("disabled", "未配置硅基流动 API Key（SILICONFLOW_API_KEY）")
+            raise SiliconFlowError("disabled", "未配置 AI 引擎 API Key（SILICONFLOW_API_KEY）")
         return {
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
@@ -118,10 +118,10 @@ class SiliconFlowClient:
         except Exception:
             detail = resp.text[:160]
         if resp.status_code in (401, 403):
-            raise SiliconFlowError("auth", detail or "硅基流动 API Key 无效或无权限", resp.status_code)
+            raise SiliconFlowError("auth", detail or "AI 引擎 API Key 无效或无权限", resp.status_code)
         if resp.status_code == 429:
-            raise SiliconFlowError("rate_limit", detail or "硅基流动触发频率或额度限制", resp.status_code)
-        raise SiliconFlowError("upstream", detail or f"硅基流动服务返回 HTTP {resp.status_code}", resp.status_code)
+            raise SiliconFlowError("rate_limit", detail or "AI 引擎触发频率或额度限制", resp.status_code)
+        raise SiliconFlowError("upstream", detail or f"AI 引擎服务返回 HTTP {resp.status_code}", resp.status_code)
 
     async def test_connection(self, *, text_model: Optional[str] = None, image_model: Optional[str] = None) -> dict:
         headers = self._headers()
@@ -130,9 +130,9 @@ class SiliconFlowClient:
                 "/models", params={"type": "text", "sub_type": "chat"}, headers=headers, timeout=12.0
             )
         except httpx.TimeoutException as exc:
-            raise SiliconFlowError("timeout", "连接硅基流动超时") from exc
+            raise SiliconFlowError("timeout", "连接AI 引擎超时") from exc
         except httpx.HTTPError as exc:
-            raise SiliconFlowError("upstream", f"无法连接硅基流动：{exc}") from exc
+            raise SiliconFlowError("upstream", f"无法连接AI 引擎：{exc}") from exc
         self._handle_http_error(resp)
         models = [m.get("id", "") for m in resp.json().get("data", []) if isinstance(m, dict)]
         target_text = (text_model or self.s.siliconflow_model or DEFAULT_TEXT_MODEL).strip()
@@ -186,15 +186,15 @@ class SiliconFlowClient:
         try:
             resp = await self._client.post("/chat/completions", headers=self._headers(), json=payload)
         except httpx.TimeoutException as exc:
-            raise SiliconFlowError("timeout", "硅基流动文本推理超时，请稍后重试") from exc
+            raise SiliconFlowError("timeout", "AI 引擎文本推理超时，请稍后重试") from exc
         except httpx.HTTPError as exc:
-            raise SiliconFlowError("upstream", f"硅基流动请求失败：{exc}") from exc
+            raise SiliconFlowError("upstream", f"AI 引擎请求失败：{exc}") from exc
         self._handle_http_error(resp)
         data = resp.json()
         choices = data.get("choices") or []
         content = str((choices[0].get("message") or {}).get("content") or "").strip() if choices else ""
         if not content:
-            raise SiliconFlowError("bad_output", "硅基流动返回内容为空")
+            raise SiliconFlowError("bad_output", "AI 引擎返回内容为空")
         if cache_key:
             self.store.ai_cache_put("sf_chat", cache_key, {"content": content, "model": target_model})
         return content, "live"
@@ -228,7 +228,7 @@ class SiliconFlowClient:
         image_size: str = "1024x1024",
         negative_prompt: str = "text, watermark, logo, words, cluttered background, table, hands, low quality, blurry, shadows on floor",
     ) -> tuple[bytes, str]:
-        """调用硅基流动文生图并下载原始 PNG/JPEG 字节。返回 (raw_bytes, model_used)。"""
+        """调用AI 引擎文生图并下载原始 PNG/JPEG 字节。返回 (raw_bytes, model_used)。"""
         target_model = (model or self.s.siliconflow_image_model or DEFAULT_IMAGE_MODEL).strip()
         steps = 8 if "turbo" in target_model.lower() else 20
         body: dict[str, Any] = {
@@ -243,9 +243,9 @@ class SiliconFlowClient:
         try:
             resp = await self._client.post("/images/generations", headers=self._headers(), json=body, timeout=60.0)
         except httpx.TimeoutException as exc:
-            raise SiliconFlowError("timeout", "硅基流动生图超时，请稍后重试") from exc
+            raise SiliconFlowError("timeout", "AI 引擎生图超时，请稍后重试") from exc
         except httpx.HTTPError as exc:
-            raise SiliconFlowError("upstream", f"硅基流动生图请求失败：{exc}") from exc
+            raise SiliconFlowError("upstream", f"AI 引擎生图请求失败：{exc}") from exc
         self._handle_http_error(resp)
         data = resp.json()
 

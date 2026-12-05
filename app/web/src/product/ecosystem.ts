@@ -2,7 +2,7 @@ import htmx from "htmx.org";
 import { fetchZhihuConsensus, generateZhihuFeedback, runProductRedTeam } from "../engine/llm";
 import { store } from "../mock/store";
 import { runWithAiTransition } from "../ui/aiLoader";
-import { normalizeProductInsights } from "./insights";
+import { normalizeProductInsights, stripVotes } from "./insights";
 import { editProductFields, scanProductCopyGuard } from "./relapseGuard";
 import { chosenTreatment, factDecision, readProductExportReview } from "./report";
 
@@ -16,8 +16,8 @@ export async function runZhihuConsensusForProject(projectId: string, toast: (msg
   }
   let msg = "知乎社区共识深析失败，已保留当前规则";
   await runWithAiTransition(
-    "正在结合知乎讨论与硅基流动提炼跨文化共识…",
-    ["检索知乎相关工程与出海讨论", "调用 DeepSeek-V3.2 提炼目标市场语境共识", "校准每条术语的本地化表达"],
+    "正在结合知乎讨论提炼跨文化共识…",
+    ["检索知乎相关工程与出海讨论", "提炼目标市场语境共识", "校准每条术语的本地化表达"],
     async () => {
       const res = await fetchZhihuConsensus({
         projectId: p.id,
@@ -44,14 +44,16 @@ export async function runZhihuConsensusForProject(projectId: string, toast: (msg
             zhihuCite: hit.zhihuCite || orig.zhihuCite,
             zhihuUrl: hit.zhihuUrl || orig.zhihuUrl,
             sourceMode: hit.sourceMode || orig.sourceMode,
+            zhihuTitle: stripVotes(hit.zhihuTitle) || orig.zhihuTitle,
+            zhihuExcerpt: stripVotes(hit.zhihuExcerpt) || orig.zhihuExcerpt,
           };
         });
         store.save(projectId);
         msg = res.mode === "live"
-          ? "已完成硅基流动 × 知乎语境深析并更新转译口径"
+          ? "已完成知乎语境深析并更新转译口径"
           : res.mode === "cache"
             ? "已命中知乎语境共识缓存并更新口径"
-            : "已刷新知乎社区检索线索（接入硅基流动 Key 后可深度改写）";
+            : "已刷新知乎社区检索线索";
       } else if (res.detail) {
         msg = res.detail;
       }
@@ -89,7 +91,7 @@ export async function runRedTeamForProject(projectId: string, toast: (msg: strin
         };
         store.save(projectId);
         msg = res.mode === "heuristic"
-          ? "已完成规则预检（接入硅基流动 Key 后启用 DeepSeek 三角色深度挑刺）"
+          ? "已完成规则预检（后端配置模型 Key 后启用三角色深度挑刺）"
           : `海外受众压力测试完成 · 综合可信度 ${p.redteamReport.overallScore}/100`;
       } else if (res.detail) {
         msg = res.detail;

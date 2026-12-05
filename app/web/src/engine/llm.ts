@@ -17,6 +17,9 @@ export interface BackendCapabilities {
   zhihuLive: boolean;
   zhihuSecretConfigured: boolean;
   supportedImageModels: { id: string; label: string }[];
+  /** Volcengine Ark Seedream is configured on the server (AI commercial posters). */
+  arkPosterConfigured: boolean;
+  arkImageModel: string;
 }
 
 export interface ZhihuSearchHit {
@@ -40,6 +43,8 @@ let backendCaps: BackendCapabilities = {
   zhihuLive: false,
   zhihuSecretConfigured: false,
   supportedImageModels: DEFAULT_IMAGE_MODELS,
+  arkPosterConfigured: false,
+  arkImageModel: "",
 };
 
 export function getBackendCapabilities(): BackendCapabilities {
@@ -64,6 +69,8 @@ export async function hydrateBackendCapabilities(): Promise<BackendCapabilities>
           Array.isArray(data.supportedImageModels) && data.supportedImageModels.length
             ? data.supportedImageModels
             : DEFAULT_IMAGE_MODELS,
+        arkPosterConfigured: Boolean(data.arkPosterConfigured),
+        arkImageModel: data.arkImageModel || "",
       };
     }
   } catch {
@@ -91,26 +98,9 @@ export async function searchZhihuInternal(query: string): Promise<ZhihuSearchHit
 const STORAGE_KEY = "zb-llm-config-v4";
 
 export function loadLlmConfig(): LlmConfig {
+  // Models are configured on the server only. Clear any key the old settings dialog kept in this browser.
   try {
-    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<LlmConfig>;
-      const provider: LlmProvider =
-        parsed.provider === "siliconflow" ||
-        parsed.provider === "gemini" ||
-        parsed.provider === "openai" ||
-        parsed.provider === "codex-cli"
-          ? parsed.provider
-          : "siliconflow";
-      return {
-        provider,
-        baseUrl: parsed.baseUrl ?? "https://api.siliconflow.cn/v1",
-        apiKey: parsed.apiKey ?? "",
-        model: parsed.model ?? backendCaps.siliconflowModel,
-        imageModel: parsed.imageModel ?? backendCaps.siliconflowImageModel,
-        zhihuSecret: parsed.zhihuSecret ?? "",
-      };
-    }
+    if (typeof localStorage !== "undefined") localStorage.removeItem(STORAGE_KEY);
   } catch {
     // ignore
   }
@@ -122,17 +112,6 @@ export function loadLlmConfig(): LlmConfig {
     imageModel: backendCaps.siliconflowImageModel,
     zhihuSecret: "",
   };
-}
-
-export function saveLlmConfig(cfg: Partial<LlmConfig>): void {
-  const merged: LlmConfig = { ...loadLlmConfig(), ...cfg };
-  try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-    }
-  } catch {
-    // ignore
-  }
 }
 
 export function hasLiveLlm(): boolean {
@@ -148,7 +127,7 @@ export function activeEngineLabel(): string {
   const cfg = loadLlmConfig();
   if (cfg.provider === "siliconflow") {
     if (cfg.apiKey.trim() || backendCaps.siliconflowConfigured) {
-      return `硅基流动 · ${(cfg.model || backendCaps.siliconflowModel).split("/").pop()}`;
+      return `AI 引擎 · ${(cfg.model || backendCaps.siliconflowModel).split("/").pop()}`;
     }
     return "本地稳态规则引擎";
   }
@@ -165,7 +144,7 @@ export async function callLlmChat(
 ): Promise<string | null> {
   const cfg = loadLlmConfig();
 
-  // 1. 硅基流动（通过 FastAPI 后端代理，优先复用服务端环境变量 Key，避免密钥暴露在前端）
+  // 1. 默认 AI 引擎（通过 FastAPI 后端代理，优先复用服务端环境变量 Key，避免密钥暴露在前端）
   if (cfg.provider === "siliconflow") {
     if (!cfg.apiKey.trim() && !backendCaps.siliconflowConfigured) return null;
     const resp = await fetch("/api/ai/chat", {
@@ -183,7 +162,7 @@ export async function callLlmChat(
     });
     const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; content?: string; detail?: string };
     if (!resp.ok || !data.ok || !data.content) {
-      throw new Error(data.detail || `硅基流动请求失败 (HTTP ${resp.status})`);
+      throw new Error(data.detail || `AI 引擎请求失败 (HTTP ${resp.status})`);
     }
     return data.content.trim();
   }
@@ -333,6 +312,8 @@ export async function fetchZhihuConsensus(params: {
     localized: string;
     reason: string;
     zhihuCite: string;
+    zhihuTitle?: string;
+    zhihuExcerpt?: string;
     zhihuUrl: string;
     sourceMode: "live" | "cache" | "seed" | "ai_inferred" | "custom";
   }[];
@@ -358,6 +339,8 @@ export async function fetchZhihuConsensus(params: {
       localized: string;
       reason: string;
       zhihuCite: string;
+      zhihuTitle?: string;
+      zhihuExcerpt?: string;
       zhihuUrl: string;
       sourceMode: "live" | "cache" | "seed" | "ai_inferred" | "custom";
     }[];

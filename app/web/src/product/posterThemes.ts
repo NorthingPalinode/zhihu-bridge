@@ -1,80 +1,77 @@
 export type PosterRatio = "portrait" | "square" | "landscape" | "story";
+/**
+ * Palette keys are kept from the first poster generation so saved projects still resolve;
+ * each key now names a tech palette (see `name`).
+ */
 export type PosterTheme =
-  | "zhihu-blue"
   | "clean-light"
-  | "dark-editorial"
   | "warm-luxury"
-  | "swiss-grid"
-  | "cyber-neon"
   | "botanical-fresh"
+  | "swiss-grid"
+  | "dark-editorial"
+  | "zhihu-blue"
+  | "cyber-neon"
   | "sunset-promo";
 
-export const posterFont = "Arial, 'Microsoft YaHei', sans-serif";
-export const posterMono = "'Courier New', 'Microsoft YaHei', monospace";
-
-const heavy = "'Arial Black', Arial, 'Microsoft YaHei', sans-serif";
-const condensed = "Impact, 'Arial Black', 'Microsoft YaHei', sans-serif";
-const serif = "Georgia, 'Microsoft YaHei', serif";
+// Local system faces only: an SVG rasterized as an image cannot fetch web fonts.
+export const posterFont = "'Segoe UI Variable Display', 'Segoe UI', 'SF Pro Display', -apple-system, 'Helvetica Neue', Arial, 'Microsoft YaHei', sans-serif";
+export const posterNumeric = "Bahnschrift, 'DIN Alternate', 'DIN Condensed', 'Segoe UI Variable Display', 'Segoe UI', 'Microsoft YaHei', sans-serif";
+export const posterMono = "'Cascadia Mono', Consolas, 'SF Mono', Menlo, 'Microsoft YaHei', monospace";
 
 export interface PosterPalette {
   name: string;
-  paper: string;
+  mode: "light" | "dark";
+  /** Canvas base and the lighter centre used for studio light. */
+  bg: string;
+  bgLift: string;
   ink: string;
-  field: string;
+  muted: string;
   accent: string;
-  cta: string;
-  ctaInk: string;
-  displayFont: string;
-  displayWeight: number;
+  /** Second accent for gradients and aurora glow. */
+  accent2: string;
+  /** Three soft glow colours for the aurora layout. */
+  glow: [string, string, string];
 }
 
 export const posterPalettes = {
-  "zhihu-blue": {
-    name: "Kilian 科技蓝", paper: "#062458", ink: "#F5FAFF", field: "#056DE8", accent: "#F5FAFF",
-    cta: "#F5FAFF", ctaInk: "#062458", displayFont: heavy, displayWeight: 900,
-  },
   "clean-light": {
-    name: "Dieter 极简白", paper: "#F8F7F3", ink: "#121418", field: "#056DE8", accent: "#121418",
-    cta: "#121418", ctaInk: "#F8F7F3", displayFont: posterFont, displayWeight: 700,
-  },
-  "dark-editorial": {
-    name: "黑曜旗舰版", paper: "#070A10", ink: "#F4F8FD", field: "#16325C", accent: "#7BE3E8",
-    cta: "#F4F8FD", ctaInk: "#070A10", displayFont: heavy, displayWeight: 900,
+    name: "冰川白", mode: "light", bg: "#ECEEF2", bgLift: "#FFFFFF", ink: "#0E1116", muted: "#5A616D",
+    accent: "#FF4F00", accent2: "#FF8A3D", glow: ["#BFD7FF", "#FFD9C2", "#E1E6F5"],
   },
   "warm-luxury": {
-    name: "Mucha 暖金", paper: "#F6EFE0", ink: "#281A10", field: "#B8863B", accent: "#B8863B",
-    cta: "#281A10", ctaInk: "#F6EFE0", displayFont: serif, displayWeight: 700,
-  },
-  "swiss-grid": {
-    name: "Bass 红黑", paper: "#F3EEE5", ink: "#111111", field: "#D9381E", accent: "#111111",
-    cta: "#111111", ctaInk: "#F3EEE5", displayFont: condensed, displayWeight: 700,
-  },
-  "cyber-neon": {
-    name: "赛博套印", paper: "#090518", ink: "#F5FAFF", field: "#FF2E93", accent: "#00F0FF",
-    cta: "#00F0FF", ctaInk: "#090518", displayFont: heavy, displayWeight: 900,
+    name: "香槟钛", mode: "light", bg: "#F1ECE3", bgLift: "#FFFDF8", ink: "#1C1813", muted: "#6B6255",
+    accent: "#A8813F", accent2: "#D2B47A", glow: ["#F4DDB5", "#E9D3C2", "#F7EEDD"],
   },
   "botanical-fresh": {
-    name: "森系版画", paper: "#EAEFE6", ink: "#133A29", field: "#C96846", accent: "#133A29",
-    cta: "#133A29", ctaInk: "#EAEFE6", displayFont: serif, displayWeight: 700,
+    name: "薄荷青", mode: "light", bg: "#E6F0EE", bgLift: "#FAFFFE", ink: "#0C2420", muted: "#4C615C",
+    accent: "#00A386", accent2: "#3CC9B0", glow: ["#B9EDE2", "#CFE6FF", "#E1F4EE"],
+  },
+  "swiss-grid": {
+    name: "石墨红", mode: "light", bg: "#DDE0E5", bgLift: "#F7F8FA", ink: "#101215", muted: "#535965",
+    accent: "#E5322D", accent2: "#FF6B5E", glow: ["#F3C9C7", "#D2D8E2", "#EEF0F3"],
+  },
+  "dark-editorial": {
+    name: "曜石黑", mode: "dark", bg: "#07090D", bgLift: "#262B35", ink: "#F5F7FA", muted: "#98A1B1",
+    accent: "#7FD1FF", accent2: "#3B82F6", glow: ["#1E3A8A", "#0E7490", "#334155"],
+  },
+  "zhihu-blue": {
+    name: "知乎蓝", mode: "dark", bg: "#040C24", bgLift: "#123A7A", ink: "#F4F8FF", muted: "#9FB3D9",
+    accent: "#56C8FF", accent2: "#1772F6", glow: ["#1D4ED8", "#06B6D4", "#7C3AED"],
+  },
+  "cyber-neon": {
+    name: "极光紫", mode: "dark", bg: "#0A0618", bgLift: "#2B1A55", ink: "#F7F3FF", muted: "#B3A8CF",
+    accent: "#C084FC", accent2: "#22D3EE", glow: ["#7C3AED", "#DB2777", "#0891B2"],
   },
   "sunset-promo": {
-    name: "Mondo 橙青", paper: "#0E3B49", ink: "#FBF3E4", field: "#E84A27", accent: "#FBF3E4",
-    cta: "#FBF3E4", ctaInk: "#0E3B49", displayFont: condensed, displayWeight: 700,
+    name: "熔岩橙", mode: "dark", bg: "#0D0A08", bgLift: "#33251C", ink: "#FBF5EF", muted: "#B6A899",
+    accent: "#FF7A1A", accent2: "#FFB347", glow: ["#9A3412", "#B45309", "#57534E"],
   },
 } satisfies Record<PosterTheme, PosterPalette>;
 
-export const productPosterThemes = (Object.keys(posterPalettes) as PosterTheme[]).map((key) => {
-  const paint = posterPalettes[key];
-  return [key, paint.name, paint.paper, paint.field] as const;
-});
+export const defaultPosterTheme: PosterTheme = "clean-light";
 
-export function pressMarks(theme: PosterTheme, w: number, h: number) {
-  const { accent, ink } = posterPalettes[theme];
-  const corners = [[16, 16, 1, 1], [w - 16, 16, -1, 1], [16, h - 16, 1, -1], [w - 16, h - 16, -1, -1]];
-  return `<g fill="none" stroke="${ink}" stroke-opacity=".52">
-    ${corners.map(([x, y, dx, dy]) => `<path d="M${x + dx * 12} ${y}h${-dx * 12}v${dy * 12}"/>`).join("")}
-  </g>${theme === "warm-luxury" ? `<g fill="none" stroke="${accent}" stroke-opacity=".68">
-    <rect x="19" y="19" width="${w - 38}" height="${h - 38}"/>
-    <rect x="24" y="24" width="${w - 48}" height="${h - 48}"/>
-  </g>` : ""}`;
-}
+/** [key, label, swatch base, swatch accent] for the palette picker. */
+export const productPosterThemes = (Object.keys(posterPalettes) as PosterTheme[]).map((key) => {
+  const paint: PosterPalette = posterPalettes[key];
+  return [key, paint.name, paint.bg, paint.accent] as const;
+});

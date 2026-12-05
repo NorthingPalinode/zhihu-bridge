@@ -2,7 +2,10 @@ import type { FactItem, InsightItem, ProductAdCopy, ProductBulletTrace, ProjectD
 import { detectProductCategory, type ProductCopyKey } from "./compliance";
 import { demoPosterLayout } from "./demo";
 import { confirmedProductFacts, isDraftEvidence, zhihuSearchUrl } from "./evidence";
+import { isJargonRule } from "./insights";
 import { findQuantities } from "./numericGuard";
+import { defaultPosterLayout } from "./posterPro";
+import { defaultPosterTheme } from "./posterThemes";
 import { readProductField, scanProductCopyGuard, writeProductField, productTextFields } from "./relapseGuard";
 
 const han = /\p{Script=Han}/u;
@@ -110,7 +113,8 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
     return { text, trace: traceFor(fact), fact, priority };
   }).filter((point) => point.text);
   const omitted = p.facts.filter((fact) => fact.kind === "conflict" && fact.selectedOption === "omit");
-  for (const insight of p.insights.filter((item) => item.enabled)) {
+  // Jargon rules guide wording only; their English phrase is not a product fact, so it never becomes a bullet.
+  for (const insight of p.insights.filter((item) => item.enabled && !isJargonRule(item))) {
     const text = english(insight.localized);
     if (!text || omitted.some((fact) => [insight.term, insight.factRef, text].some((value) =>
       value && (fact.label.includes(value) || (/Apple Health/i.test(fact.label) && /Apple Health/i.test(value)))))) continue;
@@ -133,7 +137,9 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
   const unique = points.filter((point, index) => points.findIndex((entry) => entry.text === point.text) === index);
   const [headline, subheadline] = copyByCategory[category];
   const oldSettings = legacy ? { posterRatio: legacy.posterRatio, posterTheme: legacy.posterTheme,
-    posterLayout: legacy.posterLayout, productImageDataUrl: legacy.productImageDataUrl } : undefined;
+    posterLayout: legacy.posterLayout, posterDesign: legacy.posterDesign, productImageDataUrl: legacy.productImageDataUrl,
+    aiPosters: legacy.aiPosters, posterSource: legacy.posterSource, aiPosterTemplate: legacy.aiPosterTemplate,
+    aiPosterText: legacy.aiPosterText } : undefined;
   const copy: ProductAdCopy = {
     brand: brand.toUpperCase(), eyebrow,
     headline: pulse ? "Wellness, Designed for Everyday Wear." : headline,
@@ -141,8 +147,8 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
       : p.tone === "自然生活化" ? "See how it works"
         : p.tone === "高转化口播" ? (pulse ? "Reserve your ring" : "Shop now")
           : p.tone === "强冲突快节奏" ? "Take a closer look" : pulse ? "Reserve Early Bird" : "Explore product details",
-    posterRatio: "portrait", posterTheme: "zhihu-blue", ...oldSettings,
-    posterLayout: legacy?.posterLayout ?? (p.id === "pulsering-x1" ? demoPosterLayout : "split-visual"),
+    posterRatio: "portrait", posterTheme: defaultPosterTheme, posterDesign: 2, ...oldSettings,
+    posterLayout: legacy?.posterLayout ?? (p.id === "pulsering-x1" ? demoPosterLayout : defaultPosterLayout),
   };
   const extra: { text: string; trace: ProductBulletTrace }[] = [];
   const addExtra = (text: string, trace: ProductBulletTrace) => {

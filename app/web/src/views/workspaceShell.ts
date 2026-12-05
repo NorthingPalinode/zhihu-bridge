@@ -1,4 +1,4 @@
-import { activeEngineLabel, getBackendCapabilities, hasLiveLlm, loadLlmConfig } from "../engine/llm";
+import { getBackendCapabilities } from "../engine/llm";
 import { MARKET_META, SCENARIO_META, store, type ProjectData, type ScenarioKey, type StepKey } from "../mock/store";
 import { isFactPending } from "../product/facts";
 import { escapeHtml } from "../ui/html";
@@ -41,30 +41,28 @@ function projectGroup(scenario: ScenarioKey, projects: ProjectData[], activeProj
 }
 
 function engineStatusCard(): string {
-  const live = hasLiveLlm();
-  const cfg = loadLlmConfig();
   const caps = getBackendCapabilities();
+  const text = caps.siliconflowConfigured;
+  const poster = caps.arkPosterConfigured;
   const short = (model: string) => escapeHtml(model.split("/").pop() || model);
-  const detail = live
-    ? cfg.provider === "siliconflow"
-      ? `${short(cfg.model || caps.siliconflowModel)} + ${short(cfg.imageModel || caps.siliconflowImageModel)}`
-      : escapeHtml(activeEngineLabel())
-    : "点此接入 DeepSeek + Kolors";
+  const ready = text || poster;
+  const detail = [text ? short(caps.siliconflowModel) : "", poster ? "Seedream" : ""].filter(Boolean).join(" · ") || "后端未配置模型 Key";
   return `
-    <button type="button" hx-get="/hx/modal/api-settings" hx-target="#modal-root" aria-label="AI 引擎配置" title="AI 引擎配置 · ${live ? "双模态已连通" : "本地规则引擎"}"
-      class="zb-engine-card flex min-h-11 w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#6aa8ff]">
-      <span class="zb-live-dot" style="--dot:${live ? "#4ade80" : "#fbbf24"}" aria-hidden="true"></span>
+    <div role="status" title="模型由后端统一配置：文本推理${text ? "已就绪" : "未配置"} · 商业海报${poster ? "已就绪" : "未配置"}"
+      class="zb-engine-card flex min-h-11 w-full items-center gap-2.5 px-3 py-2 text-left">
+      <span class="zb-live-dot" style="--dot:${ready ? "#4ade80" : "#fbbf24"}" aria-hidden="true"></span>
       <span data-sidebar-label class="min-w-0 flex-1">
-        <span class="block text-[12px] font-bold ${live ? "text-[#86efac]" : "text-[#fcd34d]"}">${live ? "硅基流动 · 双模态 Live" : "本地规则引擎"}</span>
+        <span class="block text-[12px] font-bold ${ready ? "text-[#86efac]" : "text-[#fcd34d]"}">${ready ? "AI 已就绪" : "本地规则引擎"}</span>
         <span class="block truncate font-mono text-[10.5px] text-[#9db5d8]">${detail}</span>
       </span>
-      <span data-sidebar-label class="shrink-0 text-[#8fa9cf]">${icon("sliders", "size-3.5")}</span>
-    </button>`;
+    </div>`;
 }
 
 interface WorkspaceShellOptions {
   header: string;
   body: string;
+  /** Pinned to the bottom of the content column (sticky); the body should grow (flex-1) so it rests at the bottom on short pages. */
+  footer?: string;
   rightPanel?: string;
 }
 
@@ -122,8 +120,8 @@ export function renderWorkspaceShell(opts: WorkspaceShellOptions & (
           ${opts.header}
         </header>
         <div class="flex min-h-0 flex-1 overflow-hidden">
-          <div id="workspace-scroll" role="region" aria-label="工作台内容" tabindex="0" class="zb-canvas min-w-0 flex-1 overflow-y-auto overscroll-contain">
-            ${opts.body}
+          <div id="workspace-scroll" role="region" aria-label="工作台内容" tabindex="0" class="zb-canvas min-w-0 flex-1 overflow-y-auto overscroll-contain${opts.footer ? " flex flex-col" : ""}">
+            ${opts.body}${opts.footer ?? ""}
           </div>
           ${opts.rightPanel ? `
             <div data-right-panel-backdrop class="workspace-right-backdrop fixed inset-0 z-30 bg-[#030a18]/55 backdrop-blur-[2px]" aria-hidden="true"></div>

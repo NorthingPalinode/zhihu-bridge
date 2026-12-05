@@ -10,7 +10,7 @@ ALLOW_MARK = "scan:allow-fake"
 PATTERNS = [
     ("openai-style key", re.compile(r"\bsk-[A-Za-z0-9_\-]{16,}")),
     ("bearer token", re.compile(r"Bearer\s+(?!<|\$\{|\{|\"|'|\*)[A-Za-z0-9._\-]{20,}")),
-    ("env secret assignment", re.compile(r"^[ \t]*(ZHIHU_ACCESS_SECRET|LLM_API_KEY|SILICONFLOW_API_KEY|ZHIHU_OAUTH_APP_KEY)[ \t]*=[ \t]*[^\s#]+", re.M)),
+    ("env secret assignment", re.compile(r"^[ \t]*(ZHIHU_ACCESS_SECRET|LLM_API_KEY|SILICONFLOW_API_KEY|ARK_API_KEY|ZHIHU_OAUTH_APP_KEY)[ \t]*=[ \t]*[^\s#]+", re.M)),
     ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
 ]
 

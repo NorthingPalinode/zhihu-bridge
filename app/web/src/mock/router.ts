@@ -1,14 +1,12 @@
-import { saveLlmConfig } from "../engine/llm";
 import { localTranslateLine } from "../engine/parser";
 import { assembleProductCopy } from "../product/generator";
 import { renderProductExportModal } from "../product/export";
 import { editProductFields, fixProductCopy, productTextFields, readProductField } from "../product/relapseGuard";
-import { productPosterLayouts, productPosterRatios, productPosterThemes } from "../product/posterPro";
+import { aiPosterTemplates, productPosterLayouts, productPosterRatios, productPosterThemes } from "../product/posterPro";
 import { store, type MarketKey, type ReviewTab, type ScenarioKey, type StepKey } from "./store";
 import { renderProjectsPage } from "../views/home";
 import { renderLanding } from "../views/landing";
 import {
-  renderApiSettingsModal,
   renderArchitectureModal,
   renderExportModal,
   renderNewProjectModal,
@@ -47,9 +45,6 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     const sc = q.get("scenario") === "drama" ? "drama" : "product";
     return { html: renderNewProjectModal(sc) };
   }
-  if (method === "GET" && path === "/hx/modal/api-settings") {
-    return { html: renderApiSettingsModal() };
-  }
   if (method === "GET" && path === "/hx/modal/architecture") {
     return { html: renderArchitectureModal() };
   }
@@ -61,24 +56,6 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     }
     const tab: ExportTab = tabRaw === "compliance" || tabRaw === "glossary" ? tabRaw : "primary";
     return { html: renderExportModal(exportMatch[1], tab) };
-  }
-
-  // Save LLM API Settings
-  if (method === "POST" && path === "/hx/settings/llm") {
-    const pRaw = bodyParams.get("provider");
-    const provider =
-      pRaw === "siliconflow" || pRaw === "gemini" || pRaw === "openai" || pRaw === "codex-cli"
-        ? pRaw
-        : "siliconflow";
-    saveLlmConfig({
-      provider,
-      baseUrl: bodyParams.get("baseUrl") ?? "https://api.siliconflow.cn/v1",
-      apiKey: bodyParams.get("apiKey") ?? "",
-      model: bodyParams.get("model") ?? "deepseek-ai/DeepSeek-V3",
-      imageModel: bodyParams.get("imageModel") ?? "Kwai-Kolors/Kolors",
-      zhihuSecret: bodyParams.get("zhihuSecret") ?? "",
-    });
-    return { html: "", toast: "已保存 AI 引擎与知乎配置", closeModal: true };
   }
 
   // Project CRUD
@@ -138,7 +115,7 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     const reviewTab: ReviewTab = q.get("tab") === "customs" ? "customs" : "adlaw";
     return {
       html: renderWorkbench(projectId, step, { reviewTab }),
-      ...(step !== requested ? { toast: "请先点击右上角「下一步」由 AI 生成本步骤内容" } : {}),
+      ...(step !== requested ? { toast: "请先点击底部「下一步」由 AI 生成本步骤内容" } : {}),
     };
   }
 
@@ -263,10 +240,14 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
       const ratio = productPosterRatios.find(([key]) => key === q.get("ratio"))?.[0];
       const theme = productPosterThemes.find(([key]) => key === q.get("theme"))?.[0];
       const layout = productPosterLayouts.find(([key]) => key === q.get("layout"))?.[0];
+      const template = aiPosterTemplates.find(([key]) => key === q.get("template"))?.[0];
+      const source = q.get("source") === "ai" || q.get("source") === "vector" ? q.get("source") as "ai" | "vector" : undefined;
       store.updateProductCopy(projectId, {
         ...(ratio ? { posterRatio: ratio } : {}),
         ...(theme ? { posterTheme: theme } : {}),
-        ...(layout ? { posterLayout: layout } : {}),
+        ...(layout ? { posterLayout: layout, posterSource: "vector" as const } : {}),
+        ...(template ? { aiPosterTemplate: template } : {}),
+        ...(source ? { posterSource: source } : {}),
       });
     } else if (action === "sync") {
       store.updateProductCopy(projectId, assembleProductCopy(p, { preserveUserEdits: q.get("regenerate") !== "1" }));

@@ -1,4 +1,4 @@
-"""V2.0 项目持久化、硅基流动双模态（文本推理 + 产品主视觉生图）与自动抠图 API。"""
+"""V2.0 项目持久化、AI 双模态（文本推理 + 产品主视觉生图）与自动抠图 API。"""
 from __future__ import annotations
 
 import base64
@@ -148,7 +148,7 @@ def register_ai_api(app: FastAPI) -> None:
         deleted = deps.store.delete_project(project_id)
         return {"ok": True, "deleted": deleted, "id": project_id}
 
-    # ---------------- 硅基流动 + 知乎连通性检测 ----------------
+    # ---------------- AI 引擎 + 知乎连通性检测 ----------------
     @app.post("/api/ai/config/test")
     async def test_ai_config(body: ConfigTestBody):
         sf_client = deps.siliconflow.with_key(body.apiKey) if body.apiKey.strip() else deps.siliconflow
@@ -165,7 +165,7 @@ def register_ai_api(app: FastAPI) -> None:
                 if sf_client is not deps.siliconflow:
                     await sf_client.close()
         else:
-            sf_result = {"ok": False, "kind": "disabled", "detail": "未配置硅基流动 API Key"}
+            sf_result = {"ok": False, "kind": "disabled", "detail": "未配置 AI 引擎 API Key"}
 
         zhihu_result: dict[str, Any] = {"ok": False, "mode": "disabled", "detail": "知乎实时检索未配置"}
         secret = body.zhihuSecret.strip()
@@ -187,7 +187,7 @@ def register_ai_api(app: FastAPI) -> None:
             "supportedImageModels": [{"id": mid, "label": label} for mid, label in SUPPORTED_IMAGE_MODELS],
         }
 
-    # ---------------- 硅基流动文本对话代理 ----------------
+    # ---------------- AI 引擎文本对话代理 ----------------
     @app.post("/api/ai/chat")
     async def ai_chat(body: AiChatBody):
         sf_client = deps.siliconflow.with_key(body.apiKey) if body.apiKey.strip() else deps.siliconflow
@@ -246,7 +246,7 @@ def register_ai_api(app: FastAPI) -> None:
                 content={
                     "ok": False,
                     "kind": "disabled",
-                    "detail": "尚未配置硅基流动 API Key，请在侧栏「AI 引擎配置」填入 Key 或配置环境变量 SILICONFLOW_API_KEY",
+                    "detail": "尚未配置 AI 引擎 API Key，请在侧栏「AI 引擎配置」填入 Key 或配置环境变量 SILICONFLOW_API_KEY",
                 },
             )
 
@@ -302,10 +302,11 @@ def register_ai_api(app: FastAPI) -> None:
 
     @app.get("/api/assets/{filename}")
     def get_asset(filename: str):
-        if not SAFE_ID_RE.match(filename) or not filename.endswith(".png"):
+        media = {".png": "image/png", ".jpg": "image/jpeg"}.get(Path(filename).suffix.lower())
+        if not SAFE_ID_RE.match(filename) or not media:
             raise HTTPException(404, "资源不存在")
         target = (deps.settings.assets_dir / filename).resolve()
         root = deps.settings.assets_dir.resolve()
         if root not in target.parents or not target.is_file():
             raise HTTPException(404, "资源不存在")
-        return FileResponse(target, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+        return FileResponse(target, media_type=media, headers={"Cache-Control": "public, max-age=86400"})

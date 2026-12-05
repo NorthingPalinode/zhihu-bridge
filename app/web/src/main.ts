@@ -1,6 +1,6 @@
 import "./styles.css";
 import htmx from "htmx.org";
-import { callLlmChat, hasLiveLlm, hydrateBackendCapabilities, searchZhihuInternal, testAiConnectivity } from "./engine/llm";
+import { callLlmChat, hasLiveLlm, hydrateBackendCapabilities, searchZhihuInternal } from "./engine/llm";
 import { localTranslateLine, type UploadedFilePayload } from "./engine/parser";
 import { installHtmxMockAdapter } from "./mock/htmxAdapter";
 import { MARKET_META, store, type ReviewTab, type StepKey } from "./mock/store";
@@ -26,7 +26,8 @@ import {
 } from "./product/ecosystem";
 import { confirmProductRisk } from "./product/step3View";
 import { downloadBlob, handleProductExportAction } from "./product/export";
-import { posterPdf, posterPng } from "./product/posterPro";
+import { inlinePosterAssets, posterPdf, posterPng } from "./product/posterPro";
+import { generateAiPoster, saveAiPosterText } from "./product/aiPoster";
 import type { PosterRatio } from "./product/posterThemes";
 import { escapeHtml } from "./views/home";
 
@@ -49,8 +50,10 @@ declare global {
     zbRescanWithAi: (projectId: string, reviewTab: ReviewTab) => Promise<void>;
     zbUploadProductImage: (projectId: string, input: HTMLInputElement) => Promise<void>;
     zbGenerateHeroImage: (projectId: string, step: StepKey, reviewTab: ReviewTab) => Promise<void>;
+    zbGenerateAiPoster: (projectId: string, step: StepKey, reviewTab: ReviewTab) => Promise<void>;
+    zbSaveAiPosterText: (projectId: string) => void;
+    zbDownloadPosterSvg: (filename: string, svgHtml: string) => Promise<void>;
     zbCutoutProductImage: (projectId: string, step: StepKey, reviewTab: ReviewTab) => Promise<void>;
-    zbTestAiConfig: () => Promise<void>;
     zbRunZhihuConsensus: (projectId: string) => Promise<void>;
     zbRunProductRedTeam: (projectId: string) => Promise<void>;
     zbApplyRedTeamFix: (projectId: string, reviewId: string) => void;
@@ -99,6 +102,16 @@ window.zbDownloadText = (filename: string, content: string) => {
   a.click();
   URL.revokeObjectURL(url);
   showToast(`已下载 ${filename}`);
+};
+
+// SVG files must carry their images: AI posters reference the server asset store, so embed them first.
+window.zbDownloadPosterSvg = async (filename: string, svgHtml: string) => {
+  try {
+    downloadBlob(filename, new Blob([await inlinePosterAssets(svgHtml)], { type: "image/svg+xml;charset=utf-8" }));
+    showToast(`已下载 ${filename}`);
+  } catch {
+    showToast("SVG 导出失败，请确认后端服务在运行");
+  }
 };
 
 window.zbDownloadPosterPng = async (filename: string, svgHtml: string) => {
@@ -527,9 +540,11 @@ window.zbAiTranslateDrama = async (projectId: string) => {
   );
 
   htmx.ajax("get", `/hx/workbench/${projectId}/content`, { target: "#main-view", swap: "innerHTML" });
-  showToast(usedLive ? "实时 AI 字幕重译完成" : "已由本地规则引擎重译字幕（可在侧边栏「AI 引擎配置」接入硅基流动）");
+  showToast(usedLive ? "实时 AI 字幕重译完成" : "已由本地规则引擎重译字幕（后端配置模型 Key 后自动启用实时 AI）");
 };
 
+window.zbGenerateAiPoster = (projectId: string, step: StepKey, reviewTab: ReviewTab) => generateAiPoster(projectId, step, reviewTab, showToast);
+window.zbSaveAiPosterText = (projectId: string) => saveAiPosterText(projectId);
 window.zbGenerateHeroImage = (projectId: string, step: StepKey, reviewTab: ReviewTab) =>
   generateHeroImageForProject(projectId, step, reviewTab, showToast);
 
@@ -545,6 +560,66 @@ window.zbQueueZhihuTopic = (projectId: string, reviewId: string) =>
   queueZhihuTopicForProject(projectId, reviewId, showToast);
 window.zbGenerateZhihuFeedback = (projectId: string) => generateZhihuFeedbackForProject(projectId, showToast);
 
+// 海报放大：点「放大」或点画面空白处，在全屏层里按屏幕尺寸重绘矢量海报（标题/卖点/脚注仍是反查）
+let posterZoomResize: (() => void) | undefined;
+function openPosterZoom(host: Element): void {
+  const source = host.querySelector("svg");
+  if (!source || document.getElementById("poster-zoom-dialog")) return;
+  const w = Number(source.getAttribute("width")) || 720;
+  const h = Number(source.getAttribute("height")) || 900;
+  // The copy lives in the same document: give its ids a new prefix so gradients and <use> stay self-contained.
+  let markup = source.outerHTML;
+  for (const id of new Set([...markup.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]))) {
+    markup = markup.split(`"${id}"`).join(`"zoom-${id}"`).split(`#${id}"`).join(`#zoom-${id}"`).split(`#${id})`).join(`#zoom-${id})`);
+  }
+  const dialog = document.createElement("dialog");
+  dialog.id = "poster-zoom-dialog";
+  dialog.setAttribute("aria-label", "海报放大预览");
+  dialog.className = "m-0 h-dvh max-h-none w-screen max-w-none bg-transparent p-0 text-white backdrop:bg-[#04070d]/88 backdrop:backdrop-blur-sm";
+  dialog.innerHTML = `
+    <div data-zoom-stage class="flex h-full w-full cursor-zoom-out flex-col items-center justify-center gap-3 p-4">
+      <div data-zoom-frame class="cursor-default overflow-hidden rounded-lg shadow-[0_30px_80px_rgba(0,0,0,.55)] [&>svg]:block">${markup}</div>
+      <p class="text-xs text-white/70">${window.matchMedia("(pointer: coarse)").matches ? "点击空白处或右上角 × 关闭" : "Esc 或点击空白处关闭"}</p>
+    </div>
+    <button type="button" data-zoom-close aria-label="关闭放大预览" autofocus
+      class="absolute right-4 top-4 inline-flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/12 text-white ring-1 ring-white/25 hover:bg-white/22 focus-visible:outline-2 focus-visible:outline-[#9cc6ff]">
+      <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>`;
+  document.body.append(dialog);
+  const svg = dialog.querySelector<SVGSVGElement>("[data-zoom-frame] svg")!;
+  const fit = () => {
+    // Vector poster: scale to the screen (upscaling too), keeping room for the hint and close button.
+    const scale = Math.min((window.innerWidth - 32) / w, (window.innerHeight - 80) / h);
+    svg.setAttribute("width", String(Math.round(w * scale)));
+    svg.setAttribute("height", String(Math.round(h * scale)));
+  };
+  fit();
+  posterZoomResize = fit;
+  window.addEventListener("resize", fit);
+  dialog.addEventListener("click", (event) => {
+    const t = event.target as Element;
+    if (t.closest("[data-zoom-close]") || !t.closest("[data-zoom-frame]")) dialog.close();
+  });
+  dialog.addEventListener("close", () => {
+    if (posterZoomResize) window.removeEventListener("resize", posterZoomResize);
+    posterZoomResize = undefined;
+    dialog.remove();
+  }, { once: true });
+  dialog.showModal();
+}
+
+document.addEventListener("click", (event) => {
+  const target = event.target as Element | null;
+  const opener = target?.closest?.("[data-poster-zoom-open]");
+  if (opener) {
+    const host = document.getElementById(opener.getAttribute("data-poster-zoom-open") ?? "");
+    if (host) openPosterZoom(host);
+    return;
+  }
+  const host = target?.closest?.("[data-poster-zoom]");
+  if (host && host.id !== "live-poster-canvas") openPosterZoom(host);
+});
+
 // 海报即证据：点击右侧实时海报上的标题/卖点/脚注，反查定位左侧对应输入字段与溯源抽屉
 document.addEventListener("click", (event) => {
   const target = event.target as Element | null;
@@ -552,7 +627,10 @@ document.addEventListener("click", (event) => {
   if (!posterCanvas) return;
   const region = target?.closest?.("[data-poster-field]") as Element | null;
   const field = region?.getAttribute("data-poster-field");
-  if (!field) return;
+  if (!field) {
+    openPosterZoom(posterCanvas);
+    return;
+  }
 
   const input = document.querySelector<HTMLElement>(`[data-product-field="${CSS.escape(field)}"]`);
   if (input) {
@@ -571,47 +649,51 @@ document.addEventListener("click", (event) => {
   }
 });
 
-window.zbTestAiConfig = async () => {
-  const resultEl = document.getElementById("ai-config-test-result");
-  const btn = document.getElementById("ai-config-test-btn") as HTMLButtonElement | null;
-  const apiKey = (document.getElementById("llm-key") as HTMLInputElement | null)?.value.trim() || "";
-  const textModel = (document.getElementById("llm-model") as HTMLInputElement | null)?.value.trim() || "";
-  const imageModel = (document.getElementById("llm-image-model") as HTMLSelectElement | null)?.value.trim() || "";
-  const zhihuSecret = (document.getElementById("zhihu-secret") as HTMLInputElement | null)?.value.trim() || "";
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "测试中…";
+// 规则 ↔ 海报联动：02 的规则卡悬停/聚焦时，右侧海报只亮出该规则的落点；启停规则后闪一下变化的位置
+let posterFlashTimer: number | undefined;
+let posterFlashing = false;
+function spotlightPoster(field?: string, flash = false): void {
+  const canvas = document.getElementById("live-poster-canvas");
+  if (!canvas) return;
+  window.clearTimeout(posterFlashTimer);
+  posterFlashing = false;
+  canvas.classList.remove("zb-poster-focus");
+  canvas.querySelectorAll(".zb-poster-hit").forEach((el) => el.classList.remove("zb-poster-hit"));
+  const region = field ? canvas.querySelector(`[data-poster-field="${CSS.escape(field)}"]`) : null;
+  if (!region) return;
+  region.classList.add("zb-poster-hit");
+  canvas.classList.add("zb-poster-focus");
+  if (flash) {
+    posterFlashing = true;
+    posterFlashTimer = window.setTimeout(() => spotlightPoster(spotlightCard?.getAttribute("data-poster-target") || undefined), 1800);
   }
-  try {
-    const res = await testAiConnectivity({ apiKey, textModel, imageModel, zhihuSecret });
-    if (resultEl) {
-      resultEl.classList.remove("hidden");
-      const sfLine = res.siliconflow?.ok
-        ? `硅基流动已连通（文本：${escapeHtml(res.siliconflow.textModel || textModel)} · 生图：${escapeHtml(res.siliconflow.imageModel || imageModel)}）`
-        : `硅基流动未连通：${escapeHtml(res.siliconflow?.detail || "请检查 API Key")}`;
-      const zhLine = res.zhihu?.ok
-        ? `知乎开放平台已连通（${escapeHtml(res.zhihu.mode || "live")}）`
-        : `知乎开放平台：${escapeHtml(res.zhihu?.detail || "未配置，将自动降级为知乎站内检索入口")}`;
-      resultEl.innerHTML = `<p class="${res.siliconflow?.ok ? "text-foreground font-medium" : "text-destructive"}">${sfLine}</p><p class="text-muted-foreground mt-1">${zhLine}</p>`;
-    }
-    if (res.siliconflow?.ok) {
-      await hydrateBackendCapabilities();
-      showToast("硅基流动双模态引擎连通成功");
-    } else {
-      showToast(res.siliconflow?.detail || "连通性测试未通过");
-    }
-  } catch {
-    if (resultEl) {
-      resultEl.classList.remove("hidden");
-      resultEl.innerHTML = '<p class="text-destructive">无法连接本地 FastAPI 后端，请确认已通过 start.py 启动服务。</p>';
-    }
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = "测试连通性";
-    }
-  }
+}
+let spotlightCard: Element | null = null;
+const followRuleCard = (event: Event) => {
+  const card = (event.target as Element | null)?.closest?.("[data-poster-target]") ?? null;
+  if (card === spotlightCard) return;
+  spotlightCard = card;
+  // Let a toggle's flash finish; the cursor usually still rests on the card that was just re-rendered.
+  if (!posterFlashing) spotlightPoster(card?.getAttribute("data-poster-target") || undefined);
 };
+document.addEventListener("mouseover", followRuleCard);
+document.addEventListener("focusin", followRuleCard);
+
+let pendingRuleFlash: { ruleId: string; before: string } | undefined;
+// Capture phase: the local router swaps synchronously inside htmx's own click handler.
+document.addEventListener("click", (event) => {
+  const card = (event.target as Element | null)?.closest?.("[data-rule-toggle]")?.closest("[data-rule-id]");
+  if (card) pendingRuleFlash = { ruleId: card.getAttribute("data-rule-id") ?? "", before: card.getAttribute("data-poster-target") ?? "" };
+}, true);
+document.addEventListener("htmx:afterSwap", (event) => {
+  if (!pendingRuleFlash || (event.target as Element | null)?.id !== "main-view") return;
+  const { ruleId, before } = pendingRuleFlash;
+  pendingRuleFlash = undefined;
+  spotlightCard = null;
+  const card = document.querySelector(`[data-rule-id="${CSS.escape(ruleId)}"]`);
+  // Enabling shows where the rule now lands; disabling shows the spot it just left.
+  requestAnimationFrame(() => spotlightPoster(card?.getAttribute("data-poster-target") || before, true));
+});
 
 function hashToHxUrl(hash: string): string {
   const route = hash.replace(/^#\/?/, "");
@@ -1111,7 +1193,8 @@ htmx.ajax("get", initialUrl, { target: "#main-view", swap: "innerHTML" });
 
 // 异步同步后端能力状态与 SQLite 持久化项目，不阻塞首屏渲染
 void Promise.all([hydrateBackendCapabilities(), store.hydrateFromBackend()]).then(([, hydrated]) => {
-  if (hydrated) {
+  // The first render happens before /api/health answers; redraw panels that depend on backend capabilities.
+  if (hydrated || document.getElementById("ai-poster-panel")) {
     const current = hashToHxUrl(window.location.hash);
     if (current.startsWith("/hx/projects") || current.startsWith("/hx/workbench/")) {
       htmx.ajax("get", current, { target: "#main-view", swap: "innerHTML" });

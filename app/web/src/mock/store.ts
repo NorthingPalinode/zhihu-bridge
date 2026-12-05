@@ -85,6 +85,16 @@ export interface InsightItem {
   sourceMode?: "live" | "cache" | "seed" | "ai_inferred" | "custom";
   factRef?: string;
   enabled: boolean;
+  /** "jargon" = Chinese marketing slang: wording guidance for AI rewrites, never a standalone poster bullet. */
+  kind?: "term" | "jargon";
+  /** How an overseas reader actually reads the literal translation. */
+  misread?: string;
+  /** The Chinese sentence the term was found in, and the file it came from. */
+  sourceQuote?: string;
+  sourceFile?: string;
+  /** Zhihu discussion backing the rule (title without vote counts, short excerpt). */
+  zhihuTitle?: string;
+  zhihuExcerpt?: string;
 }
 
 export interface DramaCue {
@@ -127,6 +137,32 @@ export interface ProductAdCopy {
   syncedFingerprint?: string;
   posterRatio: PosterRatio;
   posterTheme: PosterTheme;
+  /** Poster design generation; 2 = Lab / Studio / Aurora with tech palettes. */
+  posterDesign?: number;
+  /** AI commercial posters generated with Seedream, one per ratio (the image lives in the server asset store). */
+  aiPosters?: Partial<Record<PosterRatio, AiPosterRecord>>;
+  /** Which poster the live panel and exports use when an AI poster exists for the ratio. */
+  posterSource?: "ai" | "vector";
+  aiPosterTemplate?: string;
+  /** Text the model is asked to draw; prefilled from the verified copy, editable before generating. */
+  aiPosterText?: AiPosterText;
+}
+
+export interface AiPosterText {
+  name: string;
+  headline: string;
+  badges: string[];
+  cta: string;
+}
+
+export interface AiPosterRecord {
+  assetUrl: string;
+  template: string;
+  model: string;
+  size: string;
+  /** Exactly what the model was asked to render, for the user to check against the image. */
+  texts: string[];
+  createdAt: string;
 }
 
 export interface ComplianceOption {
@@ -226,6 +262,34 @@ export interface ProjectData {
 
 const STORAGE_KEY = "zb-projects-v5";
 
+/** Older saves carry copy that named the third-party model vendor; keep persisted text about Zhihu only. */
+const LEGACY_VENDOR = "硅基流动";
+/** Saved retro poster styles (Mondo / Bass / Swiss) no longer exist; move those projects once to the new default. */
+export const POSTER_DESIGN = 2;
+function upgradePosterDesign(project: ProjectData): void {
+  const copy = project.productCopy;
+  if (!copy || (copy.posterDesign ?? 1) >= POSTER_DESIGN) return;
+  copy.posterLayout = "minimal-spec";
+  copy.posterTheme = "clean-light";
+  copy.posterDesign = POSTER_DESIGN;
+}
+
+function stripLegacyVendorCopy(project: ProjectData): ProjectData {
+  upgradePosterDesign(project);
+  const dropSentences = (text: string) =>
+    (text.match(/[^。]+。?/g) ?? []).filter((s) => !s.includes(LEGACY_VENDOR)).join("").replace(/，$/, "。");
+  if (project.zhihuConsensusSummary?.includes(LEGACY_VENDOR)) {
+    project.zhihuConsensusSummary = dropSentences(project.zhihuConsensusSummary);
+  }
+  if (project.redteamReport?.summary.includes(LEGACY_VENDOR)) {
+    project.redteamReport.summary = dropSentences(project.redteamReport.summary);
+  }
+  for (const item of project.insights ?? []) {
+    if (item.zhihuCite?.includes(LEGACY_VENDOR)) item.zhihuCite = item.zhihuCite.split(LEGACY_VENDOR).join("").replace(/^\s*[×xX]\s*/, "").trim();
+  }
+  return project;
+}
+
 const INITIAL_PROJECTS: ProjectData[] = [
   ...REAL_PRODUCT_PROJECTS,
   {
@@ -252,8 +316,9 @@ const INITIAL_PROJECTS: ProjectData[] = [
       ],
       cta: "Reserve Early Bird",
       posterRatio: "portrait",
-      posterTheme: "zhihu-blue",
+      posterTheme: "clean-light",
       posterLayout: demoPosterLayout,
+      posterDesign: POSTER_DESIGN,
     },
     adLawFindings: [],
     culturalFindings: [],
@@ -428,6 +493,7 @@ class ProjectStore {
           if (missingReal.length > 0 && this.projects.some((p) => p.id === "pulsering-x1")) {
             this.projects = [...structuredClone(missingReal), ...this.projects];
           }
+          this.projects.forEach(stripLegacyVendorCopy);
           return;
         }
       }
@@ -474,7 +540,7 @@ class ProjectStore {
       for (const local of this.projects) {
         if (!byId.has(local.id)) byId.set(local.id, local);
       }
-      this.projects = Array.from(byId.values());
+      this.projects = Array.from(byId.values()).map(stripLegacyVendorCopy);
       try {
         if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, JSON.stringify(this.projects));
       } catch {

@@ -1,4 +1,4 @@
-"""V2.0 项目持久化、硅基流动双模态适配与自动抠图测试（全部离线 MockTransport）。"""
+"""V2.0 项目持久化、AI 双模态适配与自动抠图测试（全部离线 MockTransport）。"""
 from __future__ import annotations
 
 import base64

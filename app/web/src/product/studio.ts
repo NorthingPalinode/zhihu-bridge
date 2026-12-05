@@ -4,7 +4,7 @@ import { MARKET_META, store, type ProjectData, type ReviewTab, type StepKey } fr
 import { runWithAiTransition } from "../ui/aiLoader";
 import { confirmedProductFacts, getDraftSourcesText, getProductWorkflowMode, isDraftEvidence } from "./evidence";
 import { assembleProductCopy } from "./generator";
-import { buildProductPosterSvg, encodeProductImage } from "./posterPro";
+import { buildPosterSvg, encodeProductImage } from "./posterPro";
 import { editProductFields, productTextFields, scanProductCopyGuard } from "./relapseGuard";
 import { renderProductGuard } from "./step4View";
 import { renderLiveGuardRecord } from "./livePanel";
@@ -25,7 +25,7 @@ export function handleProductEdit(event: Event) {
   const copy = editProductFields(p.productCopy, { [field]: input.value });
   store.updateProductCopy(p.id, copy);
   const preview = document.getElementById("live-poster-canvas");
-  if (preview) preview.innerHTML = buildProductPosterSvg(copy, "live-poster", p);
+  if (preview) preview.innerHTML = buildPosterSvg(copy, "live-poster", p);
   const record = document.querySelector("[data-live-guard-record]");
   if (record) record.innerHTML = renderLiveGuardRecord(p, copy);
   const guard = studio.querySelector<HTMLElement>("[data-product-guard]");
@@ -152,7 +152,7 @@ export async function generateOrAuditProductCopy(projectId: string, toast: (msg:
     mode === "audit" ? "正在对照原始素材审核并修改您的宣传推广文案…" : "正在根据原始产品素材从零生成海外宣传推广文案…",
     mode === "audit"
       ? ["读取已核验原始素材事实", "逐句比对用户上传的宣传推广文案与法规红线", "输出合规改写版英文海报文案并执行风控守门"]
-      : ["读取已核验原始素材事实与知乎语境策略", "从零撰写高转化海外英文推广文案", "执行实时风控守门并刷新 Mondo 海报"],
+      : ["读取已核验原始素材事实与知乎语境策略", "从零撰写高转化海外英文推广文案", "执行实时风控守门并刷新实时海报"],
     async () => {
       const baseCopy = assembleProductCopy(p, { preserveUserEdits: false });
       if (!hasLiveLlm()) {
@@ -260,11 +260,11 @@ export async function generateHeroImageForProject(
     .map((f) => `${f.label}: ${f.value}`)
     .slice(0, 8);
 
-  let msg = "产品主视觉生成失败，请检查 AI 引擎配置";
+  let msg = "产品主视觉生成失败，请确认后端已配置模型 Key";
   let ok = false;
   await runWithAiTransition(
-    "正在通过硅基流动生成产品透明主视觉…",
-    ["读取已核验材质与规格", "调用硅基流动文生图模型棚拍渲染", "自动去除棚拍背景并合成 Mondo 海报"],
+    "正在生成产品透明主视觉…",
+    ["读取已核验材质与规格", "调用文生图模型棚拍渲染", "自动去除棚拍背景并合成产品海报"],
     async () => {
       const res = await generateProductHeroImage({
         projectId: p.id,
@@ -304,7 +304,7 @@ export async function cutoutCurrentProductImage(
   let ok = false;
   await runWithAiTransition(
     "正在执行棚拍产品图智能去背…",
-    ["分析边缘背景色", "剥离纯色背景并抗锯齿羽化", "重绘实时 Mondo 海报"],
+    ["分析边缘背景色", "剥离纯色背景并抗锯齿羽化", "重绘实时海报"],
     async () => {
       const res = await cutoutProductImage(current);
       if (res.ok && res.dataUrl) {

@@ -40,16 +40,23 @@ npm run dev   # http://127.0.0.1:5173/ ，/api 自动代理到 127.0.0.1:8787
 
 ## 4. 环境变量（知乎开放平台 / 模型）
 
-本项目不会自动读取 `.env` 文件，请在启动前设置环境变量（全部键名见 `.env.example`）：
+后端本身只读环境变量（全部键名见 `.env.example`）。为方便本机使用，`start.py` 启动时会额外读取 `app/var/local.env`（`var/` 已被 git 忽略、也不在凭证扫描范围内），已设置的环境变量优先：
+
+```text
+# app/var/local.env —— 在等号后填入你的火山引擎方舟 API Key
+ARK_API_KEY=
+```
+
+也可以直接设置环境变量：
 
 ```powershell
 $env:ZHIHU_LIVE_ENABLED = 'true'
 $env:ZHIHU_ACCESS_SECRET = '<你的知乎 Access Secret>'
-$env:SILICONFLOW_API_KEY = '<你的硅基流动 API Key>'
+$env:SILICONFLOW_API_KEY = '<你的 AI 引擎 API Key>'
 .\start.ps1
 ```
 
-硅基流动用于 V2 文本推理和生图，可通过 `SILICONFLOW_MODEL` 与 `SILICONFLOW_IMAGE_MODEL` 选择模型。工作台通过 `/api/projects` 将项目同步到 SQLite，数据库默认位于 `app/var/bridge.sqlite3`。Python 的 OpenAI 兼容文本适配器读 `LLM_BASE_URL`、`LLM_API_KEY` 与 `LLM_MAIN_MODEL`，可单独调用。
+AI 引擎用于 V2 文本推理和生图，可通过 `SILICONFLOW_MODEL` 与 `SILICONFLOW_IMAGE_MODEL` 选择模型。工作台通过 `/api/projects` 将项目同步到 SQLite，数据库默认位于 `app/var/bridge.sqlite3`。Python 的 OpenAI 兼容文本适配器读 `LLM_BASE_URL`、`LLM_API_KEY` 与 `LLM_MAIN_MODEL`，可单独调用。
 
 ## 5. 测试与验收
 

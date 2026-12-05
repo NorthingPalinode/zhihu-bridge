@@ -32,7 +32,7 @@ const NOISE_LABEL_RE = new RegExp(
     "^(?:发布日期|更新日期|固件版本|软件版本|文档版本|版本号|修订日期|升级说明|本次更新|更新内容|更新日志)$",
     "App\\s*(?:iOS|Android)?\\s*版本$",
     // Operation steps, button guides & generic notes
-    "^(?:注意|注意事项|温馨提示|提示|重要提示|备注|说明|阅读提示|使用建议|符号说明|目录|开机|关机|配对|长按|短按|单击|双击|三击|操作|步骤\\s*\\d*|方法\\s*\\d*|FAQ|常见问题|售后服务|联系我们|客服热线|在线技术支持|邮箱|网址|扫码|下载|清洁|清洁耳机|清洁充电盒|重置耳机|恢复出厂设置|自动回连|查找耳机|状态指示灯|充电提示|闪灯方式)$",
+    "^(?:注意|注意事项|温馨提示|提示|重要提示|备注|说明|阅读提示|使用建议|符号说明|目录|开机|关机|配对|长按|短按|单击|双击|三击|操作|步骤\\s*\\d*|方法\\s*\\d*|FAQ|常见问题|开启|关闭|打开|售后服务|联系我们|客服热线|在线技术支持|邮箱|网址|扫码|下载|清洁|清洁耳机|清洁充电盒|重置耳机|恢复出厂设置|自动回连|查找耳机|状态指示灯|充电提示|闪灯方式)$",
     // Verbose sentence-like keys (not real spec labels)
     "[.。?!！？,，;；()（）]",
   ].join("|"),
@@ -144,6 +144,8 @@ function isNoisyFact(label: string, value: string, source: SourceFile): boolean 
   if (cleanLabel.length > (isLongPdf ? 18 : 24) || cleanValue.length < 2 || cleanValue.length > 180) return true;
   if (NOISE_LABEL_RE.test(cleanLabel)) return true;
   if (NOISE_VALUE_RE.test(cleanValue)) return true;
+  // Japanese/other-locale sections and garbled PDF glyph runs are not usable EN/ZH evidence
+  if (/[぀-ヿ]{3,}|[ऀ-෿]/.test(cleanLabel + cleanValue)) return true;
   // Drop broken mid-sentence wraps (ends with dangling preposition/article or incomplete Chinese fragment)
   if (/(?:\b(?:of|and|for|the|to|in|with|or|a|an)$|的$)/i.test(cleanValue)) return true;
   // Drop purely numeric/punctuation garbage values like "1" or "—"
@@ -191,6 +193,38 @@ function scoreSpec(fact: FactItem, source: SourceFile | undefined): number {
   return score;
 }
 
+// PDF text extraction hard-wraps sentences at the page width ("…防水深度最大为" / "60 米。").
+// Re-join a line with the following plain lines until the sentence ends, so one fact is one full sentence.
+const SENTENCE_END_RE = /[。！？；.!?;）)」”]$/;
+const BLOCK_START_RE = /^(?:#{1,6}\s|[-*+•·⚫]\s?|>|\d+[.)、]\s)/;
+const SECTION_HEADING_RE = /^\d+(?:\.\d+)*\s+\S/;
+
+function joinWrappedPdfLines(text: string): string[] {
+  const lines = text.split(/\r?\n/).map((line) => line.trim());
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
+    // Only near-full-width prose lines are hard wraps; short lines are headings or spec-table cells.
+    const wrappable = line.length >= 24 && /[一-鿿]/.test(line) && !/^#{1,6}\s/.test(line)
+      && !SECTION_HEADING_RE.test(line) && !/https?:\/\/\S+$/.test(line);
+    for (let joined = 0; wrappable && joined < 3 && !SENTENCE_END_RE.test(line); joined++) {
+      const next = lines[i + 1];
+      if (!next || BLOCK_START_RE.test(next) || (SECTION_HEADING_RE.test(next) && !SENTENCE_END_RE.test(next))) break;
+      // A continuation is either the sentence's tail (ends it) or another full-width line; anything else is a page header/footer.
+      if (!SENTENCE_END_RE.test(next) && next.length < 24) break;
+      line += /[A-Za-z0-9]$/.test(line) || /^[A-Za-z0-9]/.test(next) ? " " + next : next;
+      i++;
+    }
+    // A run-on paragraph that still has no ending: keep it up to its last complete sentence.
+    if (wrappable && !SENTENCE_END_RE.test(line)) {
+      const cut = line.lastIndexOf("。");
+      if (cut > 8) line = line.slice(0, cut + 1);
+    }
+    out.push(line);
+  }
+  return out;
+}
+
 function structuredRows(source: SourceFile): { label: string; value: string; quote: string }[] {
   const text = (source.content ?? "").replace(/^\uFEFF/, "");
   if (source.type.toUpperCase() === "CSV") {
@@ -209,7 +243,7 @@ function structuredRows(source: SourceFile): { label: string; value: string; quo
   let skippedForeignDoc = false;
   const rows: { label: string; value: string; quote: string }[] = [];
 
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of isLongPdf ? joinWrappedPdfLines(text) : text.split(/\r?\n/)) {
     const quote = line.trim();
     if (!quote || quote.startsWith(">")) continue;
     // In multilingual EU DoC PDFs, stop once translated non-EN/ZH declarations begin (keeps English + UK sections cleanly)

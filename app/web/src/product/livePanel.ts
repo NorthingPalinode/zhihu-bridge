@@ -6,7 +6,10 @@ import { zhihuSearchUrl } from "./evidence";
 import type { ProductCopyKey } from "./compliance";
 import { assembleProductCopy } from "./generator";
 import { normalizeProductInsights } from "./insights";
-import { buildProductPosterSvg, productPosterLayouts, productPosterRatios, productPosterThemes } from "./posterPro";
+import {
+  aiPosterFor, aiPosterTemplates, buildPosterSvg, defaultAiPosterTemplate, defaultAiPosterText, defaultPosterLayout,
+  productPosterLayouts, productPosterRatios, productPosterThemes, productReferenceImage,
+} from "./posterPro";
 import { productFieldLabel, readProductField, scanProductCopyGuard } from "./relapseGuard";
 import { chosenTreatment, factDecision, readProductExportReview } from "./report";
 
@@ -94,6 +97,100 @@ function renderChangeLog(p: ProjectData, copy: ProductAdCopy, review: ReturnType
     <div data-live-guard-record>${renderLiveGuardRecord(p, copy)}</div>`;
 }
 
+/** AI mode: style template, the text the model will draw, generate for the current ratio, then check the text. */
+function renderAiPosterControls(p: ProjectData, copy: ProductAdCopy, posterBase: string, step: StepKey, reviewTab: ReviewTab) {
+  const caps = getBackendCapabilities();
+  const ready = caps.arkPosterConfigured;
+  const template = copy.aiPosterTemplate ?? defaultAiPosterTemplate;
+  const hint = aiPosterTemplates.find(([key]) => key === template)?.[2] ?? "";
+  const text = copy.aiPosterText ?? defaultAiPosterText(copy);
+  const record = copy.aiPosters?.[copy.posterRatio];
+  const again = record?.template === template;
+  const ratioLabel = productPosterRatios.find(([key]) => key === copy.posterRatio)?.[1] ?? "当前画幅";
+  const id = esc(p.id);
+  const input = (name: string, label: string, value: string, placeholder = "") => `<label class="grid gap-0.5">
+      <span class="text-[11px] text-muted-foreground">${label}</span>
+      <input name="${name}" value="${esc(value)}" placeholder="${esc(placeholder)}" maxlength="120" class="input h-8 w-full text-xs"
+        onchange="window.zbSaveAiPosterText?.('${id}')">
+    </label>`;
+  return `<div id="ai-poster-panel" class="space-y-2.5">
+    ${ready ? "" : `<p class="zb-chip zb-tone-warn w-full justify-center">${caps.checked ? "后端未配置火山引擎 Key（ARK_API_KEY），暂不能生成" : "正在连接后端服务…"}</p>`}
+    ${renderAiReference(p, copy, step, reviewTab)}
+    <p class="text-[11px] font-semibold text-foreground">风格模板</p>
+    <div class="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="海报风格模板">
+      ${aiPosterTemplates.map(([key, label, tip]) => `<button type="button" role="radio" aria-checked="${key === template}" title="${esc(tip)}"
+        hx-post="${posterBase}&template=${key}" ${hx}
+        class="min-h-8 cursor-pointer rounded-lg border border-border bg-card px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground aria-checked:border-primary aria-checked:bg-[var(--info-soft)] aria-checked:font-semibold aria-checked:text-[var(--info-ink)]">${label}</button>`).join("")}
+    </div>
+    <p class="text-[11px] text-muted-foreground">${esc(hint)}</p>
+    <details class="rounded-lg border border-border px-2.5 py-2">
+      <summary class="cursor-pointer font-semibold text-foreground">海报文字<span class="font-normal text-muted-foreground"> · 已按核验文案预填，模型会逐字绘制</span></summary>
+      <div class="mt-2 grid gap-1.5">
+        ${input("ai-name", "产品名", text.name)}
+        ${input("ai-headline", "主标题", text.headline)}
+        ${[0, 1, 2].map((i) => input(`ai-badge-${i}`, `参数 ${i + 1}`, text.badges[i] ?? "", "数字 · 说明，如 20 m · Water-resistant")).join("")}
+        ${input("ai-cta", "按钮文字", text.cta)}
+      </div>
+    </details>
+    <button type="button" id="ai-poster-run" class="btn zb-btn-glow h-9 w-full" data-variant="primary" ${ready ? "" : "disabled"}
+      onclick="window.zbGenerateAiPoster?.('${id}', '${step}', '${reviewTab}')">${icon("sparkles", "size-4")}${again ? "重新生成" : "生成商业海报"}</button>
+    <p class="text-center text-[11px] text-muted-foreground">${esc(ratioLabel)} · 约 20–40 秒 · Seedream 2048 px 级高清 · 文字由模型绘制</p>
+    ${record && record.texts.length ? `<details class="rounded-lg bg-[color-mix(in_srgb,var(--muted)_55%,var(--card))] px-2.5 py-2" open>
+      <summary class="cursor-pointer font-semibold text-foreground">${icon("check", "mr-1 inline size-3.5 align-[-2px] text-primary")}文字核对 · 模型按以下 ${record.texts.length} 段文字绘制</summary>
+      <p class="mt-1 text-muted-foreground">放大海报逐条对照；有拼写错误或多出的文字、参数时，点「重新生成」或换个模板。</p>
+      <ol class="mt-1.5 space-y-1">${record.texts.map((line, i) => `<li class="flex gap-2"><span class="zb-num w-4 shrink-0 text-muted-foreground">${i + 1}</span><span class="min-w-0 break-words font-medium text-foreground">${esc(line)}</span></li>`).join("")}</ol>
+    </details>` : ""}
+  </div>`;
+}
+
+/** Product image: the one input both modes use (vector layouts place it; AI posters use it as the reference). */
+function renderProductImageRow(p: ProjectData, copy: ProductAdCopy, base: string, query: string, step: StepKey, reviewTab: ReviewTab) {
+  const id = esc(p.id);
+  const uploaded = Boolean(copy.productImageDataUrl);
+  const official = !uploaded && Boolean(productReferenceImage(copy, p));
+  const status = uploaded ? "已上传" : official ? "官方产品图" : "未设置";
+  const mini = 'class="btn h-7 whitespace-nowrap px-2 text-xs" data-variant="outline" data-size="sm"';
+  return `<div class="flex flex-wrap items-center gap-1.5">
+    <span class="text-xs font-semibold text-foreground">产品图</span>
+    <span class="zb-chip ${uploaded || official ? "zb-tone-ok" : "zb-tone-warn"} mr-auto">${status}</span>
+    <input id="product-image-file" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" tabindex="-1" aria-label="上传产品图文件"
+      data-refresh-url="/hx/workbench/${id}/${step}?tab=${reviewTab}" onchange="window.zbUploadProductImage?.('${id}', this)">
+    <button type="button" id="product-image-pick" ${mini} onclick="document.getElementById('product-image-file')?.click()">${uploaded ? "更换产品图" : "上传产品图"}</button>
+    ${uploaded ? `<button type="button" id="product-image-cutout" ${mini} onclick="window.zbCutoutProductImage?.('${id}', '${step}', '${reviewTab}')">智能去背</button>` : ""}
+    ${uploaded ? `<button type="button" ${mini} hx-post="${base}/image/clear${query}" ${hx}>移除产品图</button>` : ""}
+  </div>`;
+}
+
+/** First step of an AI poster: the product photo the model reproduces, with AI generation when there is none. */
+function renderAiReference(p: ProjectData, copy: ProductAdCopy, step: StepKey, reviewTab: ReviewTab) {
+  const id = esc(p.id);
+  const reference = productReferenceImage(copy, p);
+  const status = copy.productImageDataUrl ? "已上传" : reference ? "官方产品图" : "未设置";
+  return `<div class="space-y-2 rounded-lg border border-border p-2.5">
+    <div class="flex items-center gap-2.5">
+      <span class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-md bg-[color-mix(in_srgb,var(--muted)_70%,var(--card))] ring-1 ring-border">${reference
+        ? `<img src="${esc(reference)}" alt="参考产品图" class="max-h-full max-w-full object-contain">` : icon("file", "size-4 text-muted-foreground")}</span>
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold text-foreground">参考产品图 · ${status}</p>
+        <p class="text-[11px] text-muted-foreground">${reference ? "模型会按这张图还原产品外观" : "没有产品图时外观由模型自由发挥，建议先上传或 AI 生成"}</p>
+      </div>
+      <button type="button" id="product-image-ai-gen" class="btn h-7 shrink-0 whitespace-nowrap px-2 text-xs" data-variant="outline" data-size="sm"
+        aria-controls="hero-gen-panel" onclick="document.getElementById('hero-gen-panel')?.classList.toggle('hidden')">✦ AI 生成产品图</button>
+    </div>
+    <div id="hero-gen-panel" class="hidden space-y-2 border-t border-border pt-2">
+      <p class="text-[11px] text-muted-foreground">按已核验规格棚拍生成产品图并自动去背，生成后会替换当前参考图。</p>
+      <input id="hero-gen-prompt" type="text" class="input h-8 w-full text-xs" placeholder="可选：描述材质/颜色/角度（留空自动依据产品规格生成）" />
+      <div class="flex flex-wrap items-center gap-1.5">
+        <select id="hero-gen-model" class="select h-8 min-w-0 flex-1 text-xs" aria-label="选择生图模型">
+          ${getBackendCapabilities().supportedImageModels.map((m) => `<option value="${esc(m.id)}" ${loadLlmConfig().imageModel === m.id ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
+        </select>
+        <button type="button" id="hero-gen-run" class="btn zb-btn-glow h-8 whitespace-nowrap" data-variant="primary" data-size="sm"
+          onclick="window.zbGenerateHeroImage?.('${id}', '${step}', '${reviewTab}')">生成产品图</button>
+      </div>
+    </div>
+  </div>`;
+}
+
 export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab: ReviewTab) {
   const draft = step !== "content" || !p.productCopy;
   const copy = draft ? assembleProductCopy(p, { preserveUserEdits: true }) : p.productCopy!;
@@ -101,8 +198,18 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
   const id = esc(p.id);
   const base = `/hx/workbench/${id}/product`;
   const query = `?step=${step}&tab=${reviewTab}`;
+  const posterBase = base + "/poster" + query;
   const ratioLabel = productPosterRatios.find(([key]) => key === copy.posterRatio)?.[1] ?? "4:5 竖版";
   const themeLabel = productPosterThemes.find(([key]) => key === copy.posterTheme)?.[1] ?? "";
+  const layoutLabel = productPosterLayouts.find(([key]) => key === (copy.posterLayout ?? defaultPosterLayout))?.[1] ?? "";
+  const record = copy.aiPosters?.[copy.posterRatio];
+  const shownAi = aiPosterFor(copy);
+  // One switch decides what the preview shows; without an explicit choice an existing AI poster wins.
+  const mode: "ai" | "vector" = copy.posterSource ?? (record ? "ai" : "vector");
+  const templateLabel = (key: string) => aiPosterTemplates.find(([k]) => k === key)?.[1] ?? key;
+  const previewLabel = shownAi
+    ? `AI · ${templateLabel(shownAi.template)} · ${ratioLabel}`
+    : mode === "ai" ? `AI 海报待生成 · 当前为矢量预览 · ${ratioLabel}` : `${layoutLabel} · ${themeLabel} · ${ratioLabel}`;
   return `
     <div class="zb-header flex shrink-0 items-center gap-2 px-3 py-2.5 sm:px-4">
       <div role="tablist" aria-label="实时预览" class="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-border bg-[color-mix(in_srgb,var(--muted)_70%,var(--card))] p-1">
@@ -121,51 +228,40 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
           ${review.pendingFacts.length ? `<span class="zb-chip zb-tone-warn">含 ${review.pendingFacts.length} 项待拍板</span>` : ""}
           ${review.blockers.length ? `<span class="zb-chip zb-tone-danger">含 ${review.blockers.length} 项阻断红线</span>` : ""}
         </div>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <input id="product-image-file" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" tabindex="-1" aria-label="上传产品图文件"
-            data-refresh-url="/hx/workbench/${id}/${step}?tab=${reviewTab}" onchange="window.zbUploadProductImage?.('${id}', this)">
-          <button type="button" id="product-image-ai-gen" class="btn zb-btn-glow h-8 whitespace-nowrap" data-variant="primary" data-size="sm"
-            aria-controls="hero-gen-panel" onclick="document.getElementById('hero-gen-panel')?.classList.toggle('hidden')">✦ AI 生成产品图</button>
-          <button type="button" id="product-image-pick" ${button} onclick="document.getElementById('product-image-file')?.click()">${copy.productImageDataUrl ? "更换产品图" : "上传产品图"}</button>
-          ${copy.productImageDataUrl ? `<button type="button" id="product-image-cutout" ${button} onclick="window.zbCutoutProductImage?.('${id}', '${step}', '${reviewTab}')">智能去背</button>` : ""}
-          ${copy.productImageDataUrl ? `<button type="button" ${button} hx-post="${base}/image/clear${query}" ${hx}>移除产品图</button>` : ""}
-        </div>
-        <div id="hero-gen-panel" class="hidden space-y-2 rounded-xl border border-[color-mix(in_srgb,var(--primary)_30%,transparent)] bg-card p-3 text-xs shadow-[var(--shadow-card)]">
-          <div class="flex items-center justify-between gap-2">
-            <span class="flex items-center gap-1.5 font-bold text-foreground">${icon("sparkles", "size-3.5 text-primary")}硅基流动 · 产品主视觉棚拍生成（自动去背）</span>
-            <button type="button" class="text-muted-foreground hover:text-foreground" onclick="document.getElementById('hero-gen-panel')?.classList.add('hidden')">收起</button>
-          </div>
-          <input id="hero-gen-prompt" type="text" class="input h-8 w-full text-xs"
-            placeholder="可选：描述材质/颜色/角度（留空自动依据产品规格生成）" />
-          <div class="flex flex-wrap items-center gap-1.5">
-            <select id="hero-gen-model" class="select h-8 min-w-0 flex-1 text-xs" aria-label="选择生图模型">
-              ${getBackendCapabilities().supportedImageModels.map((m) => `<option value="${esc(m.id)}" ${loadLlmConfig().imageModel === m.id ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
-            </select>
-            <button type="button" id="hero-gen-run" class="btn zb-btn-glow h-8 whitespace-nowrap" data-variant="primary" data-size="sm"
-              onclick="window.zbGenerateHeroImage?.('${id}', '${step}', '${reviewTab}')">生成透明主视觉</button>
-          </div>
-        </div>
+        ${renderProductImageRow(p, copy, base, query, step, reviewTab)}
         <figure class="zb-pedestal">
           <div class="mb-2 flex items-center justify-between gap-2 px-0.5">
-            <span class="zb-kicker text-[10px] text-[#9cc6ff]">Mondo · ${esc(ratioLabel)}</span>
-            <span class="truncate text-[11px] font-semibold text-[#d6e6ff]">${esc(themeLabel)}</span>
+            <span class="zb-kicker min-w-0 truncate text-[10px] text-[#9cc6ff]">${esc(previewLabel)}</span>
+            <button type="button" data-poster-zoom-open="live-poster-canvas" aria-label="放大查看海报" title="放大查看"
+              class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-white/12 px-2 text-[11px] font-semibold text-white ring-1 ring-white/20 transition-colors hover:bg-white/22 focus-visible:outline-2 focus-visible:outline-[#9cc6ff]">${icon("expand", "size-3.5")}放大</button>
           </div>
-          <div class="zb-pedestal-frame">
-            <div id="live-poster-canvas" class="grid w-full place-items-center [&>svg]:block [&>svg]:h-auto [&>svg]:w-full">
-              ${buildProductPosterSvg(copy, "live-poster", p)}
+          <div class="zb-pedestal-frame relative">
+            <div id="live-poster-canvas" data-poster-zoom class="grid w-full place-items-center [&>svg]:block [&>svg]:h-auto [&>svg]:w-full">
+              ${buildPosterSvg(copy, "live-poster", p)}
             </div>
+            ${mode === "ai" && !shownAi ? `<div class="pointer-events-none absolute inset-0 grid place-items-center bg-[#04102a]/45 p-4 backdrop-blur-[1px]">
+              <span class="rounded-full bg-[#04102a]/80 px-3 py-1.5 text-center text-[11px] font-semibold text-white ring-1 ring-white/20">${esc(ratioLabel)}还没有 AI 海报 · 在下方选模板后生成</span>
+            </div>` : ""}
           </div>
-          <figcaption class="mt-2 text-center text-[11px] text-[#bcd3f5]">点击海报上的标题、卖点或脚注，可即时反查左侧出处与改稿依据</figcaption>
+          <figcaption class="mt-2 text-center text-[11px] text-[#bcd3f5]">${shownAi ? "点击画面放大查看 · 图中文字由模型绘制，请在下方逐条核对" : "点击画面放大查看 · 点击标题、卖点或脚注可反查左侧出处"}</figcaption>
         </figure>
+        <section class="surface-card space-y-3 rounded-xl p-3 text-xs" aria-label="海报设置">
+          ${control(posterBase, "ratio", "画幅", productPosterRatios, copy.posterRatio)}
+          <div class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-[color-mix(in_srgb,var(--muted)_70%,var(--card))] p-1" role="group" aria-label="海报来源">
+            ${([["ai", "AI 商业海报"], ["vector", "矢量版式"]] as const).map(([key, label]) => `<button type="button" aria-pressed="${mode === key}"
+              hx-post="${posterBase}&source=${key}" ${hx}
+              class="min-h-8 cursor-pointer rounded-lg px-2 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-[var(--navy)] aria-pressed:font-bold aria-pressed:text-white dark:aria-pressed:bg-primary">${label}</button>`).join("")}
+          </div>
+          ${mode === "ai"
+            ? renderAiPosterControls(p, copy, posterBase, step, reviewTab)
+            : `${control(posterBase, "theme", "配色", productPosterThemes, copy.posterTheme)}
+               ${control(posterBase, "layout", "版式", productPosterLayouts, copy.posterLayout ?? defaultPosterLayout)}
+               <p class="text-[11px] text-muted-foreground">矢量版式即点即改，文字与左侧核验文案实时同步，可点海报反查出处。</p>`}
+        </section>
         <div class="grid grid-cols-3 gap-1.5">
           <button type="button" class="btn h-8 px-1.5" data-size="sm" onclick="window.zbDownloadPosterPng?.('${id}-poster.png', document.getElementById('live-poster-canvas')?.innerHTML || '')">${icon("download", "size-3.5")} 下载 PNG</button>
-          <button type="button" class="btn h-8 bg-card px-1.5" data-variant="outline" data-size="sm" onclick="window.zbDownloadText?.('${id}-poster.svg', document.getElementById('live-poster-canvas')?.innerHTML || '')">下载 SVG</button>
+          <button type="button" class="btn h-8 bg-card px-1.5" data-variant="outline" data-size="sm" onclick="window.zbDownloadPosterSvg?.('${id}-poster.svg', document.getElementById('live-poster-canvas')?.innerHTML || '')">下载 SVG</button>
           <button type="button" class="btn h-8 bg-card px-1.5" data-variant="outline" data-size="sm" onclick="window.zbDownloadPosterPdf?.('${id}-poster.pdf', document.getElementById('live-poster-canvas')?.innerHTML || '', '${copy.posterRatio}')">下载 PDF</button>
-        </div>
-        <div class="surface-card space-y-2 rounded-xl p-3">
-          ${control(base + "/poster" + query, "ratio", "画幅比例", productPosterRatios, copy.posterRatio)}
-          ${control(base + "/poster" + query, "theme", "风格", productPosterThemes, copy.posterTheme)}
-          ${control(base + "/poster" + query, "layout", "版式", productPosterLayouts, copy.posterLayout ?? "split-visual")}
         </div>
       </div>
       <div id="live-panel-changes" role="tabpanel" aria-labelledby="live-tab-changes" hidden

@@ -1,7 +1,7 @@
 """Sprint 2 知乎双向生态闭环与海外受众 AI 压力测试（Red-Team）API。
 
 覆盖三大核心高分能力：
-1. /api/product/zhihu-consensus  从知乎来：结合知乎真实检索 + 硅基流动 DeepSeek 提炼「知乎社区共识」；
+1. /api/product/zhihu-consensus  从知乎来：结合知乎真实检索提炼「知乎社区共识」；
 2. /api/product/redteam          创新玩法：并发模拟 3 类目标市场海外受众/审核员对当前海报文案挑刺并给出一键改写；
 3. /api/product/zhihu-feedback   回知乎去：调用知乎真实相关问题发现 + 生成可直接发布的知乎避坑复盘回答。
 """
@@ -106,7 +106,7 @@ def _fallback_redteam(body: RedTeamRequest) -> dict[str, Any]:
         "ok": True,
         "mode": "heuristic",
         "overallScore": 84,
-        "summary": f"已按 {prof['label']} 市场视角完成规则预检。接入硅基流动 API Key 后可触发 DeepSeek-V3.2 三角色深度挑刺。",
+        "summary": f"已按 {prof['label']} 市场视角完成规则预检。",
         "reviews": [
             {
                 "id": "rt-geek",
@@ -216,14 +216,16 @@ def register_ecosystem_api(app: FastAPI) -> None:
                         "zhihuCite": ev["title"] if ev else f"知乎社区关于「{item.term}」的出海表达讨论",
                         "zhihuUrl": ev["url"] if ev else _zhihu_search_url(f"{item.term} 出海 英文"),
                         "sourceMode": ev["sourceMode"] if ev else "seed",
+                        "zhihuTitle": ev["title"] if ev else "",
+                        "zhihuExcerpt": ev["excerpt"] if ev else "",
                     }
                 )
             return {
                 "ok": True,
                 "mode": zhihu_mode if zhihu_evidence else "seed",
                 "consensusSummary": (
-                    f"已检索知乎社区关于「{body.productName}」面向 {prof['label']} 的本地化讨论。"
-                    "配置硅基流动 API Key 后可实时结合知乎内容提炼更精准的跨文化改写。"
+                    f"已检索知乎社区关于「{body.productName}」面向 {prof['label']} 的本地化讨论，"
+                    "并为每条术语附上知乎参考链接。"
                 ),
                 "items": fallback_items,
             }
@@ -271,9 +273,11 @@ def register_ecosystem_api(app: FastAPI) -> None:
                         "term": t.term,
                         "localized": localized,
                         "reason": reason,
-                        "zhihuCite": ev["title"] if ev else f"硅基流动 × 知乎跨文化语境深析 · {t.term}",
+                        "zhihuCite": ev["title"] if ev else f"知乎跨文化语境深析 · {t.term}",
                         "zhihuUrl": ev["url"] if ev else _zhihu_search_url(f"{t.term} 出海 英文"),
                         "sourceMode": ev["sourceMode"] if ev else "ai_inferred",
+                        "zhihuTitle": ev["title"] if ev else "",
+                        "zhihuExcerpt": ev["excerpt"] if ev else "",
                     }
                 )
             return {

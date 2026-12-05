@@ -92,8 +92,8 @@ try {
   assert.match(defaultHero, /^data:image\/png;base64,/);
   assert.deepEqual(Buffer.from(defaultHero.split(",")[1], "base64"),
     readFileSync(new URL("../src/product/assets/pulsering-hero.png", import.meta.url)));
-  await button("Mondo 大片", { pressed: true }).waitFor();
-  for (const label of ["1:1 方图", "Dieter 极简白", "Mondo 大片"]) {
+  await button("Lab 标注", { pressed: true }).waitFor();
+  for (const label of ["1:1 方图", "香槟钛", "Studio 聚光"]) {
     await button(label).click();
     await confirm(label);
     assert.match(new URL(page.url()).hash, /\/materials$/);
@@ -106,12 +106,13 @@ try {
   await page.getByRole("button", { name: "上传产品图", exact: true }).waitFor();
   assert.equal(await preview.locator("#live-poster-canvas image").getAttribute("href"), defaultHero);
   assert.equal(await tab(/文案与海报/).isDisabled(), true);
-  for (const label of ["4:5 竖版", "Kilian 科技蓝", "Bass 撞色"]) {
+  for (const label of ["4:5 竖版", "知乎蓝", "Aurora 星云"]) {
     await button(label).click();
     await confirm(label);
   }
   await button(/下一步.*知乎转译/).click();
-  const pcb = page.locator("article").filter({ hasText: "高密度堆料主板" });
+  // Rule cards quote their source sentence, which can mention other terms; match the card by its heading.
+  const pcb = page.locator("article").filter({ has: page.getByRole("heading", { name: "高密度堆料主板", exact: true }) });
   await pcb.getByRole("button", { name: "停用", exact: true }).waitFor();
   await poster("Custom 6-layer PCB");
   await pcb.getByRole("button", { name: "停用", exact: true }).click();
@@ -152,8 +153,8 @@ try {
   await page.setViewportSize({ width: 1440, height: 600 });
   const reviewY = await mainScroll.evaluate((el) => { el.scrollTop = 180; return el.scrollTop; });
   assert.ok(reviewY > 0);
-  await button("Dieter 极简白").click();
-  await confirm("Dieter 极简白");
+  await button("冰川白").click();
+  await confirm("冰川白");
   await confirm(/当地礼节习俗排查/);
   assert.equal(await mainScroll.evaluate((el) => el.scrollTop), reviewY);
   await button(/下一步.*文案与海报/).click();
@@ -285,9 +286,8 @@ try {
   const uploaded = await currentCopy();
   assert.match(uploaded.productImageDataUrl, /^data:image\/(?:webp|png);base64,/);
   const themeChoices = [
-    ["zhihu-blue", "Kilian 科技蓝"], ["clean-light", "Dieter 极简白"], ["dark-editorial", "黑曜旗舰版"],
-    ["warm-luxury", "Mucha 暖金"], ["swiss-grid", "Bass 红黑"], ["cyber-neon", "赛博套印"],
-    ["botanical-fresh", "森系版画"], ["sunset-promo", "Mondo 橙青"],
+    ["clean-light", "冰川白"], ["warm-luxury", "香槟钛"], ["botanical-fresh", "薄荷青"], ["swiss-grid", "石墨红"],
+    ["dark-editorial", "曜石黑"], ["zhihu-blue", "知乎蓝"], ["cyber-neon", "极光紫"], ["sunset-promo", "熔岩橙"],
   ];
   const renderedThemes = new Set();
   for (const [key, label] of themeChoices) {
@@ -300,7 +300,7 @@ try {
   assert.equal(renderedThemes.size, 8);
   await page.reload();
   await studio();
-  await confirm("Mondo 橙青");
+  await confirm("熔岩橙");
   const variants = await page.evaluate(async ({ copy, disclaimer }) => {
     const { buildProductPosterSvg, posterPdf, posterPng, productPosterLayouts, productPosterRatios, productPosterThemes } = await import("/src/product/posterPro.ts");
     const image = new Image();
@@ -373,10 +373,10 @@ try {
     }, png.toString("base64"));
     assert.equal(imagePainted, true, "embedded product image rasterized");
   }
-  await button("黑曜旗舰版").click();
-  await confirm("黑曜旗舰版");
-  await button("瑞士网格").click();
-  await confirm("瑞士网格");
+  await button("曜石黑").click();
+  await confirm("曜石黑");
+  await button("Lab 标注").click();
+  await confirm("Lab 标注");
   const pendingSvg = page.waitForEvent("download");
   await button("下载 SVG").click();
   const svgDownload = await pendingSvg;
@@ -425,8 +425,8 @@ try {
   const drawer = page.getByRole("dialog", { name: "海报实时预览" });
   await drawer.waitFor();
   await fit();
-  await button("Dieter 极简白").click();
-  await confirm("Dieter 极简白");
+  await button("冰川白").click();
+  await confirm("冰川白");
   await drawer.waitFor();
   await page.waitForFunction(() => {
     const bounds = document.getElementById("workspace-right-panel").getBoundingClientRect();

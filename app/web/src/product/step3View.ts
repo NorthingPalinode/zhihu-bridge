@@ -56,7 +56,7 @@ function renderRadar(law: Finding[], customs: Finding[], blockers: number, pendi
     ["zb-tone-warn", "礼节风俗待处理", open(customs) + "/" + customs.length, "五维礼节"],
     ["zb-tone-ok", "已通过", resolved + "/" + total, "已选定方案"],
   ] as const;
-  let guide = `<p class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4")}<span><strong>红线已全部排除</strong>：点击右上角「下一步」，生成英文文案与海报。</span></p>`;
+  let guide = `<p class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4")}<span><strong>红线已全部排除</strong>：点击底部「下一步」，生成英文文案与海报。</span></p>`;
   if (blockers) {
     guide = `<p class="zb-guide zb-tone-danger">${icon("alert", "mt-0.5 size-4")}<span><strong>先解除 ${blockers} 项阻断</strong>：在红色卡片里点选一个处理方案，右侧海报会立刻换成安全表达。</span></p>`;
   } else if (pending) {

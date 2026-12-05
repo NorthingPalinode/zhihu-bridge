@@ -35,7 +35,7 @@ function renderGuide(project: ProjectData, pending: number, unreadable: number, 
     ? `<div class="zb-guide zb-tone-info" data-workflow-mode="audit">${icon("shield", "mt-0.5 size-4")}<span><strong>当前模式：文案审核与修改模式</strong>（已上传 ${draftCount} 份宣传推广文案）· 系统将对照左侧原始产品素材逐条审核冲突与违规词，并为您改写为合规海外文案。</span></div>`
     : `<div class="zb-guide zb-tone-ok" data-workflow-mode="generate">${icon("sparkles", "mt-0.5 size-4")}<span><strong>当前模式：无文案 · 从原始素材生成推广文案模式</strong> · 未检测到宣传推广文案，系统将完全依据左侧已核验的原始产品素材，在后续步骤从零生成合规海外推广文案（也可随时在左侧补传推广文案切换为审核模式）。</span></div>`;
 
-  let guide = `<span class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4")}<span><strong>资料已核验</strong>：点击右上角「下一步」，进入知乎语境转译。</span></span>`;
+  let guide = `<span class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4")}<span><strong>资料已核验</strong>：点击底部「下一步」，进入知乎语境转译。</span></span>`;
   if (pending) {
     guide = `<span class="zb-guide zb-tone-warn">${icon("arrowRight", "mt-0.5 size-4")}<span><strong>先拍板 ${pending} 处冲突</strong>：系统已按资料可信度标出「推荐」项，点选后右侧海报立即更新。</span></span>`;
   } else if (unreadable) {
@@ -185,41 +185,116 @@ function renderConflict(base: string, fact: FactItem): string {
     </div>`;
 }
 
+/** Short, human source names: drop the prefix every file shares (e.g. "DJI_Osmo_Action_"), the extension and "官方中文". */
+function sourceAliases(names: string[]): Map<string, string> {
+  const unique = [...new Set(names)];
+  const stem = (name: string) => name.replace(/\.[a-z0-9]{2,5}$/i, "");
+  const tokens = unique.map((name) => stem(name).split(/(?<=[_\s-])/));
+  let shared = 0;
+  if (unique.length > 1) {
+    while (tokens.every((t) => t.length > shared + 1 && t[shared] === tokens[0][shared])) shared++;
+  }
+  return new Map(unique.map((name, i) => {
+    const alias = tokens[i].slice(shared).join("")
+      .replace(/官方中文|官方/g, "").replace(/[_]+/g, " ").replace(/\s{2,}/g, " ").trim();
+    return [name, alias || stem(name)];
+  }));
+}
+
+/** Short, label-like values ("3.6 V", "OSMO-AF-457") read best as a parameter table; sentences read best as a list. */
+const isParameter = (fact: FactItem) => fact.value.length <= 32 && !/[。！？；]/.test(fact.value) && fact.label !== "素材要点";
+
+function renderFactToggle(url: string, fact: FactItem, ok: boolean): string {
+  return `<button type="button" hx-post="${url}/toggle" ${target}
+    class="mt-px flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors ${ok
+      ? "border-[var(--ok)] bg-[var(--ok)] text-white dark:text-[#06210f]"
+      : "border-[color-mix(in_srgb,var(--primary)_55%,transparent)] bg-card text-transparent hover:bg-[var(--info-soft)] hover:text-primary"}"
+    title="${ok ? "已确认，点击撤销" : "确认这条事实"}" aria-pressed="${ok}"
+    aria-label="${ok ? "撤销确认" : "确认"} ${esc(fact.label)}">${icon("check", "size-3")}</button>`;
+}
+
+function renderFactDelete(url: string, fact: FactItem): string {
+  return `<button type="button" hx-post="${url}/delete" ${target}
+    class="btn shrink-0 text-muted-foreground transition-opacity hover:text-destructive focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100"
+    data-variant="ghost" data-size="icon-xs" title="删除" aria-label="删除 ${esc(fact.label)}">${icon("trash", "size-3.5")}</button>`;
+}
+
+/** Source tag; expands to the original line only when it adds something beyond the value itself. */
+function renderFactSource(fact: FactItem, alias: string): string {
+  const quote = (fact.quote ?? "").replace(/^(?:[-*+•·⚫]|#{1,6})\s*/, "").trim();
+  const bare = (text: string) => text.replace(/[\s:：*]+/g, "");
+  const adds = Boolean(quote) && ![bare(fact.value), bare(fact.label + fact.value)].includes(bare(quote));
+  const tag = `${icon("file", "size-3 shrink-0")}<span class="truncate">${esc(alias)}</span>`;
+  if (!adds) return `<span class="inline-flex max-w-full items-center gap-1 text-[11px] text-muted-foreground" title="${esc(fact.source)}">${tag}</span>`;
+  return `<details class="text-[11px] text-muted-foreground">
+    <summary class="inline-flex max-w-full cursor-pointer list-none items-center gap-1 hover:text-foreground" title="查看原文 · ${esc(fact.source)}">${tag}<span class="shrink-0 opacity-70">· 原文</span></summary>
+    <p class="mt-1 whitespace-pre-wrap rounded-lg bg-muted/60 px-2.5 py-1.5 leading-relaxed">${esc(quote)}</p>
+  </details>`;
+}
+
 function renderSpecs(base: string, specs: FactItem[]): string {
   const confirmed = specs.filter((fact) => fact.status === "confirmed").length;
+  const aliases = sourceAliases(specs.map((fact) => fact.source));
+  const showSource = aliases.size > 1;
+  const factUrl = (fact: FactItem) => `${base}/facts/${encodeURIComponent(fact.id)}`;
+
+  const params = specs.filter(isParameter);
+  const groups = new Map<string, FactItem[]>();
+  for (const fact of specs.filter((f) => !isParameter(f))) {
+    const key = fact.label === "素材要点" ? "其他要点" : fact.label;
+    groups.set(key, [...(groups.get(key) ?? []), fact]);
+  }
+  const misc = groups.get("其他要点");
+  if (misc) { groups.delete("其他要点"); groups.set("其他要点", misc); }
+
+  const paramRows = params.map((fact) => {
+    const ok = fact.status === "confirmed";
+    return `<li class="group grid grid-cols-[auto_minmax(5.5rem,34%)_minmax(0,1fr)_auto] items-start gap-x-2.5 px-1 py-2">
+      ${renderFactToggle(factUrl(fact), fact, ok)}
+      <span class="break-words pt-px text-xs text-muted-foreground">${esc(fact.label)}</span>
+      <span class="min-w-0 break-words">
+        <span class="block text-[13px] font-semibold leading-snug ${ok ? "text-foreground/80" : "text-foreground"}">${esc(fact.value)}</span>
+        ${showSource ? `<span class="mt-0.5 block">${renderFactSource(fact, aliases.get(fact.source) ?? fact.source)}</span>` : ""}
+      </span>
+      ${renderFactDelete(factUrl(fact), fact)}
+    </li>`;
+  }).join("");
+
+  const groupBlocks = [...groups].map(([title, facts]) => `
+    <section class="break-inside-avoid pb-3">
+      <h4 class="mb-0.5 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">${esc(title)}${facts.length > 1 ? `<span class="zb-num text-[10px] opacity-70">${facts.length}</span>` : ""}</h4>
+      <ul class="divide-y divide-border/60">
+        ${facts.map((fact) => {
+          const ok = fact.status === "confirmed";
+          return `<li class="group flex items-start gap-2.5 px-1 py-2">
+            ${renderFactToggle(factUrl(fact), fact, ok)}
+            <div class="min-w-0 flex-1 break-words">
+              <p class="text-[13px] leading-relaxed ${ok ? "text-foreground/80" : "text-foreground"}">${esc(fact.value)}</p>
+              ${showSource || fact.quote ? `<div class="mt-0.5">${renderFactSource(fact, aliases.get(fact.source) ?? fact.source)}</div>` : ""}
+            </div>
+            ${renderFactDelete(factUrl(fact), fact)}
+          </li>`;
+        }).join("")}
+      </ul>
+    </section>`).join("");
+
   return `
     <div class="surface-card rounded-2xl p-4">
-      <div class="flex flex-wrap items-center justify-between gap-2 pb-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-sm font-bold">明确规格事实</h3>
           <span class="zb-chip ${confirmed === specs.length ? "zb-tone-ok" : "zb-tone-info"}">已确认 <span class="zb-num">${confirmed}/${specs.length}</span></span>
-          <span class="text-[11px] text-muted-foreground">已自动去重并过滤页眉/版本号/操作步骤等冗余行</span>
         </div>
         <button type="button" hx-post="${base}/facts/confirm-all" ${target} ${outline} ${confirmed === specs.length ? "disabled" : ""}>一键全部确认</button>
       </div>
-      ${specs.length ? "" : '<p class="pb-2 text-sm text-muted-foreground">上传原始产品素材或手动新增事实。</p>'}
-      <div class="grid gap-2 @xl:grid-cols-2">
-      ${specs.map((fact) => {
-        const url = `${base}/facts/${encodeURIComponent(fact.id)}`;
-        const ok = fact.status === "confirmed";
-        return `
-          <div class="flex min-w-0 items-start gap-2 rounded-xl border ${ok ? "border-border bg-[color-mix(in_srgb,var(--muted)_55%,var(--card))]" : "border-[color-mix(in_srgb,var(--primary)_35%,transparent)] bg-card"} px-3 py-2.5">
-            <div class="min-w-0 flex-1 break-words">
-              <p class="text-[11px] font-semibold text-muted-foreground">${esc(fact.label)}</p>
-              <p class="text-[13px] font-semibold leading-snug text-foreground">${esc(fact.value)}</p>
-              ${fact.quote ? `<details class="mt-0.5 text-[11px] text-muted-foreground">
-                <summary class="cursor-pointer">${esc(fact.source)}</summary>
-                <p class="mt-1 whitespace-pre-wrap">${esc(fact.quote)}</p>
-              </details>` : `<p class="mt-0.5 text-[11px] text-muted-foreground">${esc(fact.source)}</p>`}
-            </div>
-            <div class="flex shrink-0 items-center gap-0.5">
-              <button type="button" hx-post="${url}/toggle" ${target} class="zb-chip cursor-pointer ${ok ? "zb-tone-ok" : "zb-tone-info"}"
-                aria-label="${ok ? "撤销确认" : "确认"} ${esc(fact.label)}">${ok ? `${icon("check", "size-3")}已确认` : "确认"}</button>
-              <button type="button" hx-post="${url}/delete" ${target} class="btn text-muted-foreground hover:text-destructive" data-variant="ghost" data-size="icon-xs" aria-label="删除 ${esc(fact.label)}">${icon("trash", "size-3.5")}</button>
-            </div>
-          </div>`;
-      }).join("")}
-      </div>
+      <p class="pb-3 text-[11px] text-muted-foreground">${specs.length
+        ? `点左侧圆圈逐条确认${showSource ? "，点来源可查看原文" : ""} · 已自动去重并过滤页眉、版本号、操作步骤${showSource ? "" : ` · 来源：<span title="${esc(specs[0].source)}">${esc([...aliases.values()][0])}</span>`}`
+        : "上传原始产品素材或手动新增事实。"}</p>
+      ${params.length ? `<section class="pb-3">
+        <h4 class="mb-0.5 text-xs font-semibold text-muted-foreground">关键参数</h4>
+        <ul class="divide-y divide-border/60 rounded-xl bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))] px-2 @xl:grid @xl:grid-cols-2 @xl:gap-x-6 @xl:divide-y-0 @xl:[&>li]:border-b @xl:[&>li]:border-border/60 @xl:[&>li:nth-last-child(-n+2)]:border-b-0">${paramRows}</ul>
+      </section>` : ""}
+      ${groupBlocks ? `<div class="gap-6 @2xl:columns-2">${groupBlocks}</div>` : ""}
       <form hx-post="${base}/facts/add" ${target} class="mt-3 grid gap-2 border-t border-border pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
         <input name="label" type="text" required placeholder="事实名称" aria-label="事实名称" class="input w-full text-sm">
         <input name="value" type="text" required placeholder="可核验的规格或说明" aria-label="规格或说明" class="input w-full text-sm">

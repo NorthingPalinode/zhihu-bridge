@@ -602,6 +602,23 @@ export function renderWorkbench(
   }
 
   const statusTone = open ? "zb-tone-warn" : "zb-tone-ok";
+  // The step's primary action sits where the user finishes the step: a bar pinned to the bottom of the content column.
+  const footerStatus = open ? `${badgeLabel} · 也可带风险继续` : badgeLabel === "可导出" ? "本步已完成" : badgeLabel;
+  const nextBar = nextStep ? `
+    <div data-step-footer class="sticky bottom-0 z-10 border-t border-border bg-[color-mix(in_srgb,var(--background)_88%,transparent)] px-4 py-3 backdrop-blur-md sm:px-6">
+      <div class="flex items-center justify-between gap-3">
+        <p class="zb-chip ${statusTone} min-w-0 max-sm:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span>${footerStatus}</span></p>
+        <button
+          type="button"
+          onclick="window.zbAdvanceStep?.('${p.id}', '${nextStep.key}')"
+          class="btn zb-btn-glow max-sm:w-full"
+          data-variant="primary"
+        >
+          <span>下一步：${nextLabel}</span>
+          ${icon("arrowRight", "size-4")}
+        </button>
+      </div>
+    </div>` : "";
   const header = `
     <div class="px-4 sm:px-6">
       <div class="flex h-16 items-center justify-between gap-2">
@@ -627,20 +644,6 @@ export function renderWorkbench(
             ${icon("download", "size-3.5")}
             <span class="sr-only sm:not-sr-only">导出交付包</span>
           </button>
-          ${
-            nextStep
-              ? `<button
-                  type="button"
-                  onclick="window.zbAdvanceStep?.('${p.id}', '${nextStep.key}')"
-                  class="btn zb-btn-glow"
-                  data-variant="primary"
-                  data-size="sm"
-                >
-                  <span>下一步<span class="sr-only sm:not-sr-only">：${nextLabel}</span></span>
-                  ${icon("arrowRight", "size-3.5")}
-                </button>`
-              : ""
-          }
         </div>
       </div>
       <div class="flex h-12 items-center justify-between gap-2">
@@ -660,7 +663,7 @@ export function renderWorkbench(
                   disabled
                   aria-disabled="true"
                   data-state="locked"
-                  title="请先点击右上角「下一步」由 AI 生成本步骤内容"
+                  title="请先完成前一步，点击底部「下一步」由 AI 生成本步骤内容"
                   class="zb-step select-none"
                 >
                   <span class="zb-step-num">${s.num}</span>
@@ -712,7 +715,8 @@ export function renderWorkbench(
     activeProjectId: p.id,
     step,
     header,
-    body: `<section role="tabpanel" class="@container px-4 py-5 sm:px-6 sm:py-6">${body}</section>`,
+    body: `<section role="tabpanel" class="@container flex-[1_0_auto] px-4 py-5 sm:px-6 sm:py-6">${body}</section>`,
+    footer: nextBar || undefined,
     rightPanel: p.scenario === "product" ? renderProductLivePanel(p, step, opts?.reviewTab ?? "adlaw") : undefined,
   });
 }

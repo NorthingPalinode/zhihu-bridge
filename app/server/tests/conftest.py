@@ -8,7 +8,7 @@ SERVER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SERVER))
 
 # 测试环境：关闭外部实时调用、清空凭据环境变量，确保测试不触发真实网络请求。
-for k in ("LLM_API_KEY", "SILICONFLOW_API_KEY", "ZHIHU_ACCESS_SECRET", "LLM_BASE_URL"):
+for k in ("LLM_API_KEY", "SILICONFLOW_API_KEY", "ZHIHU_ACCESS_SECRET", "LLM_BASE_URL", "ARK_API_KEY"):
     os.environ.pop(k, None)
 os.environ["LLM_PROVIDER"] = "disabled"
 os.environ["ZHIHU_LIVE_ENABLED"] = "false"

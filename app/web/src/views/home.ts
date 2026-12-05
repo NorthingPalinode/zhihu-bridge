@@ -1,6 +1,6 @@
 import { MARKET_META, SCENARIO_META, store, type ProjectData, type ScenarioKey, type StepKey } from "../mock/store";
 import { assembleProductCopy } from "../product/generator";
-import { buildProductPosterSvg } from "../product/posterPro";
+import { buildPosterSvg } from "../product/posterPro";
 import { icon } from "../ui/icons";
 import { escapeHtml } from "../ui/html";
 import { nextResumeStep, renderWorkspaceShell, workspaceMenuButton } from "./workspaceShell";
@@ -29,7 +29,7 @@ function productThumb(p: ProjectData): string {
   let poster = "";
   try {
     const copy = p.productCopy ?? assembleProductCopy(p, { preserveUserEdits: true });
-    poster = buildProductPosterSvg(copy, "thumb-" + p.id, p);
+    poster = buildPosterSvg(copy, "thumb-" + p.id, p);
   } catch {
     poster = "";
   }
@@ -38,7 +38,7 @@ function productThumb(p: ProjectData): string {
       <div class="absolute inset-x-0 top-4 mx-auto w-[56%] max-w-[13rem]">
         <div class="zb-pedestal-frame zb-thumb-poster rotate-[-1.5deg] transition-transform duration-300 group-hover:rotate-0 group-hover:-translate-y-1">${poster}</div>
       </div>
-      <span class="zb-kicker absolute left-3 top-3 rounded-md bg-white/12 px-1.5 py-0.5 text-[10px] text-[#d6e6ff] backdrop-blur-sm">Mondo · ${escapeHtml(p.productCopy?.posterRatio === "square" ? "1:1" : p.productCopy?.posterRatio === "landscape" ? "16:9" : "4:5")}</span>
+      <span class="zb-kicker absolute left-3 top-3 rounded-md bg-white/12 px-1.5 py-0.5 text-[10px] text-[#d6e6ff] backdrop-blur-sm">海报 · ${escapeHtml(p.productCopy?.posterRatio === "square" ? "1:1" : p.productCopy?.posterRatio === "landscape" ? "16:9" : "4:5")}</span>
       <div class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#071a38] to-transparent"></div>
     </div>`;
 }
@@ -137,7 +137,7 @@ export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string 
             <span id="quick-start-product-description" class="zb-banner-muted mt-1.5 block text-[13px] leading-relaxed">核验产品资料，生成合规的海外广告文案与海报。</span>
           </span>
           <span class="flex flex-wrap gap-1.5" aria-hidden="true">
-            ${["事实仲裁", "知乎转译", "法规排雷", "Mondo 海报"].map((t, i) => `<span class="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#e3eeff]"><span class="font-mono text-[#9cc6ff]">0${i + 1}</span> ${t}</span>`).join("")}
+            ${["事实仲裁", "知乎转译", "法规排雷", "科技海报"].map((t, i) => `<span class="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#e3eeff]"><span class="font-mono text-[#9cc6ff]">0${i + 1}</span> ${t}</span>`).join("")}
           </span>
         </button>
         <button type="button" hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root"

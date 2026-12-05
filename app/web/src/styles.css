@@ -370,7 +370,7 @@ html.dark .zb-vs-disc {
   background: var(--danger-soft);
   border: 1px solid color-mix(in srgb, var(--danger) 18%, transparent);
 }
-.zb-diff-del p {
+.zb-diff-del p:first-of-type {
   color: var(--danger-ink);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--danger) 55%, transparent);
@@ -381,6 +381,43 @@ html.dark .zb-vs-disc {
   background: var(--info-soft);
   border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
   box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* Step 02: the term inside its original Chinese sentence */
+.zb-term-mark {
+  border-radius: 0.3rem;
+  padding: 0 0.2rem;
+  font-weight: 700;
+  color: var(--warn-ink);
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+}
+
+/* Step 02: Zhihu discussion backing a rule */
+.zb-zhihu-quote {
+  display: block;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+  background: color-mix(in srgb, var(--info-soft) 60%, var(--card));
+  padding: 0.6rem 0.8rem;
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--primary) 70%, transparent);
+}
+
+/* Step 02 ↔ live poster: hovering a rule spotlights where it lands */
+/* Poster zoom: blank areas enlarge; text fields keep their trace-back pointer */
+[data-poster-zoom] svg {
+  cursor: zoom-in;
+}
+[data-zoom-frame] [data-poster-field] {
+  cursor: default !important;
+}
+#live-poster-canvas [data-poster-field] {
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+#live-poster-canvas.zb-poster-focus [data-poster-field]:not(.zb-poster-hit) {
+  opacity: 0.25;
+}
+#live-poster-canvas .zb-poster-hit {
+  filter: drop-shadow(0 0 3px #facc15) drop-shadow(0 0 9px rgba(250, 204, 21, 0.65));
 }
 
 /* Highlighted risky excerpt */

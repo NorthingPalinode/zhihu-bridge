@@ -24,7 +24,7 @@ npm run build
 
 ## 目录结构
 
-- `app/server/`：FastAPI 托管前端，提供资料解析、知乎检索和社区反馈、硅基流动文本与生图接口。SQLite 存储项目、缓存和知乎预算。适配器目录还提供可独立使用的 OpenAI 兼容文本客户端。
+- `app/server/`：FastAPI 托管前端，提供资料解析、知乎检索和社区反馈、AI 文本与生图接口。SQLite 存储项目、缓存和知乎预算。适配器目录还提供可独立使用的 OpenAI 兼容文本客户端。
 - `app/web/`：Vite、TypeScript 和 HTMX 前端。产品广告工作台支持实时 Mondo 海报、改动留痕和四个导出页签。短剧工作台支持逐条编辑字幕、CPS 校验和双语 SRT 下载。
 - `app/fixtures/workbench/claim_rules.json`：宣称核验与合规规则库。
 - `product_materials/PulseRing_X1/`：智能戒指五份真实格式示例资料包（`.md` / `.csv` / `.txt` / `.docx` / `.pdf`）。

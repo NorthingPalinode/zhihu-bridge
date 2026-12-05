@@ -101,8 +101,22 @@ def ensure_web(rebuild: bool) -> None:
             fail(f"npm {' '.join(args)} 失败")
 
 
+LOCAL_ENV = APP / "var" / "local.env"  # 本机私有密钥（var/ 已被 git 忽略，也不在凭证扫描范围）
+
+
+def local_env() -> dict:
+    """读取 var/local.env 中的 KEY=VALUE；已在环境变量中设置的键以环境变量为准。"""
+    values: dict[str, str] = {}
+    if LOCAL_ENV.is_file():
+        for line in LOCAL_ENV.read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.strip().partition("=")
+            if sep and key and not key.startswith("#"):
+                values[key.strip()] = value.strip()
+    return values
+
+
 def server_env() -> dict:
-    env = os.environ.copy()
+    env = {**local_env(), **os.environ}
     env.setdefault("LLM_PROVIDER", "disabled")
     env.setdefault("ZHIHU_LIVE_ENABLED", "false")
     env["PYTHONPATH"] = str(SERVER) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")

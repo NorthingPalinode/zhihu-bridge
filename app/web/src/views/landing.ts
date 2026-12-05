@@ -172,8 +172,8 @@ function renderMondoWall(): string {
   const demo = store.get("dji-action-5-pro");
   if (demo.scenario !== "product") return "";
   const variants = [
-    { uid: "landing-mondo-kilian", theme: "zhihu-blue", layout: "editorial", label: "Kilian 科技蓝 · Mondo 大片", cls: "-rotate-2" },
-    { uid: "landing-mondo-bass", theme: "swiss-grid", layout: "split-visual", label: "Bass 红黑 · Bass 撞色", cls: "mt-10 rotate-2" },
+    { uid: "landing-poster-lab", theme: "clean-light", layout: "minimal-spec", label: "冰川白 · Lab 标注", cls: "-rotate-2" },
+    { uid: "landing-poster-studio", theme: "dark-editorial", layout: "editorial", label: "曜石黑 · Studio 聚光", cls: "mt-10 rotate-2" },
   ] as const;
   try {
     const base = demo.productCopy ?? assembleProductCopy(demo, { preserveUserEdits: true });
@@ -262,7 +262,7 @@ export function renderLanding(): string {
   const stats = [
     ["4", "步确定性流程"],
     ["4", "大目标市场"],
-    ["8", "套 Mondo 版画主题"],
+    ["8", "套科技海报配色"],
   ];
 
   const wall = renderMondoWall();
@@ -305,7 +305,7 @@ export function renderLanding(): string {
                 中文内容出海的<br />认知转译工作台
               </h1>
               <p class="max-w-xl text-[15px] leading-relaxed text-[#dbe8ff]">
-                不止于字面翻译：把中文工程实据、知乎社区避坑共识与 Mondo 限量版画引擎合为一体，把产品资料与短剧剧本变成能过审、能转化的海外成品。
+                不止于字面翻译：把中文工程实据、知乎社区避坑共识与科技感产品海报引擎合为一体，把产品资料与短剧剧本变成能过审、能转化的海外成品。
               </p>
               <div class="flex flex-wrap items-center gap-3">
                 <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML"
@@ -318,7 +318,7 @@ export function renderLanding(): string {
                 </button>
               </div>
               <p class="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#03112a]/55 px-3 py-2 text-[12px] font-semibold text-[#cfe1ff] ring-1 ring-white/10">
-                ${icon("sparkles", "size-3.5 text-[#9cc6ff]")}<span class="min-w-0">硅基流动 DeepSeek-V3 + Kolors 双模态 × 知乎社区生态闭环</span>
+                ${icon("sparkles", "size-3.5 text-[#9cc6ff]")}<span class="min-w-0">从知乎来，回知乎去 · 知乎社区生态闭环</span>
               </p>
               <dl class="grid max-w-md grid-cols-3 gap-2">
                 ${stats.map(([n, label]) => `<div class="rounded-xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-white/10">
@@ -431,7 +431,7 @@ export function renderLanding(): string {
                   从原始中文素材到合规海外成品的确定性流水线
                 </h3>
                 <p class="text-xs leading-relaxed text-[#bcd3f5]">
-                  新建项目后自动落入第一步，确认事实后点击右上角「下一步」依次解锁知乎转译、法规礼节排查与最终成品工作台。
+                  新建项目后自动落入第一步，确认事实后点击底部「下一步」依次解锁知乎转译、法规礼节排查与最终成品工作台。
                 </p>
               </div>
               <div class="pt-6">
@@ -512,7 +512,6 @@ export function renderLanding(): string {
           <div class="space-y-2.5 text-xs sm:col-span-3">
             <div class="font-medium text-white">能力引擎</div>
             <div class="flex flex-col gap-2">
-              <button type="button" hx-get="/hx/modal/api-settings" hx-target="#modal-root" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">硅基流动 DeepSeek / Kolors 引擎</button>
               <button type="button" hx-get="/hx/modal/architecture" hx-target="#modal-root" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">双引擎合规架构</button>
             </div>
           </div>

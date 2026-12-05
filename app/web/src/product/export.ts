@@ -4,7 +4,7 @@ import { escapeHtml as esc } from "../views/home";
 import { wrapDialog } from "../views/modals";
 import { confirmedProductFacts, zhihuSearchUrl } from "./evidence";
 import { normalizeProductInsights } from "./insights";
-import { buildProductPosterSvg, posterPdf, posterPng, productPosterLayouts, productPosterRatios, productPosterSize, productPosterThemes } from "./posterPro";
+import { buildPosterSvg, inlinePosterAssets, posterPdf, posterPng, productPosterLayouts, productPosterRatios, productPosterSize, productPosterThemes } from "./posterPro";
 import type { PosterRatio } from "./posterThemes";
 import { buildZipBlob, type ZipEntry } from "./zipPack";
 import { readProductField, type ProductTextField } from "./relapseGuard";
@@ -193,15 +193,15 @@ function reviewBanner(p: ProjectData, review: ExportReview) {
 
 function posterPanel(copy: ProductAdCopy, project: ProjectData) {
   const theme = productPosterThemes.find(([key]) => key === copy.posterTheme)?.[1] ?? productPosterThemes[0][1];
-  const layout = productPosterLayouts.find(([key]) => key === copy.posterLayout)?.[1] ?? productPosterLayouts[1][1];
+  const layout = productPosterLayouts.find(([key]) => key === copy.posterLayout)?.[1] ?? productPosterLayouts[0][1];
   const ratio = productPosterRatios.find(([key]) => key === copy.posterRatio)?.[1] ?? "4:5 竖版";
   return `
     <div class="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <figure class="min-w-0 rounded-lg border border-border bg-muted/50 p-3">
-        <div id="export-poster-svg" class="flex justify-center [&>svg]:h-auto [&>svg]:max-h-60 [&>svg]:max-w-full [&>svg]:w-auto">
-          ${buildProductPosterSvg(copy, "export-poster", project)}
+        <div id="export-poster-svg" data-poster-zoom title="点击放大查看" class="flex justify-center [&>svg]:h-auto [&>svg]:max-h-60 [&>svg]:max-w-full [&>svg]:w-auto">
+          ${buildPosterSvg(copy, "export-poster", project)}
         </div>
-        <figcaption class="mt-2 text-center text-xs text-muted-foreground">${ratio} · ${theme} · ${layout}</figcaption>
+        <figcaption class="mt-2 text-center text-xs text-muted-foreground">${ratio} · ${theme} · ${layout} · 点击放大</figcaption>
       </figure>
       <div class="min-w-0 space-y-2">
         ${productPosterRatios.map(([key, label]) => {
@@ -353,9 +353,9 @@ export async function handleProductExportAction(event: MouseEvent, toast: (messa
       ];
       const allRatios: PosterRatio[] = ["portrait", "square", "landscape", "story"];
       for (const ratioKey of allRatios) {
-        const svg = buildProductPosterSvg({ ...copy, posterRatio: ratioKey }, "export-poster", p);
+        const svg = buildPosterSvg({ ...copy, posterRatio: ratioKey }, "export-poster", p);
         if (ratioKey === copy.posterRatio) {
-          entries.push({ name: `posters/poster-${ratioKey}.svg`, data: enc.encode(svg) });
+          entries.push({ name: `posters/poster-${ratioKey}.svg`, data: enc.encode(await inlinePosterAssets(svg)) });
         }
         const pngBlob = await posterPng(svg);
         entries.push({
@@ -385,9 +385,9 @@ export async function handleProductExportAction(event: MouseEvent, toast: (messa
   let completed = 0;
   try {
     for (const [key] of sizes) {
-      const svg = buildProductPosterSvg({ ...copy, posterRatio: key }, "export-poster", p);
+      const svg = buildPosterSvg({ ...copy, posterRatio: key }, "export-poster", p);
       const extension = action === "svg" || action === "pdf" ? action : "png";
-      const blob = extension === "svg" ? new Blob([svg], { type: "image/svg+xml;charset=utf-8" })
+      const blob = extension === "svg" ? new Blob([await inlinePosterAssets(svg)], { type: "image/svg+xml;charset=utf-8" })
         : extension === "pdf" ? await posterPdf(svg, key) : await posterPng(svg);
       downloadBlob(filename + "-poster-" + key + "." + extension, blob);
       completed++;

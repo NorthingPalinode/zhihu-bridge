@@ -46,7 +46,7 @@ class Settings:
     assets_dir: Path = field(default_factory=lambda: Path(os.environ.get("ASSETS_DIR") or APP_ROOT / "var" / "assets"))
     web_dist: Path = field(default_factory=lambda: Path(os.environ.get("WEB_DIST") or APP_ROOT / "web" / "dist"))
 
-    # 模型与生图配置（推荐硅基流动，支持文本 + 文生图双模态）
+    # 模型与生图配置（默认 AI 引擎，支持文本 + 文生图双模态）
     llm_provider: str = field(default_factory=_llm_provider)
     llm_base_url: str = field(default_factory=lambda: os.environ.get("LLM_BASE_URL", "").strip())
     llm_api_key: str = field(default_factory=lambda: os.environ.get("LLM_API_KEY", "").strip(), repr=False)
@@ -63,6 +63,17 @@ class Settings:
     llm_main_model: str = field(default_factory=lambda: os.environ.get("LLM_MAIN_MODEL", "").strip())
     llm_light_model: str = field(default_factory=lambda: os.environ.get("LLM_LIGHT_MODEL", "").strip())
     llm_timeout_s: float = field(default_factory=lambda: _float("LLM_TIMEOUT_S", 75.0))
+
+    # 火山引擎方舟 Seedream：商业海报主视觉生成
+    ark_base_url: str = field(
+        default_factory=lambda: os.environ.get("ARK_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3").rstrip("/")
+    )
+    ark_api_key: str = field(default_factory=lambda: os.environ.get("ARK_API_KEY", "").strip(), repr=False)
+    ark_image_model: str = field(
+        default_factory=lambda: os.environ.get("ARK_IMAGE_MODEL", "").strip() or "doubao-seedream-5-5-261028"
+    )
+    ark_watermark: bool = field(default_factory=lambda: _bool("ARK_WATERMARK", False))
+    ark_timeout_s: float = field(default_factory=lambda: _float("ARK_TIMEOUT_S", 240.0))
 
     # 知乎开放平台
     zhihu_live_enabled: bool = field(default_factory=lambda: _bool("ZHIHU_LIVE_ENABLED", False))

@@ -161,7 +161,8 @@ export function buildProductCopyFromRaw(name: string, market: MarketKey, raw: st
     bullets: bulletCandidates.slice(0, 3),
     cta: "Learn More",
     posterRatio: "portrait",
-    posterTheme: "zhihu-blue",
+    posterTheme: "clean-light",
+    posterDesign: 2,
   };
 }
 

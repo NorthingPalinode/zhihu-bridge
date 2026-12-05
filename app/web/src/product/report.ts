@@ -43,6 +43,21 @@ export function chosenTreatment(finding: AdLawFinding | CulturalFinding) {
   return finding.options.find((option) => option.id === finding.selectedOption);
 }
 
+/** AI key visuals: disclose them and list the text the model drew, which a person still has to check. */
+function aiPosterLines(p: ProjectData): string[] {
+  const posters = Object.entries(p.productCopy?.aiPosters ?? {});
+  if (!posters.length) return [];
+  return [
+    "",
+    "## AI 生成主视觉",
+    "海报主视觉由火山引擎 Seedream 生成（已关闭可见水印），图中文字由模型绘制。发布前请逐字核对，并按投放平台规则标注 AI 生成内容。",
+    "| 画幅 | 模板 | 模型 | 生成时间 | 要求绘制的文字 |",
+    "| --- | --- | --- | --- | --- |",
+    ...posters.map(([ratio, record]) => markdownRow(ratio, record?.template ?? "", record?.model ?? "",
+      record?.createdAt?.slice(0, 16).replace("T", " ") ?? "", (record?.texts ?? []).join(" / "))),
+  ];
+}
+
 export function productComplianceReport(p: ProjectData, review = readProductExportReview(p)): string {
   const { adLaw, cultural, blockers, pendingFacts, warnings } = review;
   const describe = (finding: AdLawFinding | CulturalFinding) => {
@@ -93,5 +108,6 @@ export function productComplianceReport(p: ProjectData, review = readProductExpo
         "” · " + markdownLine(warning.reason) + " · 建议改写为 " + markdownLine(warning.safeReplacement)),
     ] : ["当前文案 0 告警。"]),
     ...(p.productCopy?.disclaimer ? ["", "## 免责脚注", markdownLine(p.productCopy.disclaimer)] : []),
+    ...aiPosterLines(p),
   ].join("\n");
 }
