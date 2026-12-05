@@ -66,7 +66,8 @@ const TERMS: TermDef[] = [
     reason: "使用海外评测通用术语", generic: true,
     misread: "“anti-shake”是中式英语，海外参数表统一写 stabilization" },
   // ---- Audio ----
-  { pattern: /骨传导|bone conduction/i, term: "骨传导", literal: "Bone vibration earphone", localized: "Bone-conduction headphones",
+  // 只指耳机；「1 颗骨传导」麦克风（如 AI 录音卡）不是耳机
+  { pattern: /^(?!.*(?:麦|拾音|mic)).*(?:骨传导|bone conduction)/i, term: "骨传导", literal: "Bone vibration earphone", localized: "Bone-conduction headphones",
     reason: "使用受众熟悉的品类词",
     misread: "“bone vibration”听起来像医疗器械或按摩设备" },
   { pattern: /开放式(?:耳机|聆听|佩戴)?/, term: "开放式耳机", literal: "Open type earphones", localized: "Open-ear headphones",
@@ -290,7 +291,7 @@ async function generateProductInsights(p: ProjectData): Promise<void> {
     ? [...scan.ranked.filter((c) => kept.has(c.term)), ...scan.ranked.filter((c) => !kept.has(c.term))]
     : scan.candidates;
   const candidates = ranked.slice(0, p.id === "pulsering-x1" && p.isDemo ? 3 : 5);
-  const custom = existing.filter((item) => item.sourceMode === "custom");
+  const custom = existing.filter((item) => item.sourceMode === "custom" || !item.id.startsWith("product-insight-"));
   const pending = candidates.filter((candidate) => !custom.some((item) => item.term === candidate.term));
   const accessSecret = loadLlmConfig().zhihuSecret || "";
   const generated: InsightItem[] = [];
@@ -330,7 +331,8 @@ async function generateProductInsights(p: ProjectData): Promise<void> {
   }
   // Read custom rules again so an in-flight lookup cannot revert a concurrent edit.
   const latest = normalizeProductInsights(p.insights);
-  const userRules = latest.filter((item) => item.sourceMode === "custom");
+  // 用户自定义规则和人工审定的示例规则（id 不是自动生成的）都保留，不被重新扫描覆盖
+  const userRules = latest.filter((item) => item.sourceMode === "custom" || !item.id.startsWith("product-insight-"));
   p.insights = [
     ...userRules,
     ...generated.filter((item) => !userRules.some((rule) => rule.term === item.term))

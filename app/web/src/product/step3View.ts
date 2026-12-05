@@ -3,9 +3,26 @@ import { escapeHtml as esc } from "../ui/html";
 import { icon } from "../ui/icons";
 import { PRODUCT_MARKET_FRAMEWORK, productFindingLink, scanProductCompliance } from "./compliance";
 import { getProductWorkflowMode } from "./evidence";
+import { KIND_LABEL } from "./reconcile";
+import { reconcileProject } from "./reconcileView";
 
 const target = 'hx-target="#main-view" hx-swap="innerHTML"';
 type Finding = AdLawFinding | CulturalFinding;
+
+/** 把第 1 步「初稿 × 官方原件」对账结论带到这里，避免两步各说各话 */
+function reconcileCarryOver(p: ProjectData): string {
+  const result = reconcileProject(p)?.base;
+  if (!result?.findings.length) return "";
+  const counts = (Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[])
+    .map((k) => [KIND_LABEL[k], result.findings.filter((f) => f.kind === k).length] as const)
+    .filter(([, n]) => n)
+    .map(([label, n]) => `${label} ${n}`)
+    .join(" · ");
+  return `<p class="zb-guide zb-tone-warn" data-reconcile-carry>${icon("layers", "mt-0.5 size-4")}<span>
+    <strong>第 1 步已拦下初稿中 ${result.findings.length} 处问题</strong>（${esc(counts)}）。最终英文文案只采用官方核实过的事实，不会沿用这些说法；这里继续排查成稿的措辞与当地礼节。
+    <a class="font-semibold underline underline-offset-2" hx-get="/hx/workbench/${esc(p.id)}/materials" ${target} href="#/workbench/${esc(p.id)}/materials">回看对账明细</a>
+  </span></p>`;
+}
 
 function findingCard(p: ProjectData, finding: Finding, tab: ReviewTab): string {
   const base = "/hx/workbench/" + esc(p.id) + "/review/" + tab + "/" + encodeURIComponent(finding.id);
@@ -97,6 +114,7 @@ export function renderProductReviewStep(p: ProjectData, tab: ReviewTab): string 
   return `
     <section class="space-y-4">
       ${modeNote}
+      ${mode === "audit" ? reconcileCarryOver(p) : ""}
       ${renderRadar(law, customs, blockers, pending, resolved, tab)}
       <div class="flex flex-wrap items-center justify-between gap-2.5">
         <div role="group" aria-label="排查类别" class="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-xs">

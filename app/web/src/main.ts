@@ -1,6 +1,6 @@
 import "./styles.css";
 import htmx from "htmx.org";
-import { callLlmChat, hasLiveLlm, hydrateBackendCapabilities, searchZhihuInternal } from "./engine/llm";
+import { callLlmChat, getBackendCapabilities, hasLiveLlm, hydrateBackendCapabilities, searchZhihuInternal } from "./engine/llm";
 import { localTranslateLine, type UploadedFilePayload } from "./engine/parser";
 import { installHtmxMockAdapter } from "./mock/htmxAdapter";
 import { MARKET_META, store, type ReviewTab, type StepKey } from "./mock/store";
@@ -1227,9 +1227,17 @@ const initialUrl = hashToHxUrl(window.location.hash);
 htmx.ajax("get", initialUrl, { target: "#main-view", swap: "innerHTML" });
 
 // 异步同步后端能力状态与 SQLite 持久化项目，不阻塞首屏渲染
-void Promise.all([hydrateBackendCapabilities(), store.hydrateFromBackend()]).then(() => {
-  // The first render happens before /api/health answers. Redraw workspace views so the engine status,
-  // poster panel and any saved projects reflect the backend — including first-time public visitors.
+const capsSignature = () => {
+  const c = getBackendCapabilities();
+  return [c.siliconflowConfigured, c.arkPosterConfigured, c.zhihuLive, c.zhihuSearchLeft].join("|");
+};
+const capsBefore = capsSignature();
+void Promise.all([hydrateBackendCapabilities(), store.hydrateFromBackend()]).then(([, hydrated]) => {
+  // The first render happens before /api/health answers. Redraw workspace views only when something the
+  // view depends on actually changed (engine status, saved projects, poster panel), so first-time public
+  // visitors see the real status without disturbing anything they already opened.
+  const changed = capsSignature() !== capsBefore;
+  if (!changed && !hydrated && !document.getElementById("ai-poster-panel")) return;
   const current = hashToHxUrl(window.location.hash);
   if (current.startsWith("/hx/projects") || current.startsWith("/hx/workbench/")) {
     htmx.ajax("get", current, { target: "#main-view", swap: "innerHTML" });

@@ -144,7 +144,8 @@ const legalRules = [
     key: chineseKeys[index] ?? "fixture-zh-" + index, pattern: new RegExp(rule.cue, "i"), reason: rule.why, level: "high",
   })),
   { key: "medical", pattern: /(?:\d+\s*天)?(?:抚平法令纹|逆转肌龄)|clinically proven to (?:cure|treat)|(?:cures?|treats?) (?:eczema|acne)/i, reason: "需核对功效及资质依据", level: "high" },
-  { key: "ranking", pattern: /(?:^|(?<=\W))#\s*1\b|\bnumber[- ]one\b/i, reason: "排名宣称缺少可核验的比较依据", level: "high" },
+  // 「### 1、」是 Markdown 标题加编号，不是排名宣称
+  { key: "ranking", pattern: /(?:^|(?<=[^\w#]))#\s?1\b(?![、.．])|\bnumber[- ]one\b/i, reason: "排名宣称缺少可核验的比较依据", level: "high" },
   { key: "absolute", pattern: /零刺激|zero irritation|全天候无风险/i, reason: "无法用有限测试支持对所有用户的保证", level: "high" },
   { key: "meta-appearance", pattern: /你是不是也脸黄暗沉|do you (?:suffer from|have) (?:dark skin|wrinkles)/i, reason: "避免在投流广告中直接断言受众的个人健康或外貌属性", level: "high" },
   { key: "eu-green", pattern: /(?:100\s*[%％]\s*)?(?:eco[- ]friendly|environmentally friendly|环保无害|绿色无污染)/i, reason: "泛化环保词需要相关依据，请改为具体、可核验的材料或环境属性", level: "high" },
