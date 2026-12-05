@@ -1209,3 +1209,4 @@ p.zb-rc-zh { flex-direction: row; align-items: center; gap: 0.3rem; }
 .zb-rc-zh ul { margin: 0; padding-left: 1rem; list-style: disc; }
 .zb-rc-zh a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--card-ring); text-underline-offset: 2px; overflow-wrap: anywhere; }
 .zb-rc-zh a:hover { text-decoration-color: var(--info); }
+.zb-rc-quote.is-echo { border-left-color: var(--warn); background: var(--warn-soft); }

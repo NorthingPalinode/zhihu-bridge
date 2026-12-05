@@ -8,6 +8,7 @@ import { KIND_LABEL, applyFixes, reconcileDraft, type ReconcileFinding, type Rec
 const KIND_TONE: Record<ReconcileFinding["kind"], string> = {
   numeric: "zb-tone-danger",
   prohibition: "zb-tone-danger",
+  market: "zb-tone-danger",
   comparative: "zb-tone-warn",
   absolute: "zb-tone-warn",
 };
@@ -81,10 +82,11 @@ export function reconcileProject(project: ProjectData): { base: ReconcileResult;
   const draft = getDraftSourcesText(project);
   const docs = officialDocs(project);
   if (!draft.trim() || !docs.length) return null;
-  const base = reconcileDraft(draft, docs);
+  const options = { market: project.market };
+  const base = reconcileDraft(draft, docs, options);
   const applied = tried.get(project.id) ?? new Set<string>();
   const fixes = base.findings.filter((f) => applied.has(f.id));
-  const current = fixes.length ? reconcileDraft(applyFixes(draft, fixes), docs) : base;
+  const current = fixes.length ? reconcileDraft(applyFixes(draft, fixes), docs, options) : base;
   return { base, current, applied };
 }
 
@@ -106,11 +108,11 @@ function row(projectId: string, f: ReconcileFinding, fixed: boolean): string {
       <p class="zb-rc-draft">${highlight(f.sentence, f.hit)}</p>
     </div>
     <div class="zb-rc-cell">
-      <div class="zb-rc-label">${icon("file", "size-3.5")}<span>${f.officialQuote ? "官方原件原文" : "官方依据"}</span></div>
+      <div class="zb-rc-label">${icon("file", "size-3.5")}<span>${f.officialEcho ? "官方中文原文也这样写 · 国内可用，海外照搬违法" : f.officialQuote ? "官方原件原文" : f.kind === "market" ? "目标市场法规" : "官方依据"}</span></div>
       ${f.officialQuote
-        ? `<blockquote class="zb-rc-quote">${esc(f.officialQuote.replace(/^[•·\s]+/, ""))}</blockquote>
+        ? `<blockquote class="zb-rc-quote ${f.officialEcho ? "is-echo" : ""}">${esc(f.officialQuote.replace(/^[•·#\s-]+/, ""))}</blockquote>
            <p class="zb-rc-src" title="${esc(f.officialSource ?? "")}">${esc(shortSource(f.officialSource))}</p>`
-        : `<p class="zb-rc-why">原始资料中没有任何依据。</p>`}
+        : f.kind === "market" ? "" : `<p class="zb-rc-why">原始资料中没有任何依据。</p>`}
       <p class="zb-rc-why">${esc(f.why)}</p>
       ${zhihuBlock(projectId, f)}
     </div>
@@ -138,14 +140,26 @@ export function renderReconcileCard(project: ProjectData): string {
   const counts = (Object.keys(KIND_LABEL) as ReconcileFinding["kind"][])
     .map((k) => [k, base.findings.filter((f) => f.kind === k).length] as const)
     .filter(([, n]) => n);
-  const quoted = base.findings.filter((f) => f.officialQuote).length;
+  const quoted = base.findings.filter((f) => f.officialQuote && !f.officialEcho).length;
+  const echoed = base.findings.filter((f) => f.officialEcho).length;
+  const headline = [
+    `拦下 ${base.findings.length} 处会出事的说法`,
+    quoted ? `${quoted} 处被官方原文直接推翻` : "",
+    echoed ? `${echoed} 处照搬官方中文宣传语，海外会违法` : "",
+  ].filter(Boolean).join("，");
   const delta = lastDelta.get(project.id);
-  const rows = base.findings.map((f) => row(project.id, f, applied.has(f.id)));
+  // 最严重的排在最前：评委第一眼看到的应是法规与数值问题，而不是措辞问题
+  const severity: ReconcileFinding["kind"][] = ["market", "numeric", "prohibition", "comparative", "absolute"];
+  const ordered = base.findings
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => severity.indexOf(a.f.kind) - severity.indexOf(b.f.kind) || a.i - b.i)
+    .map(({ f }) => f);
+  const rows = ordered.map((f) => row(project.id, f, applied.has(f.id)));
   return `<section id="zb-reconcile" class="zb-rc" aria-labelledby="zb-rc-title">
     <header class="zb-rc-head">
       <div class="min-w-0">
         <p class="zb-rc-kicker">${icon("shield", "size-3.5")}推广初稿 × 官方原件 · 逐句对账</p>
-        <h2 id="zb-rc-title">拦下 ${base.findings.length} 处会出事的说法，其中 ${quoted} 处由官方原文直接推翻</h2>
+        <h2 id="zb-rc-title">${headline}</h2>
         <div class="zb-rc-counts">${counts.map(([k, n]) => `<span class="zb-chip ${KIND_TONE[k]}">${KIND_LABEL[k]} ${n}</span>`).join("")}</div>
       </div>
       <div class="zb-rc-score" role="img" aria-label="上线风险 ${base.score} 分，按建议修改后 ${base.scoreAfter} 分">

@@ -1,4 +1,5 @@
 import type { FactItem, InsightItem, ProjectData, SourceFile } from "../mock/store";
+import { DINGTALK_A1_PROJECT } from "./realDemoDingtalk";
 
 const djiActionSources: SourceFile[] = [
   {
@@ -557,6 +558,7 @@ const ringConnInsights: InsightItem[] = [
 ];
 
 export const REAL_PRODUCT_PROJECTS: ProjectData[] = [
+  DINGTALK_A1_PROJECT,
   {
     id: "dji-action-5-pro",
     name: "DJI Osmo Action 5 Pro · 大疆官方中文原件出海案例",

@@ -312,9 +312,9 @@ export function renderLanding(): string {
                   class="zb-banner-btn" style="min-height:2.75rem;padding:0 1.5rem;font-size:0.875rem">
                   <span>开始使用</span>${icon("arrowRight", "size-4")}
                 </button>
-                <button type="button" hx-get="/hx/workbench/dji-action-5-pro/materials" hx-target="#main-view" hx-swap="innerHTML"
+                <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML"
                   class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[0.65rem] bg-white/10 px-5 text-sm font-semibold text-white ring-1 ring-white/30 transition-colors hover:bg-white/18">
-                  体验 DJI Action 5 Pro 中文原件案例
+                  体验案例：钉钉 AI 录音卡首次出海北美
                 </button>
               </div>
               <p class="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#03112a]/55 px-3 py-2 text-[12px] font-semibold text-[#cfe1ff] ring-1 ring-white/10">

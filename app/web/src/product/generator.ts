@@ -65,7 +65,9 @@ function factText(fact: FactItem, hasTitanium: boolean): string {
   if (/续航/.test(scope) && /实测中|待.{0,12}测试/.test(value)) return "Battery testing is in progress";
   if (/固件/.test(scope) && /不开源/.test(value)) return "Firmware is closed-source";
   if (/USB-C/i.test(value)) return "USB-C charging";
-  if (/骨传导/.test(value)) return "Bone-conduction audio";
+  const mics = value.match(/(\d+)\s*颗全向麦\s*\+\s*(\d+)\s*颗骨传导/);
+  if (mics) return `${mics[1]} omnidirectional mics + ${mics[2]} bone-conduction mic`;
+  if (/骨传导/.test(value) && !/麦|mic/i.test(value)) return "Bone-conduction audio";
   if (/^(?:产品名称|素材要点)$/.test(fact.label) && /\b(?:product brief|draft)\b/i.test(value)) return "";
   return english(value);
 }
@@ -103,7 +105,10 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
   const legacy = p.productCopy;
   const pulse = /PulseRing X1/i.test(p.name);
   const titanium = facts.some((fact) => /钛合金|titanium/i.test(fact.value));
-  const brand = p.name.split(/\s*[·—|]|[\p{Script=Han}]/u)[0].trim() || "PRODUCT";
+  // 名称以中文开头时（如「钉钉 DingTalk A1 · …」）退回到第一段里的英文型号名
+  const brand = p.name.split(/\s*[·—|]|[\p{Script=Han}]/u)[0].trim()
+    || p.name.split(/\s*[·—|]/u)[0].match(/[A-Za-z][A-Za-z0-9 .+-]{1,40}/)?.[0].trim()
+    || "PRODUCT";
   const eyebrow = pulse ? "Smart Ring · Kickstarter Launch" : ({ US: "North America", EU: "Europe", JP: "Japan", GCC: "Gulf Region" })[p.market] + " · Product Introduction";
   const points: Point[] = facts.filter((fact) => fact.label !== "产品名称").map((fact, index) => {
     const text = factText(fact, titanium);
@@ -142,8 +147,9 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
     aiPosterText: legacy.aiPosterText } : undefined;
   const copy: ProductAdCopy = {
     brand: brand.toUpperCase(), eyebrow,
-    headline: pulse ? "Wellness, Designed for Everyday Wear." : headline,
-    subheadline, bullets: [], cta: p.market === "JP" ? "Learn more"
+    // 示例项目带有人工审定的标题，优先使用；其余项目用品类默认标题，等第 4 步再生成
+    headline: pulse ? "Wellness, Designed for Everyday Wear." : (p.isDemo && legacy?.headline) || headline,
+    subheadline: (p.isDemo && legacy?.subheadline) || subheadline, bullets: [], cta: p.market === "JP" ? "Learn more"
       : p.tone === "自然生活化" ? "See how it works"
         : p.tone === "高转化口播" ? (pulse ? "Reserve your ring" : "Shop now")
           : p.tone === "强冲突快节奏" ? "Take a closer look" : pulse ? "Reserve Early Bird" : "Explore product details",
