@@ -116,6 +116,15 @@ interface OfficialSentence {
   subject: string;
 }
 
+/** 去掉句首的列表符号、编号和「2.4 使用注意事项（第 8 页）：」这类章节标签 */
+function stripLabel(text: string): string {
+  return text
+    .replace(/^[•·\-\s]+/, "")
+    .replace(/^\d+[.、．)]\s*/, "")
+    .replace(/^(?:\d+(?:\.\d+)*\s*)?[^：:。，,]{1,18}[：:]\s*(?=\S)/, "")
+    .trim();
+}
+
 function docSubject(name: string): string {
   const m = name.match(/(充电手柄|收纳盒|充电盒|防水壳|遮光罩|手柄|耳机|戒指|电池)/);
   return m ? m[1] : "";
@@ -195,7 +204,7 @@ function findProhibition(sentence: string, official: OfficialSentence[]): Omit<R
       // 只比对「被禁止的用法」本身，忽略「否则将导致……」这类后果说明，避免麦克风等部件名造成误判
       const action = off.norm.split(/[，,]?\s*(?:否则|以免|以防|从而|导致)/)[0];
       const own = [...bigrams(action)].filter((g) => !STOP_BIGRAMS.has(g) && draftGrams.has(g));
-      const subjectHit = off.subject && /^(?:本?产品|•?\s*产品)/.test(off.text.replace(/^[•·\s]+/, "")) && norm.includes(off.subject);
+      const subjectHit = off.subject && /^本?产品/.test(stripLabel(off.text)) && norm.includes(off.subject);
       const subjectGrams = subjectHit ? [...bigrams(off.subject)].filter((g) => draftGrams.has(g)) : [];
       // 至少要有一个来自警示句本身（而非文件主语）的共同词，避免「充电手柄」类泛匹配
       const score = hazard ? 10 : own.length >= 2 || (own.length >= 1 && subjectGrams.length >= 2) ? own.length + subjectGrams.length : 0;
@@ -203,14 +212,14 @@ function findProhibition(sentence: string, official: OfficialSentence[]): Omit<R
     }
     if (!best) continue;
     used.add(best.off.text);
-    const subject = best.off.subject && /^[•·\s]*产品/.test(best.off.text) ? `（${best.off.subject}）` : "";
+    const subject = best.off.subject && /^本?产品/.test(stripLabel(best.off.text)) ? `（${best.off.subject}）` : "";
     out.push({
       kind: "prohibition",
       hit: clause,
       officialQuote: best.off.text,
       officialSource: best.off.source,
       why: `草稿鼓励的用法，官方原文${subject}明确警示不可这样使用。投放后既构成误导宣传，也可能导致用户损坏产品后集中索赔。`,
-      fix: `删除该说法，并按官方原文补充警示：${best.off.text.replace(/^[•·\s]+/, "")}`,
+      fix: `删除该说法，并按官方原文补充警示：${stripLabel(best.off.text)}`,
     });
   }
   return out;
