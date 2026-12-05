@@ -3,6 +3,8 @@ import { PRODUCT_MARKET_FRAMEWORK, scanProductCompliance } from "./compliance";
 import { confirmedProductFacts } from "./evidence";
 import { isFactPending } from "./facts";
 import { scanProductCopyGuard } from "./relapseGuard";
+import { KIND_LABEL } from "./reconcile";
+import { reconcileProject } from "./reconcileView";
 
 export const unresolvedProductRisk = "阻断发布 · 未解除";
 
@@ -58,6 +60,27 @@ function aiPosterLines(p: ProjectData): string[] {
   ];
 }
 
+/** 推广初稿 × 官方原件逐句对账结果（只在有待审初稿时出现） */
+function reconcileSection(p: ProjectData): string[] {
+  const result = reconcileProject(p)?.base;
+  if (!result) return [];
+  const lines = [
+    "### 推广初稿 × 官方原件 · 逐句对账",
+    `上线前风险 ${result.score} / 100 → 全部按官方改后 ${result.scoreAfter} / 100（规则判定，未调用模型）`,
+    "",
+  ];
+  if (!result.findings.length) return [...lines, "初稿每一句都有官方依据，未发现问题。", ""];
+  const severity = ["market", "numeric", "prohibition", "comparative", "absolute"];
+  const ordered = [...result.findings].sort((a, b) => severity.indexOf(a.kind) - severity.indexOf(b.kind));
+  for (const f of ordered) {
+    lines.push(`- [${KIND_LABEL[f.kind]}] “${markdownLine(f.hit)}”`);
+    if (f.officialQuote) lines.push(`  - ${f.officialEcho ? "官方中文原文同样这样写（国内可用，海外照搬违法）" : "官方原文"} · ${markdownLine(f.officialQuote.replace(/^[•·#\s-]+/, ""))}（${markdownLine(f.officialSource ?? "")}）`);
+    lines.push(`  - 原因 · ${markdownLine(f.why)}`);
+    lines.push(`  - 合规改法 · ${markdownLine(f.fix)}`);
+  }
+  return [...lines, ""];
+}
+
 export function productComplianceReport(p: ProjectData, review = readProductExportReview(p)): string {
   const { adLaw, cultural, blockers, pendingFacts, warnings } = review;
   const describe = (finding: AdLawFinding | CulturalFinding) => {
@@ -92,6 +115,7 @@ export function productComplianceReport(p: ProjectData, review = readProductExpo
     ...claims.map((fact) => "- “" + markdownLine(fact.value) + "” · " + markdownLine([fact.source, fact.why].filter(Boolean).join(" · "))),
     ...(!claims.length ? ["暂无隔离记录。"] : []),
     "",
+    ...reconcileSection(p),
     "## Step 3 · 当地广告法与数值守门 (" + adLaw.length + ")",
     ...(adLaw.length ? adLaw.map(describe) : ["当前规则未命中。"]),
     "",
