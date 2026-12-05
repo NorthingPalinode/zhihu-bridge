@@ -1,5 +1,6 @@
 import type { AiPosterRecord, AiPosterText, ProductAdCopy } from "../mock/store";
 import djiActionArt from "./assets/dji-osmo-action-5-pro.webp?inline";
+import dingtalkA1Art from "./assets/dingtalk-a1.webp?inline";
 import ringHero from "./assets/pulsering-hero.png?inline";
 import ringconnArt from "./assets/ringconn-gen2.webp?inline";
 import shokzOpenFitArt from "./assets/shokz-openfit-2.webp?inline";
@@ -246,7 +247,7 @@ interface PosterContext {
 
 /**
  * Product shots for the bundled sample products: official transparent images from each brand's product page
- * (DJI, RingConn, Shokz), plus the rendered hero of the fictional PulseRing X1. Demo use only.
+ * (DJI, RingConn, Shokz, DingTalk), plus the rendered hero of the fictional PulseRing X1. Demo use only.
  * A real product is never shown with another product's image; anything else falls back to an icon.
  * `crop` trims transparent margins baked into an image (x, y, w, h in source pixels).
  */
@@ -256,6 +257,8 @@ const officialArtwork: [RegExp, Artwork][] = [
   [/\bringconn\b/i, { href: ringconnArt, w: 687, h: 792 }],
   [/\bosmo\s*action\s*5\b|\baction\s*5\s*pro\b/i, { href: djiActionArt, w: 524, h: 331 }],
   [/\bopenfit\s*2\b/i, { href: shokzOpenFitArt, w: 900, h: 821 }],
+  // 钉钉官方《DingTalk A1 快速了解》中的旗舰版产品图（黑色款，已去底）
+  [/\bdingtalk\s*a1\b/i, { href: dingtalkA1Art, w: 363, h: 572 }],
 ];
 
 interface Art { svg: string; rect: Box; use: (extra?: string) => string }
