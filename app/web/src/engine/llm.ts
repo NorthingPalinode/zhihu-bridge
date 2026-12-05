@@ -20,6 +20,8 @@ export interface BackendCapabilities {
   /** Volcengine Ark Seedream is configured on the server (AI commercial posters). */
   arkPosterConfigured: boolean;
   arkImageModel: string;
+  /** Remaining shared Zhihu search quota today (-1 = unlimited, undefined = unknown). */
+  zhihuSearchLeft?: number;
 }
 
 export interface ZhihuSearchHit {
@@ -71,6 +73,7 @@ export async function hydrateBackendCapabilities(): Promise<BackendCapabilities>
             : DEFAULT_IMAGE_MODELS,
         arkPosterConfigured: Boolean(data.arkPosterConfigured),
         arkImageModel: data.arkImageModel || "",
+        zhihuSearchLeft: typeof data.zhihuSearchLeft === "number" ? data.zhihuSearchLeft : undefined,
       };
     }
   } catch {

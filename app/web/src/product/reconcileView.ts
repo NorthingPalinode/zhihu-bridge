@@ -215,6 +215,7 @@ export function renderReconcileCard(project: ProjectData): string {
         <div><span class="zb-rc-score-label">全部按官方改后</span><strong class="is-good">${base.scoreAfter}</strong></div>
       </div>
     </header>
+    ${project.isDemo && !guideDismissed() ? renderGuide() : ""}
     <ol class="zb-rc-list">${rows.slice(0, VISIBLE_ROWS).join("")}</ol>
     ${rows.length > VISIBLE_ROWS ? `<details class="zb-rc-more"><summary>展开其余 ${rows.length - VISIBLE_ROWS} 处</summary><ol class="zb-rc-list">${rows.slice(VISIBLE_ROWS).join("")}</ol></details>` : ""}
     <p class="zb-rc-foot">${delta ? `<span class="zb-rc-delta" role="status">${esc(delta)}</span>` : `${icon("sparkles", "size-3.5")}<span>规则判定、零模型调用：同一份资料每次结果一致。点「按此试改」可实时重算风险。</span>`}</p>
@@ -222,6 +223,42 @@ export function renderReconcileCard(project: ProjectData): string {
 }
 
 /** 切换某一处的试改状态，返回给用户看的变化说明 */
+const GUIDE_KEY = "zb_rc_guide_dismissed";
+let guideClosedInMemory = false;
+
+function guideDismissed(): boolean {
+  if (guideClosedInMemory) return true;
+  try {
+    return localStorage.getItem(GUIDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function dismissReconcileGuide(): void {
+  guideClosedInMemory = true;
+  try {
+    localStorage.setItem(GUIDE_KEY, "1");
+  } catch {
+    // 隐私模式下只在本页记住
+  }
+}
+
+/** 评委 90 秒体验路径：不弹窗、不打断，看完可关 */
+function renderGuide(): string {
+  const steps = [
+    ["看第一行", "照搬官方中文宣传语，到美国就违法"],
+    ["点「按此试改」", "风险分实时下降"],
+    ["点「监管原文」或「知乎同行」", "实时检索出处"],
+    ["点底部「下一步」", "一路走到合规英文文案和海报"],
+  ];
+  return `<div class="zb-rc-guide" role="note" aria-label="90 秒体验路径">
+    <span class="zb-rc-guide-title">${icon("sparkles", "size-3.5")}90 秒体验路径</span>
+    <ol>${steps.map(([what, why], i) => `<li><span class="zb-rc-guide-num">${i + 1}</span><strong>${what}</strong><span>${why}</span></li>`).join("")}</ol>
+    <button type="button" class="zb-rc-guide-close" aria-label="关闭体验路径" onclick="window.zbReconcileGuideDismiss?.()">${icon("x", "size-3.5")}</button>
+  </div>`;
+}
+
 export function toggleReconcileTry(project: ProjectData, findingId: string): string {
   const before = reconcileProject(project);
   if (!before) return "";

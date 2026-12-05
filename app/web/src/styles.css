@@ -1224,3 +1224,29 @@ p.zb-rc-zh { flex-direction: row; align-items: center; gap: 0.3rem; }
 }
 .zb-rc-tier.is-official { color: var(--ok-ink); background: var(--ok-soft); }
 .zb-rc-host { font-size: 0.62rem; color: var(--muted-foreground); }
+.zb-rc-guide {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  padding: 0.65rem 2.6rem 0.65rem 1.15rem;
+  border-top: 1px solid var(--card-ring);
+  background: var(--info-soft);
+  font-size: 0.72rem;
+}
+.zb-rc-guide-title { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; color: var(--info-ink); white-space: nowrap; }
+.zb-rc-guide ol { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0; padding: 0; list-style: none; }
+.zb-rc-guide li { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted-foreground); }
+.zb-rc-guide li strong { color: var(--foreground); font-weight: 600; }
+.zb-rc-guide-num {
+  display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 999px;
+  font-size: 0.62rem; font-weight: 700; color: #fff; background: var(--info);
+}
+.zb-rc-guide-close {
+  position: absolute; top: 50%; right: 0.6rem; transform: translateY(-50%);
+  display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px;
+  color: var(--muted-foreground); background: transparent; border: 0; cursor: pointer;
+}
+.zb-rc-guide-close:hover { background: color-mix(in srgb, var(--info) 12%, transparent); color: var(--foreground); }
+.zb-rc-guide-close:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }

@@ -54,6 +54,10 @@ function engineStatusCard(): string {
       <span data-sidebar-label class="min-w-0 flex-1">
         <span class="block text-[12px] font-bold ${ready ? "text-[#86efac]" : "text-[#fcd34d]"}">${ready ? "AI 已就绪" : "本地规则引擎"}</span>
         <span class="block truncate font-mono text-[10.5px] text-[#9db5d8]">${detail}</span>
+        <span class="mt-0.5 flex items-center gap-1 truncate text-[10.5px] ${caps.zhihuLive ? "text-[#86efac]" : "text-[#9db5d8]"}">
+          <span class="zb-live-dot" style="--dot:${caps.zhihuLive ? "#4ade80" : "#64748b"}" aria-hidden="true"></span>
+          ${caps.zhihuLive ? `知乎开放平台在线${typeof caps.zhihuSearchLeft === "number" && caps.zhihuSearchLeft >= 0 ? ` · 余量 ${caps.zhihuSearchLeft}` : ""}` : "知乎实时检索未启用"}
+        </span>
       </span>
     </div>`;
 }

@@ -29,7 +29,7 @@ import { downloadBlob, handleProductExportAction } from "./product/export";
 import { inlinePosterAssets, posterPdf, posterPng } from "./product/posterPro";
 import { generateAiPoster, saveAiPosterText } from "./product/aiPoster";
 import type { PosterRatio } from "./product/posterThemes";
-import { loadLawForFinding, loadZhihuForFinding, renderReconcileCard, toggleReconcileTry } from "./product/reconcileView";
+import { dismissReconcileGuide, loadLawForFinding, loadZhihuForFinding, renderReconcileCard, toggleReconcileTry } from "./product/reconcileView";
 import { escapeHtml } from "./views/home";
 
 declare global {
@@ -50,6 +50,7 @@ declare global {
     zbReconcileTry: (projectId: string, findingId: string) => void;
     zbReconcileZhihu: (projectId: string, findingId: string) => void;
     zbReconcileLaw: (projectId: string, findingId: string) => void;
+    zbReconcileGuideDismiss: () => void;
     zbAdvanceStep: (projectId: string, nextStep: StepKey) => Promise<void>;
     zbRescanWithAi: (projectId: string, reviewTab: ReviewTab) => Promise<void>;
     zbUploadProductImage: (projectId: string, input: HTMLInputElement) => Promise<void>;
@@ -110,6 +111,11 @@ window.zbReconcileTry = (projectId: string, findingId: string) => {
   const id = decodeURIComponent(projectId);
   toggleReconcileTry(store.get(id), findingId);
   redrawReconcileCard(id);
+};
+
+window.zbReconcileGuideDismiss = () => {
+  dismissReconcileGuide();
+  document.querySelector("#zb-reconcile .zb-rc-guide")?.remove();
 };
 
 window.zbReconcileLaw = (projectId: string, findingId: string) => {
