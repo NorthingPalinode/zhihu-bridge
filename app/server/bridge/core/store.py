@@ -22,7 +22,9 @@ class Store:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.clock = clock
-        self._lock = threading.Lock()
+        # One connection is shared by FastAPI's worker threads; sqlite3 objects are not safe for concurrent
+        # use, so every statement (reads included) runs under this lock.
+        self._lock = threading.RLock()
         self._conn = sqlite3.connect(str(self.path), check_same_thread=False, isolation_level=None)
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
@@ -52,13 +54,15 @@ class Store:
         )
 
     def close(self) -> None:
-        self._conn.close()
+        with self._lock:
+            self._conn.close()
 
     # ---------- 项目持久化 ----------
     def list_projects(self) -> list[dict]:
-        rows = self._conn.execute(
-            "SELECT payload_json FROM projects ORDER BY updated_at DESC"
-        ).fetchall()
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT payload_json FROM projects ORDER BY updated_at DESC"
+            ).fetchall()
         out: list[dict] = []
         for (raw,) in rows:
             try:
@@ -68,9 +72,10 @@ class Store:
         return out
 
     def list_projects_with_keys(self) -> list[tuple[str, dict]]:
-        rows = self._conn.execute(
-            "SELECT id, payload_json FROM projects ORDER BY updated_at DESC"
-        ).fetchall()
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, payload_json FROM projects ORDER BY updated_at DESC"
+            ).fetchall()
         out: list[tuple[str, dict]] = []
         for key, raw in rows:
             try:
@@ -80,9 +85,10 @@ class Store:
         return out
 
     def get_project(self, project_id: str) -> Optional[dict]:
-        row = self._conn.execute(
-            "SELECT payload_json FROM projects WHERE id=?", (project_id,)
-        ).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT payload_json FROM projects WHERE id=?", (project_id,)
+            ).fetchone()
         if not row:
             return None
         try:
@@ -141,9 +147,10 @@ class Store:
                 raise
 
     def used(self, resource: str) -> int:
-        row = self._conn.execute(
-            "SELECT used FROM daily_counters WHERE date=? AND resource=?", (beijing_date(self.clock()), resource)
-        ).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT used FROM daily_counters WHERE date=? AND resource=?", (beijing_date(self.clock()), resource)
+            ).fetchone()
         return row[0] if row else 0
 
     def left(self, resource: str, cap: int) -> int:
@@ -180,9 +187,10 @@ class Store:
 
     # ---------- 知乎查询缓存（TTL 24h） ----------
     def cache_get(self, kind: str, query: str, ttl_s: float = 86400) -> Optional[dict]:
-        row = self._conn.execute(
-            "SELECT payload, fetched_at FROM zhihu_query_cache WHERE kind=? AND query=?", (kind, query)
-        ).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT payload, fetched_at FROM zhihu_query_cache WHERE kind=? AND query=?", (kind, query)
+            ).fetchone()
         if not row:
             return None
         payload, fetched_at = row
@@ -200,9 +208,10 @@ class Store:
 
     # ---------- AI 响应与生图缓存 ----------
     def ai_cache_get(self, kind: str, cache_key: str, ttl_s: float = 86400 * 7) -> Optional[dict]:
-        row = self._conn.execute(
-            "SELECT payload, fetched_at FROM ai_cache WHERE kind=? AND cache_key=?", (kind, cache_key)
-        ).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT payload, fetched_at FROM ai_cache WHERE kind=? AND cache_key=?", (kind, cache_key)
+            ).fetchone()
         if not row:
             return None
         payload, fetched_at = row

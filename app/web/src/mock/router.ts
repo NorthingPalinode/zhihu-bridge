@@ -2,7 +2,7 @@ import { localTranslateLine } from "../engine/parser";
 import { assembleProductCopy } from "../product/generator";
 import { renderProductExportModal } from "../product/export";
 import { editProductFields, fixProductCopy, productTextFields, readProductField } from "../product/relapseGuard";
-import { aiPosterTemplates, productPosterLayouts, productPosterRatios, productPosterThemes } from "../product/posterPro";
+import { aiPosterTemplates, defaultAiPosterTemplate, productPosterLayouts, productPosterRatios, productPosterThemes } from "../product/posterPro";
 import { store, type MarketKey, type ReviewTab, type ScenarioKey, type StepKey } from "./store";
 import { renderProjectsPage } from "../views/home";
 import { renderLanding } from "../views/landing";
@@ -249,6 +249,22 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
         ...(template ? { aiPosterTemplate: template } : {}),
         ...(source ? { posterSource: source } : {}),
       });
+      // Switching source or template changes what the poster will be; say what the preview now shows.
+      const copy = store.get(projectId)?.productCopy ?? p.productCopy;
+      const ratioName = productPosterRatios.find(([key]) => key === copy.posterRatio)?.[1] ?? "当前画幅";
+      const record = copy.aiPosters?.[copy.posterRatio];
+      const nameOf = (key?: string) => aiPosterTemplates.find(([k]) => k === key)?.[1] ?? key ?? "";
+      const chosen = copy.aiPosterTemplate ?? defaultAiPosterTemplate;
+      if (source === "vector") toast = "已切换到矢量版式 · 文字与核验文案实时同步";
+      else if (source === "ai") {
+        toast = !record ? `已切换到 AI 商业海报 · ${ratioName}还没有生成，选好模板后点「生成商业海报」`
+          : record.template === chosen ? `已切换到 AI 商业海报 · 显示已生成的「${nameOf(record.template)}」`
+          : `已切换到 AI 商业海报 · 画面仍是「${nameOf(record.template)}」，「${nameOf(chosen)}」还没有生成`;
+      } else if (template) {
+        toast = !record ? `已选「${nameOf(template)}」· 点「生成商业海报」生成`
+          : record.template === template ? `已切回「${nameOf(template)}」· 显示已生成的海报`
+          : `已选「${nameOf(template)}」· 画面仍是「${nameOf(record.template)}」，点「生成商业海报」生成新风格`;
+      }
     } else if (action === "sync") {
       store.updateProductCopy(projectId, assembleProductCopy(p, { preserveUserEdits: q.get("regenerate") !== "1" }));
       toast = "已按最新上游规则同步文案";

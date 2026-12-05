@@ -107,8 +107,8 @@ function projectCard(p: ProjectData): string {
 }
 
 export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string {
-  const projects = store.list(filter);
-  const all = store.list();
+  const projects = store.visible(filter);
+  const all = store.visible();
   const ready = all.filter((p) => store.openCount(p) === 0).length;
 
   const header = `

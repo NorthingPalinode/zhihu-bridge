@@ -287,13 +287,17 @@ const STORAGE_KEY = "zb-projects-v5";
 
 /** Older saves carry copy that named the third-party model vendor; keep persisted text about Zhihu only. */
 const LEGACY_VENDOR = "硅基流动";
-/** Saved retro poster styles (Mondo / Bass / Swiss) no longer exist; move those projects once to the new default. */
-export const POSTER_DESIGN = 2;
+/**
+ * Version 2: saved retro poster styles (Mondo / Bass / Swiss) no longer exist; move those projects to the new styles.
+ * Version 3: Studio replaced Lab as the default layout; move projects still on the old default.
+ */
+export const POSTER_DESIGN = 3;
 function upgradePosterDesign(project: ProjectData): void {
   const copy = project.productCopy;
-  if (!copy || (copy.posterDesign ?? 1) >= POSTER_DESIGN) return;
-  copy.posterLayout = "minimal-spec";
-  copy.posterTheme = "clean-light";
+  const design = copy?.posterDesign ?? 1;
+  if (!copy || design >= POSTER_DESIGN) return;
+  if (design < 2) copy.posterTheme = "clean-light";
+  if (design < 2 || copy.posterLayout === "minimal-spec") copy.posterLayout = "editorial";
   copy.posterDesign = POSTER_DESIGN;
 }
 
@@ -312,6 +316,14 @@ function stripLegacyVendorCopy(project: ProjectData): ProjectData {
   }
   return project;
 }
+
+/** Demo cases taken off the product; removed from saved sessions on load. */
+const RETIRED_DEMOS = new Set(["ringconn-gen2"]);
+/**
+ * Built-in fixtures the regression suites drive by id (store.get / direct URL) that are not shown to users:
+ * the fictional PulseRing X1 ring. Project lists use visible(), which leaves them out.
+ */
+const UNLISTED_DEMOS = new Set(["pulsering-x1"]);
 
 const INITIAL_PROJECTS: ProjectData[] = [
   ...REAL_PRODUCT_PROJECTS,
@@ -510,7 +522,8 @@ class ProjectStore {
               },
             };
           });
-          // 为已有本地缓存的旧会话平滑补入真实出海案例（RingConn Gen 2 / Shokz OpenRun Pro 2），保持置顶
+          // 为已有本地缓存的旧会话平滑补入真实出海案例，保持置顶；已下线的示例（RingConn）从旧缓存中移除
+          this.projects = this.projects.filter((p) => !(p.isDemo && RETIRED_DEMOS.has(p.id)));
           const existingIds = new Set(this.projects.map((p) => p.id));
           const missingReal = REAL_PRODUCT_PROJECTS.filter((p) => !existingIds.has(p.id));
           if (missingReal.length > 0 && this.projects.some((p) => p.id === "pulsering-x1")) {
@@ -563,7 +576,7 @@ class ProjectStore {
       for (const local of this.projects) {
         if (!byId.has(local.id)) byId.set(local.id, local);
       }
-      this.projects = Array.from(byId.values()).map(stripLegacyVendorCopy);
+      this.projects = Array.from(byId.values()).filter((p) => !(p.isDemo && RETIRED_DEMOS.has(p.id))).map(stripLegacyVendorCopy);
       try {
         if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, JSON.stringify(this.projects));
       } catch {
@@ -603,6 +616,11 @@ class ProjectStore {
   list(filter: "all" | ScenarioKey = "all"): ProjectData[] {
     if (filter === "all") return this.projects;
     return this.projects.filter((p) => p.scenario === filter);
+  }
+
+  /** Projects shown in the sidebar and the project overview (unlisted built-in fixtures left out). */
+  visible(filter: "all" | ScenarioKey = "all"): ProjectData[] {
+    return this.list(filter).filter((p) => !(p.isDemo && UNLISTED_DEMOS.has(p.id)));
   }
 
   get(id: string): ProjectData {

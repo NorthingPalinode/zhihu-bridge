@@ -92,8 +92,8 @@ try {
   assert.match(defaultHero, /^data:image\/png;base64,/);
   assert.deepEqual(Buffer.from(defaultHero.split(",")[1], "base64"),
     readFileSync(new URL("../src/product/assets/pulsering-hero.png", import.meta.url)));
-  await button("Lab 标注", { pressed: true }).waitFor();
-  for (const label of ["1:1 方图", "香槟钛", "Studio 聚光"]) {
+  await button("Studio 聚光", { pressed: true }).waitFor();
+  for (const label of ["1:1 方图", "香槟钛", "Lab 标注"]) {
     await button(label).click();
     await confirm(label);
     assert.match(new URL(page.url()).hash, /\/materials$/);

@@ -1079,14 +1079,26 @@ html.dark .studio-img {
 .zb-rc-list { list-style: none; margin: 0; padding: 0; }
 .zb-rc-row {
   display: grid;
-  gap: 0.75rem;
-  padding: 0.9rem 1.15rem;
+  gap: 0.7rem;
+  padding: 1rem 1.15rem;
   border-top: 1px solid var(--card-ring);
   transition: background-color 200ms ease, opacity 200ms ease;
 }
+.zb-rc-main { display: grid; gap: 0.9rem; }
 @container (min-width: 40rem) {
-  .zb-rc-row { grid-template-columns: 1fr 1.15fr 1fr; }
+  .zb-rc-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.4rem; }
+  .zb-rc-evidence.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.zb-rc-fixbox {
+  margin-top: 0.65rem;
+  padding: 0.5rem 0.7rem 0.55rem;
+  border-left: 3px solid var(--ok);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: color-mix(in srgb, var(--ok-soft) 70%, transparent);
+}
+.zb-rc-fixbox .zb-rc-label { margin-bottom: 0.2rem; color: var(--ok-ink); }
+.zb-rc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.zb-rc-actions .zb-rc-try, .zb-rc-actions .zb-rc-zh-btn { margin-top: 0; }
 .zb-rc-row.is-fixed { background: color-mix(in srgb, var(--ok-soft) 60%, transparent); }
 .zb-rc-row.is-fixed .zb-rc-hit { text-decoration: line-through; opacity: 0.7; }
 .zb-rc-cell { min-width: 0; }
@@ -1210,7 +1222,8 @@ p.zb-rc-zh { flex-direction: row; align-items: center; gap: 0.3rem; }
 .zb-rc-zh a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--card-ring); text-underline-offset: 2px; overflow-wrap: anywhere; }
 .zb-rc-zh a:hover { text-decoration-color: var(--info); }
 .zb-rc-quote.is-echo { border-left-color: var(--warn); background: var(--warn-soft); }
-.zb-rc-evidence { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; }
+.zb-rc-evidence { display: grid; gap: 0.6rem; padding: 0.55rem 0.7rem; border-radius: 0.6rem; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.zb-rc-evidence .zb-rc-zh { margin-top: 0; }
 .zb-rc-tier {
   display: inline-block;
   margin-right: 0.3rem;

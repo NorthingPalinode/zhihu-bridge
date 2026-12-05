@@ -2,7 +2,6 @@ import type { AiPosterRecord, AiPosterText, ProductAdCopy } from "../mock/store"
 import djiActionArt from "./assets/dji-osmo-action-5-pro.webp?inline";
 import dingtalkA1Art from "./assets/dingtalk-a1.webp?inline";
 import ringHero from "./assets/pulsering-hero.png?inline";
-import ringconnArt from "./assets/ringconn-gen2.webp?inline";
 import shokzOpenFitArt from "./assets/shokz-openfit-2.webp?inline";
 import {
   defaultPosterTheme,
@@ -23,9 +22,9 @@ export const productPosterRatios = [
 ] as const;
 /** Layout keys are kept from the first poster generation so saved projects still resolve. */
 export const productPosterLayouts = [
-  ["minimal-spec", "Lab 标注"], ["editorial", "Studio 聚光"], ["split-visual", "Aurora 星云"],
+  ["editorial", "Studio 聚光"], ["minimal-spec", "Lab 标注"], ["split-visual", "Aurora 星云"],
 ] as const;
-export const defaultPosterLayout: ProductPosterLayout = "minimal-spec";
+export const defaultPosterLayout: ProductPosterLayout = "editorial";
 
 const dimensions: Record<PosterRatio, [number, number]> = {
   portrait: [720, 900], square: [800, 800], landscape: [960, 540], story: [540, 960],
@@ -247,14 +246,13 @@ interface PosterContext {
 
 /**
  * Product shots for the bundled sample products: official transparent images from each brand's product page
- * (DJI, RingConn, Shokz, DingTalk), plus the rendered hero of the fictional PulseRing X1. Demo use only.
+ * (DJI, Shokz, DingTalk), plus the rendered hero of the fictional PulseRing X1. Demo use only.
  * A real product is never shown with another product's image; anything else falls back to an icon.
  * `crop` trims transparent margins baked into an image (x, y, w, h in source pixels).
  */
 interface Artwork { href: string; w: number; h: number; crop?: [number, number, number, number] }
 const officialArtwork: [RegExp, Artwork][] = [
   [/\bpulse[ -]?ring\b/i, { href: ringHero, w: 640, h: 640, crop: [97, 70, 446, 500] }],
-  [/\bringconn\b/i, { href: ringconnArt, w: 687, h: 792 }],
   [/\bosmo\s*action\s*5\b|\baction\s*5\s*pro\b/i, { href: djiActionArt, w: 524, h: 331 }],
   [/\bopenfit\s*2\b/i, { href: shokzOpenFitArt, w: 900, h: 821 }],
   // 钉钉官方《DingTalk A1 快速了解》中的旗舰版产品图（黑色款，已去底）
@@ -647,22 +645,34 @@ export function productReferenceImage(copy: ProductAdCopy, project: PosterContex
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
-/** "Water-resistant to 20 m (66 ft) without a housing" → "20 m · Water-resistant to". Short bullets stay as they are. */
+/** Words a cut phrase must not end on ("… link to two", "… up to"), plus trailing separators and open brackets. */
+const DANGLING_TAIL = /\s+(?:to|with|for|in|of|and|or|&|\+|the|a|an|up|via|on|at|by|from|two|three)$/i;
+function tidyPhrase(text: string): string {
+  let out = text.replace(/\s*\([^)]*$/, "").replace(/[\s,·–—\-:;(]+$/, "").trim();
+  while (DANGLING_TAIL.test(out)) out = out.replace(DANGLING_TAIL, "").replace(/[\s,·–—\-:;(]+$/, "").trim();
+  return out;
+}
+
+/**
+ * Poster badge from a copy bullet: the bullet's first clause, as "value · caption" when it carries a measured value.
+ * "20 m (65 ft) waterproof standalone — up to 60 m …" → "20 m · Waterproof standalone".
+ */
 function compactBadge(bullet: string): string {
   const text = bullet.trim();
-  const words = text.split(/\s+/);
-  if (words.length <= 7) return text;
-  const hv = heroValue(text);
-  if (!hv) {
-    // Keep the claim's head: cut at a natural break ("— no receiver needed", "with …", "via …") before trimming words.
-    const head = text.split(/\s+[—–-]\s+|[,;:]\s+|\s+(?:with|via|for)\s+/i)[0].trim();
-    const headWords = head.split(/\s+/);
-    return headWords.length <= 7 ? head : headWords.slice(0, 6).join(" ");
+  if (text.split(/\s+/).length <= 7 && !/\s[·—–]\s/.test(text)) return text;
+  // The first clause carries the claim; later clauses add conditions that do not fit a badge.
+  const head = tidyPhrase(text.split(/\s+[·—–]\s+|;\s+|,\s+|\s+\+\s+/)[0]);
+  const hv = heroValue(head);
+  if (hv) {
+    const rest = tidyPhrase(head.replace(new RegExp(`${escapeRegExp(hv.num)}\\s*-?${escapeRegExp(hv.unit)}`, "i"), "")
+      .replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").replace(/^[\s,·–—-]+/, "")
+      .split(" ").filter(Boolean).slice(0, 5).join(" "));
+    return rest ? `${hv.num} ${hv.unit} · ${rest.charAt(0).toUpperCase()}${rest.slice(1)}` : `${hv.num} ${hv.unit}`;
   }
-  const rest = text.replace(new RegExp(`${escapeRegExp(hv.num)}\\s*-?${escapeRegExp(hv.unit)}`, "i"), "")
-    .replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").replace(/^[\s,·–—-]+|[\s,·–—-]+$/g, "")
-    .split(" ").filter(Boolean).slice(0, 3).join(" ");
-  return rest ? `${hv.num} ${hv.unit} · ${rest.charAt(0).toUpperCase()}${rest.slice(1)}` : `${hv.num} ${hv.unit}`;
+  const words = head.split(/\s+/);
+  if (words.length <= 8) return head;
+  const short = tidyPhrase(head.split(/\s+(?:with|via|for)\s+/i)[0]);
+  return short.split(/\s+/).length <= 8 ? short : tidyPhrase(words.slice(0, 7).join(" "));
 }
 
 /** Poster text prefilled from the verified copy: product name, headline, up to three short spec badges, CTA. */

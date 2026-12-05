@@ -33,8 +33,8 @@ function renderGuide(project: ProjectData, pending: number, unreadable: number, 
     statTile(unverified ? "zb-tone-danger" : "zb-tone-ok", "已隔离未证实宣称", String(unverified), unverified ? "03 步拦截" : "未发现"),
   ];
   const modeStrip = mode === "audit"
-    ? `<div class="zb-guide zb-tone-info" data-workflow-mode="audit">${icon("shield", "mt-0.5 size-4")}<span><strong>当前模式：文案审核与修改模式</strong>（已上传 ${draftCount} 份宣传推广文案）· 系统将对照左侧原始产品素材逐条审核冲突与违规词，并为您改写为合规海外文案。</span></div>`
-    : `<div class="zb-guide zb-tone-ok" data-workflow-mode="generate">${icon("sparkles", "mt-0.5 size-4")}<span><strong>当前模式：无文案 · 从原始素材生成推广文案模式</strong> · 未检测到宣传推广文案，系统将完全依据左侧已核验的原始产品素材，在后续步骤从零生成合规海外推广文案（也可随时在左侧补传推广文案切换为审核模式）。</span></div>`;
+    ? `<div class="zb-guide zb-tone-info" data-workflow-mode="audit">${icon("shield", "mt-0.5 size-4")}<span><strong>当前模式：文案审核与修改模式</strong>（已上传 ${draftCount} 份宣传推广文案）· 系统将对照原始产品素材逐条审核冲突与违规词，并为您改写为合规海外文案。</span></div>`
+    : `<div class="zb-guide zb-tone-ok" data-workflow-mode="generate">${icon("sparkles", "mt-0.5 size-4")}<span><strong>当前模式：无文案 · 从原始素材生成推广文案模式</strong> · 未检测到宣传推广文案，系统将完全依据已核验的原始产品素材，在后续步骤从零生成合规海外推广文案（也可随时补传推广文案切换为审核模式）。</span></div>`;
 
   let guide = `<span class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4")}<span><strong>资料已核验</strong>：点击底部「下一步」，进入知乎语境转译。</span></span>`;
   if (pending) {
@@ -63,6 +63,18 @@ function renderSource(base: string, source: SourceFile, isDraft: boolean): strin
           <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground"><span class="font-mono">${esc(source.size)}</span>
             <span class="zb-chip ${unreadable ? "zb-tone-warn" : "zb-tone-ok"}">${unreadable ? "无法读出文字" : "已解析"}</span>
             ${source.category ? `<span class="zb-chip zb-tone-neutral text-[10px]">${esc(source.category)}</span>` : ""}
+            <span class="ml-auto flex items-center gap-0.5">
+              <button type="button" hx-post="${sourceBase}/role" ${target}
+                class="btn h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground" data-variant="ghost" data-size="xs"
+                title="${isDraft ? "移入原始产品素材区作为事实依据" : "移入宣传推广文案区作为待审初稿"}">
+                ${isDraft ? "移至原始素材" : "移至推广文案"}
+              </button>
+              <button type="button" hx-post="${sourceBase}/delete" ${target}
+                class="btn h-6 px-1.5 text-[11px] text-muted-foreground hover:text-destructive" data-variant="ghost" data-size="xs"
+                aria-label="删除 ${esc(source.name)}">
+                ${icon("trash", "size-3")}移除
+              </button>
+            </span>
           </div>
         </div>
       </div>
@@ -76,18 +88,6 @@ function renderSource(base: string, source: SourceFile, isDraft: boolean): strin
             <button type="submit" ${outline}>保存补录</button>
           </form>
         </details>` : ""}
-      <div class="mt-2 flex flex-wrap items-center justify-end gap-1.5 border-t border-border/60 pt-2">
-        <button type="button" hx-post="${sourceBase}/role" ${target}
-          class="btn h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground" data-variant="ghost" data-size="xs"
-          title="${isDraft ? "移入原始产品素材区作为事实依据" : "移入宣传推广文案区作为待审初稿"}">
-          ${isDraft ? "移至原始素材" : "移至推广文案"}
-        </button>
-        <button type="button" hx-post="${sourceBase}/delete" ${target}
-          class="btn h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive" data-variant="ghost" data-size="xs"
-          aria-label="删除 ${esc(source.name)}">
-          ${icon("trash", "size-3")}移除
-        </button>
-      </div>
     </div>`;
 }
 
@@ -314,8 +314,8 @@ export function renderProductMaterialsStep(project: ProjectData): string {
   const draftSources = project.sources.filter(isDraftSource);
   return `
     ${renderGuide(project, pending, unreadable, unverified.length)}
-    <div class="mt-5 grid gap-5 @4xl:grid-cols-12">
-      <aside class="order-2 min-w-0 space-y-5 @4xl:order-1 @4xl:col-span-4">
+    <div class="mt-5 space-y-5">
+      <div class="grid items-stretch gap-4 @2xl:grid-cols-2">
         <input
           id="wb-upload-input"
           type="file"
@@ -328,13 +328,13 @@ export function renderProductMaterialsStep(project: ProjectData): string {
         />
 
         <!-- 区块 A：原始产品素材（事实底座） -->
-        <div class="space-y-2.5">
+        <div class="surface-card flex min-w-0 flex-col gap-2.5 rounded-2xl p-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-base font-bold">原始素材 · <span class="zb-num">${evidenceSources.length}</span> 份</h2>
+            <h2 class="text-sm font-bold">原始素材 · <span class="zb-num">${evidenceSources.length}</span> 份</h2>
             ${renderUploadMenu(project.id, "evidence")}
           </div>
-          <p class="text-xs text-muted-foreground">官方说明书、规格表、认证报告等（作为事实核验底座）</p>
-          <div class="grid gap-2 @xl:@max-4xl:grid-cols-2">
+          <p class="text-[11px] leading-relaxed text-muted-foreground">官方说明书、规格表、认证报告等（作为事实核验底座）</p>
+          <div class="grid flex-1 content-start gap-2">
             ${evidenceSources.length
               ? evidenceSources.map((source) => renderSource(base, source, false)).join("")
               : '<p class="surface-card rounded-xl p-4 text-xs text-muted-foreground">点击右上角「上传原始素材」选择您本地的 PDF 说明书、CSV 规格表或工程文档。</p>'}
@@ -351,7 +351,7 @@ export function renderProductMaterialsStep(project: ProjectData): string {
         </div>
 
         <!-- 区块 B：宣传推广文案（可选 · 审核修改 vs 从零生成） -->
-        <div class="space-y-2.5 rounded-2xl border border-dashed border-[color-mix(in_srgb,var(--primary)_35%,transparent)] bg-[var(--info-soft)]/35 p-3.5">
+        <div class="flex min-w-0 flex-col gap-2.5 rounded-2xl border border-dashed border-[color-mix(in_srgb,var(--primary)_35%,transparent)] bg-[var(--info-soft)]/35 p-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5">
               <h2 class="text-sm font-bold">宣传推广文案（可选）· <span class="zb-num">${draftSources.length}</span> 份</h2>
@@ -360,12 +360,12 @@ export function renderProductMaterialsStep(project: ProjectData): string {
           </div>
           <p class="text-[11px] leading-relaxed text-muted-foreground">
             ${draftSources.length
-              ? "已进入 <strong>审核修改模式</strong>：系统将对照上方原始素材审核以下推广文案并生成合规改写版；移除全部文案可切回「从零生成模式」。"
-              : "当前处于 <strong>从零生成模式</strong>：未上传推广文案时，系统将根据上方原始素材为您从零生成海外推广文案；如已有初稿，可点击上传或直接粘贴。"}
+              ? "已进入 <strong>审核修改模式</strong>：系统将对照原始素材审核以下推广文案并生成合规改写版；移除全部文案可切回「从零生成模式」。"
+              : "当前处于 <strong>从零生成模式</strong>：未上传推广文案时，系统将根据原始素材为您从零生成海外推广文案；如已有初稿，可点击上传或直接粘贴。"}
           </p>
           ${draftSources.length
-            ? `<div class="grid gap-2">${draftSources.map((source) => renderSource(base, source, true)).join("")}</div>`
-            : `<div class="rounded-xl border border-border/70 bg-card/80 px-3 py-2.5 text-xs text-muted-foreground">
+            ? `<div class="grid flex-1 content-start gap-2">${draftSources.map((source) => renderSource(base, source, true)).join("")}</div>`
+            : `<div class="flex-1 rounded-xl border border-border/70 bg-card/80 px-3 py-2.5 text-xs text-muted-foreground">
                 <span class="zb-chip zb-tone-ok mb-1">${icon("sparkles", "size-3")}无需上传也可继续</span>
                 <p class="leading-relaxed">留空时将由系统直接基于原始产品素材生成推广文案与海报。</p>
               </div>`}
@@ -379,9 +379,9 @@ export function renderProductMaterialsStep(project: ProjectData): string {
             </form>
           </details>
         </div>
-      </aside>
+      </div>
 
-      <section class="order-1 min-w-0 space-y-3 @4xl:order-2 @4xl:col-span-8">
+      <section class="min-w-0 space-y-3">
         ${draftSources.length ? renderReconcileCard(project) : ""}
         <h2 class="text-base font-bold">核心事实与设定核验</h2>
         ${conflicts.length ? `<div class="space-y-3">

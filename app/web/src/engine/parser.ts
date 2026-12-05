@@ -162,7 +162,7 @@ export function buildProductCopyFromRaw(name: string, market: MarketKey, raw: st
     cta: "Learn More",
     posterRatio: "portrait",
     posterTheme: "clean-light",
-    posterDesign: 2,
+    posterDesign: 3,
   };
 }
 

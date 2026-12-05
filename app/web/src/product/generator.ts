@@ -153,7 +153,7 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
       : p.tone === "自然生活化" ? "See how it works"
         : p.tone === "高转化口播" ? (pulse ? "Reserve your ring" : "Shop now")
           : p.tone === "强冲突快节奏" ? "Take a closer look" : pulse ? "Reserve Early Bird" : "Explore product details",
-    posterRatio: "portrait", posterTheme: defaultPosterTheme, posterDesign: 2, ...oldSettings,
+    posterRatio: "portrait", posterTheme: defaultPosterTheme, posterDesign: 3, ...oldSettings,
     posterLayout: legacy?.posterLayout ?? (p.id === "pulsering-x1" ? demoPosterLayout : defaultPosterLayout),
   };
   const extra: { text: string; trace: ProductBulletTrace }[] = [];

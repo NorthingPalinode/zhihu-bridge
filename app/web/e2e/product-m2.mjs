@@ -233,15 +233,17 @@ try {
   assert.equal(await canvas.evaluate((el) => el.closest("[data-workspace-shell]").clientHeight), 900);
   await sidebar.getByRole("button", { name: "折叠侧边栏" }).click();
   assert.equal(await sidebar.evaluate((el) => el.getBoundingClientRect().width), 64);
-  await project(/PulseRing X1/).click();
-  await page.getByRole("heading", { name: /PulseRing X1/, level: 1 }).waitFor();
+  // The PulseRing fixture is unlisted; the sidebar shows the shipped cases.
+  assert.equal(await project(/PulseRing X1/).count(), 0);
+  await project(/DJI Osmo Action 5 Pro/).click();
+  await page.getByRole("heading", { name: /DJI Osmo Action 5 Pro/, level: 1 }).waitFor();
   assert.equal(await sidebar.evaluate((el) => el.getBoundingClientRect().width), 64);
   await sidebar.getByRole("button", { name: "展开侧边栏" }).click();
   await project(/豪门真千金归来/).click();
   await page.getByRole("heading", { name: /豪门真千金归来/, level: 1 }).waitFor();
   assert.equal(await project(/豪门真千金归来/).getAttribute("aria-current"), "page");
   await page.goBack();
-  await page.getByRole("heading", { name: /PulseRing X1/, level: 1 }).waitFor();
+  await page.getByRole("heading", { name: /DJI Osmo Action 5 Pro/, level: 1 }).waitFor();
   await page.goForward();
   await page.getByRole("heading", { name: /豪门真千金归来/, level: 1 }).waitFor();
 
@@ -260,9 +262,11 @@ try {
   await menu.click();
   await sidebar.locator("[data-theme-toggle]").click();
   assert.equal(await page.locator("html.dark").count(), 0);
-  await project(/PulseRing X1/).click();
-  await page.getByRole("heading", { name: /PulseRing X1/, level: 1 }).waitFor();
+  await project(/DJI Osmo Action 5 Pro/).click();
+  await page.getByRole("heading", { name: /DJI Osmo Action 5 Pro/, level: 1 }).waitFor();
   await sidebar.waitFor({ state: "hidden" });
+  await page.evaluate(() => { location.hash = "#/workbench/pulsering-x1/materials"; });
+  await page.getByRole("heading", { name: /PulseRing X1/, level: 1 }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   assert.equal(await canvas.evaluate((el) => el.scrollWidth > el.clientWidth), false);
   await page.setViewportSize({ width: 1440, height: 900 });

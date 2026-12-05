@@ -76,7 +76,7 @@ export function renderWorkspaceShell(opts: WorkspaceShellOptions & (
 )): string {
   const overview = opts.activeNav === "projects";
   const route = overview ? "projects" : `workbench/${opts.activeProjectId}/${opts.step}`;
-  const projects = store.list();
+  const projects = store.visible();
 
   return `
     <div data-workspace-shell data-view-route="${route}" class="flex h-screen supports-[height:100dvh]:h-dvh w-full overflow-hidden bg-background">

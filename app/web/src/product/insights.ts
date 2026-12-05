@@ -1,4 +1,4 @@
-import { loadLlmConfig } from "../engine/llm";
+import { callLlmChat, hasLiveLlm, loadLlmConfig } from "../engine/llm";
 import type { InsightItem, ProjectData } from "../mock/store";
 import { confirmedProductFacts, isDraftSource, zhihuSearchUrl } from "./evidence";
 
@@ -243,11 +243,16 @@ export function scanProductInsights(p: ProjectData): InsightScan {
       if (result.length >= 3) break;
       if (phrase.length < 2 || /^(?:目标市场|素材要点|产品介绍|[^a-z一-龥]+)$/i.test(phrase) ||
           result.some((item) => phrase.includes(item.term) || item.term.includes(phrase))) continue;
+      // Capture metadata (links, capture dates, copyright lines) is not product wording.
+      if (/^(?:https?|www|url)$|日期|时间|来源|链接|网址|出处|版权|抓取|采集/i.test(phrase) ||
+          /^(?:\/\/|https?:|www\.)|^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/i.test(value.trim())) continue;
+      // Specs already in English keep their wording; Chinese ones are translated by the system when the
+      // rules refresh (empty until then), never left as a request for the user to write English.
       const english = /^[\x20-\x7e]+$/.test(value) ? value : "";
       result.push({
         term: phrase, literal: value.slice(0, 110),
-        localized: english || "待转译 · 请用英文写明这条规格、用法或测试条件",
-        reason: "从原始资料抽取，发布前核对术语和适用条件",
+        localized: english,
+        reason: "规格参数 · 系统直译，发布前核对单位与测试条件",
         factRef: value.slice(0, 100), sourceQuote: clip(phrase + "：" + value), sourceFile: file || undefined,
       });
     }
@@ -262,6 +267,8 @@ export function extractProductInsightCandidates(p: ProjectData): Candidate[] {
 export function normalizeProductInsights(items: InsightItem[]): InsightItem[] {
   return items
     .filter((i) => i.sourceMode || (!/^(?:i[12]|i-.+-1)$/.test(i.id) && i.reason !== "实时 AI 语境洞察"))
+    // Older saves padded the list with Chinese specs that asked the user to write English; drop those.
+    .filter((i) => !(i.id.startsWith("product-insight-") && i.localized.startsWith("待转译")))
     .map((i) => i.sourceMode ? i : {
       ...i, sourceMode: "custom", zhihuCite: "知乎检索", zhihuUrl: undefined,
     });
@@ -270,6 +277,33 @@ export function normalizeProductInsights(items: InsightItem[]): InsightItem[] {
 /** Vote counts drift and are not evidence; keep only the discussion text. */
 export function stripVotes(text?: string): string {
   return (text ?? "").replace(/\s*[·•|]?\s*\d+(?:\.\d+)?\s*[kKwW万千]?\s*(?:个)?赞同/g, "").trim();
+}
+
+/**
+ * Chinese spec values have no English yet; the model translates them in one call. Values it cannot
+ * translate (no model configured, call failed) are dropped rather than shown as a rule without English.
+ */
+async function translateSpecCandidates(candidates: Candidate[]): Promise<Candidate[]> {
+  const missing = candidates.filter((c) => !c.localized.trim());
+  if (!missing.length) return candidates;
+  const english = new Map<string, string>();
+  if (hasLiveLlm()) {
+    try {
+      const reply = await callLlmChat(
+        "You translate Chinese product specifications into concise US-English ad copy. Keep every number and unit exactly; convert nothing; add no claims. "
+          + 'Reply with JSON only: {"items":[{"i":0,"en":"..."}]}. Each "en" is at most 90 characters.',
+        missing.map((c, i) => `${i}. ${c.term}：${c.literal}`).join("\n"), 400, { jsonMode: true, temperature: 0.1 });
+      const parsed = JSON.parse(reply?.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { items?: { i?: number; en?: string }[] };
+      for (const item of parsed.items ?? []) {
+        const c = typeof item.i === "number" ? missing[item.i] : undefined;
+        const en = (item.en ?? "").trim();
+        if (c && en && !/\p{Script=Han}/u.test(en) && en.length <= 120) english.set(c.term, en);
+      }
+    } catch {
+      // Fall through: untranslated specs are dropped below.
+    }
+  }
+  return candidates.flatMap((c) => c.localized.trim() ? [c] : english.has(c.term) ? [{ ...c, localized: english.get(c.term)! }] : []);
 }
 
 const activeRefreshes = new WeakMap<ProjectData, Promise<void>>();
@@ -287,11 +321,13 @@ async function generateProductInsights(p: ProjectData): Promise<void> {
   const scan = scanProductInsights(p);
   // Re-running keeps the rules the user already has (while the materials still mention them) ahead of new finds.
   const kept = new Set(existing.filter((item) => item.sourceMode !== "custom").map((item) => item.term));
-  const ranked = scan.ranked.length >= 3
+  const custom = existing.filter((item) => item.sourceMode === "custom" || !item.id.startsWith("product-insight-"));
+  // Spec padding only fills an otherwise thin list; hand-reviewed rules already cover the product.
+  const reviewed = custom.filter((item) => item.sourceMode !== "custom").length;
+  const ranked = scan.ranked.length >= 3 || reviewed >= 3
     ? [...scan.ranked.filter((c) => kept.has(c.term)), ...scan.ranked.filter((c) => !kept.has(c.term))]
     : scan.candidates;
-  const candidates = ranked.slice(0, p.id === "pulsering-x1" && p.isDemo ? 3 : 5);
-  const custom = existing.filter((item) => item.sourceMode === "custom" || !item.id.startsWith("product-insight-"));
+  const candidates = await translateSpecCandidates(ranked.slice(0, p.id === "pulsering-x1" && p.isDemo ? 3 : 5));
   const pending = candidates.filter((candidate) => !custom.some((item) => item.term === candidate.term));
   const accessSecret = loadLlmConfig().zhihuSecret || "";
   const generated: InsightItem[] = [];
@@ -302,7 +338,7 @@ async function generateProductInsights(p: ProjectData): Promise<void> {
       const old = existing.find((item) => item.id === id);
       const base: InsightItem = {
         ...candidate, id, sourceMode: old?.sourceMode === "ai_inferred" ? "ai_inferred" : "seed", zhihuCite: "知乎站内检索",
-        zhihuUrl: zhihuSearchUrl(query), enabled: old?.enabled ?? !candidate.localized.startsWith("待转译"),
+        zhihuUrl: zhihuSearchUrl(query), enabled: old?.enabled ?? true,
       };
       try {
         const response = await fetch("/api/zhihu-search", {

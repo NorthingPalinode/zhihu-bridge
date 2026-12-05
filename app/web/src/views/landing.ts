@@ -1,6 +1,3 @@
-import { store } from "../mock/store";
-import { assembleProductCopy } from "../product/generator";
-import { buildProductPosterSvg } from "../product/posterPro";
 import { icon, themeIcon } from "../ui/icons";
 
 function renderCurvedSteppedArcSvg(): string {
@@ -168,23 +165,19 @@ function renderCurvedSteppedArcSvg(): string {
   `;
 }
 
-function renderMondoWall(): string {
-  const demo = store.get("dji-action-5-pro");
-  if (demo.scenario !== "product") return "";
-  const variants = [
-    { uid: "landing-poster-lab", theme: "clean-light", layout: "minimal-spec", label: "冰川白 · Lab 标注", cls: "-rotate-2" },
-    { uid: "landing-poster-studio", theme: "dark-editorial", layout: "editorial", label: "曜石黑 · Studio 聚光", cls: "mt-10 rotate-2" },
-  ] as const;
-  try {
-    const base = demo.productCopy ?? assembleProductCopy(demo, { preserveUserEdits: true });
-    return variants.map((v) => `
-      <figure class="${v.cls} transition-transform duration-500 hover:rotate-0 hover:-translate-y-1">
-        ${buildProductPosterSvg({ ...base, posterRatio: "portrait", posterTheme: v.theme, posterLayout: v.layout }, v.uid, demo)}
-        <figcaption class="sr-only">${v.label}</figcaption>
+/**
+ * Two AI commercial posters the workbench produced with Seedream (科技透视 template, 4:5) from each case's
+ * verified copy and official product photo. Stored as static files so the landing page costs no generation.
+ */
+function renderPosterWall(): string {
+  const posters = [
+    { src: "/assets/landing-poster-dji.webp", alt: "大疆 Osmo Action 5 Pro AI 商业海报：Dive to 65 ft. Dual Wireless Audio Built In.", cls: "-rotate-2" },
+    { src: "/assets/landing-poster-dingtalk.webp", alt: "钉钉 DingTalk A1 AI 商业海报：Every Meeting, Captured. With Everyone's Consent.", cls: "mt-10 rotate-2" },
+  ];
+  return posters.map((p) => `
+      <figure class="${p.cls} overflow-hidden rounded-2xl shadow-[0_24px_48px_-16px_rgba(0,0,0,0.6)] ring-1 ring-white/15 transition-transform duration-500 hover:rotate-0 hover:-translate-y-1">
+        <img src="${p.src}" alt="${p.alt}" width="880" height="1100" loading="eager" decoding="async" class="block aspect-[4/5] h-auto w-full object-cover" />
       </figure>`).join("");
-  } catch {
-    return "";
-  }
 }
 
 function renderKanshanStage(): string {
@@ -265,7 +258,6 @@ export function renderLanding(): string {
     ["8", "套科技海报配色"],
   ];
 
-  const wall = renderMondoWall();
 
   return `
     <div data-view-route="landing" class="w-full overflow-x-clip">
@@ -329,10 +321,8 @@ export function renderLanding(): string {
             </div>
 
             <div class="relative min-w-0">
-              ${wall
-                ? `<div class="zb-hero-wall mx-auto grid max-w-[30rem] grid-cols-2 gap-4 sm:gap-5">${wall}</div>`
-                : `<img src="/assets/feature-poster-func.png" alt="中文规格表转化为英文智能戒指海报示意" class="mx-auto w-80 max-w-full rounded-2xl" />`}
-              <span class="zb-kicker absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#03112a]/80 px-3 py-1 text-[10px] text-[#9cc6ff] ring-1 ring-white/15 backdrop-blur-sm">Live render · DJI Osmo Action 5 Pro · 4:5</span>
+              <div class="zb-hero-wall mx-auto grid max-w-[30rem] grid-cols-2 gap-4 sm:gap-5">${renderPosterWall()}</div>
+              <span class="zb-kicker absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#03112a]/80 px-3 py-1 text-[10px] text-[#9cc6ff] ring-1 ring-white/15 backdrop-blur-sm">Seedream AI poster · DJI × DingTalk · 4:5</span>
             </div>
           </div>
 
@@ -375,20 +365,21 @@ export function renderLanding(): string {
               中文产品资料<br />一键生成英文海报
             </h3>
             <p class="text-sm leading-relaxed text-muted-foreground">
-              多选上传产品说明书或投放初稿，自动核验参数事实、排查北美/中东/日欧广告法红线，并在工作台内实时重绘 4:5、1:1、16:9 高清英文海报（支持 PNG / SVG 下载）。
+              多选上传产品说明书或投放初稿，自动核验参数事实、排查北美/中东/日欧广告法红线，并在工作台内生成 4:5、1:1、16:9 高清英文海报：矢量版式即点即改，也可调用 Seedream 生成 AI 商业海报（支持 PNG / SVG / PDF 下载）。
             </p>
             <div class="flex flex-wrap items-center gap-3 pt-1">
               <button type="button" hx-get="/hx/modal/new-project?scenario=product" hx-target="#modal-root" hx-swap="innerHTML"
                 class="btn zb-btn-glow" data-variant="primary" data-size="sm">
                 <span>新建广告与海报项目</span>${icon("arrowRight", "size-3.5")}
               </button>
-              <button type="button" hx-get="/hx/workbench/ringconn-gen2/materials" hx-target="#main-view" hx-swap="innerHTML"
+              <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML"
                 class="btn" data-variant="ghost" data-size="sm">体验示例</button>
             </div>
           </div>
           <div class="zb-stage flex items-center justify-center p-8 sm:p-10">
-            <img src="/assets/feature-poster-func.png" alt="中文规格表转化为英文智能戒指海报与合规核验功能示意"
-              class="studio-img h-auto w-72 object-contain drop-shadow-[0_14px_28px_rgba(5,109,232,0.14)] sm:w-80" />
+            <img src="/assets/landing-feature-poster.webp" width="720" height="900" loading="lazy" decoding="async"
+              alt="工作台用 Seedream 生成的钉钉 DingTalk A1 暗场聚光商业海报，文案来自已核验的官方资料"
+              class="studio-img aspect-[4/5] h-auto w-64 rounded-2xl object-cover shadow-[0_24px_48px_-18px_rgba(3,17,42,0.55)] ring-1 ring-black/5 sm:w-72" />
           </div>
         </section>
 
@@ -504,7 +495,7 @@ export function renderLanding(): string {
             <div class="flex flex-col gap-2">
               <button type="button" data-landing-section="hero-interactive-zone" class="cursor-pointer text-left transition-colors hover:text-white">产品功能概览</button>
               <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">项目进度看板</button>
-              <button type="button" hx-get="/hx/workbench/ringconn-gen2/materials" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">产品海报示例</button>
+              <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">产品海报示例</button>
               <button type="button" hx-get="/hx/workbench/heir-ep01/materials" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">AI 短剧示例</button>
             </div>
           </div>

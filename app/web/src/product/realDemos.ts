@@ -401,162 +401,6 @@ const shokzOpenFitInsights: InsightItem[] = [
   },
 ];
 
-const ringConnSources: SourceFile[] = [
-  {
-    id: "rc-s1",
-    name: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
-    size: "605.6 KB",
-    type: "PDF",
-    role: "evidence",
-    category: "认证/检测报告",
-    status: "parsed",
-    content: `[官方原件节选 · 来源：https://www.accessdata.fda.gov/cdrh_docs/pdf26/K260490.pdf · 原文件 24,017 字符]
-
-U.S. Food & Drug Administration (CDRH) — 510(k) Clearance & Summary
-Re: K260490 | Dated: October 2, 2026
-Submitter: Shenzhen Ninenovo Technology Limited (Shenzhen, 518055, China)
-Trade/Device Name: Ninenovo Blood Oxygen Ring (BORMB-01-6 ~ BORMB-01-14)
-Regulation: 21 CFR 870.2700 | Oximeter | Class II | Product Code: DQA | Prescription (NOT OTC)
-
-Indications for Use:
-Wireless, non-invasive, stand-alone pulse oximeter for spot-check and/or continuous data collection of SpO2 and PR through the index finger in adult patients, up to 12 hours in non-motion and well perfused conditions; no alarms; not for low perfusion or life-supporting.
-- Contacting Materials: Outer: titanium alloy; Inner: epoxy resin (ISO 10993-1).
-- Wavelengths & BLE: Red 660 nm ± 10 nm, Infrared 940 nm ± 20 nm; Bluetooth 5.2 BLE; US sizes 6–14 (16.5–23.1 mm).
-- IP Classification: Smart Ring: IP68; Charge case: IP22.
-- Clinical Data: 19 healthy adult volunteer subjects (Fitzpatrick Types I–VI), 475 paired SpO2/SaO2 observations, Arms < 3% over 70%–100% SaO2.`,
-  },
-  {
-    id: "rc-s2",
-    name: "RingConn_Official_Regulatory_Compliance.pdf",
-    size: "1001.8 KB",
-    type: "PDF",
-    role: "evidence",
-    category: "认证/检测报告",
-    status: "parsed",
-    content: `[官方原件节选 · 来源：https://cdn.shopify.com/s/files/1/0850/1769/0420/files/RingConn_regulatory.pdf?v=1741142113 · 原文件 20,771 字符]
-
-Shenzhen Ninenovo Technology Limited declares that the radio equipment type Smart Health Monitoring Ring complies with EU RED 2014/53/EU, EMC 2014/30/EU, FCC RF Exposure / Part 15, and ISED Canada RSS.`,
-  },
-  {
-    id: "rc-s3",
-    name: "【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
-    size: "1.5 KB",
-    type: "DOCX",
-    role: "draft",
-    category: "待审宣传文案",
-    status: "parsed",
-    content: `【模拟内部待审广告初稿 — 非 RingConn 官方发布文件】
-标题候选：全球第一智能血氧戒指！FDA 全面认证医疗级诊断神器，整套设备（含充电盒）IP68 深度防水，免处方开箱即用！
-卖点 1：已获美国 FDA 510(k) K260490 认证，直接用于居家全天候医疗级诊断睡眠呼吸暂停、预警心血管疾病，带实时危险警报。
-卖点 2：全套戒指与充电仓均达到 IP68 级防护，钛合金外壳，支持低灌注与剧烈运动下精准血氧诊断，电池终身免衰减。`,
-  },
-];
-
-const ringConnFacts: FactItem[] = [
-  {
-    id: "rc-f-ip",
-    kind: "conflict",
-    label: "整机与充电盒防护等级冲突",
-    value: "戒指 IP68 / 充电盒仅 IP22 vs 整套（含充电盒）IP68 深度防水",
-    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf / 【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
-    status: "pending",
-    why: "U.S. FDA K260490 官方 510(k) Summary 第 8 页明确写明 Smart Ring 为 IP68，但 Charge case 仅为 IP22。",
-    options: [
-      {
-        id: "rc-ip-split",
-        label: "严格区分：戒指本体 IP68 · 充电盒 IP22（请勿浸水）",
-        value: "Smart Ring: IP68 water resistance; Charging Case: IP22 (keep case dry)",
-        source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
-        recommended: true,
-      },
-      {
-        id: "rc-ip-ring-only",
-        label: "仅标注戒指本体 IP68，不提充电盒防水",
-        value: "Smart Ring rated IP68 for everyday water exposure",
-        source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
-      },
-    ],
-    selectedOption: null,
-  },
-  {
-    id: "rc-f-fda-scope",
-    kind: "conflict",
-    label: "FDA K260490 适用范围与处方属性冲突",
-    value: "Class II 处方级静息 SpO2/PR 采集（无警报） vs 免处方医疗级诊断神器（带实时警报）",
-    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf / 【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
-    status: "pending",
-    why: "FDA K260490 原件注明 Prescription（处方）、non-motion & well perfused、no alarms，且受 21 CFR 807.97 禁止误导宣传约束。",
-    options: [
-      {
-        id: "rc-fda-strict",
-        label: "严格按 K260490 原文：静息态 SpO2/PR 数据采集（不含实时警报）",
-        value: "FDA 510(k) K260490 cleared (Rx) for non-motion SpO2 & PR collection (no alarms); consumer wellness models not intended to diagnose disease",
-        source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
-        recommended: true,
-      },
-      {
-        id: "rc-fda-wellness",
-        label: "消费级电商投放：仅用 General Wellness 口径，不引用处方 510(k)",
-        value: "General wellness tracking for sleep, heart rate, and blood oxygen trends",
-        source: "RingConn_Official_Regulatory_Compliance.pdf",
-      },
-    ],
-    selectedOption: null,
-  },
-  {
-    id: "rc-spec-0",
-    label: "FDA 510(k) 临床血氧精度（官方实证）",
-    value: "SpO2 70%–100% 实测 Arms < 3%（19 名受试者 · Fitzpatrick I–VI · 475 组配对）",
-    source: "FDA_510k_K260490_Ninenovo_RingConn_Official.pdf",
-    quote: "19 healthy adult volunteer subjects (Fitzpatrick Types I–VI), 475 paired SpO2/SaO2 observations, Arms < 3%",
-    status: "confirmed",
-  },
-  {
-    id: "rc-spec-1",
-    label: "接触材质与无线合规（官方原件）",
-    value: "外壳钛合金 + ISO 10993-1 环氧树脂内衬 · EU RED 2014/53/EU & FCC Part 15",
-    source: "RingConn_Official_Regulatory_Compliance.pdf",
-    quote: "Smart Health Monitoring Ring complies with EU RED 2014/53/EU, EMC 2014/30/EU, FCC RF Exposure",
-    status: "confirmed",
-  },
-  {
-    id: "rc-claim-0",
-    kind: "unverified_claim",
-    label: "FDA 全面认证医疗级诊断神器（带实时警报）",
-    value: "FDA 全面认证医疗级诊断神器，带实时危险警报",
-    source: "【模拟待审广告初稿】出海预热营销文案_非官方原件.docx",
-    why: "违背 FDA K260490 处方与无警报限定，严禁用于消费级医疗诊断承诺。",
-    status: "pending",
-  },
-];
-
-const ringConnInsights: InsightItem[] = [
-  {
-    id: "rc-ins-1",
-    term: "临床验证双波长血氧（Fitzpatrick I–VI）",
-    literal: "Medical grade blood oxygen diagnosis",
-    localized: "Dual-wavelength (660/940 nm) optical SpO2 sensing validated across Fitzpatrick skin types I–VI",
-    reason: "北美穿戴极客高度重视深肤色验证（Fitzpatrick I–VI），且不越界医疗诊断红线。",
-    zhihuCite: "知乎智能戒指出海 FDA 510(k) 合规讨论",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=%E6%99%BA%E8%83%BD%E6%88%92%E6%8C%87+FDA+510k+%E8%A1%80%E6%B0%A7",
-    sourceMode: "seed",
-    factRef: "19 受试者 · 475 组配对 · Arms < 3%",
-    enabled: true,
-  },
-  {
-    id: "rc-ins-2",
-    term: "戒指 IP68 · 充电盒 IP22",
-    literal: "Whole set IP68 deep waterproof",
-    localized: "IP68 water-resistant ring (keep IP22 charging case dry)",
-    reason: "如实区分戒指本体与充电盒防护等级，符合欧美 FTC 真实标注规范。",
-    zhihuCite: "知乎跨境数码产品防水标注避坑总结",
-    zhihuUrl: "https://www.zhihu.com/search?type=content&q=IP68+%E5%85%85%E7%94%B5%E7%9B%92+%E5%87%BA%E6%B5%B7+%E5%AE%A2%E8%AF%89",
-    sourceMode: "seed",
-    factRef: "Smart Ring: IP68 / Charge case: IP22",
-    enabled: true,
-  },
-];
-
 export const REAL_PRODUCT_PROJECTS: ProjectData[] = [
   DINGTALK_A1_PROJECT,
   {
@@ -589,8 +433,8 @@ export const REAL_PRODUCT_PROJECTS: ProjectData[] = [
         "Standalone camera rated to 20 m (65 ft); Multifunctional Charging Handle (OSMO-AF-457) is not waterproof. Do not use in hot springs or dry with a hair dryer.",
       posterRatio: "portrait",
       posterTheme: "clean-light",
-      posterLayout: "minimal-spec",
-      posterDesign: 2,
+      posterLayout: "editorial",
+      posterDesign: 3,
     },
     adLawFindings: [],
     culturalFindings: [],
@@ -625,44 +469,8 @@ export const REAL_PRODUCT_PROJECTS: ProjectData[] = [
         "IP55 applies to earbuds only (charging case is not water-resistant); do not rinse or swim. Battery life is approx. 2 hours shorter with Dolby Audio enabled.",
       posterRatio: "portrait",
       posterTheme: "clean-light",
-      posterLayout: "minimal-spec",
-      posterDesign: 2,
-    },
-    adLawFindings: [],
-    culturalFindings: [],
-  },
-  {
-    id: "ringconn-gen2",
-    name: "RingConn / Ninenovo · 美国 FDA 510(k) + 官方合规原件案例",
-    scenario: "product",
-    market: "US",
-    channel: "Kickstarter / Amazon US / Meta Ads",
-    tone: "克制专业",
-    updatedAt: "FDA 英文原件",
-    isDemo: true,
-    sources: ringConnSources,
-    facts: ringConnFacts,
-    insights: ringConnInsights,
-    zhihuConsensusSummary:
-      "基于 U.S. FDA 510(k) K260490 官方原件与 RingConn 官网合规文件：严格区分处方级 SpO2 批文与消费级健康监测口径，区分戒指 IP68 与充电盒 IP22，突出 ISO 10993 亲肤内衬与 Fitzpatrick I–VI 临床验证。",
-    productCopy: {
-      brand: "RINGCONN · NINENOVO",
-      eyebrow: "Titanium Smart Ring · Verified Specs",
-      headline: "Titanium Craft. Validated Optical Precision.",
-      subheadline:
-        "Dual-wavelength (660/940 nm) sensing in an ISO 10993-tested titanium & epoxy ring, backed by EU RED, FCC & FDA K260490 engineering.",
-      bullets: [
-        "Titanium alloy exterior & ISO 10993-1 tested epoxy inner lining (US sizes 6–14)",
-        "IP68 water-resistant ring (keep IP22 charging case dry) · Bluetooth 5.2 BLE",
-        "SpO2 optical accuracy validated across Fitzpatrick skin types I–VI (Arms < 3% at rest)",
-      ],
-      cta: "Explore RingConn",
-      disclaimer:
-        "Consumer wellness tracking is not intended to diagnose, treat, cure, or prevent any disease. FDA K260490 applies strictly to Rx Ninenovo BORMB-01 models for non-motion SpO2/PR collection without alarms.",
-      posterRatio: "portrait",
-      posterTheme: "warm-luxury",
-      posterLayout: "minimal-spec",
-      posterDesign: 2,
+      posterLayout: "editorial",
+      posterDesign: 3,
     },
     adLawFindings: [],
     culturalFindings: [],

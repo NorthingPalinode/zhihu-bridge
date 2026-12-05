@@ -40,12 +40,15 @@ function zhihuKey(projectId: string, findingId: string): string {
   return projectId + "|" + findingId;
 }
 
-function zhihuBlock(projectId: string, f: ReconcileFinding): string {
-  const state = zhihu.get(zhihuKey(projectId, f.id));
-  if (!state) {
-    return `<button type="button" class="zb-rc-zh-btn" onclick="window.zbReconcileZhihu?.('${encodeURIComponent(projectId)}','${esc(f.id)}')">
+function zhihuButton(projectId: string, f: ReconcileFinding): string {
+  if (zhihu.get(zhihuKey(projectId, f.id))) return "";
+  return `<button type="button" class="zb-rc-zh-btn" onclick="window.zbReconcileZhihu?.('${encodeURIComponent(projectId)}','${esc(f.id)}')">
       ${icon("book", "size-3")}知乎同行怎么说</button>`;
-  }
+}
+
+function zhihuPanel(projectId: string, f: ReconcileFinding): string {
+  const state = zhihu.get(zhihuKey(projectId, f.id));
+  if (!state) return "";
   if (state.status === "loading") {
     return `<p class="zb-rc-zh" role="status">${icon("refresh", "size-3 animate-spin")}正在实时检索知乎…</p>`;
   }
@@ -63,13 +66,15 @@ type LawState = { status: "loading" } | { status: "done"; hits: LawHit[]; note?:
 /** 每处法规问题的监管原文与律所解读（知乎开放平台 global_search，按来源可信度分级） */
 const law = new Map<string, LawState>();
 
-function lawBlock(projectId: string, f: ReconcileFinding): string {
-  if (!f.lawQuery) return "";
-  const state = law.get(zhihuKey(projectId, f.id));
-  if (!state) {
-    return `<button type="button" class="zb-rc-zh-btn" onclick="window.zbReconcileLaw?.('${encodeURIComponent(projectId)}','${esc(f.id)}')">
+function lawButton(projectId: string, f: ReconcileFinding): string {
+  if (!f.lawQuery || law.get(zhihuKey(projectId, f.id))) return "";
+  return `<button type="button" class="zb-rc-zh-btn" onclick="window.zbReconcileLaw?.('${encodeURIComponent(projectId)}','${esc(f.id)}')">
       ${icon("shield", "size-3")}监管原文与律所解读</button>`;
-  }
+}
+
+function lawPanel(projectId: string, f: ReconcileFinding): string {
+  const state = f.lawQuery ? law.get(zhihuKey(projectId, f.id)) : undefined;
+  if (!state) return "";
   if (state.status === "loading") {
     return `<p class="zb-rc-zh" role="status">${icon("refresh", "size-3 animate-spin")}正在检索官方监管来源…</p>`;
   }
@@ -148,29 +153,39 @@ function shortSource(name?: string): string {
   return name.replace(/\.(pdf|docx?|md|txt|csv)$/i, "").replace(/_/g, " ").slice(0, 34);
 }
 
+/**
+ * One finding: left column is the draft and what to write instead (both short), right column is the official
+ * evidence (longer), so the two sides carry similar weight. Actions sit together in one row underneath.
+ */
 function row(projectId: string, f: ReconcileFinding, fixed: boolean): string {
+  const panels = [lawPanel(projectId, f), zhihuPanel(projectId, f)].filter(Boolean);
   return `<li class="zb-rc-row ${fixed ? "is-fixed" : ""}" data-finding="${esc(f.id)}">
-    <div class="zb-rc-cell">
-      <div class="zb-rc-label"><span class="zb-chip ${KIND_TONE[f.kind]}">${KIND_LABEL[f.kind]}</span><span>推广初稿</span></div>
-      <p class="zb-rc-draft">${highlight(f.sentence, f.hit)}</p>
+    <div class="zb-rc-main">
+      <div class="zb-rc-cell">
+        <div class="zb-rc-label"><span class="zb-chip ${KIND_TONE[f.kind]}">${KIND_LABEL[f.kind]}</span><span>推广初稿</span></div>
+        <p class="zb-rc-draft">${highlight(f.sentence, f.hit)}</p>
+        <div class="zb-rc-fixbox">
+          <div class="zb-rc-label">${icon("check", "size-3.5")}<span>合规改法</span></div>
+          <p class="zb-rc-fix">${esc(f.fix)}</p>
+        </div>
+      </div>
+      <div class="zb-rc-cell">
+        <div class="zb-rc-label">${icon("file", "size-3.5")}<span>${f.officialEcho ? "官方中文原文也这样写 · 国内可用，海外照搬违法" : f.officialQuote ? "官方原件原文" : f.kind === "market" ? "目标市场法规" : "官方依据"}</span></div>
+        ${f.officialQuote
+          ? `<blockquote class="zb-rc-quote ${f.officialEcho ? "is-echo" : ""}">${esc(f.officialQuote.replace(/^[•·#\s-]+/, ""))}</blockquote>
+             <p class="zb-rc-src" title="${esc(f.officialSource ?? "")}">${esc(shortSource(f.officialSource))}</p>`
+          : f.kind === "market" ? "" : `<p class="zb-rc-why">原始资料中没有任何依据。</p>`}
+        <p class="zb-rc-why">${esc(f.why)}</p>
+      </div>
     </div>
-    <div class="zb-rc-cell">
-      <div class="zb-rc-label">${icon("file", "size-3.5")}<span>${f.officialEcho ? "官方中文原文也这样写 · 国内可用，海外照搬违法" : f.officialQuote ? "官方原件原文" : f.kind === "market" ? "目标市场法规" : "官方依据"}</span></div>
-      ${f.officialQuote
-        ? `<blockquote class="zb-rc-quote ${f.officialEcho ? "is-echo" : ""}">${esc(f.officialQuote.replace(/^[•·#\s-]+/, ""))}</blockquote>
-           <p class="zb-rc-src" title="${esc(f.officialSource ?? "")}">${esc(shortSource(f.officialSource))}</p>`
-        : f.kind === "market" ? "" : `<p class="zb-rc-why">原始资料中没有任何依据。</p>`}
-      <p class="zb-rc-why">${esc(f.why)}</p>
-      <div class="zb-rc-evidence">${lawBlock(projectId, f)}${zhihuBlock(projectId, f)}</div>
-    </div>
-    <div class="zb-rc-cell">
-      <div class="zb-rc-label">${icon("check", "size-3.5")}<span>合规改法</span></div>
-      <p class="zb-rc-fix">${esc(f.fix)}</p>
+    <div class="zb-rc-actions">
       <button type="button" class="zb-rc-try" aria-pressed="${fixed}"
         onclick="window.zbReconcileTry?.('${encodeURIComponent(projectId)}','${esc(f.id)}')">
         ${fixed ? `${icon("refresh", "size-3")}撤回试改` : `${icon("sparkles", "size-3")}按此试改`}
       </button>
+      ${lawButton(projectId, f)}${zhihuButton(projectId, f)}
     </div>
+    ${panels.length ? `<div class="zb-rc-evidence ${panels.length > 1 ? "is-pair" : ""}">${panels.join("")}</div>` : ""}
   </li>`;
 }
 

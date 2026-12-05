@@ -207,6 +207,12 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
   // One switch decides what the preview shows; without an explicit choice an existing AI poster wins.
   const mode: "ai" | "vector" = copy.posterSource ?? (record ? "ai" : "vector");
   const templateLabel = (key: string) => aiPosterTemplates.find(([k]) => k === key)?.[1] ?? key;
+  // The selected template differs from the poster on screen until it is generated; say so on the poster itself.
+  const chosenTemplate = copy.aiPosterTemplate ?? defaultAiPosterTemplate;
+  const posterNotice = mode !== "ai" ? ""
+    : !shownAi ? `${ratioLabel}还没有 AI 海报 · 在下方选模板后生成`
+    : shownAi.template !== chosenTemplate
+      ? `「${templateLabel(chosenTemplate)}」还没有生成 · 当前画面是「${templateLabel(shownAi.template)}」· 点下方「生成商业海报」` : "";
   const previewLabel = shownAi
     ? `AI · ${templateLabel(shownAi.template)} · ${ratioLabel}`
     : mode === "ai" ? `AI 海报待生成 · 当前为矢量预览 · ${ratioLabel}` : `${layoutLabel} · ${themeLabel} · ${ratioLabel}`;
@@ -239,8 +245,8 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
             <div id="live-poster-canvas" data-poster-zoom class="grid w-full place-items-center [&>svg]:block [&>svg]:h-auto [&>svg]:w-full">
               ${buildPosterSvg(copy, "live-poster", p)}
             </div>
-            ${mode === "ai" && !shownAi ? `<div class="pointer-events-none absolute inset-0 grid place-items-center bg-[#04102a]/45 p-4 backdrop-blur-[1px]">
-              <span class="rounded-full bg-[#04102a]/80 px-3 py-1.5 text-center text-[11px] font-semibold text-white ring-1 ring-white/20">${esc(ratioLabel)}还没有 AI 海报 · 在下方选模板后生成</span>
+            ${posterNotice ? `<div class="pointer-events-none absolute inset-0 grid place-items-center bg-[#04102a]/45 p-4 backdrop-blur-[1px]" data-poster-notice>
+              <span class="rounded-full bg-[#04102a]/80 px-3 py-1.5 text-center text-[11px] font-semibold text-white ring-1 ring-white/20">${esc(posterNotice)}</span>
             </div>` : ""}
           </div>
           <figcaption class="mt-2 text-center text-[11px] text-[#bcd3f5]">${shownAi ? "点击画面放大查看 · 图中文字由模型绘制，请在下方逐条核对" : "点击画面放大查看 · 点击标题、卖点或脚注可反查左侧出处"}</figcaption>
@@ -248,7 +254,7 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
         <section class="surface-card space-y-3 rounded-xl p-3 text-xs" aria-label="海报设置">
           ${control(posterBase, "ratio", "画幅", productPosterRatios, copy.posterRatio)}
           <div class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-[color-mix(in_srgb,var(--muted)_70%,var(--card))] p-1" role="group" aria-label="海报来源">
-            ${([["ai", "AI 商业海报"], ["vector", "矢量版式"]] as const).map(([key, label]) => `<button type="button" aria-pressed="${mode === key}"
+            ${([["vector", "矢量版式"], ["ai", "AI 商业海报"]] as const).map(([key, label]) => `<button type="button" aria-pressed="${mode === key}"
               hx-post="${posterBase}&source=${key}" ${hx}
               class="min-h-8 cursor-pointer rounded-lg px-2 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-[var(--navy)] aria-pressed:font-bold aria-pressed:text-white dark:aria-pressed:bg-primary">${label}</button>`).join("")}
           </div>
