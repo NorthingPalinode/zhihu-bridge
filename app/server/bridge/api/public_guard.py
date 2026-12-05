@@ -20,6 +20,7 @@ _POLICY: list[tuple[str, str, str]] = [
     ("POST", "/api/product/zhihu-consensus", "zhihu"),
     ("POST", "/api/product/zhihu-feedback", "zhihu"),
     ("POST", "/api/zhihu-search", "zhihu"),
+    ("POST", "/api/regulator-sources", "zhihu"),
     ("POST", "/api/product/generate-hero", "image"),
     ("POST", "/api/product/ai-poster", "image"),
     ("POST", "/api/product/cutout-image", "cpu"),

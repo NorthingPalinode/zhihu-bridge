@@ -73,6 +73,27 @@ def zhihu_link(url: str) -> bool:
     return parsed.scheme == "https" and (host == "zhihu.com" or host.endswith(".zhihu.com"))
 
 
+OFFICIAL_HOST = re.compile(
+    r"(?:^|\.)(?:[a-z0-9-]+\.)*(?:gov|gov\.uk|gc\.ca|gov\.au|go\.jp|gov\.cn|mil)$"
+    r"|(?:^|\.)europa\.eu$|(?:^|\.)legislature\.ca\.gov$|(?:^|\.)nyc\.gov$|(?:^|\.)eur-lex\.europa\.eu$"
+)
+LEGAL_HOSTS = {
+    "natlawreview.com", "jdsupra.com", "lexology.com", "law.cornell.edu", "reedsmith.com", "dwt.com",
+    "venable.com", "kslaw.com", "hunton.com", "fisherphillips.com", "littler.com", "ogletree.com",
+    "jacksonlewis.com", "bakermckenzie.com", "mayerbrown.com", "dlapiper.com", "lw.com", "iapp.org",
+}
+
+
+def source_tier(host: str) -> str:
+    """官方监管原文 > 律所/法律专业解读；其他站点（营销软文、开发者博客）不作为法规依据。"""
+    host = (host or "").lower().removeprefix("www.")
+    if OFFICIAL_HOST.search(host):
+        return "official"
+    if host in LEGAL_HOSTS or any(host.endswith("." + item) for item in LEGAL_HOSTS):
+        return "legal"
+    return ""
+
+
 def register_product_api(app: FastAPI) -> None:
     deps = app.state.deps
 
@@ -98,6 +119,26 @@ def register_product_api(app: FastAPI) -> None:
         if estimated > MAX_BYTES:
             raise HTTPException(413, "文件总大小超过 20 MiB")
         return await run_in_threadpool(parse_files, body)
+
+    @app.post("/api/regulator-sources")
+    async def regulator_sources(body: SearchRequest):
+        """用知乎开放平台 global_search 找监管原文与律所解读，按来源可信度分级，营销站点一律丢弃。"""
+        query = body.query.strip()
+        if not query:
+            raise HTTPException(422, "请输入检索关键词")
+        if not deps.zhihu.enabled or deps.zhihu_auth_failed:
+            return {"ok": True, "mode": "disabled", "items": [], "note": "全网检索未启用"}
+        try:
+            hits, source = await deps.zhihu.global_search(query, count=8)
+        except ZhihuError as exc:
+            return {"ok": True, "mode": "error", "items": [], "note": f"全网检索暂不可用（{exc.kind}）"}
+        items = []
+        for hit in hits:
+            tier = source_tier(hit.get("host", ""))
+            if tier:
+                items.append({"title": hit["title"], "url": hit["url"], "host": hit["host"], "tier": tier})
+        items.sort(key=lambda item: 0 if item["tier"] == "official" else 1)
+        return {"ok": True, "mode": "cache" if source == "cache" else "live", "items": items[:3]}
 
     @app.post("/api/zhihu-search")
     async def zhihu_search(body: SearchRequest):

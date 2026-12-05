@@ -1210,3 +1210,17 @@ p.zb-rc-zh { flex-direction: row; align-items: center; gap: 0.3rem; }
 .zb-rc-zh a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--card-ring); text-underline-offset: 2px; overflow-wrap: anywhere; }
 .zb-rc-zh a:hover { text-decoration-color: var(--info); }
 .zb-rc-quote.is-echo { border-left-color: var(--warn); background: var(--warn-soft); }
+.zb-rc-evidence { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; }
+.zb-rc-tier {
+  display: inline-block;
+  margin-right: 0.3rem;
+  padding: 0 0.35rem;
+  border-radius: 0.3rem;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+  vertical-align: 1px;
+}
+.zb-rc-tier.is-official { color: var(--ok-ink); background: var(--ok-soft); }
+.zb-rc-host { font-size: 0.62rem; color: var(--muted-foreground); }

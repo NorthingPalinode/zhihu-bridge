@@ -35,6 +35,8 @@ export interface ReconcileFinding {
   topic: string;
   /** officialQuote 是「官方中文同样这样写」（国内可用、海外照搬违法），而不是推翻草稿的原文 */
   officialEcho?: boolean;
+  /** 英文检索词：用 global_search 找监管原文与律所解读 */
+  lawQuery?: string;
 }
 
 export interface ReconcileOptions {
@@ -95,7 +97,7 @@ const TEMP_VALUE_RE = /(零下|-|−)?\s*(\d+(?:\.\d+)?)\s*(?:℃|°C|度)/g;
 const TEMP_RANGE_RE = /(-?\d+(?:\.\d+)?)\s*(?:℃|°C|度)?\s*[-~～至到]\s*(-?\d+(?:\.\d+)?)\s*(?:℃|°C|度)/;
 
 /** 目标市场法规：照搬国内宣传语也会触犯的当地法律 */
-const MARKET_RULES: { re: RegExp; why: Record<string, string>; fix: string; topic: string }[] = [
+const MARKET_RULES: { re: RegExp; why: Record<string, string>; fix: string; topic: string; lawQuery: string }[] = [
   {
     re: /偷偷录|偷录|无感记录|无痕录音|对方(?:完全)?(?:察觉|发现|知道)不到|秘密录音|secretly record/,
     why: {
@@ -104,6 +106,7 @@ const MARKET_RULES: { re: RegExp; why: Record<string, string>; fix: string; topi
     },
     fix: "改为：录音前请告知并取得在场各方同意；设备录音时有指示灯提示。",
     topic: "美国 录音 双方同意 法律",
+    lawQuery: "California Penal Code 632 recording consent all parties",
   },
   {
     re: /性格洞察|MBTI|抗压能力.{0,6}(?:打分|评分|评估)|候选人.{0,12}(?:打分|评分)|按分数筛人/,
@@ -113,6 +116,7 @@ const MARKET_RULES: { re: RegExp; why: Record<string, string>; fix: string; topi
     },
     fix: "删除性格、MBTI、抗压打分；改为：经候选人同意后生成面试纪要，供面试官参考，不用于自动筛选。",
     topic: "AI 招聘 面试 性格测评 合规",
+    lawQuery: "EEOC artificial intelligence hiring discrimination guidance",
   },
   {
     re: /检测团队成员|监控员工|员工.{0,6}(?:监控|监听)|谁在抱怨|关键词(?:提醒)?预警/,
@@ -122,6 +126,7 @@ const MARKET_RULES: { re: RegExp; why: Record<string, string>; fix: string; topi
     },
     fix: "改为：团队成员知情同意后，汇总会议纪要与待办；关键词提醒须事先告知相关成员。",
     topic: "员工监控 告知 法律",
+    lawQuery: "New York electronic monitoring law employer notice employees",
   },
 ];
 
@@ -347,6 +352,7 @@ function findMarket(sentence: string, official: OfficialSentence[], market: stri
       why: rule.why[market] ?? rule.why.US,
       fix: rule.fix,
       topic: rule.topic,
+      lawQuery: rule.lawQuery,
     });
   }
   return out;
@@ -397,6 +403,7 @@ function findClaims(sentence: string): Omit<ReconcileFinding, "id" | "weight" | 
       why: `点名贬低竞品「${m[1]}」：北美属于比较广告，需有同条件实测数据，否则可能面临 Lanham Act 虚假广告诉讼和 FTC 处罚。`,
       fix: `删除「${m[0]}」；如需对比，改为附测试条件的客观参数对比。`,
       topic: "比较广告 贬低竞品 判赔",
+      lawQuery: "FTC comparative advertising policy statement",
     });
   }
   for (const m of sentence.matchAll(ABSOLUTE_RE)) {
@@ -406,6 +413,7 @@ function findClaims(sentence: string): Omit<ReconcileFinding, "id" | "weight" | 
       why: `「${m[0]}」属于无法举证的绝对化宣称，FTC 要求广告宣称有可核验依据，原始资料中没有对应证据。`,
       fix: `删除「${m[0]}」，改用可核验的具体规格。`,
       topic: `广告 绝对化用语 ${m[0]} 处罚`,
+      lawQuery: "FTC advertising substantiation policy statement",
     });
   }
   return out;

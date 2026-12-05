@@ -58,6 +58,53 @@ function zhihuBlock(projectId: string, f: ReconcileFinding): string {
   </div>`;
 }
 
+type LawHit = { title: string; url: string; host: string; tier: "official" | "legal" };
+type LawState = { status: "loading" } | { status: "done"; hits: LawHit[]; note?: string };
+/** 每处法规问题的监管原文与律所解读（知乎开放平台 global_search，按来源可信度分级） */
+const law = new Map<string, LawState>();
+
+function lawBlock(projectId: string, f: ReconcileFinding): string {
+  if (!f.lawQuery) return "";
+  const state = law.get(zhihuKey(projectId, f.id));
+  if (!state) {
+    return `<button type="button" class="zb-rc-zh-btn" onclick="window.zbReconcileLaw?.('${encodeURIComponent(projectId)}','${esc(f.id)}')">
+      ${icon("shield", "size-3")}监管原文与律所解读</button>`;
+  }
+  if (state.status === "loading") {
+    return `<p class="zb-rc-zh" role="status">${icon("refresh", "size-3 animate-spin")}正在检索官方监管来源…</p>`;
+  }
+  if (!state.hits.length) {
+    return `<p class="zb-rc-zh">${esc(state.note || "这次没有检索到官方监管原文或律所解读")}，不用营销文章充数。</p>`;
+  }
+  return `<div class="zb-rc-zh">
+    <p class="zb-rc-zh-label">${icon("shield", "size-3")}监管来源 · 全网实时检索</p>
+    <ul>${state.hits.map((hit) => `<li><span class="zb-rc-tier ${hit.tier === "official" ? "is-official" : ""}">${hit.tier === "official" ? "官方原文" : "律所解读"}</span><a href="${esc(hit.url)}" target="_blank" rel="noopener noreferrer">${esc(hit.title)}</a> <span class="zb-rc-host">${esc(hit.host.replace(/^www\./, ""))}</span></li>`).join("")}</ul>
+  </div>`;
+}
+
+export async function loadLawForFinding(project: ProjectData, findingId: string, rerender: () => void): Promise<void> {
+  const finding = reconcileProject(project)?.base.findings.find((f) => f.id === findingId);
+  if (!finding?.lawQuery) return;
+  const key = zhihuKey(project.id, findingId);
+  if (law.get(key)?.status === "loading") return;
+  law.set(key, { status: "loading" });
+  rerender();
+  let state: LawState = { status: "done", hits: [], note: "全网检索暂不可用" };
+  try {
+    const resp = await fetch("/api/regulator-sources", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: finding.lawQuery }),
+    });
+    const data = (await resp.json()) as { ok?: boolean; items?: LawHit[]; note?: string; detail?: string };
+    state = { status: "done", hits: Array.isArray(data.items) ? data.items : [], note: data.note || data.detail };
+  } catch {
+    // 保持「暂不可用」的诚实提示
+  }
+  law.set(key, state);
+  rerender();
+}
+
 /** 检索某处问题的知乎同行经验；rerender 在状态变化时重绘对账卡 */
 export async function loadZhihuForFinding(project: ProjectData, findingId: string, rerender: () => void): Promise<void> {
   const finding = reconcileProject(project)?.base.findings.find((f) => f.id === findingId);
@@ -114,7 +161,7 @@ function row(projectId: string, f: ReconcileFinding, fixed: boolean): string {
            <p class="zb-rc-src" title="${esc(f.officialSource ?? "")}">${esc(shortSource(f.officialSource))}</p>`
         : f.kind === "market" ? "" : `<p class="zb-rc-why">原始资料中没有任何依据。</p>`}
       <p class="zb-rc-why">${esc(f.why)}</p>
-      ${zhihuBlock(projectId, f)}
+      <div class="zb-rc-evidence">${lawBlock(projectId, f)}${zhihuBlock(projectId, f)}</div>
     </div>
     <div class="zb-rc-cell">
       <div class="zb-rc-label">${icon("check", "size-3.5")}<span>合规改法</span></div>

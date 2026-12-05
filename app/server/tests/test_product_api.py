@@ -221,3 +221,33 @@ def test_search_adapter_maps_live_cache_and_failure(deps, personal):
     assert cached["mode"] == "cache" and cached["items"][0]["source"] == "zhihu_cache"
     assert fallback["mode"] == "seed" and fallback["note"]
     assert calls == 2
+
+
+def test_regulator_sources_keep_only_official_and_legal(make_settings, monkeypatch):
+    deps = build_deps(make_settings(ZHIHU_LIVE_ENABLED="true", ZHIHU_ACCESS_SECRET="test-secret"))
+
+    async def fake_global_search(query, count=6, **_):
+        return [
+            {"title": "Recording laws by state", "url": "https://murf.ai/x", "host": "murf.ai"},
+            {"title": "CIPA update", "url": "https://natlawreview.com/a", "host": "natlawreview.com"},
+            {"title": "Penal Code 632", "url": "https://leginfo.legislature.ca.gov/b", "host": "leginfo.legislature.ca.gov"},
+            {"title": "Dev blog", "url": "https://dev.to/c", "host": "dev.to"},
+        ], "zhihu_live"
+
+    monkeypatch.setattr(deps.zhihu, "global_search", fake_global_search)
+    try:
+        with TestClient(create_app(deps=deps)) as client:
+            data = client.post("/api/regulator-sources", json={"query": "California Penal Code 632"}).json()
+            assert data["mode"] == "live"
+            assert [(i["host"], i["tier"]) for i in data["items"]] == [
+                ("leginfo.legislature.ca.gov", "official"),
+                ("natlawreview.com", "legal"),
+            ]
+    finally:
+        deps.store.close()
+
+
+def test_regulator_sources_disabled_without_zhihu(deps):
+    with TestClient(create_app(deps=deps)) as client:
+        data = client.post("/api/regulator-sources", json={"query": "FTC"}).json()
+        assert data == {"ok": True, "mode": "disabled", "items": [], "note": "全网检索未启用"}
