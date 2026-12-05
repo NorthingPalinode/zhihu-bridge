@@ -1,0 +1,201 @@
+import type { FactItem, InsightItem, ProjectData } from "../mock/store";
+import { A1_DRAFT, A1_GUIDE, A1_SOURCES, A1_SPEC } from "./realDemoDingtalk.sources";
+
+// 钉钉 DingTalk A1（AI 录音卡片）：国内为主、尚无北美官方渠道的科技产品，作为「第一次出海」主打案例。
+// 规格与原文全部来自钉钉官方使用手册（见 product_materials/DingTalk_A1），推广初稿为模拟。
+
+const zhihu = (q: string) => "https://www.zhihu.com/search?type=content&q=" + encodeURIComponent(q);
+
+const facts: FactItem[] = [
+  {
+    id: "a1-f-runtime",
+    kind: "conflict",
+    label: "连续录音与待机时长冲突",
+    value: "官方：45 小时连续录音、60 天待机 vs 初稿：连续录音 100 小时、待机 180 天",
+    source: `${A1_SPEC} / ${A1_DRAFT}`,
+    status: "pending",
+    why: "官方硬件参数表写明「45 小时连续录音」「待机时长：60 天」，初稿把两项都放大到 2–3 倍，北美消费者可按 FTC 规定据此主张虚假宣传。",
+    options: [
+      {
+        id: "a1-rt-exact",
+        label: "严格按官方参数表：45 小时连续录音 · 60 天待机",
+        value: "Up to 45 hours of continuous recording and 60 days of standby",
+        source: A1_SPEC,
+        recommended: true,
+      },
+      {
+        id: "a1-rt-soft",
+        label: "只写待机 60 天，不提连续录音时长",
+        value: "Up to 60 days of standby on a single charge",
+        source: A1_SPEC,
+      },
+    ],
+    selectedOption: null,
+  },
+  {
+    id: "a1-f-storage",
+    kind: "conflict",
+    label: "青春版存储容量冲突",
+    value: "官方：旗舰版 64 GB / 青春版 32 GB vs 初稿：青春版同样 64GB",
+    source: `${A1_SPEC} / ${A1_DRAFT}`,
+    status: "pending",
+    why: "官方参数表两版存储不同：旗舰版 64 GB、青春版 32 GB。把青春版写成 64GB 会造成型号混淆和退货。",
+    options: [
+      {
+        id: "a1-st-exact",
+        label: "分版本写清：旗舰版 64 GB，青春版 32 GB",
+        value: "64 GB (Flagship) / 32 GB (Youth Edition) on-device storage",
+        source: A1_SPEC,
+        recommended: true,
+      },
+      {
+        id: "a1-st-flagship",
+        label: "只推旗舰版：64 GB",
+        value: "64 GB on-device storage (Flagship Edition)",
+        source: A1_SPEC,
+      },
+    ],
+    selectedOption: null,
+  },
+  {
+    id: "a1-spec-0",
+    label: "电池与充电（官方硬件参数表）",
+    value: "660 mAh 电池，约 2 小时充满，Type-C 充电",
+    source: A1_SPEC,
+    quote: "旗舰版 电池：660 mAh（2小时充满）",
+    status: "confirmed",
+  },
+  {
+    id: "a1-spec-1",
+    label: "工作温度（官方硬件参数表）",
+    value: "推荐 0–40 度；极限 -20–50 度，超过自动关机",
+    source: A1_SPEC,
+    quote: "极限工作温度：-20-50度（超过自动关机",
+    status: "confirmed",
+  },
+  {
+    id: "a1-spec-2",
+    label: "机身尺寸与重量（旗舰版）",
+    value: "60 × 91.6 × 3.8 mm · 40.8 g · 0.95 寸彩色屏",
+    source: A1_SPEC,
+    quote: "旗舰版 尺寸：60x91.6x3.8mm",
+    status: "confirmed",
+  },
+  {
+    id: "a1-spec-3",
+    label: "实时翻译语种（官方快速了解）",
+    value: "8 种语言语音双向互译；21 种语言同声传译",
+    source: A1_GUIDE,
+    quote: "支持中/粤/英/日/韩/法/德/俄 8 种语言相互之间语音双向翻译；支持面对面沟通、远程通话等场景使用；",
+    status: "confirmed",
+  },
+  {
+    id: "a1-spec-4",
+    label: "拾音与降噪（官方硬件参数表）",
+    value: "旗舰版 5 颗全向麦 + 1 颗骨传导，500+ 种办公场景降噪",
+    source: A1_SPEC,
+    quote: "旗舰版 麦克风：5 颗全向麦+1 颗骨传导",
+    status: "confirmed",
+  },
+  {
+    id: "a1-claim-0",
+    kind: "unverified_claim",
+    label: "全球最强 / 转写零误差 / 彻底秒杀 Plaud",
+    value: "全球最强 AI 录音卡，转写零误差，彻底秒杀 Plaud",
+    source: A1_DRAFT,
+    why: "官方资料没有任何排名或准确率数据；点名贬低竞品在美国属比较广告，需同条件实测，否则面临 Lanham Act 诉讼。",
+    status: "pending",
+  },
+  {
+    id: "a1-claim-1",
+    kind: "unverified_claim",
+    label: "数据绝对安全、永不泄露",
+    value: "AES 加密，数据绝对安全、永不泄露",
+    source: A1_DRAFT,
+    why: "加密不等于「绝对安全」，FTC 曾多次处罚夸大数据安全承诺的企业；官方资料只写了加密，没有「永不泄露」的承诺。",
+    status: "pending",
+  },
+];
+
+const insights: InsightItem[] = [
+  {
+    id: "a1-ins-1",
+    term: "无感记录",
+    literal: "Imperceptible recording",
+    localized: "Hands-free notes — record only after everyone in the room agrees",
+    reason: "直译成 imperceptible / covert 会被美国用户读成「偷录」，在加州等所有当事人同意州构成违法引导。改成强调免手动、并写明须取得各方同意。",
+    zhihuCite: "知乎关于美国录音双方同意法的讨论",
+    zhihuUrl: zhihu("美国 录音 双方同意 法律"),
+    sourceMode: "seed",
+    factRef: "官方快速了解 · 沟通小助理",
+    enabled: true,
+    misread: "covert recording / spying",
+    sourceQuote: "随时随地无感记录沟通信息",
+  },
+  {
+    id: "a1-ins-2",
+    term: "候选人性格洞察",
+    literal: "Candidate personality insight",
+    localized: "Interview notes for the hiring team (not used for automated screening)",
+    reason: "北美对 AI 招聘有专门监管（EEOC、纽约市第 144 号地方法），欧盟《人工智能法》列为高风险。海外版只保留经同意的面试纪要。",
+    zhihuCite: "知乎关于 AI 招聘合规与性格测评的讨论",
+    zhihuUrl: zhihu("AI 招聘 面试 性格测评 合规"),
+    sourceMode: "seed",
+    factRef: "官方快速了解 · 面试小助理",
+    enabled: true,
+    misread: "automated personality screening",
+    sourceQuote: "候选人学习能力、抗压能力、逻辑能力、MBTI 性格等各方面进行洞察",
+  },
+  {
+    id: "a1-ins-3",
+    term: "核武器级装备",
+    literal: "Nuclear-weapon-grade equipment",
+    localized: "The note-taker your sales team will actually use",
+    reason: "中文里的「核武器级」是夸张的褒义，英文 B2B 文案里出现 nuclear weapon 会显得冒犯且不专业，改成平实的结果导向表达。",
+    zhihuCite: "知乎关于中文营销夸张修辞出海翻译的讨论",
+    zhihuUrl: zhihu("中文营销 夸张 翻译 英文 文案"),
+    sourceMode: "seed",
+    factRef: "官方快速了解 · 销售小助理",
+    enabled: true,
+    kind: "jargon",
+    misread: "aggressive, militaristic tone",
+    sourceQuote: "成为销售团队成功所需的“核武器级”装备",
+  },
+];
+
+export const DINGTALK_A1_PROJECT: ProjectData = {
+  id: "dingtalk-a1",
+  name: "钉钉 DingTalk A1 · AI 录音卡首次出海北美",
+  scenario: "product",
+  market: "US",
+  channel: "Amazon US / Kickstarter / LinkedIn Ads",
+  tone: "克制专业",
+  updatedAt: "钉钉官方原文",
+  isDemo: true,
+  sources: A1_SOURCES,
+  facts,
+  insights,
+  zhihuConsensusSummary:
+    "钉钉 A1 在国内主打「无感记录、AI 纪要」。出海北美必须先解决录音同意与 AI 招聘合规：所有当事人同意州要求录音前告知各方；面试场景只保留经同意的纪要，去掉性格推断。规格严格按官方参数表：45 小时连续录音、60 天待机、旗舰版 64 GB / 青春版 32 GB。",
+  productCopy: {
+    brand: "DINGTALK A1",
+    eyebrow: "AI Voice Recorder · Verified Specs",
+    headline: "Every Meeting, Captured. With Everyone's Consent.",
+    subheadline:
+      "Up to 45 hours of continuous recording, 60-day standby and two-way voice translation in 8 languages — in a 3.8 mm card that snaps to your phone.",
+    bullets: [
+      "45 h continuous recording · 60-day standby · 660 mAh, full in about 2 h",
+      "Two-way voice translation in 8 languages · simultaneous interpretation in 21",
+      "Automatic meeting notes and action items — record only after everyone agrees",
+    ],
+    cta: "Explore DingTalk A1",
+    disclaimer:
+      "Recording laws vary by state. In all-party consent states, tell everyone and get their consent before recording. Recommended operating temperature 0–40 °C (limit −20–50 °C). Storage: 64 GB Flagship / 32 GB Youth Edition.",
+    posterRatio: "portrait",
+    posterTheme: "clean-light",
+    posterLayout: "editorial",
+    posterDesign: 3,
+  },
+  adLawFindings: [],
+  culturalFindings: [],
+};

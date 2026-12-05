@@ -2,3 +2,5 @@
 *.docx binary
 *.woff2 binary
 *.png binary
+
+app/web/dist/index.html text eol=lf
