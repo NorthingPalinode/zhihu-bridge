@@ -138,6 +138,58 @@ def _clean_pdf_text(raw: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", raw).strip()
 
 
+_SENTENCE_END = tuple("。！？；：.!?;:）)」』”\"】]")
+_BLOCK_START = re.compile(
+    r"^(?:[•·●■◆▪◦▶►\-–—*]"  # 列表符号
+    r"|\d+(?:\.\d+)+\s"  # 章节号：5.2 入水使用注意事项
+    r"|\d+[.、．)）]\s*\S"  # 编号列表：1. / 2、/ 3)
+    r"|[（(]\d+[)）]"  # （1）
+    r"|第[一二三四五六七八九十百\d]+[章节条部分])"
+)
+
+
+def _is_cjk(char: str) -> bool:
+    return ord(char) > 0x2E7F
+
+
+def _display_width(line: str) -> int:
+    return sum(2 if _is_cjk(char) else 1 for char in line)
+
+
+def _reflow_pdf_lines(text: str) -> str:
+    """把 PDF 按版面宽度强制折行的句子接回整句。
+
+    只合并「本行接近满行宽度、且不以句末标点结尾」并且「下一行不是新列表项或标题」的情况，
+    标题、短参数行和段落空行都保持原样。
+    """
+    lines = text.split("\n")
+    widths = sorted(_display_width(line.strip()) for line in lines if line.strip())
+    if len(widths) < 3:
+        return text
+    full = widths[int(len(widths) * 0.9) - 1]
+    if full < 30:
+        return text
+    merged: list[str] = []
+    for raw in lines:
+        line = raw.strip()
+        if merged and line and merged[-1]:
+            prev = merged[-1]
+            if (
+                _display_width(prev) >= full * 0.75
+                and not prev.endswith(_SENTENCE_END)
+                and not _BLOCK_START.match(line)
+            ):
+                if prev.endswith("-") and prev[-2:-1].isalpha() and line[:1].islower():
+                    merged[-1] = prev[:-1] + line
+                elif _is_cjk(prev[-1]) or _is_cjk(line[0]):
+                    merged[-1] = prev + line
+                else:
+                    merged[-1] = f"{prev} {line}"
+                continue
+        merged.append(line)
+    return "\n".join(merged)
+
+
 def _pdf_text_is_sparse(text: str) -> bool:
     tokens = re.findall(r"[^\W_]+", text)
     return sum(map(len, tokens)) < 24 or not any(len(token) > 1 for token in tokens)
@@ -163,7 +215,7 @@ def _pdfplumber_text(page) -> str:
         y = (obj["top"] + obj["bottom"]) / 2
         return not any(left <= x <= right and top <= y <= bottom for left, top, right, bottom in table_boxes)
 
-    body = (page.filter(outside_table) if table_boxes else page).extract_text() or ""
+    body = _reflow_pdf_lines(_clean_pdf_text((page.filter(outside_table) if table_boxes else page).extract_text() or ""))
     return _clean_pdf_text("\n\n".join(filter(None, [body, "\n".join(rows)])))
 
 
@@ -201,7 +253,7 @@ def pdf_pages(data: bytes) -> list[tuple[str, str]]:
                 break
             extraction_error = None
             try:
-                cleaned = _clean_pdf_text(reader.pages[idx].extract_text() or "")
+                cleaned = _reflow_pdf_lines(_clean_pdf_text(reader.pages[idx].extract_text() or ""))
             except Exception as exc:  # noqa: BLE001
                 extraction_error = exc
                 cleaned = ""
