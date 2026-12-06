@@ -25,7 +25,9 @@ import {
   uploadDramaCustomCover,
 } from "./poster";
 import { getDramaSamplePreset } from "./sampleLibrary";
+import { buildDramaScenesForPack, type DramaScenePackId } from "./scenePacks";
 import { initDramaTheater } from "./theater";
+import { parseTimecodeRange } from "../engine/parser";
 
 declare global {
   interface Window {
@@ -300,8 +302,117 @@ export async function runDramaAiTranslation(p: ProjectData): Promise<boolean> {
     const results = await Promise.all(batches.slice(start, start + 3).map(translateBatch));
     anySuccess ||= results.some(Boolean);
   }
+
+  // Strict non-English safeguard: repair any cue that still came back untranslated or in English
+  if (lang !== "en" && store.getTargetLang(p) === lang) {
+    const stray = cues.filter((c) => isWrongLanguageCue(c.en, lang));
+    if (stray.length > 0) {
+      try {
+        const limitCpl = p.dramaMaxCpl ?? langMeta.maxCpl;
+        const limitCps = p.dramaMaxCps ?? langMeta.maxCps;
+        const repairInput = stray
+          .map((c, i) => {
+            const m = analyzeDramaCue(c, undefined, lang, { maxCpl: limitCpl, maxCps: limitCps });
+            const intent = c.complianceOptionPreview ? ` [Compliant meaning: ${c.complianceOptionPreview}]` : "";
+            return `${i + 1}. [<= ${m.maxChars} chars] ${c.zh}${intent}`;
+          })
+          .join("\n");
+        const repairReply = await callLlmChat(
+          `Translate EVERY line strictly into natural ${langMeta.englishName} (${langMeta.label}) short-drama subtitles. Tone: ${p.tone}. NEVER output English. Return EXACTLY ${stray.length} numbered lines "1. <${langMeta.englishName}>".`,
+          repairInput,
+          900
+        );
+        if (repairReply) {
+          const rLines = repairReply.split("\n").map((l) => l.trim()).filter(Boolean);
+          const rMap = new Map<number, string>();
+          rLines.forEach((raw, idx) => {
+            const norm = normalizeDigits(raw);
+            const m = norm.match(/^(\d+)[\.\):：\-]\s*(.+)$/);
+            if (m) rMap.set(Number(m[1]) - 1, m[2].replace(/^["'「]|["'」]$/g, "").trim());
+            else if (!rMap.has(idx)) rMap.set(idx, raw);
+          });
+          stray.forEach((c, i) => {
+            const fixed = rMap.get(i);
+            if (fixed && !isWrongLanguageCue(fixed, lang)) {
+              c.en = fixed;
+              c.note = `已按「${langMeta.short}」补译校准`;
+              anySuccess = true;
+            }
+          });
+        }
+      } catch (err) {
+        reportDevAiError(`Step 04 目标语种纠偏 (${langMeta.short})`, err);
+      }
+    }
+  }
+
   if (anySuccess) store.save(p.id);
   return anySuccess;
+}
+
+const VALID_SCENE_PACKS: DramaScenePackId[] = [
+  "heir-ep01",
+  "jp-office",
+  "gcc-gala",
+  "eu-xianxia",
+  "real-laid-off",
+  "real-microdrama",
+];
+
+/**
+ * For user-uploaded custom SRTs, ask DeepSeek to pick the best-matching 9:16 visual scene pack
+ * and generate 4 Chinese act/scene titles matching the uploaded drama's actual plot progression.
+ */
+export async function matchDramaScenesWithAi(p: ProjectData): Promise<void> {
+  if (p.isDemo || !hasLiveLlm() || !p.dramaCues || p.dramaCues.length === 0) return;
+  const cues = p.dramaCues;
+  const totalSec = cues.reduce((acc, c) => {
+    const parsed = parseTimecodeRange(c.timecode);
+    return Math.max(acc, parsed?.endSec ?? c.durationSec);
+  }, 12);
+  const step = Math.max(1, Math.floor(cues.length / 16));
+  const sample = cues
+    .filter((_, idx) => idx % step === 0 || idx === 0 || idx === cues.length - 1)
+    .slice(0, 18)
+    .map((c) => `#${c.index} [${c.speaker}] ${c.zh}`)
+    .join("\n");
+
+  try {
+    const reply = await callLlmChat(
+      `你是短剧分镜统筹。根据上传的中文短剧台词，从以下 6 套视觉场景库中选出最契合剧情题材的一套，并为本剧起 4 个按时间顺序推进的中文分镜场次标签（每个 6-12 字，如「会议室 · 摊牌」）。
+可选 packId：
+- heir-ep01：现代豪门庄园/复仇/商战家族
+- jp-office：现代都市职场/写字楼/会议室博弈
+- gcc-gala：高端慈善晚宴/博物馆古董鉴真/金殿宴会
+- eu-xianxia：古风仙侠/宗门比武/武侠玄幻
+- real-laid-off：当代都市青年/时尚棚拍/创业逆袭/日常情感
+- real-microdrama：现代家族悬疑/古籍书房/豪门宴厅对峙
+只返回合法 JSON：{"packId":"...","labels":["场次1","场次2","场次3","场次4"]}`,
+      `剧名：${p.name}\n目标市场：${MARKET_META[p.market].label}\n台词节选：\n${sample}`,
+      260,
+      { jsonMode: true, temperature: 0.2 }
+    );
+    if (!reply) return;
+    const parsed = JSON.parse(reply.match(/\{[\s\S]*\}/)?.[0] ?? reply) as {
+      packId?: string;
+      labels?: string[];
+    };
+    const packId = VALID_SCENE_PACKS.includes(parsed.packId as DramaScenePackId)
+      ? (parsed.packId as DramaScenePackId)
+      : undefined;
+    if (!packId) return;
+    const scenes = buildDramaScenesForPack(packId, totalSec);
+    if (Array.isArray(parsed.labels) && parsed.labels.length > 0) {
+      scenes.forEach((sc, idx) => {
+        const lbl = parsed.labels?.[Math.min(idx, parsed.labels.length - 1)]?.trim();
+        if (lbl && lbl.length >= 2) sc.label = lbl.slice(0, 18);
+      });
+    }
+    p.dramaScenes = scenes;
+    store.save(p.id);
+  } catch (err) {
+    reportDevAiError("Step 04 AI 剧情分镜匹配", err);
+  }
 }
 
 // Live LLM or Local Engine Translation for Short Drama Subtitles (Chunked Batch + Target Language + Glossary)

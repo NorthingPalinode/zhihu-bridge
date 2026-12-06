@@ -1,6 +1,6 @@
-import { runDramaAiTranslation, syncDramaView } from "./drama/actions";
+import { matchDramaScenesWithAi, runDramaAiTranslation, syncDramaView } from "./drama/actions";
 import "./styles.css";
-import { installAutoRiskScan } from "./drama/riskScan";
+import { installAutoRiskScan, riskScanKey, runDramaRiskScan } from "./drama/riskScan";
 import { installDramaShowcase } from "./views/landingDrama";
 import { installZhihuAuth } from "./zhihu/auth";
 import "./zhihu/giveBack";
@@ -8,7 +8,7 @@ import htmx from "htmx.org";
 import { callLlmChat, getBackendCapabilities, hasLiveLlm, hydrateBackendCapabilities, searchZhihuInternal } from "./engine/llm";
 import { type UploadedFilePayload } from "./engine/parser";
 import { installHtmxMockAdapter } from "./mock/htmxAdapter";
-import { MARKET_META, store, type ReviewTab, type StepKey } from "./mock/store";
+import { LANG_META, MARKET_META, store, type ReviewTab, type StepKey } from "./mock/store";
 import { runWithAiTransition } from "./ui/aiLoader";
 import { mountAiAssistant } from "./ui/assistant";
 import { parseProductFiles, PRODUCT_FILE_ACCEPT } from "./product/fileParser";
@@ -476,19 +476,24 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
       await refreshProductInsights(p);
       store.save();
     } else if (nextStep === "insights") {
+      const lang = store.getTargetLang(p);
+      const langMeta = LANG_META[lang];
       store.syncCorpusInsights(projectId);
-      const hits = await searchZhihuInternal(`${p.name} ${MARKET_META[p.market].short} 出海 翻译 避坑`);
+      const hits = await searchZhihuInternal(`${p.name} ${langMeta.short} ${MARKET_META[p.market].short} 短剧 翻译 避坑`);
       const topHit = hits[0];
       if (hasLiveLlm()) {
         try {
+          const sampleLines = (p.dramaCues ?? []).slice(0, 8).map((c) => c.zh).join(" / ");
           const reply = await callLlmChat(
-            `Give 1 concise cultural localization tip in JSON {"term":"...","localized":"...","reason":"..."} (Chinese reason <= 25 chars) for ${MARKET_META[p.market].label}.`,
-            `Project: ${p.name}, Facts: ${p.facts.map((f) => f.value).filter(Boolean).join("; ").slice(0, 240)}`,
-            160
+            `Give 1 concise cultural localization tip in JSON {"term":"...","literal":"...","localized":"...","reason":"..."} (Chinese reason <= 28 chars) translating into ${langMeta.englishName} (${langMeta.label}) for ${MARKET_META[p.market].label} based on an actual idiom/slang in the input. IMPORTANT: "localized" MUST be written in ${langMeta.englishName}.`,
+            `Project: ${p.name}, Target Language: ${langMeta.englishName}, Facts: ${p.facts.map((f) => f.value).filter(Boolean).join("; ").slice(0, 220)}, Sample lines: ${sampleLines.slice(0, 320)}`,
+            200,
+            { jsonMode: true }
           );
           if (reply) {
             const parsed = JSON.parse(reply.match(/\{[\s\S]*\}/)?.[0] ?? reply) as {
               term?: string;
+              literal?: string;
               localized?: string;
               reason?: string;
             };
@@ -496,14 +501,14 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
               store.addInsight(
                 projectId,
                 parsed.term,
-                parsed.term,
+                parsed.literal || parsed.term,
                 parsed.localized,
-                parsed.reason ?? "实时 AI 语境洞察",
+                parsed.reason ?? `基于台词提炼的 ${langMeta.short} 语境表达`,
                 topHit?.title ?? "知乎跨文化转译讨论",
                 topHit?.url,
                 "ai"
               );
-              aiNote = "（已生成 AI 转译建议）";
+              aiNote = `（已用 AI 提炼 ${langMeta.short} 转译建议）`;
             }
           }
         } catch {
@@ -514,22 +519,27 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
         for (const ins of p.insights) {
           if (!ins.zhihuUrl) ins.zhihuUrl = topHit.url;
         }
-        store.save();
+        store.save(projectId);
       }
     } else if (nextStep === "review") {
+      if (p.scenario === "drama" && !p.isDemo && hasLiveLlm() && p.riskScanKey !== riskScanKey(p)) {
+        const scanRes = await runDramaRiskScan(projectId);
+        if (scanRes.ok && scanRes.count > 0) aiNote = `（AI Agent 已深度检出 ${scanRes.count} 处风险与转译项）`;
+      }
       store.rescanProject(projectId);
       if (p.scenario === "drama") {
         const hits = await searchZhihuInternal(`${p.name} ${MARKET_META[p.market].short} 广告法 合规 风俗 避坑`);
         if (hits[0]) {
           store.attachZhihuToFindings(projectId, hits[0].title, hits[0].url);
-          aiNote = "（已配合知乎站内检索标注高风险依据）";
+          if (!aiNote) aiNote = "（已配合知乎站内检索标注高风险依据）";
         }
       }
     } else if (nextStep === "content" && p.scenario === "product" && !store.isStepUnlocked(p, "content")) {
       store.updateProductCopy(projectId, assembleProductCopy(p, { preserveUserEdits: true }));
     }
     if (nextStep === "content" && p.scenario === "drama" && !store.isStepUnlocked(p, "content")) {
-      if (await runDramaAiTranslation(p)) aiNote = "（已精译短剧字幕）";
+      const [translated] = await Promise.all([runDramaAiTranslation(p), matchDramaScenesWithAi(p)]);
+      if (translated) aiNote = "（已调用 AI 精译双语字幕并匹配 9:16 剧情分镜）";
     }
     store.unlockStep(projectId, nextStep);
   });
@@ -540,15 +550,20 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
 
 window.zbRescanWithAi = async (projectId: string, reviewTab: ReviewTab) => {
   const p = store.get(projectId);
+  let aiCount = 0;
   await runWithAiTransition(
-    `正在按 ${MARKET_META[p.market].short} 规则重新扫描…`,
-    ["读取当前最新文案与字幕", "校验当地广告法条款红线", "更新 5 维礼节习俗排查清单"],
+    `正在调用 AI 按 ${MARKET_META[p.market].short} 规则深度重扫…`,
+    ["读取当前最新文案与字幕", "调用 AI 校验当地法规与平台红线", "更新 5 维礼节习俗排查清单"],
     async () => {
+      if (p.scenario === "drama" && hasLiveLlm()) {
+        const res = await runDramaRiskScan(projectId);
+        if (res.ok) aiCount = res.count;
+      }
       store.rescanProject(projectId);
     }
   );
   htmx.ajax("get", `/hx/workbench/${projectId}/review?tab=${reviewTab}`, { target: "#main-view", swap: "innerHTML" });
-  showToast("已完成最新内容合规与礼节扫描");
+  showToast(aiCount > 0 ? `AI 已重新扫描并检出 ${aiCount} 处高风险/转译项` : "已完成最新内容合规与礼节扫描");
 };
 
 document.addEventListener("input", handleProductEdit);

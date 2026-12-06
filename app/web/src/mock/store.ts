@@ -674,10 +674,29 @@ class ProjectStore {
   rescanProject(projectId: string): ProjectData {
     const p = this.get(projectId);
     const scanned = p.scenario === "product" ? scanProductCompliance(p) : scanComplianceRules(this.collectAllText(p), p.market, p.name, p.scenario, p.platform);
-    p.adLawFindings = [...p.adLawFindings.filter((f) => f.market !== p.market), ...scanned.adLaw];
-    p.culturalFindings = [...p.culturalFindings.filter((f) => f.market !== p.market), ...scanned.cultural];
+    if (p.scenario === "drama") {
+      // Preserve DeepSeek AI risk-scan findings (rs-*) and user selections when refreshing rule-based findings
+      const prevChoices = new Map(
+        [...p.adLawFindings, ...p.culturalFindings]
+          .filter((f) => f.market === p.market && f.selectedOption)
+          .map((f) => [f.id, f.selectedOption])
+      );
+      const aiLaw = p.adLawFindings.filter((f) => f.market === p.market && f.id.startsWith("rs-"));
+      const aiCul = p.culturalFindings.filter((f) => f.market === p.market && f.id.startsWith("rs-"));
+      const ruleLaw = scanned.adLaw
+        .filter((f) => !(aiLaw.length > 0 && f.id.startsWith("law-pass")))
+        .map((f) => ({ ...f, selectedOption: prevChoices.get(f.id) ?? f.selectedOption }));
+      const ruleCul = scanned.cultural
+        .filter((f) => !(aiCul.length > 0 && f.id.startsWith("cul-pass")))
+        .map((f) => ({ ...f, selectedOption: prevChoices.get(f.id) ?? f.selectedOption }));
+      p.adLawFindings = [...p.adLawFindings.filter((f) => f.market !== p.market), ...aiLaw, ...ruleLaw];
+      p.culturalFindings = [...p.culturalFindings.filter((f) => f.market !== p.market), ...aiCul, ...ruleCul];
+    } else {
+      p.adLawFindings = [...p.adLawFindings.filter((f) => f.market !== p.market), ...scanned.adLaw];
+      p.culturalFindings = [...p.culturalFindings.filter((f) => f.market !== p.market), ...scanned.cultural];
+    }
     p.updatedAt = "刚刚重新扫描";
-    this.save();
+    this.save(projectId);
     return p;
   }
 
