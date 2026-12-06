@@ -249,6 +249,18 @@ export interface DramaCueMetrics {
   needsFix: boolean;
 }
 
+/** Splits a long line at the word or punctuation break closest to its middle (what subtitle renderers do on screen). */
+export function balancedTwoLines(text: string): string[] {
+  if (text.length <= 42) return [text];
+  const mid = text.length / 2;
+  let best = -1;
+  for (const m of text.matchAll(/[\s、。，！？]/g)) {
+    const at = m.index! + 1;
+    if (best < 0 || Math.abs(at - mid) < Math.abs(best - mid)) best = at;
+  }
+  return best > 0 ? [text.slice(0, best).trim(), text.slice(best).trim()] : [text];
+}
+
 export function analyzeDramaCue(cue: DramaCue, prevEndSec?: number, lang: LangKey = "en"): DramaCueMetrics {
   const langMeta = LANG_META[lang];
   const parsed = parseTimecodeRange(cue.timecode);
@@ -256,7 +268,8 @@ export function analyzeDramaCue(cue: DramaCue, prevEndSec?: number, lang: LangKe
   const endSec = parsed?.endSec ?? cue.durationSec;
   const durationSec = parsed ? parsed.durationSec : Math.max(0.4, cue.durationSec);
   const cleanEn = cue.en.trim();
-  const lines = cleanEn.split("\n").map((l) => l.trim());
+  // Players wrap a long subtitle onto two lines, so a single-line cue is measured by its longer half.
+  const lines = cleanEn.includes("\n") ? cleanEn.split("\n").map((l) => l.trim()) : balancedTwoLines(cleanEn);
   const cpl = lines.reduce((acc, l) => Math.max(acc, l.length), 0);
   const cps = +(cleanEn.replace(/\n/g, " ").length / Math.max(durationSec, 0.4)).toFixed(1);
   const maxChars = Math.max(lang === "ja" ? 14 : 24, Math.min(langMeta.maxCpl, Math.floor(durationSec * langMeta.maxCps)));

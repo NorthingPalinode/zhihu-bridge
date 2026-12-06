@@ -178,26 +178,10 @@ const toSec = (t: string) => {
   return Number(h) * 3600 + Number(m) * 60 + Number(s) + Number(ms) / 1000;
 };
 
-/** Subtitle convention: anything longer than one comfortable line is split into two balanced lines. */
-function twoLines(text: string, lang: "en" | "ja" | "ar" | "es"): string {
-  const limit = lang === "ja" ? 18 : 42;
-  if (text.length <= limit) return text;
-  const mid = text.length / 2;
-  const breaks = lang === "ja" ? /[、。！？]/g : /[.,!?;:،؟]?\s/g;
-  let best = -1;
-  for (const m of text.matchAll(breaks)) {
-    const at = m.index! + m[0].length;
-    if (at < text.length - 2 && (best < 0 || Math.abs(at - mid) < Math.abs(best - mid))) best = at;
-  }
-  return best > 0 ? `${text.slice(0, best).trimEnd()}\n${text.slice(best).trimStart()}` : text;
-}
-
 export const HEIR_CUES: DramaCue[] = LINES.map(([who, zh, rawEn, literal, rawJa, rawAr, rawEs, note], i) => {
   const [start, end] = TIMES[i];
-  const en = twoLines(rawEn, "en");
-  const ja = twoLines(rawJa, "ja");
-  const ar = twoLines(rawAr, "ar");
-  const es = twoLines(rawEs, "es");
+  // Stored as one line each: players and the checker wrap long lines on screen.
+  const [en, ja, ar, es] = [rawEn, rawJa, rawAr, rawEs];
   return {
     id: `c${i + 1}`,
     index: i + 1,
@@ -405,5 +389,6 @@ export function buildHeirDemo(): ProjectData {
 
 /** Saved sessions from before the 34-line demo keep the old 3-line episode; swap in the current one. */
 export function isStaleHeirDemo(p: ProjectData): boolean {
-  return p.id === "heir-ep01" && !!p.isDemo && !p.dramaScenes;
+  // Also refresh copies saved while demo lines were hard-wrapped into two lines.
+  return p.id === "heir-ep01" && !!p.isDemo && (!p.dramaScenes || !!p.dramaCues?.some((c) => c.en.includes("\n")));
 }
