@@ -1,1 +1,4 @@
 .ui-preview/
+.DS_Store
+**/.DS_Store
+app/web/.codex-logs/

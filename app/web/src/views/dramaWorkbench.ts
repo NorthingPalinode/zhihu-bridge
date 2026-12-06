@@ -1,5 +1,6 @@
 import { renderRiskScanBar } from "../drama/riskScan";
 import { renderDramaTheater } from "../drama/theater";
+import { localizeCompliancePreview } from "../engine/complianceI18n";
 import { auditDramaFileHealth, IDIOM_PROVERB_CORPUS, planTimelineFixes, PLATFORM_ALGORITHMIC_RULES } from "../engine/knowledgeBase";
 import { analyzeDramaCue } from "../engine/parser";
 import { CULTURAL_DIMS, LANG_META, MARKET_META, PLATFORM_META, store, type ProjectData, type ReviewTab } from "../mock/store";
@@ -931,72 +932,159 @@ export function renderDramaContent(p: ProjectData): string {
   const lang = store.getTargetLang(p);
   const langMeta = LANG_META[lang];
   const isRtl = lang === "ar";
+  const limitCpl = p.dramaMaxCpl ?? langMeta.maxCpl;
+  const limitCps = p.dramaMaxCps ?? langMeta.maxCps;
+  const budgetPresets =
+    lang === "ja"
+      ? { min: 12, max: 56, compact: 20, standard: 32, relaxed: 42 }
+      : lang === "ar"
+        ? { min: 20, max: 90, compact: 34, standard: 58, relaxed: 72 }
+        : { min: 20, max: 96, compact: 36, standard: 64, relaxed: 78 };
+
   const cues = p.dramaCues ?? [];
   let prevEnd: number | undefined;
   const analyzed = cues.map((c) => {
-    const m = analyzeDramaCue(c, prevEnd, lang);
+    const m = analyzeDramaCue(c, prevEnd, lang, { maxCpl: limitCpl, maxCps: limitCps });
     prevEnd = m.endSec;
     return { cue: c, metrics: m };
   });
 
   const okCount = analyzed.filter((x) => !x.metrics.needsFix).length;
   const issueCount = analyzed.length - okCount;
+  const overLimitCount = analyzed.filter((x) => !x.metrics.cplOk || !x.metrics.cpsOk).length;
   const enabledGlossaryCount = p.insights.filter((i) => i.enabled).length;
 
   return `
     <div class="space-y-3.5">
-      <!-- Top Studio Header: Diagnostics + AI Glossary Translate + Multi-Format Export -->
-      <div class="surface-card rounded-2xl px-4 py-3 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-        <div class="space-y-0.5 min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-sm font-bold text-foreground whitespace-nowrap">AI 短剧双语字幕（中文 + ${langMeta.label}）</h2>
-            <span class="zb-chip zb-tone-info">已关联 <span class="zb-num">${enabledGlossaryCount}</span> 条术语</span>
-            <span class="zb-chip ${issueCount === 0 ? "zb-tone-ok" : "zb-tone-danger"}">
-              ${issueCount === 0 ? `全部 ${cues.length} 条达标` : `${issueCount} 条偏长或过短`}
-            </span>
+      <!-- Top Studio Header: Diagnostics + AI Glossary Translate + Multi-Format Export + Character Budget -->
+      <div class="surface-card rounded-2xl px-4 py-3 space-y-3">
+        <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div class="space-y-0.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-sm font-bold text-foreground whitespace-nowrap">AI 短剧双语字幕（中文 + ${langMeta.label}）</h2>
+              <span class="zb-chip zb-tone-info">已关联 <span class="zb-num">${enabledGlossaryCount}</span> 条术语</span>
+              <span class="zb-chip ${issueCount === 0 ? "zb-tone-ok" : "zb-tone-danger"}">
+                ${issueCount === 0 ? `全部 ${cues.length} 条达标` : `${issueCount} 条偏长或过短`}
+              </span>
+            </div>
+            <p class="text-xs text-muted-foreground">
+              当前目标阈值：CPS ≤ ${limitCps} · 单条上限 ≤ ${limitCpl} 字符（可下方自由调整并一键 AI 压缩）；下方放映厅实时试播、核验直译差异与四市场同步表现。
+            </p>
           </div>
-          <p class="text-xs text-muted-foreground">
-            按 ${langMeta.short} 舒适阅读节奏校验（CPS ≤ ${langMeta.maxCps} · 单条 ≤ ${langMeta.maxCpl} 字符）；下方放映厅实时试播、核验直译差异与四市场同步表现。
-          </p>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onclick="window.zbAiTranslateDrama?.('${p.id}')"
+              class="btn zb-btn-glow whitespace-nowrap"
+              data-variant="primary"
+              data-size="sm"
+            >
+              ${icon("sparkles", "size-3.5")}
+              <span>AI 分批精译为${langMeta.short}</span>
+            </button>
+
+            <div class="zb-seg-group text-xs">
+              <button
+                type="button"
+                onclick="window.zbExportDrama?.('${p.id}', 'srt-bi')"
+                class="px-2.5 py-1 rounded-md font-semibold text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
+                title="下载双语 SRT"
+              >双语 SRT</button>
+              <button
+                type="button"
+                onclick="window.zbExportDrama?.('${p.id}', 'srt-en')"
+                class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
+                title="下载纯${langMeta.short}上架 SRT"
+              >纯${langMeta.short} SRT</button>
+              <button
+                type="button"
+                onclick="window.zbExportDrama?.('${p.id}', 'vtt')"
+                class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
+                title="下载 WebVTT 字幕"
+              >VTT</button>
+              <button
+                type="button"
+                onclick="window.zbExportDrama?.('${p.id}', 'ass')"
+                class="px-2.5 py-1 rounded-md font-semibold text-primary hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
+                title="下载 9:16 竖屏 ASS（可直接进剪映/FFmpeg 压制）"
+              >9:16 ASS</button>
+            </div>
+          </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onclick="window.zbAiTranslateDrama?.('${p.id}')"
-            class="btn zb-btn-glow whitespace-nowrap"
-            data-variant="primary"
-            data-size="sm"
-          >
-            ${icon("sparkles", "size-3.5")}
-            <span>AI 分批精译为${langMeta.short}</span>
-          </button>
+        <!-- Character Budget & AI Compression Toolbar -->
+        <div class="border-t border-border/70 pt-2.5 flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-semibold text-foreground shrink-0">字数上限调整</span>
+            <div class="inline-flex items-center rounded-lg bg-muted p-0.5 text-[11px]">
+              <button
+                type="button"
+                onclick="window.zbSetDramaBudget?.('${p.id}', ${budgetPresets.compact})"
+                class="px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                  limitCpl === budgetPresets.compact ? "bg-card text-primary shadow-xs" : "text-muted-foreground hover:text-foreground"
+                }"
+              >紧凑 ≤${budgetPresets.compact}</button>
+              <button
+                type="button"
+                onclick="window.zbSetDramaBudget?.('${p.id}', ${budgetPresets.standard})"
+                class="px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                  limitCpl === budgetPresets.standard ? "bg-card text-primary shadow-xs" : "text-muted-foreground hover:text-foreground"
+                }"
+              >标准 ≤${budgetPresets.standard}</button>
+              <button
+                type="button"
+                onclick="window.zbSetDramaBudget?.('${p.id}', ${budgetPresets.relaxed})"
+                class="px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                  limitCpl === budgetPresets.relaxed ? "bg-card text-primary shadow-xs" : "text-muted-foreground hover:text-foreground"
+                }"
+              >宽松 ≤${budgetPresets.relaxed}</button>
+            </div>
 
-          <div class="zb-seg-group text-xs">
+            <div class="inline-flex items-center gap-2 rounded-lg border border-border bg-muted/25 px-2.5 py-1">
+              <input
+                id="drama-budget-cpl"
+                type="range"
+                min="${budgetPresets.min}"
+                max="${budgetPresets.max}"
+                step="2"
+                value="${limitCpl}"
+                oninput="const v = document.getElementById('drama-budget-cpl-val'); if (v) v.textContent = this.value + ' 字符';"
+                onchange="window.zbSetDramaBudget?.('${p.id}', Number(this.value))"
+                class="w-24 sm:w-28 accent-primary cursor-pointer"
+                aria-label="自定义单条字幕字符上限"
+              />
+              <span id="drama-budget-cpl-val" class="font-mono text-[11px] font-semibold text-primary w-14 text-right">${limitCpl} 字符</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            ${
+              overLimitCount > 0
+                ? `<button
+                    type="button"
+                    onclick="window.zbBatchCondenseDrama?.('${p.id}', 'overlimit')"
+                    class="btn"
+                    data-variant="secondary"
+                    data-size="xs"
+                    title="使用 AI 将全部超出上限的字幕自动压缩至 ≤ ${limitCpl} 字符"
+                  >
+                    ${icon("sparkles", "size-3")}
+                    <span>AI 压缩超长字幕 (${overLimitCount})</span>
+                  </button>`
+                : ""
+            }
             <button
               type="button"
-              onclick="window.zbExportDrama?.('${p.id}', 'srt-bi')"
-              class="px-2.5 py-1 rounded-md font-semibold text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
-              title="下载双语 SRT"
-            >双语 SRT</button>
-            <button
-              type="button"
-              onclick="window.zbExportDrama?.('${p.id}', 'srt-en')"
-              class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
-              title="下载纯${langMeta.short}上架 SRT"
-            >纯${langMeta.short} SRT</button>
-            <button
-              type="button"
-              onclick="window.zbExportDrama?.('${p.id}', 'vtt')"
-              class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
-              title="下载 WebVTT 字幕"
-            >VTT</button>
-            <button
-              type="button"
-              onclick="window.zbExportDrama?.('${p.id}', 'ass')"
-              class="px-2.5 py-1 rounded-md font-semibold text-primary hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
-              title="下载 9:16 竖屏 ASS（可直接进剪映/FFmpeg 压制）"
-            >9:16 ASS</button>
+              onclick="window.zbBatchCondenseDrama?.('${p.id}', 'all')"
+              class="btn"
+              data-variant="${overLimitCount > 0 ? "outline" : "secondary"}"
+              data-size="xs"
+              title="使用 AI 按当前单条上限（≤ ${limitCpl} 字符）精简全集字幕字数"
+            >
+              ${icon("sparkles", "size-3")}
+              <span>AI 全集压缩字数</span>
+            </button>
           </div>
         </div>
       </div>
@@ -1035,27 +1123,37 @@ export function renderDramaContent(p: ProjectData): string {
                   </div>
 
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="text-xs font-medium ${m.cpsOk ? "text-primary" : "text-destructive"}">
+                    <span id="cue-cps-${idx}" data-max-cps="${limitCps}" class="text-xs font-medium ${m.cpsOk ? "text-primary" : "text-destructive"}">
                       ${m.cps} CPS
                     </span>
-                    <span class="text-[11px] ${m.cplOk ? "text-muted-foreground" : "text-destructive font-medium"}">
+                    <span id="cue-cpl-${idx}" data-max-cpl="${limitCpl}" class="text-[11px] ${m.cplOk ? "text-muted-foreground" : "text-destructive font-medium"}">
                       · ${m.cpl} 字符
                     </span>
                     ${m.overlap ? `<span class="badge" data-variant="destructive">时间轴重叠</span>` : ""}
                     ${m.tooShort ? `<span class="badge" data-variant="outline">时长 &lt; 0.8s</span>` : ""}
                     ${c.complianceTag ? `<span class="badge" data-variant="secondary">${escapeHtml(c.complianceTag)}</span>` : ""}
-                    ${
-                      !m.cpsOk || !m.cplOk
-                        ? `<button
-                            type="button"
-                            onclick="event.stopPropagation(); window.zbCondenseDramaCue?.('${p.id}', '${c.id}')"
-                            class="btn"
-                            data-variant="secondary"
-                            data-size="xs"
-                            title="压缩至 ≤ ${m.maxChars} 字符以达标"
-                          >AI 压字</button>`
-                        : ""
-                    }
+                    <div class="inline-flex items-center rounded-md border ${!m.cpsOk || !m.cplOk ? "border-primary/50" : "border-border"} bg-muted/30 overflow-hidden" onclick="event.stopPropagation()">
+                      <span class="px-1.5 text-[10px] text-muted-foreground select-none">目标≤</span>
+                      <input
+                        id="cue-max-${c.id}"
+                        type="number"
+                        min="8"
+                        max="96"
+                        value="${m.maxChars}"
+                        class="w-11 bg-transparent py-0.5 pr-1 text-center font-mono text-[11px] text-foreground focus:outline-none"
+                        title="自定义本条字幕目标字符上限，再点右侧 AI 压字"
+                      />
+                      <button
+                        type="button"
+                        onclick="event.stopPropagation(); window.zbCondenseDramaCue?.('${p.id}', '${c.id}', Number(document.getElementById('cue-max-${c.id}')?.value || ${m.maxChars}))"
+                        class="px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                          !m.cpsOk || !m.cplOk
+                            ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                            : "bg-secondary/75 text-primary hover:bg-secondary"
+                        }"
+                        title="按设定目标字数调用 AI 压缩本条字幕"
+                      >AI 压字</button>
+                    </div>
                     <button type="submit" class="btn" data-variant="outline" data-size="xs">保存</button>
                     <button
                       type="button"
@@ -1121,8 +1219,11 @@ export function renderDramaContent(p: ProjectData): string {
   `;
 }
 
-// Step 3: Dual-Engine Screening (Unified 4-Part Evidence Card + Nebula Risk Radar)
+// Step 3: Dual-Engine Screening (Unified 4-Part Evidence Card + Nebula Risk Radar + 4-Lang Native Compliance)
 export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw"): string {
+  const lang = store.getTargetLang(p);
+  const langMeta = LANG_META[lang];
+  const isRtl = lang === "ar";
   const lawList = store.getAdLawFindings(p);
   const culList = store.getCulturalFindings(p);
   const all = [...lawList, ...culList];
@@ -1204,11 +1305,12 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
           </div>
 
           <div class="zb-ev-step is-fix">
-            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 选择合规处理方案</span></div>
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 选择合规处理方案（${escapeHtml(langMeta.short)}）</span></div>
             <div class="mt-1.5 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
               ${f.options
                 .map((opt) => {
                   const on = f.selectedOption === opt.id;
+                  const localizedPreview = opt.preview ? localizeCompliancePreview(opt.id, opt.preview, lang) : "";
                   return `
                   <button
                     type="button"
@@ -1219,9 +1321,9 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
                     class="zb-option"
                   >
                     <span aria-hidden="true" class="zb-radio"></span>
-                    <span class="min-w-0 break-words">
+                    <span class="min-w-0 flex-1 break-words">
                       <span class="block text-sm font-semibold text-foreground">${escapeHtml(opt.label)}</span>
-                      ${opt.preview ? `<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">${escapeHtml(opt.preview)}</span>` : ""}
+                      ${localizedPreview ? `<span ${isRtl ? 'dir="rtl"' : ""} class="mt-1 block text-xs leading-relaxed text-muted-foreground ${isRtl ? "text-right" : ""}">${escapeHtml(localizedPreview)}</span>` : ""}
                     </span>
                   </button>`;
                 })
@@ -1249,6 +1351,7 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
         <summary class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs cursor-pointer select-none list-none hover:bg-muted/25 transition-colors">
           <div class="flex flex-wrap items-center gap-2 min-w-0">
             <span class="zb-chip zb-tone-info">${escapeHtml(platInfo.label)}</span>
+            <span class="zb-chip zb-tone-neutral">目标语种：${escapeHtml(langMeta.label)}</span>
             <span class="text-foreground/90">${escapeHtml(platInfo.policyHint)}</span>
           </div>
           <span class="text-[11px] font-semibold text-primary shrink-0 whitespace-nowrap">展开平台防限流词库 / 收起</span>
@@ -1258,15 +1361,19 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
             (r) => (p.platform ?? "general") === "general" || r.platforms.includes(p.platform ?? "general")
           )
             .slice(0, 6)
-            .map(
-              (r) => `
+            .map((r) => {
+              const firstOpt = r.options[0];
+              const localizedSample = firstOpt ? localizeCompliancePreview(firstOpt.id, firstOpt.preview, lang) : "";
+              return `
             <div class="rounded-xl border border-border/80 bg-muted/25 px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div class="space-y-0.5">
                 <div class="flex items-center gap-1.5">
                   <span class="zb-chip zb-tone-neutral">${escapeHtml(r.badge)}</span>
                   <span class="font-semibold text-foreground">${escapeHtml(r.title)}</span>
                 </div>
-                <div class="text-[11px] text-muted-foreground">推荐安全热词：${escapeHtml(r.options[0]?.preview ?? "")}</div>
+                <div class="text-[11px] text-muted-foreground">
+                  推荐安全热词（${escapeHtml(langMeta.short)}）：<span ${isRtl ? 'dir="rtl" class="inline-block font-medium text-foreground/90"' : 'class="font-medium text-foreground/90"'}>${escapeHtml(localizedSample)}</span>
+                </div>
               </div>
               <a
                 href="${escapeHtml(zhihuLinkHref(undefined, r.zhihuQuery))}"
@@ -1274,13 +1381,13 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
                 rel="noopener noreferrer"
                 class="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline whitespace-nowrap"
               >知乎讨论 ${icon("external", "size-3")}</a>
-            </div>`
-            )
+            </div>`;
+            })
             .join("")}
         </div>
       </details>
 
-      <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <div id="review-tabs-anchor" class="flex flex-wrap items-center justify-between gap-2.5">
         <div role="group" aria-label="排查类别" class="zb-seg-group">
           <button
             type="button"
@@ -1302,6 +1409,22 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
 
         <div class="flex flex-wrap items-center gap-2.5">
           <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${escapeHtml(marketInfo.lawFramework)}"><span>适用 · ${escapeHtml(marketInfo.lawFramework)}</span></span>
+          ${
+            openAll > 0
+              ? `<button
+                  type="button"
+                  hx-post="/hx/workbench/${p.id}/review/apply-best?tab=${reviewTab}"
+                  hx-target="#main-view"
+                  hx-swap="innerHTML show:none"
+                  class="btn whitespace-nowrap"
+                  data-variant="primary"
+                  data-size="sm"
+                >
+                  ${icon("sparkles", "size-3.5")}
+                  <span>一键应用最佳方案 (${openAll})</span>
+                </button>`
+              : `<span class="zb-chip zb-tone-ok">${icon("check", "size-3")}已全部选定方案</span>`
+          }
           <button
             type="button"
             onclick="window.zbRescanWithAi?.('${p.id}', '${reviewTab}')"

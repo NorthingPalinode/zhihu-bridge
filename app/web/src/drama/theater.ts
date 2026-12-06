@@ -2021,6 +2021,20 @@ browserWindow.zbDramaLiveEdit = (idx: number, field: "zh" | "en", val: string) =
   } else {
     cue.evidence.localized = val;
     cue.translations[runtime.data.lang] = val;
+    const cplEl = document.getElementById(`cue-cpl-${idx}`);
+    const cpsEl = document.getElementById(`cue-cps-${idx}`);
+    const cpl = Math.max(...val.split("\n").map((l) => l.trim().length), 0);
+    const cps = +(val.replace(/\n/g, " ").length / Math.max(cue.durationSec, 0.4)).toFixed(1);
+    const maxCpl = Number(cplEl?.dataset.maxCpl || 64);
+    const maxCps = Number(cpsEl?.dataset.maxCps || 22);
+    if (cplEl) {
+      cplEl.textContent = `· ${cpl} 字符`;
+      cplEl.className = `text-[11px] ${cpl <= maxCpl ? "text-muted-foreground" : "text-destructive font-medium"}`;
+    }
+    if (cpsEl) {
+      cpsEl.textContent = `${cps} CPS`;
+      cpsEl.className = `text-xs font-medium ${cps <= maxCps ? "text-primary" : "text-destructive"}`;
+    }
   }
   if (runtime.activeCueIdx === idx) {
     updateSubtitles(idx, false);

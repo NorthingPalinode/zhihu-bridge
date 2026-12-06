@@ -74,7 +74,7 @@ export function renderWorkbench(
   const statusTone = open ? "zb-tone-warn" : "zb-tone-ok";
   const footerStatus = open ? `${badgeLabel} · 也可带风险继续` : badgeLabel === "可导出" ? "本步已完成" : badgeLabel;
   const nextBar = nextStep ? `
-    <div data-step-footer class="sticky bottom-0 z-10 border-t border-border bg-[color-mix(in_srgb,var(--background)_88%,transparent)] px-4 py-3 backdrop-blur-md sm:px-6">
+    <div data-step-footer class="sticky bottom-0 z-10 border-t border-border bg-[color-mix(in_srgb,var(--background)_88%,transparent)] px-4 py-3 backdrop-blur-md sm:px-6 ${hasRightPanel ? "sm:pr-44 xl:pr-6" : "sm:pr-44"}">
       <div class="flex items-center justify-between gap-3">
         <p class="zb-chip ${statusTone} min-w-0 max-sm:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span>${footerStatus}</span></p>
         <button
@@ -139,6 +139,23 @@ export function renderWorkbench(
         </div>
         <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
           ${hasRightPanel ? productPreviewToggle() : ""}
+          ${
+            p.scenario === "drama"
+              ? `<button
+                  type="button"
+                  hx-get="/hx/modal/drama-cover/${p.id}"
+                  hx-target="#modal-root"
+                  hx-swap="innerHTML"
+                  class="btn whitespace-nowrap"
+                  data-variant="outline"
+                  data-size="sm"
+                  title="切换短剧默认封面皮肤或上传本地封面"
+                >
+                  ${icon("upload", "size-3.5")}
+                  <span class="sr-only sm:not-sr-only">封面设置</span>
+                </button>`
+              : ""
+          }
           <button
             type="button"
             hx-get="/hx/modal/export/${p.id}"

@@ -88,27 +88,31 @@ export async function runWithAiTransition<T>(
     });
   };
 
-  // Run actual async work in parallel with refined staged visual pacing (~950ms min so transition feels crisp, never sluggish)
+  // Run actual async work in parallel with refined staged visual pacing; always clear overlay on throw
   const workPromise = work();
+  workPromise.catch(() => {});
   const stepMs = Math.max(260, Math.round(840 / Math.max(stages.length, 1)));
 
-  for (let i = 0; i < stages.length; i++) {
-    setStage(i, Math.min(88, Math.round(((i + 0.5) / stages.length) * 85) + 10));
-    await wait(stepMs);
+  try {
+    for (let i = 0; i < stages.length; i++) {
+      setStage(i, Math.min(88, Math.round(((i + 0.5) / stages.length) * 85) + 10));
+      await wait(stepMs);
+    }
+
+    const result = await workPromise;
+    setStage(stages.length, 100);
+
+    // Brief completion beat so user sees 100% checkmarks
+    const elapsed = performance.now() - start;
+    await wait(elapsed < 700 ? 220 : 140);
+
+    const overlay = document.getElementById("ai-loader-overlay");
+    if (overlay) {
+      overlay.style.opacity = "0";
+      await wait(160);
+    }
+    return result;
+  } finally {
+    root.innerHTML = "";
   }
-
-  const result = await workPromise;
-  setStage(stages.length, 100);
-
-  // Brief completion beat so user sees 100% checkmarks
-  const elapsed = performance.now() - start;
-  await wait(elapsed < 700 ? 220 : 140);
-
-  const overlay = document.getElementById("ai-loader-overlay");
-  if (overlay) {
-    overlay.style.opacity = "0";
-    await wait(160);
-  }
-  root.innerHTML = "";
-  return result;
 }

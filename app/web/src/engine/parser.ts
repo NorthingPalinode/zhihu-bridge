@@ -261,8 +261,15 @@ export function balancedTwoLines(text: string): string[] {
   return best > 0 ? [text.slice(0, best).trim(), text.slice(best).trim()] : [text];
 }
 
-export function analyzeDramaCue(cue: DramaCue, prevEndSec?: number, lang: LangKey = "en"): DramaCueMetrics {
+export function analyzeDramaCue(
+  cue: DramaCue,
+  prevEndSec?: number,
+  lang: LangKey = "en",
+  overrideLimits?: { maxCpl?: number; maxCps?: number }
+): DramaCueMetrics {
   const langMeta = LANG_META[lang];
+  const limitCpl = overrideLimits?.maxCpl ?? langMeta.maxCpl;
+  const limitCps = overrideLimits?.maxCps ?? langMeta.maxCps;
   const parsed = parseTimecodeRange(cue.timecode);
   const startSec = parsed?.startSec ?? 0;
   const endSec = parsed?.endSec ?? cue.durationSec;
@@ -272,9 +279,10 @@ export function analyzeDramaCue(cue: DramaCue, prevEndSec?: number, lang: LangKe
   const lines = cleanEn.includes("\n") ? cleanEn.split("\n").map((l) => l.trim()) : balancedTwoLines(cleanEn);
   const cpl = lines.reduce((acc, l) => Math.max(acc, l.length), 0);
   const cps = +(cleanEn.replace(/\n/g, " ").length / Math.max(durationSec, 0.4)).toFixed(1);
-  const maxChars = Math.max(lang === "ja" ? 14 : 24, Math.min(langMeta.maxCpl, Math.floor(durationSec * langMeta.maxCps)));
-  const cpsOk = cps <= langMeta.maxCps;
-  const cplOk = cpl <= langMeta.maxCpl;
+  const minFloor = Math.min(limitCpl, lang === "ja" ? 12 : 18);
+  const maxChars = Math.max(minFloor, Math.min(limitCpl, Math.floor(durationSec * limitCps)));
+  const cpsOk = cps <= limitCps;
+  const cplOk = cpl <= limitCpl;
   const tooShort = durationSec < 0.8;
   const overlap = prevEndSec !== undefined && parsed !== null && prevEndSec - startSec >= 0.05;
   return {

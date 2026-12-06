@@ -1,5 +1,4 @@
 import { renderZhihuAuthChip } from "../zhihu/auth";
-import { getBackendCapabilities } from "../engine/llm";
 import { MARKET_META, SCENARIO_META, store, type ProjectData, type ScenarioKey, type StepKey } from "../mock/store";
 import { isFactPending } from "../product/facts";
 import { escapeHtml } from "../ui/html";
@@ -39,28 +38,6 @@ function projectGroup(scenario: ScenarioKey, projects: ProjectData[], activeProj
           </a>`;
       }).join("") || '<p data-sidebar-label class="px-2.5 py-1 text-xs text-[#9db5d8]">暂无项目</p>'}
     </section>`;
-}
-
-function engineStatusCard(): string {
-  const caps = getBackendCapabilities();
-  const text = caps.siliconflowConfigured;
-  const poster = caps.arkPosterConfigured;
-  const short = (model: string) => escapeHtml(model.split("/").pop() || model);
-  const ready = text || poster;
-  const detail = [text ? short(caps.siliconflowModel) : "", poster ? "Seedream" : ""].filter(Boolean).join(" · ") || "后端未配置模型 Key";
-  return `
-    <div role="status" title="模型由后端统一配置：文本推理${text ? "已就绪" : "未配置"} · 商业海报${poster ? "已就绪" : "未配置"}"
-      class="zb-engine-card flex min-h-11 w-full items-center gap-2.5 px-3 py-2 text-left">
-      <span class="zb-live-dot" style="--dot:${ready ? "#4ade80" : "#fbbf24"}" aria-hidden="true"></span>
-      <span data-sidebar-label class="min-w-0 flex-1">
-        <span class="block text-[12px] font-bold ${ready ? "text-[#86efac]" : "text-[#fcd34d]"}">${ready ? "AI 已就绪" : "本地规则引擎"}</span>
-        <span class="block truncate font-mono text-[10.5px] text-[#9db5d8]">${detail}</span>
-        <span class="mt-0.5 flex items-center gap-1 truncate text-[10.5px] ${caps.zhihuLive ? "text-[#86efac]" : "text-[#9db5d8]"}">
-          <span class="zb-live-dot" style="--dot:${caps.zhihuLive ? "#4ade80" : "#64748b"}" aria-hidden="true"></span>
-          ${caps.zhihuLive ? `知乎开放平台在线${typeof caps.zhihuSearchLeft === "number" && caps.zhihuSearchLeft >= 0 ? ` · 余量 ${caps.zhihuSearchLeft}` : ""}` : "知乎实时检索未启用"}
-        </span>
-      </span>
-    </div>`;
 }
 
 interface WorkspaceShellOptions {
@@ -113,7 +90,6 @@ export function renderWorkspaceShell(opts: WorkspaceShellOptions & (
         </nav>
 
         <div class="flex shrink-0 flex-col gap-1 border-t border-white/10 p-3">
-          ${engineStatusCard()}
           ${renderZhihuAuthChip("sidebar")}
           <button type="button" data-theme-toggle class="btn justify-start text-[#c4d7f2]" data-variant="ghost" data-size="sm"
             aria-label="切换深浅色模式" title="切换深浅色模式">${themeIcon()}<span data-sidebar-label>深浅色切换</span></button>

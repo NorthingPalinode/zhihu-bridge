@@ -14,6 +14,7 @@ import {
   renderNewProjectModal,
   type ExportTab,
 } from "../views/modals";
+import { renderDramaCoverModal } from "../drama/poster";
 import { renderWorkbench } from "../views/workbench";
 
 export interface HxResponse {
@@ -58,6 +59,10 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     }
     const tab: ExportTab = tabRaw === "compliance" || tabRaw === "glossary" ? tabRaw : "primary";
     return { html: renderExportModal(exportMatch[1], tab) };
+  }
+  const dramaCoverMatch = path.match(/^\/hx\/modal\/drama-cover\/([^/]+)$/);
+  if (method === "GET" && dramaCoverMatch) {
+    return { html: renderDramaCoverModal(dramaCoverMatch[1]) };
   }
 
   // Project CRUD
@@ -372,6 +377,15 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   }
 
   // Review Rescan & Apply
+  const applyBestMatch = path.match(/^\/hx\/workbench\/([^/]+)\/review\/apply-best$/);
+  if (method === "POST" && applyBestMatch) {
+    const reviewTab: ReviewTab = q.get("tab") === "customs" ? "customs" : "adlaw";
+    const { applied } = store.applyBestCompliance(applyBestMatch[1]);
+    return {
+      html: renderWorkbench(applyBestMatch[1], "review", { reviewTab }),
+      toast: applied > 0 ? `已一键应用 ${applied} 项推荐合规/礼节方案` : "全部排查项已选定方案",
+    };
+  }
   const rescanMatch = path.match(/^\/hx\/workbench\/([^/]+)\/review\/rescan$/);
   if (method === "POST" && rescanMatch) {
     const reviewTab: ReviewTab = q.get("tab") === "customs" ? "customs" : "adlaw";

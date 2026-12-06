@@ -1,3 +1,4 @@
+import { DRAMA_SAMPLE_PRESETS } from "../drama/sampleLibrary";
 import { DEFAULT_TONE, LANG_META, MARKET_META, PLATFORM_META, TONE_OPTIONS, SCENARIO_META, store, type MarketKey, type ScenarioKey } from "../mock/store";
 import { icon } from "../ui/icons";
 import { escapeHtml } from "./home";
@@ -58,7 +59,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
               id="proj-scenario"
               name="scenario"
               class="select w-full"
-              onchange="var t=document.getElementById('proj-text'),d=document.getElementById('proj-draft-section'),p=document.getElementById('proj-evidence-picks'); if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '可补充粘贴原始产品参数、研发说明或知乎评测长文（留空亦可仅靠上方上传的文件）'; if(d) d.classList.toggle('hidden', this.value==='drama'); if(p) p.classList.toggle('hidden', this.value==='drama'); window.zbChangeUploadScenario?.(this);"
+              onchange="var t=document.getElementById('proj-text'),d=document.getElementById('proj-draft-section'),p=document.getElementById('proj-evidence-picks'),s=document.getElementById('proj-drama-samples'); if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '可补充粘贴原始产品参数、研发说明或知乎评测长文（留空亦可仅靠上方上传的文件）'; if(d) d.classList.toggle('hidden', this.value==='drama'); if(p) p.classList.toggle('hidden', this.value==='drama'); if(s) s.classList.toggle('hidden', this.value!=='drama'); window.zbChangeUploadScenario?.(this);"
             >
               <option value="product" ${isProduct ? "selected" : ""}>${SCENARIO_META.product.label}</option>
               <option value="drama" ${!isProduct ? "selected" : ""}>${SCENARIO_META.drama.label}</option>
@@ -76,24 +77,52 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
         <fieldset id="proj-drama-settings" class="grid gap-3 sm:grid-cols-3 ${isProduct ? "hidden" : ""}" ${isProduct ? "disabled" : ""}>
           <label class="space-y-1 text-xs font-medium text-foreground">
             <span>目标语种</span>
-            <select name="targetLang" class="select w-full">
+            <select id="proj-lang" name="targetLang" class="select w-full">
               <option value="">按地区推荐</option>
               ${Object.entries(LANG_META).map(([key, meta]) => `<option value="${key}">${meta.label}</option>`).join("")}
             </select>
           </label>
           <label class="space-y-1 text-xs font-medium text-foreground">
             <span>发布平台</span>
-            <select name="platform" class="select w-full">
+            <select id="proj-platform" name="platform" class="select w-full">
               ${Object.entries(PLATFORM_META).map(([key, meta]) => `<option value="${key}" ${key === "tiktok" ? "selected" : ""}>${meta.label}</option>`).join("")}
             </select>
           </label>
           <label class="space-y-1 text-xs font-medium text-foreground">
             <span>语气</span>
-            <select name="tone" class="select w-full">
+            <select id="proj-tone" name="tone" class="select w-full">
               ${TONE_OPTIONS.map((tone) => `<option value="${tone}" ${tone === DEFAULT_TONE ? "selected" : ""}>${tone}</option>`).join("")}
             </select>
           </label>
         </fieldset>
+
+        <!-- Built-in Real SRT Sample Packs for Judges (Drama only) -->
+        <div id="proj-drama-samples" class="${isProduct ? "hidden" : ""} space-y-2 rounded-xl border border-primary/25 bg-secondary/25 p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              ${icon("sparkles", "size-3.5 text-primary")}
+              <span>没有本地 SRT？一键载入内置实测短剧数据合集</span>
+            </div>
+            <span class="text-[11px] text-muted-foreground">点选自动填充四轴配置与真实 .srt</span>
+          </div>
+          <div class="grid gap-1.5 sm:grid-cols-2">
+            ${DRAMA_SAMPLE_PRESETS.map(
+              (preset) => `
+              <button
+                type="button"
+                data-drama-sample="${preset.id}"
+                onclick="window.zbApplyDramaSample?.('${preset.id}')"
+                class="flex flex-col items-start gap-1 rounded-lg border border-border bg-card px-2.5 py-2 text-left transition-all cursor-pointer hover:border-primary/50 hover:bg-secondary/30"
+              >
+                <div class="flex w-full items-center justify-between gap-1.5">
+                  <span class="text-xs font-semibold text-foreground truncate">${escapeHtml(preset.title)}</span>
+                  <span class="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">${escapeHtml(preset.badge)}</span>
+                </div>
+                <span class="text-[10.5px] text-muted-foreground leading-snug line-clamp-1">${escapeHtml(preset.highlight)}</span>
+              </button>`
+            ).join("")}
+          </div>
+        </div>
 
         <div class="space-y-2 rounded-xl border border-border bg-muted/20 p-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">

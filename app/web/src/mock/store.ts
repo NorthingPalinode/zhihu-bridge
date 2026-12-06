@@ -1,4 +1,5 @@
 import { buildHeirDemo, isStaleHeirDemo } from "../drama/demoHeir";
+import { localizeCompliancePreview } from "../engine/complianceI18n";
 import {
   buildSingleCorpusInsight, extractCharacterProfiles, extractMatchedCorpusInsights,
   getPresetPackInsights, IDIOM_PROVERB_CORPUS, planTimelineFixes,
@@ -209,10 +210,16 @@ export interface DramaCue {
   en: string;
   note?: string;
   complianceTag?: string;
+  complianceOptionLabel?: string;
+  complianceOptionPreview?: string;
+  complianceExcerpt?: string;
   translations?: Partial<Record<LangKey, string>>;
   /** Word-for-word English rendering, shown in the theater's 「直译」 mode to expose what goes wrong without localization. */
   literal?: string;
 }
+
+export type DramaPosterStyle = "cinematic" | "neon" | "gilded" | "ink";
+export type DramaCoverSource = "svg" | "custom" | "ai";
 
 /** A keyframe shown behind the subtitles in the drama theater, active between startSec and endSec. */
 export interface DramaScene {
@@ -381,6 +388,15 @@ export interface ProjectData {
   /** Keyframes for the drama theater (built-in demos only; uploads fall back to a gradient stage). */
   dramaScenes?: DramaScene[];
   dramaCover?: string;
+  /** Drama cover skin & uploaded custom cover */
+  dramaPosterStyle?: DramaPosterStyle;
+  dramaPosterSource?: DramaCoverSource;
+  dramaCustomCoverDataUrl?: string;
+  dramaPosterUpdatedAt?: string;
+  dramaPosterPending?: boolean;
+  /** User-adjusted Step 04 subtitle length budget overrides */
+  dramaMaxCpl?: number;
+  dramaMaxCps?: number;
   /** Input fingerprint of the last completed AI script risk scan (see riskScanKey). */
   riskScanKey?: string;
   adLawFindings: AdLawFinding[];
@@ -987,7 +1003,56 @@ class ProjectStore {
       cue.en = translations[lang] ?? localTranslateLine(cue.zh, lang);
     }
     p.targetLang = lang;
+    p.dramaMaxCpl = undefined;
+    p.dramaMaxCps = undefined;
+    for (const f of [...this.getAdLawFindings(p), ...this.getCulturalFindings(p)]) {
+      if (!f.selectedOption || f.id.startsWith("law-pass") || f.id.startsWith("cul-pass")) continue;
+      const opt = f.options.find((o) => o.id === f.selectedOption);
+      if (!opt) continue;
+      const target = this.findTargetDramaCue(p, f.excerpt, f.location);
+      if (target) {
+        const localized = localizeCompliancePreview(opt.id, opt.preview, lang);
+        target.en = localized;
+        target.complianceOptionPreview = localized;
+        target.note = `已按「${LANG_META[lang].short}」同步第 3 步方案「${opt.label}」`;
+      }
+    }
     this.relocalizeCorpusInsightsForLang(p, lang);
+  }
+
+  updateDramaLengthBudget(projectId: string, maxCpl?: number, maxCps?: number): ProjectData {
+    const p = this.get(projectId);
+    if (typeof maxCpl === "number" && Number.isFinite(maxCpl)) {
+      p.dramaMaxCpl = Math.max(10, Math.min(96, Math.round(maxCpl)));
+    }
+    if (typeof maxCps === "number" && Number.isFinite(maxCps)) {
+      p.dramaMaxCps = Math.max(6, Math.min(35, Math.round(maxCps)));
+    }
+    p.updatedAt = "已调整字幕字数上限";
+    this.save(projectId);
+    return p;
+  }
+
+  updateDramaCover(
+    projectId: string,
+    patch: Partial<
+      Pick<
+        ProjectData,
+        | "dramaPosterStyle"
+        | "dramaPosterSource"
+        | "dramaCustomCoverDataUrl"
+        | "dramaPosterUpdatedAt"
+        | "dramaPosterPending"
+      >
+    >
+  ): ProjectData {
+    const p = this.get(projectId);
+    Object.assign(p, patch);
+    if (patch.dramaCustomCoverDataUrl || patch.dramaPosterStyle) {
+      p.updatedAt = patch.dramaPosterSource === "custom" ? "已更换本地封面" : "已切换短剧封面皮肤";
+    }
+    this.save(projectId);
+    return p;
   }
 
   toggleInsight(projectId: string, insightId: string): ProjectData {
@@ -1144,10 +1209,17 @@ class ProjectStore {
     const option = finding?.options.find((item) => item.id === optionId);
     if (!finding || !option) return p;
     finding.selectedOption = option.id;
-    const cue = this.findTargetDramaCue(p, finding.excerpt, finding.location);
-    if (cue && this.getTargetLang(p) === "en") {
-      cue.en = option.preview;
-      cue.note = "已应用合规改写";
+    const isPass = finding.id.startsWith("law-pass");
+    const cue = !isPass ? this.findTargetDramaCue(p, finding.excerpt, finding.location) : undefined;
+    if (cue) {
+      const lang = this.getTargetLang(p);
+      const localized = localizeCompliancePreview(option.id, option.preview, lang);
+      cue.en = localized;
+      cue.complianceTag = `广告法已改写 · ${finding.clause.split("·")[0].trim()}`;
+      cue.complianceOptionLabel = option.label;
+      cue.complianceOptionPreview = localized;
+      cue.complianceExcerpt = finding.excerpt;
+      cue.note = `已应用第 3 步方案「${option.label}」（${LANG_META[lang].short}）`;
     }
     p.updatedAt = "已应用合规改写";
     this.save(projectId);
@@ -1170,14 +1242,43 @@ class ProjectStore {
     const option = finding?.options.find((item) => item.id === optionId);
     if (!finding || !option) return p;
     finding.selectedOption = option.id;
-    const cue = this.findTargetDramaCue(p, finding.excerpt, finding.location);
-    if (cue && this.getTargetLang(p) === "en") {
-      cue.en = option.preview;
-      cue.note = "已应用风俗适配";
+    const isPass = finding.id.startsWith("cul-pass");
+    const cue = !isPass ? this.findTargetDramaCue(p, finding.excerpt, finding.location) : undefined;
+    if (cue) {
+      const lang = this.getTargetLang(p);
+      const localized = localizeCompliancePreview(option.id, option.preview, lang);
+      cue.en = localized;
+      cue.complianceTag = `礼节已改写 · ${finding.dimension}`;
+      cue.complianceOptionLabel = option.label;
+      cue.complianceOptionPreview = localized;
+      cue.complianceExcerpt = finding.excerpt;
+      cue.note = `已应用第 3 步方案「${option.label}」（${LANG_META[lang].short}）`;
     }
     p.updatedAt = "已应用风俗适配";
     this.save(projectId);
     return p;
+  }
+
+  applyBestCompliance(projectId: string): { applied: number; total: number } {
+    const p = this.get(projectId);
+    const law = this.getAdLawFindings(p);
+    const cul = this.getCulturalFindings(p);
+    let applied = 0;
+    for (const f of law) {
+      if (!f.selectedOption && f.options.length > 0) {
+        const best = f.options.find((o) => o.label.includes("推荐")) ?? f.options[0];
+        this.resolveAdLaw(projectId, f.id, best.id);
+        applied++;
+      }
+    }
+    for (const f of cul) {
+      if (!f.selectedOption && f.options.length > 0) {
+        const best = f.options.find((o) => o.label.includes("推荐")) ?? f.options[0];
+        this.resolveCultural(projectId, f.id, best.id);
+        applied++;
+      }
+    }
+    return { applied, total: law.length + cul.length };
   }
 
   updateSettings(

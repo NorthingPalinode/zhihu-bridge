@@ -1,4 +1,5 @@
-import { MARKET_META, SCENARIO_META, store, type ProjectData, type ScenarioKey, type StepKey } from "../mock/store";
+import { getDramaActiveCover } from "../drama/poster";
+import { LANG_META, MARKET_META, PLATFORM_META, SCENARIO_META, store, type ProjectData, type ScenarioKey, type StepKey } from "../mock/store";
 import { assembleProductCopy } from "../product/generator";
 import { buildPosterSvg } from "../product/posterPro";
 import { icon } from "../ui/icons";
@@ -44,18 +45,29 @@ function productThumb(p: ProjectData): string {
 }
 
 function dramaThumb(p: ProjectData): string {
-  const cues = (p.dramaCues ?? []).slice(0, 3);
+  const cover = getDramaActiveCover(p);
+  const langMeta = LANG_META[store.getTargetLang(p)];
+  const platMeta = PLATFORM_META[p.platform ?? "tiktok"];
+  const cueCount = (p.dramaCues ?? []).length;
+
+  if (cover.kind === "custom" && cover.src) {
+    return `
+      <div class="zb-thumb relative h-44 overflow-hidden bg-[#071a38]">
+        <img src="${escapeHtml(cover.src)}" alt="${escapeHtml(p.name)} 封面" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+        <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071a38]/80 via-transparent to-[#071a38]/30"></div>
+        <span class="zb-kicker absolute left-3 top-3 rounded-md bg-black/45 px-1.5 py-0.5 text-[10px] text-[#e0edff] backdrop-blur-sm">${escapeHtml(cover.badge)} · ${escapeHtml(langMeta.short)}</span>
+        <span class="zb-kicker absolute right-3 top-3 rounded-md bg-black/45 px-1.5 py-0.5 text-[10px] text-[#d6e6ff] backdrop-blur-sm">${escapeHtml(platMeta.short)} · ${cueCount} 条</span>
+      </div>`;
+  }
+
   return `
-    <div class="zb-film relative flex h-44 flex-col justify-center gap-2 overflow-hidden px-4 py-5">
-      ${cues.map((cue, i) => `
-        <div class="flex min-w-0 items-center gap-2.5 ${i ? "opacity-80" : ""}">
-          <span class="shrink-0 rounded bg-white/12 px-1.5 font-mono text-[10px] leading-5 text-[#c9d8ff]">${escapeHtml(cue.timecode.split(" ")[0] ?? "")}</span>
-          <span class="min-w-0 flex-1">
-            <span class="block truncate text-[12.5px] font-semibold text-white">${escapeHtml(cue.en)}</span>
-            <span class="block truncate text-[11px] text-[#aab8de]">${escapeHtml(cue.zh)}</span>
-          </span>
-        </div>`).join("") || '<p class="text-xs text-[#aab8de]">导入剧本或 SRT 后生成双语时间轴</p>'}
-      <span class="zb-kicker absolute right-3 top-3 rounded-md bg-white/12 px-1.5 py-0.5 text-[10px] text-[#d6e6ff]">SRT · ${(p.dramaCues ?? []).length} cues</span>
+    <div class="zb-thumb relative h-44 overflow-hidden">
+      <div class="absolute inset-x-0 top-3.5 mx-auto w-[52%] max-w-[12rem]">
+        <div class="zb-pedestal-frame zb-thumb-poster rotate-[-1.5deg] transition-transform duration-300 group-hover:rotate-0 group-hover:-translate-y-1">${cover.svg ?? ""}</div>
+      </div>
+      <span class="zb-kicker absolute left-3 top-3 rounded-md bg-white/12 px-1.5 py-0.5 text-[10px] text-[#d6e6ff] backdrop-blur-sm">${escapeHtml(cover.badge)} · ${escapeHtml(langMeta.short)}</span>
+      <span class="zb-kicker absolute right-3 top-3 rounded-md bg-white/12 px-1.5 py-0.5 text-[10px] text-[#d6e6ff] backdrop-blur-sm">${escapeHtml(platMeta.short)} · ${cueCount} 条</span>
+      <div class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#071a38] to-transparent"></div>
     </div>`;
 }
 
@@ -86,10 +98,26 @@ function projectCard(p: ProjectData): string {
           <span class="zb-num w-9 text-right text-xs text-foreground">${pct}%</span>
         </div>
         <div class="flex items-center justify-between gap-2 border-t border-border pt-3">
-          <button type="button" ${go} class="btn" data-variant="outline" data-size="sm">
-            <span>进入工作台</span>
-            ${icon("arrowRight", "size-3.5")}
-          </button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" ${go} class="btn" data-variant="outline" data-size="sm">
+              <span>进入工作台</span>
+              ${icon("arrowRight", "size-3.5")}
+            </button>
+            ${
+              p.scenario === "drama"
+                ? `<button
+                    type="button"
+                    hx-get="/hx/modal/drama-cover/${p.id}"
+                    hx-target="#modal-root"
+                    hx-swap="innerHTML"
+                    class="btn text-muted-foreground hover:text-primary"
+                    data-variant="ghost"
+                    data-size="xs"
+                    title="切换默认皮肤或上传自定义封面"
+                  >${icon("upload", "size-3")}<span>换封面</span></button>`
+                : ""
+            }
+          </div>
           <button
             type="button"
             hx-post="/hx/projects/${p.id}/delete"

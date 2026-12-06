@@ -10,6 +10,7 @@ import { type UploadedFilePayload } from "./engine/parser";
 import { installHtmxMockAdapter } from "./mock/htmxAdapter";
 import { MARKET_META, store, type ReviewTab, type StepKey } from "./mock/store";
 import { runWithAiTransition } from "./ui/aiLoader";
+import { mountAiAssistant } from "./ui/assistant";
 import { parseProductFiles, PRODUCT_FILE_ACCEPT } from "./product/fileParser";
 import { refreshProductInsights } from "./product/insights";
 import { productBlockers } from "./product/compliance";
@@ -1209,6 +1210,7 @@ window.requestAnimationFrame(animateHeroParallax);
 
 const initialUrl = hashToHxUrl(window.location.hash);
 htmx.ajax("get", initialUrl, { target: "#main-view", swap: "innerHTML" });
+mountAiAssistant({ onToast: showToast });
 
 // 异步同步后端能力状态与 SQLite 持久化项目，不阻塞首屏渲染
 const capsSignature = () => {

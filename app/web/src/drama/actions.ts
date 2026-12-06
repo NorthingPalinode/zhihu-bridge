@@ -1,14 +1,48 @@
 import htmx from "htmx.org";
+import { localizeCompliancePreview } from "../engine/complianceI18n";
 import { callLlmChat, hasLiveLlm } from "../engine/llm";
 import { analyzeDramaCue, localCondenseEnglish, localTranslateLine, type DramaExportFormat } from "../engine/parser";
-import { LANG_META, MARKET_META, PLATFORM_META, store, type ProjectData } from "../mock/store";
+import {
+  LANG_META,
+  MARKET_META,
+  PLATFORM_META,
+  store,
+  type DramaCoverSource,
+  type DramaPosterStyle,
+  type ProjectData,
+} from "../mock/store";
 import { runWithAiTransition } from "../ui/aiLoader";
+import { escapeHtml } from "../ui/html";
+import {
+  cancelDramaCoverCrop,
+  confirmDramaCoverCrop,
+  editExistingDramaCover,
+  resetDramaCoverCrop,
+  setDramaCoverCropZoom,
+  setDramaCoverSource,
+  stepDramaCoverCropZoom,
+  switchDramaPosterStyle,
+  uploadDramaCustomCover,
+} from "./poster";
+import { getDramaSamplePreset } from "./sampleLibrary";
 import { initDramaTheater } from "./theater";
 
 declare global {
   interface Window {
     zbAiExtractFacts: (projectId: string) => Promise<void>;
-    zbCondenseDramaCue: (projectId: string, cueId: string) => Promise<void>;
+    zbSetDramaBudget: (projectId: string, maxCpl: number, maxCps?: number) => void;
+    zbCondenseDramaCue: (projectId: string, cueId: string, customMaxChars?: number) => Promise<void>;
+    zbBatchCondenseDrama: (projectId: string, mode?: "overlimit" | "all") => Promise<void>;
+    zbApplyDramaSample: (presetId: string) => void;
+    zbUploadDramaCover: (projectId: string, input: HTMLInputElement) => Promise<void>;
+    zbSwitchDramaPosterStyle: (projectId: string, style: DramaPosterStyle) => void;
+    zbSetDramaCoverSource: (projectId: string, source: DramaCoverSource) => void;
+    zbDramaCoverSetZoom: (pct: number) => void;
+    zbDramaCoverZoomStep: (deltaPct: number) => void;
+    zbDramaCoverResetCrop: () => void;
+    zbDramaCoverCancelCrop: (projectId: string) => void;
+    zbDramaCoverConfirmCrop: (projectId: string) => void;
+    zbDramaCoverEditExisting: (projectId: string) => void;
     zbTlVizSetMode: (mode: "conflict" | "planA" | "planB") => void;
     zbTlVizToggleAuto: () => void;
     zbExportDrama: (projectId: string, format: DramaExportFormat) => void;
@@ -145,11 +179,25 @@ function buildDramaBatchPrompt(
     .slice(0, 12)
     .map((i) => `- "${i.term}" => "${i.localized}"`)
     .join("\n");
+  const limitCpl = p.dramaMaxCpl ?? langMeta.maxCpl;
+  const limitCps = p.dramaMaxCps ?? langMeta.maxCps;
+  const step3Decisions: string[] = [];
+  for (const f of [...store.getAdLawFindings(p), ...store.getCulturalFindings(p)]) {
+    if (!f.selectedOption || f.id.startsWith("law-pass") || f.id.startsWith("cul-pass")) continue;
+    const chosen = f.options.find((o) => o.id === f.selectedOption);
+    if (chosen) {
+      const localizedPrev = localizeCompliancePreview(chosen.id, chosen.preview, lang);
+      step3Decisions.push(`- Flagged "${f.excerpt}" -> User chose "${chosen.label}": MUST adopt "${localizedPrev}" in ${langMeta.englishName}`);
+    }
+  }
   const prevLines = prevContext.map((c) => `[Context] ${c.speaker}: ${c.zh} => ${c.en}`).join("\n");
   const lines = batch
     .map((c, i) => {
-      const m = analyzeDramaCue(c, undefined, lang);
-      return `${i + 1}. [${c.speaker} | ${m.durationSec}s | <= ${m.maxChars} chars] ${c.zh}`;
+      const m = analyzeDramaCue(c, undefined, lang, { maxCpl: limitCpl, maxCps: limitCps });
+      const lockHint = c.complianceOptionPreview
+        ? ` | MANDATORY STEP-03 REWRITE: "${c.complianceOptionPreview}"`
+        : "";
+      return `${i + 1}. [${c.speaker} | ${m.durationSec}s | <= ${m.maxChars} chars${lockHint}] ${c.zh}`;
     })
     .join("\n");
 
@@ -161,14 +209,16 @@ function buildDramaBatchPrompt(
     `1. Output strictly in ${langMeta.englishName} ONLY (never output English if ${langMeta.englishName} is not English).`,
     `2. Keep character names & voice personas consistent with the Character Bible.`,
     `3. Follow the Mandatory Glossary terms accurately.`,
-    `4. Keep each line natural and within its character budget (CPS <= ${langMeta.maxCps}).`,
-    `5. Return EXACTLY ${batch.length} numbered lines formatted as "1. <translation>" up to "${batch.length}. <translation>". No commentary.`,
+    `4. Keep each line natural and within its character budget (<= ${limitCpl} chars/line, CPS <= ${limitCps}).`,
+    `5. Respect any MANDATORY STEP-03 REWRITE strictly in ${langMeta.englishName}.`,
+    `6. Return EXACTLY ${batch.length} numbered lines formatted as "1. <translation>" up to "${batch.length}. <translation>". No commentary.`,
   ].join("\n");
 
   const userPrompt = [
     verifiedFacts ? `Story Facts:\n${verifiedFacts}` : "",
     characters ? `Character Bible:\n${characters}` : "",
     glossary ? `Mandatory Glossary (${langMeta.englishName}):\n${glossary}` : "",
+    step3Decisions.length > 0 ? `Mandatory Step-03 User-Approved Compliance Decisions:\n${step3Decisions.join("\n")}` : "",
     prevLines ? `Previous Context (do not re-translate):\n${prevLines}` : "",
     `Translate these ${batch.length} lines into ${langMeta.englishName}:\n${lines}`,
   ]
@@ -176,6 +226,15 @@ function buildDramaBatchPrompt(
     .join("\n\n");
 
   return { systemPrompt, userPrompt };
+}
+
+function isWrongLanguageCue(text: string, lang: ReturnType<typeof store.getTargetLang>): boolean {
+  const t = (text || "").trim();
+  if (!t) return true;
+  if (/^(Localized English line|\(Pending AI|\(Pendiente de|（日本語訳待ち|（بانتظار الترجمة)/i.test(t)) return true;
+  if (lang === "ja") return !/[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9faf]/.test(t);
+  if (lang === "ar") return !/[\u0600-\u06ff]/.test(t);
+  return false;
 }
 
 function normalizeDigits(s: string): string {
@@ -282,33 +341,47 @@ window.zbAiTranslateDrama = async (projectId: string) => {
   );
 };
 
-// Single-Cue AI Condense (Trims over-long subtitle to target language relaxed limit)
-window.zbCondenseDramaCue = async (projectId: string, cueId: string) => {
+// Character Budget Adjustment + Single-Cue & Batch AI Condense + Sample Picker + Cover Cropper
+window.zbSetDramaBudget = (projectId: string, maxCpl: number, maxCps?: number) => {
+  const clamped = Math.max(10, Math.min(96, Math.round(Number(maxCpl) || 42)));
+  store.updateDramaLengthBudget(projectId, clamped, maxCps);
+  htmx.ajax("get", `/hx/workbench/${projectId}/content`, { target: "#main-view", swap: "innerHTML show:none" });
+  showToast(`单条字幕字数上限已调整为 ≤ ${clamped} 字符`);
+};
+
+window.zbCondenseDramaCue = async (projectId: string, cueId: string, customMaxChars?: number) => {
   const p = store.get(projectId);
   const cue = p.dramaCues?.find((c) => c.id === cueId);
   if (!cue) return;
   const lang = store.getTargetLang(p);
   const langMeta = LANG_META[lang];
-  const metrics = analyzeDramaCue(cue, undefined, lang);
-  const targetMax = metrics.maxChars;
+  const limitCpl = p.dramaMaxCpl ?? langMeta.maxCpl;
+  const limitCps = p.dramaMaxCps ?? langMeta.maxCps;
+  const metrics = analyzeDramaCue(cue, undefined, lang, { maxCpl: limitCpl, maxCps: limitCps });
+  const parsedCustom = Number(customMaxChars);
+  const targetMax =
+    Number.isFinite(parsedCustom) && parsedCustom >= 8
+      ? Math.min(96, Math.round(parsedCustom))
+      : metrics.maxChars;
   let usedLive = false;
 
   await runWithAiTransition(
-    `正在压字精简 #${String(cue.index).padStart(2, "0")} 字幕（${langMeta.short}）…`,
-    [`目标上限：≤ ${targetMax} 字符（满足 ${langMeta.short} CPS ≤ ${langMeta.maxCps}）`, "保留角色戏剧冲突与口语张力"],
+    `正在 AI 压缩 #${String(cue.index).padStart(2, "0")} 字幕字数（${langMeta.short}）…`,
+    [`目标上限：≤ ${targetMax} 字符（当前 ${cue.en.length} 字符）`, "保留角色戏剧冲突与自然口语张力"],
     async () => {
       if (hasLiveLlm()) {
         try {
           const reply = await callLlmChat(
-            `You are a vertical short-drama subtitle editor. Shorten the ${langMeta.englishName} subtitle to STRICTLY <= ${targetMax} characters while keeping maximum dramatic punch in ${langMeta.englishName}. Return ONLY the shortened ${langMeta.englishName} line.`,
-            `Speaker: ${cue.speaker}\nOriginal Chinese: ${cue.zh}\nCurrent ${langMeta.englishName} (${cue.en.length} chars): ${cue.en}`,
-            120
+            `You are a vertical short-drama subtitle editor. Rewrite and shorten the subtitle strictly in ${langMeta.englishName} (${langMeta.label}) to STRICTLY <= ${targetMax} characters while keeping full dramatic punch and meaning. NEVER switch languages. Return ONLY the shortened ${langMeta.englishName} subtitle line with no quotes or numbering.`,
+            `Speaker: ${cue.speaker}\nOriginal Chinese: ${cue.zh}\nCurrent ${langMeta.englishName} (${cue.en.length} chars): ${cue.en}\nHard limit: <= ${targetMax} characters.`,
+            140
           );
-          const clean = reply?.split("\n")[0]?.replace(/^["'「]|["'」]$/g, "").trim();
-          if (clean && clean.length > 2) {
+          const clean = reply?.split("\n")[0]?.replace(/^(\d+[\.\):：\-]\s*)?["'「]|["'」]$/g, "").trim();
+          if (clean && clean.length >= 2 && !isWrongLanguageCue(clean, lang)) {
+            const beforeLen = cue.en.length;
             store.updateDramaCue(projectId, cueId, {
               en: clean,
-              note: `已 AI 压字至 ${clean.length} 字符（参考上限 ${targetMax}）`,
+              note: `已 AI 压字：${beforeLen} → ${clean.length} 字符（目标 ≤ ${targetMax}）`,
             });
             usedLive = true;
             return;
@@ -317,17 +390,189 @@ window.zbCondenseDramaCue = async (projectId: string, cueId: string) => {
           reportDevAiError("Step 04 单条 AI 压字", err);
         }
       }
-      const condensed = lang === "en" ? localCondenseEnglish(cue.en, targetMax) : cue.en.slice(0, targetMax);
+      const condensed =
+        lang === "en"
+          ? localCondenseEnglish(cue.en, targetMax)
+          : cue.en.length > targetMax
+            ? cue.en.slice(0, Math.max(6, targetMax - 1)).trimEnd() + "…"
+            : cue.en;
       store.updateDramaCue(projectId, cueId, {
         en: condensed,
-        note: `已精简至 ${condensed.length} 字符（CPS ≤ ${langMeta.maxCps}）`,
+        note: `已精简至 ${condensed.length} 字符（目标 ≤ ${targetMax}）`,
       });
     }
   );
 
-  htmx.ajax("get", `/hx/workbench/${projectId}/content`, { target: "#main-view", swap: "innerHTML" });
-  showToast(usedLive ? "单条字幕 AI 压字完成" : "已精简该条字幕至舒适长度");
+  htmx.ajax("get", `/hx/workbench/${projectId}/content`, { target: "#main-view", swap: "innerHTML show:none" });
+  showToast(usedLive ? `已用 AI 压缩至 ≤ ${targetMax} 字符` : "已精简该条字幕至舒适长度");
 };
+
+window.zbBatchCondenseDrama = async (projectId: string, mode: "overlimit" | "all" = "overlimit") => {
+  const p = store.get(projectId);
+  const cues = p.dramaCues ?? [];
+  if (cues.length === 0) return;
+  const lang = store.getTargetLang(p);
+  const langMeta = LANG_META[lang];
+  const limitCpl = p.dramaMaxCpl ?? langMeta.maxCpl;
+  const limitCps = p.dramaMaxCps ?? langMeta.maxCps;
+
+  const targets = cues
+    .map((cue) => {
+      const m = analyzeDramaCue(cue, undefined, lang, { maxCpl: limitCpl, maxCps: limitCps });
+      const desiredMax =
+        mode === "overlimit"
+          ? m.maxChars
+          : Math.max(10, Math.min(m.maxChars, Math.round(cue.en.length * 0.78)));
+      const needsWork = mode === "overlimit" ? !m.cplOk || !m.cpsOk : cue.en.length > desiredMax + 2;
+      return { cue, targetMax: desiredMax, needsWork };
+    })
+    .filter((t) => t.needsWork);
+
+  if (targets.length === 0) {
+    showToast("当前所有字幕均已在字数上限内，无需压缩");
+    return;
+  }
+
+  let updatedCount = 0;
+  let usedLive = false;
+
+  await runWithAiTransition(
+    mode === "overlimit"
+      ? `正在 AI 压缩 ${targets.length} 条超长字幕（≤ ${limitCpl} 字符）…`
+      : `正在 AI 精简全集 ${targets.length} 条字幕字数（${langMeta.short}）…`,
+    [
+      `锁定目标语种：${langMeta.label} · 单条上限 ≤ ${limitCpl} 字符`,
+      "保留角色口吻、核心台词冲突与合规措辞",
+      "逐条核验字数与阅读语速（CPS）",
+    ],
+    async () => {
+      if (hasLiveLlm()) {
+        const batchSize = 15;
+        const chunks: (typeof targets)[] = [];
+        for (let i = 0; i < targets.length; i += batchSize) chunks.push(targets.slice(i, i + batchSize));
+        await Promise.all(
+          chunks.map(async (chunk) => {
+            try {
+              const promptLines = chunk
+                .map(
+                  (t, idx) =>
+                    `${idx + 1}. [<= ${t.targetMax} chars | ${t.cue.speaker}] ZH: ${t.cue.zh} | CURRENT(${t.cue.en.length}c): ${t.cue.en}`
+                )
+                .join("\n");
+              const reply = await callLlmChat(
+                `You are a vertical short-drama subtitle editor condensing subtitles strictly in ${langMeta.englishName} (${langMeta.label}).
+STRICT RULES:
+1. Output strictly in ${langMeta.englishName} ONLY. NEVER output English unless ${langMeta.englishName} is English.
+2. Each line MUST be strictly shorter than or equal to its specified [<= N chars] limit while keeping full dramatic tension and meaning.
+3. Return EXACTLY ${chunk.length} numbered lines formatted as "1. <condensed>" up to "${chunk.length}. <condensed>". No extra text.`,
+                promptLines,
+                1100
+              );
+              if (!reply) return;
+              const rLines = reply.split("\n").map((l) => l.trim()).filter(Boolean);
+              const mapped = new Map<number, string>();
+              rLines.forEach((raw, idx) => {
+                const norm = normalizeDigits(raw);
+                const m = norm.match(/^(\d+)[\.\):：\-]\s*(.+)$/);
+                if (m) mapped.set(Number(m[1]) - 1, m[2].replace(/^["'「]|["'」]$/g, "").trim());
+                else if (!mapped.has(idx)) mapped.set(idx, raw);
+              });
+              chunk.forEach((t, idx) => {
+                const next = mapped.get(idx);
+                if (next && next.length >= 2 && !isWrongLanguageCue(next, lang)) {
+                  const beforeLen = t.cue.en.length;
+                  t.cue.en = next;
+                  t.cue.note = `已 AI 批量压字：${beforeLen} → ${next.length} 字符（目标 ≤ ${t.targetMax}）`;
+                  updatedCount++;
+                  usedLive = true;
+                }
+              });
+            } catch (err) {
+              reportDevAiError("Step 04 批量 AI 压字", err);
+            }
+          })
+        );
+      }
+
+      if (!usedLive) {
+        targets.forEach((t) => {
+          const beforeLen = t.cue.en.length;
+          const next =
+            lang === "en"
+              ? localCondenseEnglish(t.cue.en, t.targetMax)
+              : t.cue.en.slice(0, Math.max(6, t.targetMax - 1)).trimEnd() + "…";
+          t.cue.en = next;
+          t.cue.note = `已精简字数：${beforeLen} → ${next.length} 字符（目标 ≤ ${t.targetMax}）`;
+          updatedCount++;
+        });
+      }
+      store.save(projectId);
+    }
+  );
+
+  htmx.ajax("get", `/hx/workbench/${projectId}/content`, { target: "#main-view", swap: "innerHTML show:none" });
+  showToast(
+    usedLive
+      ? `AI 批量压字完成（已精简 ${updatedCount} 条 ${langMeta.short} 字幕）`
+      : `已精简 ${updatedCount} 条字幕至目标字数上限`
+  );
+};
+
+window.zbApplyDramaSample = (presetId: string) => {
+  const preset = getDramaSamplePreset(presetId);
+  if (!preset) return;
+  const setVal = (id: string, val: string) => {
+    const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+    if (el) el.value = val;
+  };
+  setVal("proj-name", preset.projectName);
+  setVal("proj-market", preset.market);
+  setVal("proj-lang", preset.targetLang);
+  setVal("proj-platform", preset.platform);
+  setVal("proj-tone", preset.tone);
+
+  const hidden = document.getElementById("proj-files-json") as HTMLInputElement | null;
+  if (hidden) hidden.value = JSON.stringify(preset.files);
+
+  const label = document.getElementById("proj-file-label");
+  if (label) label.textContent = `已载入内置样例：${preset.files.length} 份真实 SRT（也可继续追加本地文件）`;
+
+  const listEl = document.getElementById("proj-file-list");
+  if (listEl) {
+    listEl.innerHTML = preset.files
+      .map(
+        (f, idx) =>
+          `<span class="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">${escapeHtml(f.name)} (${escapeHtml(f.size)})<button type="button" class="ml-0.5 cursor-pointer opacity-70 hover:opacity-100" aria-label="移除 ${escapeHtml(f.name)}" onclick="window.zbRemoveModalFile?.('evidence',${idx})">×</button></span>`
+      )
+      .join("");
+  }
+
+  const textarea = document.getElementById("proj-text") as HTMLTextAreaElement | null;
+  if (textarea) textarea.value = preset.files.map((f) => f.content).join("\n\n");
+
+  document.querySelectorAll<HTMLButtonElement>("[data-drama-sample]").forEach((btn) => {
+    const active = btn.dataset.dramaSample === preset.id;
+    btn.classList.toggle("border-primary", active);
+    btn.classList.toggle("ring-1", active);
+    btn.classList.toggle("ring-primary/35", active);
+    btn.classList.toggle("bg-secondary/45", active);
+  });
+
+  showToast(`已载入样例「${preset.title}」（${preset.files.length} 份真实 SRT），点击「创建并进入工作台」即可体验`);
+};
+
+window.zbUploadDramaCover = (projectId: string, input: HTMLInputElement) =>
+  uploadDramaCustomCover(projectId, input, showToast);
+window.zbSwitchDramaPosterStyle = (projectId: string, style: DramaPosterStyle) =>
+  switchDramaPosterStyle(projectId, style, showToast);
+window.zbSetDramaCoverSource = (projectId: string, source: DramaCoverSource) =>
+  setDramaCoverSource(projectId, source, showToast);
+window.zbDramaCoverSetZoom = (pct: number) => setDramaCoverCropZoom(pct);
+window.zbDramaCoverZoomStep = (deltaPct: number) => stepDramaCoverCropZoom(deltaPct);
+window.zbDramaCoverResetCrop = () => resetDramaCoverCrop();
+window.zbDramaCoverCancelCrop = (projectId: string) => cancelDramaCoverCrop(projectId);
+window.zbDramaCoverConfirmCrop = (projectId: string) => confirmDramaCoverCrop(projectId, showToast);
+window.zbDramaCoverEditExisting = (projectId: string) => editExistingDramaCover(projectId, showToast);
 
 // Multi-Format Short Drama Export (Bilingual SRT / Pure Target SRT / WebVTT / 9:16 Safe-Zone ASS)
 window.zbExportDrama = (projectId: string, format: DramaExportFormat) => {

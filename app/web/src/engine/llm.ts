@@ -143,7 +143,7 @@ export async function callLlmChat(
   systemPrompt: string,
   userPrompt: string,
   maxTokens = 480,
-  options?: { jsonMode?: boolean; temperature?: number }
+  options?: { jsonMode?: boolean; temperature?: number; task?: string; imageDataUrl?: string }
 ): Promise<string | null> {
   const cfg = loadLlmConfig();
 
