@@ -456,10 +456,10 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
         "生成本地化转译策略"],
     },
     content: {
-      title: p.scenario === "drama" ? "正在生成海外双语 SRT 字幕…" : "正在生成英文广告文案与海报…",
+      title: p.scenario === "drama" ? "正在生成海外双语 SRT 字幕与 9:16 视频示意图…" : "正在生成英文广告文案与海报…",
       stages:
         p.scenario === "drama"
-          ? ["应用启用中的知乎语境规则", "优化海外台词节奏与 CPS 语速", "装配双语时间轴字幕"]
+          ? ["应用启用中的知乎语境规则与第 3 步改法", "优化海外台词节奏与 CPS 语速", "同步生成 / 匹配 9:16 放映厅视频示意图"]
           : ["融合已确认事实与转译规则", "撰写目标市场英文广告文案", "实时渲染高清宣传海报"],
     },
     review: {
@@ -538,8 +538,14 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
       store.updateProductCopy(projectId, assembleProductCopy(p, { preserveUserEdits: true }));
     }
     if (nextStep === "content" && p.scenario === "drama" && !store.isStepUnlocked(p, "content")) {
-      const [translated] = await Promise.all([runDramaAiTranslation(p), matchDramaScenesWithAi(p)]);
-      if (translated) aiNote = "（已调用 AI 精译双语字幕并匹配 9:16 剧情分镜）";
+      const [translated, sceneRes] = await Promise.all([runDramaAiTranslation(p), matchDramaScenesWithAi(p)]);
+      if (translated && sceneRes.generatedCount > 0) {
+        aiNote = `（已精译双语字幕并 AI 生成 ${sceneRes.generatedCount} 张 9:16 视频示意图）`;
+      } else if (translated) {
+        aiNote = "（已调用 AI 精译双语字幕并匹配 9:16 视频示意图）";
+      } else if (sceneRes.generatedCount > 0) {
+        aiNote = `（已同步 AI 生成 ${sceneRes.generatedCount} 张 9:16 视频示意图）`;
+      }
     }
     store.unlockStep(projectId, nextStep);
   });

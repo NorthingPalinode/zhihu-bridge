@@ -723,6 +723,17 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
             <span>排版</span>
           </button>
 
+          <button
+            type="button"
+            id="zb-th-btn-ai-scenes"
+            onclick="window.zbRegenDramaScenes?.('${escapeHtml(p.id)}')"
+            class="zb-th-tool-btn"
+            title="根据当前字幕剧情调用 AI 重新生成 9:16 视频示意图"
+          >
+            ${icon("sparkles", "size-3.5")}
+            <span>AI 分镜图</span>
+          </button>
+
           <label class="zb-th-tool-btn cursor-pointer" title="导入本地 MP4 视频替换剧照预览">
             ${icon("upload", "size-3.5")}
             <span id="zb-th-video-lbl">导入视频</span>

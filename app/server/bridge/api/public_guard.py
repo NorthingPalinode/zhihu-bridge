@@ -23,6 +23,7 @@ _POLICY: list[tuple[str, str, str]] = [
     ("POST", "/api/regulator-sources", "zhihu"),
     ("POST", "/api/product/generate-hero", "image"),
     ("POST", "/api/product/ai-poster", "image"),
+    ("POST", "/api/drama/scene-previews", "image"),
     ("POST", "/api/product/cutout-image", "cpu"),
     ("POST", "/api/product/parse-files", "cpu"),
     ("POST", "/api/ai/config/test", "config"),

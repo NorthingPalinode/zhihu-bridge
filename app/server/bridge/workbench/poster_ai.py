@@ -5,18 +5,20 @@
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import hashlib
 import re
 import time
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from ..adapters.siliconflow import SiliconFlowError
 from ..adapters.volcengine import ArkError
 
 Subject = Literal["camera", "audio", "ring", "watch", "generic"]
@@ -129,6 +131,154 @@ class AiPosterBody(BaseModel):
     notes: str = Field(default="", max_length=300)
     referenceImages: list[str] = Field(default_factory=list, max_length=3)
     regenerate: bool = False
+
+
+class DramaSceneCue(BaseModel):
+    index: int = Field(ge=1, le=9999)
+    speaker: str = Field(default="", max_length=60)
+    zh: str = Field(default="", max_length=400)
+
+
+class DramaScenePreviewsBody(BaseModel):
+    projectId: str = Field(min_length=1, max_length=80)
+    title: str = Field(min_length=1, max_length=160)
+    market: str = Field(default="US", max_length=16)
+    targetLang: str = Field(default="en", max_length=16)
+    cues: list[DramaSceneCue] = Field(default_factory=list, max_length=40)
+    count: int = Field(default=4, ge=1, le=4)
+    regenerate: bool = False
+
+
+_DRAMA_PACKS = (
+    "heir-ep01",
+    "jp-office",
+    "gcc-gala",
+    "eu-xianxia",
+    "real-laid-off",
+    "real-microdrama",
+)
+
+_DRAMA_PACK_DEFAULT_LABELS: dict[str, list[str]] = {
+    "heir-ep01": ["豪宅门前 · 归来", "宴厅交锋 · 立威", "核心反转 · 亮牌", "高潮收尾 · 悬念"],
+    "jp-office": ["会议室 · 暗流", "高层复核 · 对峙", "走廊交锋 · 破局", "尘埃落定 · 反转"],
+    "gcc-gala": ["晚宴登场 · 初遇", "展厅鉴真 · 试探", "金殿对质 · 揭穿", "全场致敬 · 收官"],
+    "eu-xianxia": ["山门归来 · 初现", "崖畔对峙 · 锋芒", "宗门比试 · 破阵", "秘境破晓 · 登顶"],
+    "real-laid-off": ["都市起势 · 冲突", "深夜独白 · 发酵", "正面交锋 · 破冰", "晨光重启 · 逆袭"],
+    "real-microdrama": ["宴厅初局 · 暗涌", "书房查证 · 线索", "雨夜对质 · 决裂", "露台定局 · 真相"],
+}
+
+
+def _detect_fallback_drama_pack(title: str, market: str, sample_text: str) -> str:
+    joined = f"{title} {sample_text}"
+    if any(k in joined for k in ("仙侠", "宗门", "炼丹", "灵石", "飞升", "剑气", "筑基", "金丹", "长老")):
+        return "eu-xianxia"
+    if any(k in joined for k in ("晚宴", "迪拜", "古卷", "鉴宝", "文物", "慈善", "拍卖", "王子", "博物馆")):
+        return "gcc-gala"
+    if any(k in joined for k in ("职场", "部长", "社长", "加班", "裁员", "会议室", "汇报", "院务", "科长", "东京", "审计")):
+        return "jp-office"
+    if any(k in joined for k in ("棚拍", "大合照", "直播", "闺蜜", "打工人", "出租屋", "创业", "网红")):
+        return "real-laid-off"
+    if any(k in joined for k in ("古籍", "书房", "遗产", "悬疑", "古国", "祠堂", "研究院", "家主")):
+        return "real-microdrama"
+    if market == "JP":
+        return "jp-office"
+    if market == "GCC":
+        return "gcc-gala"
+    if market == "EU":
+        return "eu-xianxia"
+    return "heir-ep01"
+
+
+def _sample_drama_cues(cues: list[DramaSceneCue], limit: int = 16) -> list[DramaSceneCue]:
+    if len(cues) <= limit:
+        return cues
+    step = max(1, len(cues) // limit)
+    picked = [c for i, c in enumerate(cues) if i % step == 0 or i == 0 or i == len(cues) - 1]
+    return picked[:limit]
+
+
+def _fallback_drama_storyboard(title: str, market: str, cues: list[DramaSceneCue], count: int) -> dict[str, Any]:
+    sample_text = " ".join(f"{c.speaker} {c.zh}" for c in cues[:12])
+    pack_id = _detect_fallback_drama_pack(title, market, sample_text)
+    labels = _DRAMA_PACK_DEFAULT_LABELS.get(pack_id, _DRAMA_PACK_DEFAULT_LABELS["heir-ep01"])
+    act_moods = [
+        "establishing medium shot introducing the main protagonist entering the tense setting",
+        "dramatic over-the-shoulder confrontation between two rivals with sharp eye contact",
+        "intense close-up revelation moment with key evidence or emotional turning point",
+        "climactic wide-to-medium triumph shot with moody rim lighting and unresolved cliffhanger",
+    ]
+    beats = []
+    for i in range(count):
+        lbl = labels[i % len(labels)]
+        mood = act_moods[i % len(act_moods)]
+        beats.append({
+            "label": lbl,
+            "visualPrompt": (
+                f"Cinematic vertical 9:16 live-action short-drama film still for '{_clean(title, 80)}', "
+                f"Act {i + 1}: {mood}. Photorealistic 35mm anamorphic cinema photography, shallow depth of field, "
+                "rich cinematic color grading, darker clean lower third suitable for subtitle overlay, "
+                "no text, no subtitles, no watermark, no logos."
+            ),
+        })
+    return {"packId": pack_id, "beats": beats}
+
+
+async def _plan_drama_storyboard(deps: Any, body: DramaScenePreviewsBody) -> dict[str, Any]:
+    sampled = _sample_drama_cues(body.cues, 16)
+    fallback = _fallback_drama_storyboard(body.title, body.market, sampled, body.count)
+    if not deps.siliconflow.enabled or not sampled:
+        return fallback
+
+    excerpt = "\n".join(f"#{c.index} [{c.speaker or '角色'}] {c.zh}" for c in sampled)
+    sys_prompt = (
+        "You are an expert vertical short-drama (9:16) storyboard director. "
+        f"Analyze the Chinese drama script and plan EXACTLY {body.count} sequential cinematic keyframe scenes "
+        "(Act 1 opening -> conflict -> climax -> hook ending) for a real-time bilingual subtitle preview theater.\n"
+        "STRICT RULES:\n"
+        "1. Pick the closest fallback packId from: heir-ep01 (wealthy family/mansion revenge), "
+        "jp-office (modern office/corporate/hospital boardroom intrigue), gcc-gala (luxury gala/museum/antique appraisal), "
+        "eu-xianxia (ancient Chinese wuxia/xianxia cultivation), real-laid-off (urban youth/startup/fashion lifestyle), "
+        "real-microdrama (modern family mystery/study/courtyard confrontation).\n"
+        "2. Keep the lead protagonist(s) appearance, hairstyle, age, and wardrobe consistent across ALL beats.\n"
+        "3. Every visualPrompt must be concise vivid English (45-80 words), specifying 'vertical 9:16 live-action cinema still, "
+        "photorealistic 35mm film photography, darker lower third for subtitle legibility, no text, no subtitles, no watermark'.\n"
+        "4. Every label must be a punchy Chinese scene title (6-14 chars, e.g. '院务会 · 权力摊牌').\n"
+        '5. Reply ONLY as valid JSON: {"packId":"...","beats":[{"label":"...","visualPrompt":"..."}]}'
+    )
+    user_prompt = (
+        f"Drama Title: {body.title}\n"
+        f"Target Market: {body.market} / Language: {body.targetLang}\n"
+        f"Subtitle Excerpt:\n{excerpt}"
+    )
+    try:
+        data, _ = await deps.siliconflow.chat_json(
+            sys_prompt,
+            user_prompt,
+            max_tokens=900,
+            temperature=0.25,
+            cache_namespace=None if body.regenerate else "drama_storyboard",
+        )
+    except SiliconFlowError:
+        return fallback
+
+    pack_id = str(data.get("packId") or "").strip()
+    if pack_id not in _DRAMA_PACKS:
+        pack_id = fallback["packId"]
+
+    raw_beats = data.get("beats") if isinstance(data.get("beats"), list) else []
+    beats: list[dict[str, str]] = []
+    for idx in range(body.count):
+        fb = fallback["beats"][idx]
+        item = raw_beats[idx] if idx < len(raw_beats) and isinstance(raw_beats[idx], dict) else {}
+        label = str(item.get("label") or "").strip()[:18] or fb["label"]
+        vp = _clean(str(item.get("visualPrompt") or ""), 480)
+        if len(vp) < 24:
+            vp = fb["visualPrompt"]
+        else:
+            if "no text" not in vp.lower():
+                vp += ", darker lower third for subtitles, no text, no subtitles, no watermark"
+        beats.append({"label": label, "visualPrompt": vp})
+    return {"packId": pack_id, "beats": beats}
 
 
 def _clean(text: str, limit: int) -> str:
@@ -250,3 +400,151 @@ def register_poster_ai_api(app: FastAPI) -> None:
         return {"ok": True, "mode": "live", "assetUrl": f"/api/assets/{filename}", "template": body.template,
                 "ratio": body.ratio, "size": meta["size"], "model": meta["model"], "prompt": prompt, "texts": texts,
                 "elapsedMs": round((time.monotonic() - started) * 1000)}
+
+    @app.post("/api/drama/scene-previews")
+    async def generate_drama_scene_previews(body: DramaScenePreviewsBody):
+        if not SAFE_ID_RE.match(body.projectId):
+            raise HTTPException(422, "项目 ID 格式无效")
+
+        started = time.monotonic()
+        sampled = _sample_drama_cues(body.cues, 16)
+        cue_sig_src = "|".join(f"{c.index}:{c.speaker}:{c.zh}" for c in sampled)
+        use_ark = deps.ark.enabled
+        sf_base = (deps.settings.siliconflow_base_url or "").lower()
+        use_sf_img = (not use_ark) and deps.siliconflow.enabled and ("deepseek.com" not in sf_base)
+        backend_tag = (
+            f"ark:{deps.ark.model}"
+            if use_ark
+            else (f"sf:{deps.settings.siliconflow_image_model}" if use_sf_img else "matched")
+        )
+        sig = hashlib.sha256(
+            f"{backend_tag}|{body.title}|{body.market}|{body.count}|{cue_sig_src}".encode("utf-8")
+        ).hexdigest()
+
+        assets_dir: Path = deps.settings.assets_dir
+        if not body.regenerate:
+            cached = deps.store.ai_cache_get("drama_scenes", sig, ttl_s=86400 * 30)
+            if cached and isinstance(cached.get("scenes"), list) and cached["scenes"]:
+                all_ready = True
+                for sc in cached["scenes"]:
+                    src = str(sc.get("src") or "")
+                    if src.startswith("/api/assets/"):
+                        if not (assets_dir / src.removeprefix("/api/assets/")).is_file():
+                            all_ready = False
+                            break
+                if all_ready:
+                    return {
+                        "ok": True,
+                        "mode": "cache",
+                        "model": cached.get("model", ""),
+                        "packId": cached.get("packId", "heir-ep01"),
+                        "generatedCount": cached.get("generatedCount", 0),
+                        "scenes": cached["scenes"],
+                    }
+
+        plan = await _plan_drama_storyboard(deps, body)
+        pack_id = plan["packId"]
+        beats = plan["beats"]
+
+        def _fallback_src(idx: int) -> str:
+            return f"/assets/drama/{pack_id}/scene-0{(idx % 4) + 1}.webp"
+
+        scenes: list[dict[str, Any]] = []
+        generated_count = 0
+        model_used = deps.settings.siliconflow_model or "storyboard"
+
+        if use_ark:
+            model_used = deps.ark.model
+            assets_dir.mkdir(parents=True, exist_ok=True)
+            results = await asyncio.gather(
+                *(
+                    deps.ark.generate(beat["visualPrompt"], size=RATIO_SIZES["story"], output_format="jpeg")
+                    for beat in beats
+                ),
+                return_exceptions=True,
+            )
+            for idx, (beat, res) in enumerate(zip(beats, results)):
+                if isinstance(res, Exception):
+                    scenes.append({
+                        "id": f"ai-sc-{idx + 1}",
+                        "src": _fallback_src(idx),
+                        "label": beat["label"],
+                        "prompt": beat["visualPrompt"],
+                        "generated": False,
+                    })
+                    continue
+                raw, meta = res
+                digest = hashlib.sha256(raw).hexdigest()[:10]
+                filename = f"{body.projectId}-scene-0{idx + 1}-{digest}.jpg"
+                (assets_dir / filename).write_bytes(raw)
+                generated_count += 1
+                model_used = meta.get("model", model_used)
+                scenes.append({
+                    "id": f"ai-sc-{idx + 1}",
+                    "src": f"/api/assets/{filename}",
+                    "label": beat["label"],
+                    "prompt": beat["visualPrompt"],
+                    "generated": True,
+                })
+        elif use_sf_img:
+            assets_dir.mkdir(parents=True, exist_ok=True)
+            results = await asyncio.gather(
+                *(
+                    deps.siliconflow.generate_image_bytes(
+                        beat["visualPrompt"],
+                        image_size="768x1344",
+                        negative_prompt="text, subtitle, watermark, logo, blurry, distorted face, extra limbs",
+                    )
+                    for beat in beats
+                ),
+                return_exceptions=True,
+            )
+            for idx, (beat, res) in enumerate(zip(beats, results)):
+                if isinstance(res, Exception):
+                    scenes.append({
+                        "id": f"ai-sc-{idx + 1}",
+                        "src": _fallback_src(idx),
+                        "label": beat["label"],
+                        "prompt": beat["visualPrompt"],
+                        "generated": False,
+                    })
+                    continue
+                raw, sf_model = res
+                ext = "jpg" if raw[:3] == b"\xff\xd8\xff" else "png"
+                digest = hashlib.sha256(raw).hexdigest()[:10]
+                filename = f"{body.projectId}-scene-0{idx + 1}-{digest}.{ext}"
+                (assets_dir / filename).write_bytes(raw)
+                generated_count += 1
+                model_used = sf_model
+                scenes.append({
+                    "id": f"ai-sc-{idx + 1}",
+                    "src": f"/api/assets/{filename}",
+                    "label": beat["label"],
+                    "prompt": beat["visualPrompt"],
+                    "generated": True,
+                })
+        else:
+            for idx, beat in enumerate(beats):
+                scenes.append({
+                    "id": f"ai-sc-{idx + 1}",
+                    "src": _fallback_src(idx),
+                    "label": beat["label"],
+                    "prompt": beat["visualPrompt"],
+                    "generated": False,
+                })
+
+        mode = "live" if generated_count > 0 else "matched"
+        deps.store.ai_cache_put(
+            "drama_scenes",
+            sig,
+            {"scenes": scenes, "model": model_used, "packId": pack_id, "generatedCount": generated_count},
+        )
+        return {
+            "ok": True,
+            "mode": mode,
+            "model": model_used,
+            "packId": pack_id,
+            "generatedCount": generated_count,
+            "scenes": scenes,
+            "elapsedMs": round((time.monotonic() - started) * 1000),
+        }

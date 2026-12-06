@@ -82,12 +82,11 @@ const SCENE_TEMPLATES: Record<DramaScenePackId, { dir: string; cover: string; sc
   },
 };
 
-export function detectDramaScenePackId(input: {
+export function detectBuiltInDramaPackId(input: {
   name?: string;
-  market?: string;
   sourceNames?: string[];
   rawText?: string;
-}): DramaScenePackId {
+}): DramaScenePackId | null {
   const joined = [
     input.name ?? "",
     ...(input.sourceNames ?? []),
@@ -100,6 +99,17 @@ export function detectDramaScenePackId(input: {
   if (/yt_ai_drama_laid_off|被裁掉的女孩|可丽|桃子|Ken哥|大合照评论/i.test(joined)) return "real-laid-off";
   if (/hf_microdrama_15725|江风|丁轩|大梁古国.*文史研究院|微短剧实测|海外微短剧/i.test(joined)) return "real-microdrama";
   if (/01_us_en_tiktok|drama_us_heir|豪门真千金|豪门千金复仇|林晚|顾沉|三年之期/i.test(joined)) return "heir-ep01";
+  return null;
+}
+
+export function detectDramaScenePackId(input: {
+  name?: string;
+  market?: string;
+  sourceNames?: string[];
+  rawText?: string;
+}): DramaScenePackId {
+  const exact = detectBuiltInDramaPackId(input);
+  if (exact) return exact;
 
   if (input.market === "JP") return "jp-office";
   if (input.market === "GCC") return "gcc-gala";

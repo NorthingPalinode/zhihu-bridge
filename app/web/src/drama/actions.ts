@@ -25,7 +25,12 @@ import {
   uploadDramaCustomCover,
 } from "./poster";
 import { getDramaSamplePreset } from "./sampleLibrary";
-import { buildDramaScenesForPack, type DramaScenePackId } from "./scenePacks";
+import {
+  buildDramaScenesForPack,
+  detectBuiltInDramaPackId,
+  getDramaPackCover,
+  type DramaScenePackId,
+} from "./scenePacks";
 import { initDramaTheater } from "./theater";
 import { parseTimecodeRange } from "../engine/parser";
 
@@ -48,6 +53,7 @@ declare global {
     zbTlVizSetMode: (mode: "conflict" | "planA" | "planB") => void;
     zbTlVizToggleAuto: () => void;
     zbExportDrama: (projectId: string, format: DramaExportFormat) => void;
+    zbRegenDramaScenes: (projectId: string) => Promise<void>;
   }
 }
 
@@ -359,24 +365,101 @@ const VALID_SCENE_PACKS: DramaScenePackId[] = [
   "real-microdrama",
 ];
 
+export interface DramaSceneSyncResult {
+  ok: boolean;
+  mode: "live" | "cache" | "matched" | "builtin" | "fallback";
+  generatedCount: number;
+}
+
 /**
- * For user-uploaded custom SRTs, ask DeepSeek to pick the best-matching 9:16 visual scene pack
- * and generate 4 Chinese act/scene titles matching the uploaded drama's actual plot progression.
+ * Generates or matches 9:16 cinema storyboard preview stills (视频示意图) for Step 04 theater.
+ * - Built-in sample packs reuse their bespoke curated 9:16 stills unless regenerate=true.
+ * - Custom uploaded SRTs call POST /api/drama/scene-previews (DeepSeek storyboard director + Seedream/Kolors 9:16 render when configured, or matched pack + bespoke act labels).
  */
-export async function matchDramaScenesWithAi(p: ProjectData): Promise<void> {
-  if (p.isDemo || !hasLiveLlm() || !p.dramaCues || p.dramaCues.length === 0) return;
+export async function matchDramaScenesWithAi(
+  p: ProjectData,
+  opts?: { regenerate?: boolean }
+): Promise<DramaSceneSyncResult> {
+  if (!p.dramaCues || p.dramaCues.length === 0) {
+    return { ok: false, mode: "fallback", generatedCount: 0 };
+  }
   const cues = p.dramaCues;
   const totalSec = cues.reduce((acc, c) => {
     const parsed = parseTimecodeRange(c.timecode);
     return Math.max(acc, parsed?.endSec ?? c.durationSec);
   }, 12);
-  const step = Math.max(1, Math.floor(cues.length / 16));
-  const sample = cues
-    .filter((_, idx) => idx % step === 0 || idx === 0 || idx === cues.length - 1)
-    .slice(0, 18)
-    .map((c) => `#${c.index} [${c.speaker}] ${c.zh}`)
-    .join("\n");
 
+  const builtInPack = detectBuiltInDramaPackId({
+    name: p.name,
+    sourceNames: p.sources.map((s) => s.name),
+    rawText: cues.slice(0, 12).map((c) => `${c.speaker} ${c.zh}`).join(" "),
+  });
+
+  if (!opts?.regenerate && (p.isDemo || builtInPack !== null)) {
+    const packId = builtInPack ?? "heir-ep01";
+    if (!p.dramaScenes || p.dramaScenes.length === 0) {
+      p.dramaScenes = buildDramaScenesForPack(packId, totalSec);
+    }
+    if (!p.dramaCover) p.dramaCover = getDramaPackCover(packId);
+    store.save(p.id);
+    return { ok: true, mode: "builtin", generatedCount: 0 };
+  }
+
+  const step = Math.max(1, Math.floor(cues.length / 16));
+  const sampled = cues
+    .filter((_, idx) => idx % step === 0 || idx === 0 || idx === cues.length - 1)
+    .slice(0, 16);
+
+  try {
+    const res = await fetch("/api/drama/scene-previews", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        projectId: p.id,
+        title: p.name,
+        market: p.market,
+        targetLang: store.getTargetLang(p),
+        cues: sampled.map((c) => ({ index: c.index, speaker: c.speaker, zh: c.zh })),
+        count: 4,
+        regenerate: Boolean(opts?.regenerate),
+      }),
+    });
+    if (res.ok) {
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        mode?: "live" | "cache" | "matched";
+        generatedCount?: number;
+        scenes?: { id?: string; src?: string; label?: string }[];
+      };
+      if (payload.ok && Array.isArray(payload.scenes) && payload.scenes.length > 0) {
+        const dur = Math.max(12, totalSec);
+        const count = payload.scenes.length;
+        const slice = dur / count;
+        p.dramaScenes = payload.scenes.map((sc, idx) => ({
+          id: sc.id || `ai-sc-${idx + 1}`,
+          src: sc.src || `/assets/drama/heir-ep01/scene-0${(idx % 4) + 1}.webp`,
+          startSec: +(idx * slice).toFixed(2),
+          endSec: +(idx === count - 1 ? dur + 2 : (idx + 1) * slice).toFixed(2),
+          label: (sc.label || `第 ${idx + 1} 幕`).slice(0, 18),
+        }));
+        if (!p.dramaCover && p.dramaScenes[0]?.src) {
+          p.dramaCover = p.dramaScenes[0].src;
+        }
+        store.save(p.id);
+        return {
+          ok: true,
+          mode: payload.mode ?? "matched",
+          generatedCount: Number(payload.generatedCount || 0),
+        };
+      }
+    }
+  } catch (err) {
+    reportDevAiError("Step 04 后端 AI 分镜示意图接口", err);
+  }
+
+  // Fallback: frontend LLM scene pack matcher (works when static build has no backend image route)
+  if (!hasLiveLlm()) return { ok: false, mode: "fallback", generatedCount: 0 };
+  const sampleText = sampled.map((c) => `#${c.index} [${c.speaker}] ${c.zh}`).join("\n");
   try {
     const reply = await callLlmChat(
       `你是短剧分镜统筹。根据上传的中文短剧台词，从以下 6 套视觉场景库中选出最契合剧情题材的一套，并为本剧起 4 个按时间顺序推进的中文分镜场次标签（每个 6-12 字，如「会议室 · 摊牌」）。
@@ -388,11 +471,11 @@ export async function matchDramaScenesWithAi(p: ProjectData): Promise<void> {
 - real-laid-off：当代都市青年/时尚棚拍/创业逆袭/日常情感
 - real-microdrama：现代家族悬疑/古籍书房/豪门宴厅对峙
 只返回合法 JSON：{"packId":"...","labels":["场次1","场次2","场次3","场次4"]}`,
-      `剧名：${p.name}\n目标市场：${MARKET_META[p.market].label}\n台词节选：\n${sample}`,
+      `剧名：${p.name}\n目标市场：${MARKET_META[p.market].label}\n台词节选：\n${sampleText}`,
       260,
       { jsonMode: true, temperature: 0.2 }
     );
-    if (!reply) return;
+    if (!reply) return { ok: false, mode: "fallback", generatedCount: 0 };
     const parsed = JSON.parse(reply.match(/\{[\s\S]*\}/)?.[0] ?? reply) as {
       packId?: string;
       labels?: string[];
@@ -400,7 +483,7 @@ export async function matchDramaScenesWithAi(p: ProjectData): Promise<void> {
     const packId = VALID_SCENE_PACKS.includes(parsed.packId as DramaScenePackId)
       ? (parsed.packId as DramaScenePackId)
       : undefined;
-    if (!packId) return;
+    if (!packId) return { ok: false, mode: "fallback", generatedCount: 0 };
     const scenes = buildDramaScenesForPack(packId, totalSec);
     if (Array.isArray(parsed.labels) && parsed.labels.length > 0) {
       scenes.forEach((sc, idx) => {
@@ -409,11 +492,39 @@ export async function matchDramaScenesWithAi(p: ProjectData): Promise<void> {
       });
     }
     p.dramaScenes = scenes;
+    if (!p.dramaCover && scenes[0]?.src) p.dramaCover = scenes[0].src;
     store.save(p.id);
+    return { ok: true, mode: "matched", generatedCount: 0 };
   } catch (err) {
     reportDevAiError("Step 04 AI 剧情分镜匹配", err);
+    return { ok: false, mode: "fallback", generatedCount: 0 };
   }
 }
+
+window.zbRegenDramaScenes = async (projectId: string) => {
+  const p = store.list("drama").find((project) => project.id === projectId);
+  if (!p?.dramaCues || p.dramaCues.length === 0) return;
+  let result: DramaSceneSyncResult = { ok: false, mode: "fallback", generatedCount: 0 };
+  await runWithAiTransition(
+    "正在调用 AI 生成 9:16 视频分镜示意图…",
+    [
+      "读取本集台词节奏与核心人物冲突",
+      "规划 4 幕连贯电影分镜与中文场次标题",
+      "渲染 / 匹配 9:16 竖屏放映厅视频示意图",
+    ],
+    async () => {
+      result = await matchDramaScenesWithAi(p, { regenerate: true });
+    }
+  );
+  htmx.ajax("get", `/hx/workbench/${projectId}/content`, { target: "#main-view", swap: "innerHTML show:none" });
+  if (result.ok && result.generatedCount > 0) {
+    showToast(`AI 已生成 ${result.generatedCount} 张专属 9:16 视频分镜示意图`);
+  } else if (result.ok) {
+    showToast("AI 已按本剧台词剧情更新 4 幕 9:16 分镜示意图与场次标题");
+  } else {
+    showToast("当前未检测到可用 AI 引擎，已保留现有分镜示意图");
+  }
+};
 
 // Live LLM or Local Engine Translation for Short Drama Subtitles (Chunked Batch + Target Language + Glossary)
 window.zbAiTranslateDrama = async (projectId: string) => {
