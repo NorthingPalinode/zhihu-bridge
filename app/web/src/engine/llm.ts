@@ -397,6 +397,7 @@ export async function generateZhihuFeedback(params: {
   insights: string[];
   complianceFixes: string[];
   redteamFindings: string[];
+  scenario?: "product" | "drama";
 }): Promise<{
   ok: boolean;
   mode?: string;

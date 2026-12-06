@@ -22,6 +22,7 @@ from .public_guard import install_public_guard
 from ..workbench.ecosystem_api import register_ecosystem_api
 from ..workbench.poster_ai import register_poster_ai_api
 from ..workbench.product_api import register_product_api
+from ..workbench.zhihu_oauth import oauth_configured, register_zhihu_oauth
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 # 避免 httpx 的 INFO 日志把用户检索词写入控制台。
@@ -94,6 +95,7 @@ def create_app(settings: Optional[Settings] = None, deps: Optional[AppDeps] = No
             "siliconflowImageModel": view["siliconflowImageModel"],
             "supportedImageModels": [{"id": mid, "label": label} for mid, label in SUPPORTED_IMAGE_MODELS],
             "zhihuLive": active_deps.zhihu.enabled,
+            "zhihuOauthConfigured": oauth_configured(),
             "zhihuSecretConfigured": view["zhihuSecretConfigured"],
             "llmKeyConfigured": view["llmKeyConfigured"] or active_deps.siliconflow.enabled,
             "arkPosterConfigured": active_deps.ark.enabled,
@@ -104,6 +106,7 @@ def create_app(settings: Optional[Settings] = None, deps: Optional[AppDeps] = No
     register_ai_api(app)
     register_ecosystem_api(app)
     register_poster_ai_api(app)
+    register_zhihu_oauth(app)
 
     dist: Path = active_deps.settings.web_dist
     if (dist / "index.html").exists():

@@ -155,3 +155,45 @@
   .zb-sc-progress { display: none; }
   .zb-sc-item:hover { transform: none; }
 }
+
+/* Hero duo: product poster + drama phone, both visible in the first screen. */
+.zb-duo { position: relative; display: grid; grid-template-columns: 1.15fr 0.85fr; align-items: center; gap: 1.1rem; max-width: 31rem; margin-inline: auto; }
+.zb-duo figure { position: relative; margin: 0; }
+.zb-duo figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; margin-top: 0.7rem; }
+.zb-duo-tag { display: inline-flex; padding: 0.22rem 0.6rem; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; background: rgba(3, 17, 42, 0.7); box-shadow: inset 0 0 0 1px rgba(156, 198, 255, 0.45); backdrop-filter: blur(8px); white-space: nowrap; }
+.zb-duo-note { font-size: 11px; color: #bcd3f5; white-space: nowrap; }
+.zb-duo-poster img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 1.1rem; transform: rotate(-2.5deg); box-shadow: 0 28px 56px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.14); transition: transform 500ms ease; }
+.zb-duo-poster:hover img { transform: rotate(0) translateY(-4px); }
+.zb-duo-phone { margin-bottom: 1.6rem; }
+.zb-duo-screen { position: relative; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 1.6rem; transform: rotate(2deg); background: #000; box-shadow: 0 0 0 6px #0b1426, 0 0 0 7px rgba(255, 255, 255, 0.16), 0 30px 70px -14px rgba(23, 114, 255, 0.55); transition: transform 500ms ease; }
+.zb-duo-phone:hover .zb-duo-screen { transform: rotate(0) translateY(-4px); }
+.zb-duo-screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: zb-duo-kb 14s ease-in-out infinite alternate; }
+.zb-duo-screen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.25), transparent 30%, transparent 55%, rgba(0, 0, 0, 0.85)); }
+.zb-duo-island { position: absolute; z-index: 2; top: 8px; left: 50%; translate: -50% 0; width: 58px; height: 16px; border-radius: 999px; background: #000; }
+.zb-duo-subs { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: 16px; text-align: center; }
+.zb-duo-subs p { margin: 0; font-weight: 800; font-size: 12px; line-height: 1.3; color: #fff; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.9); }
+.zb-duo-subs .lit { color: #ffc2c9; text-decoration: line-through; text-decoration-color: #ff5d6c; text-decoration-thickness: 2px; animation: zb-duo-lit 6s ease-in-out infinite; }
+.zb-duo-subs .loc { position: absolute; left: 0; right: 0; top: 0; color: #c9ffec; animation: zb-duo-loc 6s ease-in-out infinite; }
+.zb-duo-subs .zh { margin-top: 0.25rem; font-size: 10px; font-weight: 600; color: rgba(255, 255, 255, 0.85); }
+@keyframes zb-duo-kb { from { transform: scale(1.06); } to { transform: scale(1.18) translateY(-2%); } }
+@keyframes zb-duo-lit { 0%, 38% { opacity: 1; filter: none; } 48%, 92% { opacity: 0; filter: blur(4px); } 100% { opacity: 1; } }
+@keyframes zb-duo-loc { 0%, 40% { opacity: 0; transform: translateY(5px); } 50%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (max-width: 420px) { .zb-duo-note { white-space: normal; } }
+@media (prefers-reduced-motion: reduce) {
+  .zb-duo-screen img { animation: none; }
+  .zb-duo-subs .lit { animation: none; opacity: 0; }
+  .zb-duo-subs .loc { animation: none; opacity: 1; }
+}
+
+/* Hero case cards: one per product line, equal weight. */
+.zb-hero-case {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; cursor: pointer; text-align: left;
+  padding: 0.75rem 0.95rem; border-radius: 0.9rem; color: #fff;
+  background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  transition: background 200ms, transform 200ms, box-shadow 200ms;
+}
+.zb-hero-case:hover { background: rgba(255, 255, 255, 0.15); transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(156, 198, 255, 0.6), 0 14px 30px -16px rgba(23, 114, 255, 0.9); }
+.zb-hero-case-tag { font-size: 11px; font-weight: 700; color: #9cc6ff; letter-spacing: 0.02em; }
+.zb-hero-case-title { font-size: 14.5px; font-weight: 800; white-space: nowrap; }
+.zb-hero-case-sub { font-size: 12px; color: #bcd3f5; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .zb-hero-case:hover { transform: none; } }

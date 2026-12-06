@@ -1,5 +1,6 @@
 import { icon, themeIcon } from "../ui/icons";
-import { renderDramaShowcase } from "./landingDrama";
+import { renderDramaShowcase, renderHeroDuo } from "./landingDrama";
+import { renderZhihuAuthChip } from "../zhihu/auth";
 
 function renderCurvedSteppedArcSvg(): string {
   // Authentic tars.pro-inspired panoramic barrel-curved grid (viewBox 1350x560)
@@ -170,17 +171,6 @@ function renderCurvedSteppedArcSvg(): string {
  * Two AI commercial posters the workbench produced with Seedream (科技透视 template, 4:5) from each case's
  * verified copy and official product photo. Stored as static files so the landing page costs no generation.
  */
-function renderPosterWall(): string {
-  const posters = [
-    { src: "/assets/landing-poster-dji.webp", alt: "大疆 Osmo Action 5 Pro AI 商业海报：Dive to 65 ft. Dual Wireless Audio Built In.", cls: "-rotate-2" },
-    { src: "/assets/landing-poster-dingtalk.webp", alt: "钉钉 DingTalk A1 AI 商业海报：Every Meeting, Captured. With Everyone's Consent.", cls: "mt-10 rotate-2" },
-  ];
-  return posters.map((p) => `
-      <figure class="${p.cls} overflow-hidden rounded-2xl shadow-[0_24px_48px_-16px_rgba(0,0,0,0.6)] ring-1 ring-white/15 transition-transform duration-500 hover:rotate-0 hover:-translate-y-1">
-        <img src="${p.src}" alt="${p.alt}" width="880" height="1100" loading="eager" decoding="async" class="block aspect-[4/5] h-auto w-full object-cover" />
-      </figure>`).join("");
-}
-
 function renderKanshanStage(): string {
   return `
     <div
@@ -254,9 +244,9 @@ export function renderLanding(): string {
   ];
 
   const stats = [
-    ["4", "步确定性流程"],
+    ["2", "条出海业务线"],
     ["4", "大目标市场"],
-    ["8", "套科技海报配色"],
+    ["4", "种字幕语言"],
   ];
 
 
@@ -276,6 +266,7 @@ export function renderLanding(): string {
             <button type="button" data-landing-section="landing-compliance" class="pill-nav-link cursor-pointer">合规引擎</button>
           </nav>
           <div class="col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-2 md:col-start-3">
+            ${renderZhihuAuthChip("header")}
             <button type="button" data-theme-toggle class="btn" data-variant="ghost" data-size="icon-sm"
               aria-label="切换深浅色模式" title="切换深浅色模式">${themeIcon()}</button>
             <button type="button" hx-get="/hx/projects" hx-target="#main-view" class="btn zb-btn-glow" data-variant="primary" data-size="sm">
@@ -299,18 +290,24 @@ export function renderLanding(): string {
                 中文内容出海的<br />认知转译工作台
               </h1>
               <p class="max-w-xl text-[15px] leading-relaxed text-[#dbe8ff]">
-                不止于字面翻译：把中文工程实据、知乎社区避坑共识与科技感产品海报引擎合为一体，把产品资料与短剧剧本变成能过审、能转化的海外成品。
+                短剧台词和产品文案，直译出海最容易翻车。AI 逐句找出会被海外观众误读、会触犯当地法规的说法，每处判断附知乎原帖依据，交付双语字幕与英文海报。
               </p>
-              <div class="flex flex-wrap items-center gap-3">
-                <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML"
-                  class="zb-banner-btn" style="min-height:2.75rem;padding:0 1.5rem;font-size:0.875rem">
-                  <span>开始使用</span>${icon("arrowRight", "size-4")}
+              <div class="grid max-w-xl gap-2.5 sm:grid-cols-2">
+                <button type="button" hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view" hx-swap="innerHTML" class="zb-hero-case">
+                  <span class="zb-hero-case-tag">AI 短剧字幕</span>
+                  <span class="zb-hero-case-title">《豪门真千金归来》出海北美</span>
+                  <span class="zb-hero-case-sub">竖屏放映厅 · 34 句 · 4 种语言</span>
                 </button>
-                <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML"
-                  class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[0.65rem] bg-white/10 px-5 text-sm font-semibold text-white ring-1 ring-white/30 transition-colors hover:bg-white/18">
-                  体验案例：钉钉 AI 录音卡首次出海北美
+                <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML" class="zb-hero-case">
+                  <span class="zb-hero-case-tag">产品广告与海报</span>
+                  <span class="zb-hero-case-title">钉钉 AI 录音卡首次出海北美</span>
+                  <span class="zb-hero-case-sub">逐句对账 · 合规英文海报</span>
                 </button>
               </div>
+              <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML"
+                class="zb-banner-btn" style="min-height:2.6rem;padding:0 1.4rem;font-size:0.875rem">
+                <span>用我自己的素材开始</span>${icon("arrowRight", "size-4")}
+              </button>
               <p class="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#03112a]/55 px-3 py-2 text-[12px] font-semibold text-[#cfe1ff] ring-1 ring-white/10">
                 ${icon("sparkles", "size-3.5 text-[#9cc6ff]")}<span class="min-w-0">从知乎来，回知乎去 · 知乎社区生态闭环</span>
               </p>
@@ -323,8 +320,7 @@ export function renderLanding(): string {
             </div>
 
             <div class="relative min-w-0">
-              <div class="zb-hero-wall mx-auto grid max-w-[30rem] grid-cols-2 gap-4 sm:gap-5">${renderPosterWall()}</div>
-              <span class="zb-kicker absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#03112a]/80 px-3 py-1 text-[10px] text-[#9cc6ff] ring-1 ring-white/15 backdrop-blur-sm">Seedream AI poster · DJI × DingTalk · 4:5</span>
+              ${renderHeroDuo()}
             </div>
           </div>
 

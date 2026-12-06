@@ -195,3 +195,29 @@ export function installDramaShowcase(): void {
   document.addEventListener("htmx:afterSettle", start);
   start();
 }
+
+/**
+ * Hero visual: both product lines side by side at first glance — a playing short-drama phone
+ * (literal line struck out, then the localized line) and a verified product poster.
+ */
+export function renderHeroDuo(): string {
+  return `
+    <div class="zb-duo" aria-label="两条出海业务：AI 短剧字幕与产品广告海报">
+      <figure class="zb-duo-poster">
+        <img src="/assets/landing-poster-dingtalk.webp" alt="钉钉 DingTalk A1 AI 商业海报：Every Meeting, Captured. With Everyone's Consent." width="880" height="1100" loading="eager" decoding="async" />
+        <figcaption><span class="zb-duo-tag">产品广告与海报</span><span class="zb-duo-note">「无感记录」→ With Everyone's Consent</span></figcaption>
+      </figure>
+      <figure class="zb-duo-phone">
+        <div class="zb-duo-screen">
+          <img src="/assets/drama/heir-ep01/scene-02.webp" alt="示例短剧《豪门真千金归来》剧照：继母在台阶上拦住女主" width="720" height="1280" loading="eager" decoding="async" />
+          <div class="zb-duo-island" aria-hidden="true"></div>
+          <div class="zb-duo-subs" aria-hidden="true">
+            <p class="lit">Your ghost is still lingering?</p>
+            <p class="loc">Why do you keep coming back?</p>
+            <p class="zh">你怎么阴魂不散？</p>
+          </div>
+        </div>
+        <figcaption><span class="zb-duo-tag">AI 短剧字幕</span><span class="zb-duo-note">「阴魂不散」直译像灵异片</span></figcaption>
+      </figure>
+    </div>`;
+}

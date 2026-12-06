@@ -2,6 +2,8 @@ import { runDramaAiTranslation, syncDramaView } from "./drama/actions";
 import "./styles.css";
 import { installAutoRiskScan } from "./drama/riskScan";
 import { installDramaShowcase } from "./views/landingDrama";
+import { installZhihuAuth } from "./zhihu/auth";
+import "./zhihu/giveBack";
 import htmx from "htmx.org";
 import { callLlmChat, getBackendCapabilities, hasLiveLlm, hydrateBackendCapabilities, searchZhihuInternal } from "./engine/llm";
 import { type UploadedFilePayload } from "./engine/parser";
@@ -102,6 +104,7 @@ function showToast(msg: string): void {
 window.zbToast = showToast;
 installAutoRiskScan();
 installDramaShowcase();
+installZhihuAuth();
 
 // 对账卡「按此试改」：只在当前页面重算，不改项目数据，也不打断别处正在做的事
 function redrawReconcileCard(projectId: string): void {

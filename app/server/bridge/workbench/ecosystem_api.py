@@ -85,6 +85,7 @@ class ZhihuFeedbackRequest(BaseModel):
     insights: list[str] = Field(default_factory=list, max_length=12)
     complianceFixes: list[str] = Field(default_factory=list, max_length=12)
     redteamFindings: list[str] = Field(default_factory=list, max_length=12)
+    scenario: str = Field(default="product", max_length=16)
     apiKey: str = Field(default="", max_length=512)
     zhihuSecret: str = Field(default="", max_length=512)
 
@@ -411,7 +412,8 @@ def register_ecosystem_api(app: FastAPI) -> None:
         questions: list[dict[str, str]] = []
         q_mode = "seed"
 
-        query_seed = f"{body.productName} 出海 广告 本地化 合规"
+        drama = body.scenario == "drama"
+        query_seed = "短剧出海 字幕翻译 本地化" if drama else f"{body.productName} 出海 广告 本地化 合规"
         try:
             if z_client.enabled and (secret or not deps.zhihu_auth_failed):
                 found, src, _ = await z_client.question_recommendations(query_seed, count=3)
@@ -428,6 +430,13 @@ def register_ecosystem_api(app: FastAPI) -> None:
             if z_client is not deps.zhihu:
                 await z_client.close()
 
+        if not questions and drama:
+            topics = [
+                "短剧出海，台词翻译最容易踩哪些文化坑？",
+                f"国产短剧出海{prof['label']}，成语和网络黑话该怎么翻译？",
+                "出海短剧不同国家，台词翻译需要区别对待吗？",
+            ]
+            questions = [{"title": t, "url": _zhihu_search_url(t), "source": "zhihu_search_link"} for t in topics]
         if not questions:
             topics = [
                 f"中国产品出海 {prof['label']} 广告文案有哪些容易踩雷的本地化坑？",
@@ -449,6 +458,13 @@ def register_ecosystem_api(app: FastAPI) -> None:
             }
 
         sys_prompt = (
+            "你是一位资深短剧出海本地化制片兼知乎优秀答主。请基于本次项目真实的台词改写决策、文化与平台风险拦截记录，"
+            "写一篇结构清晰、可直接发布在知乎的实战复盘回答（Markdown 格式，约 450-700 字）。\n"
+            "要求：\n"
+            "1. 只基于输入给出的真实改写记录，严禁虚构播放量、完播率等数字；\n"
+            "2. 包含一个「中文原台词 / 直译会被读成 / 本地化终稿」Markdown 对比表；\n"
+            "3. 语气克制专业、有实战分享感，结尾抛出 1 个能引发同行讨论的问题。"
+        ) if drama else (
             "你是一位资深出海品牌操盘手兼知乎优秀答主。请基于本次项目的真实改稿决策、术语转译、法规拦截和海外受众压力测试记录，"
             "写一篇结构清晰、干货满满、可直接发布在知乎的实战复盘回答/专栏文章（Markdown 格式，约 450-700 字）。\n"
             "要求：\n"
