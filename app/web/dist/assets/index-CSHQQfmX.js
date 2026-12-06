@@ -1799,7 +1799,7 @@ endstream
           <div class="relative z-10 grid gap-10 px-6 pb-8 pt-9 sm:px-10 sm:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-8">
             <div class="min-w-0 space-y-6">
               <span class="zb-kicker inline-flex items-center gap-2 rounded-full bg-white/14 px-3 py-1.5 text-[#e6f0ff] ring-1 ring-white/15">
-                <span class="zb-live-dot" style="--dot:#4ade80" aria-hidden="true"></span>Zhihu Bridge · V2.0 Flagship
+                <span class="zb-live-dot" style="--dot:#4ade80" aria-hidden="true"></span>短剧 · 科技产品出海
               </span>
               <h1 class="text-[2rem] font-extrabold leading-[1.12] tracking-[-0.035em] text-white sm:text-[2.75rem]">
                 中文内容出海的<br />认知转译工作台
