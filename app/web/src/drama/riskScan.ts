@@ -76,6 +76,13 @@ export function riskScanKey(p: ProjectData): string {
   return [p.market, store.getTargetLang(p), p.platform ?? "general", cues.length, ...cues.map((c) => `${c.id}:${c.zh}`)].join("|");
 }
 
+/** ASCII-only id fragment (ids travel in HTMX URLs). */
+function shortHash(text: string): string {
+  let h = 5381;
+  for (const ch of text) h = ((h * 33) ^ ch.codePointAt(0)!) >>> 0;
+  return h.toString(36);
+}
+
 const searchLink = (q: string) => `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(q)}`;
 
 export interface RiskScanResult {
@@ -145,7 +152,7 @@ function applyRisks(
     const cue = p.dramaCues!.find((c) => c.id === cueIds.get(risk.i));
     if (!cue) return;
     // Stable id per (line, category, term) so a re-scan keeps the user's on/off and option choices.
-    const id = `${ID_PREFIX}${cue.id}-${risk.dim}-${risk.term}`.replace(/[^\w\u4e00-\u9fa5-]/g, "_");
+    const id = `${ID_PREFIX}${cue.id}-${shortHash(`${risk.dim}|${risk.term}`)}`;
     if (seen.has(id)) return;
     seen.add(id);
     cue.literal = risk.literal;
@@ -228,4 +235,49 @@ function refreshIfViewing(projectId: string): void {
   const active = document.activeElement;
   if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
   void htmx.ajax("get", `/hx/workbench/${projectId}/${match[2]}`, { target: "#main-view", swap: "innerHTML show:none" });
+}
+
+declare global {
+  interface Window {
+    zbRiskScanNow: (projectId: string) => void;
+    zbAdoptAiSuggestions: (projectId: string, adopt: boolean) => void;
+  }
+}
+
+window.zbRiskScanNow = (projectId) => { void scanInBackground(projectId); };
+
+/** Switches every AI line suggestion on (or back off) in one go; the per-rule buttons still work afterwards. */
+window.zbAdoptAiSuggestions = (projectId, adopt) => {
+  const p = store.list("drama").find((project) => project.id === projectId);
+  if (!p) return;
+  let changed = 0;
+  for (const item of p.insights) {
+    if (item.id.startsWith(ID_PREFIX) && item.enabled !== adopt) { item.enabled = adopt; changed += 1; }
+  }
+  store.save(projectId);
+  window.zbToast?.(adopt ? `已采用 ${changed} 条 AI 建议，精译时会按这些说法处理` : `已撤回 ${changed} 条 AI 建议`);
+  refreshIfViewing(projectId);
+};
+
+/** Step 02 header card: what the AI scan found and the two actions on it. */
+export function renderRiskScanBar(p: ProjectData): string {
+  if (p.scenario !== "drama" || p.isDemo || !(p.dramaCues?.length)) return "";
+  const done = p.riskScanKey === riskScanKey(p);
+  const ai = p.insights.filter((i) => i.id.startsWith(ID_PREFIX));
+  const on = ai.filter((i) => i.enabled).length;
+  const findings = [...p.culturalFindings, ...p.adLawFindings].filter((f) => f.id.startsWith(ID_PREFIX)).length;
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const id = esc(p.id);
+  const summary = done
+    ? `AI 已通读全剧 ${p.dramaCues!.length} 句：${ai.length} 条台词转译建议（已采用 ${on} 条）${findings ? `，${findings} 处文化或投放风险在第 03 步等你决定` : ""}。`
+    : "AI 会在后台通读全剧，找出直译会翻车的台词；结果出来前可以先做别的。";
+  return `
+    <div class="surface-card flex flex-col gap-3 rounded-xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <p class="text-xs leading-relaxed text-muted-foreground"><span class="mr-1.5 font-semibold text-foreground">AI 全剧风险扫描</span>${summary}</p>
+      <div class="flex shrink-0 flex-wrap gap-2">
+        ${done && ai.length && on < ai.length ? `<button type="button" class="btn" data-variant="primary" data-size="xs" onclick="window.zbAdoptAiSuggestions('${id}', true)">全部采用 AI 建议</button>` : ""}
+        ${done && on > 0 ? `<button type="button" class="btn" data-variant="ghost" data-size="xs" onclick="window.zbAdoptAiSuggestions('${id}', false)">撤回全部采用</button>` : ""}
+        <button type="button" class="btn" data-variant="outline" data-size="xs" onclick="window.zbRiskScanNow('${id}')">${done ? "重新扫描" : "立即扫描"}</button>
+      </div>
+    </div>`;
 }

@@ -1,3 +1,4 @@
+import { renderRiskScanBar } from "../drama/riskScan";
 import { renderDramaTheater } from "../drama/theater";
 import { auditDramaFileHealth, IDIOM_PROVERB_CORPUS, planTimelineFixes, PLATFORM_ALGORITHMIC_RULES } from "../engine/knowledgeBase";
 import { analyzeDramaCue } from "../engine/parser";
@@ -667,6 +668,8 @@ export function renderInsightsStep(p: ProjectData): string {
       `
           : ""
       }
+
+      ${renderRiskScanBar(p)}
 
       <!-- Active Translation & Idiom Rules (Preserves AI-retrieved insights strictly; dynamically renders active targetLang for corpus cards!) -->
       <div class="grid gap-4">
