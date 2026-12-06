@@ -1,4 +1,5 @@
 import { parseTimecodeRange } from "../engine/parser";
+import { resolveDramaScenesForProject } from "./scenePacks";
 import {
   LANG_META,
   MARKET_META,
@@ -201,7 +202,7 @@ function buildTheaterPayload(p: ProjectData): TheaterPayload {
   const lang = store.getTargetLang(p);
   const langMeta = LANG_META[lang];
   const rawCues: DramaCue[] = p.dramaCues ?? [];
-  const scenes: DramaScene[] = p.dramaScenes ?? [];
+  const rawScenes: DramaScene[] = p.dramaScenes ?? [];
 
   // Only the current market's findings: another market's risks must never show on this timeline.
   const culturalFindings: CulturalFinding[] = (p.culturalFindings ?? []).filter((f) => f.market === p.market);
@@ -355,6 +356,8 @@ function buildTheaterPayload(p: ProjectData): TheaterPayload {
     };
   });
 
+  const scenes: DramaScene[] =
+    rawScenes.length > 0 ? rawScenes : resolveDramaScenesForProject(p, Math.max(maxEnd, 12));
   const sceneMaxEnd = scenes.reduce((acc, s) => Math.max(acc, s.endSec), 0);
   const totalSec = Math.max(maxEnd, sceneMaxEnd, 1);
 

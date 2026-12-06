@@ -1,4 +1,5 @@
 import { buildHeirDemo, isStaleHeirDemo } from "../drama/demoHeir";
+import { buildDramaScenesForPack, detectDramaScenePackId, getDramaPackCover } from "../drama/scenePacks";
 import { localizeCompliancePreview } from "../engine/complianceI18n";
 import {
   buildSingleCorpusInsight, extractCharacterProfiles, extractMatchedCorpusInsights,
@@ -1545,6 +1546,24 @@ class ProjectStore {
     const targetLang = dramaSettings?.lang ?? defaultLangForMarket(market);
     const platform = dramaSettings?.platform ?? "tiktok";
     const dramaCues = scenario === "drama" ? parseSrtOrScript(combinedRaw, targetLang) : undefined;
+    const dramaPackId =
+      scenario === "drama"
+        ? detectDramaScenePackId({
+            name: cleanName,
+            market,
+            sourceNames: sources.map((s) => s.name),
+            rawText: combinedRaw,
+          })
+        : undefined;
+    const dramaTotalSec =
+      dramaCues && dramaCues.length > 0
+        ? dramaCues.reduce((acc, c) => {
+            const parsed = parseTimecodeRange(c.timecode);
+            return Math.max(acc, parsed?.endSec ?? c.durationSec);
+          }, 12)
+        : 120;
+    const dramaScenes = dramaPackId ? buildDramaScenesForPack(dramaPackId, dramaTotalSec) : undefined;
+    const dramaCover = dramaPackId ? getDramaPackCover(dramaPackId) : undefined;
 
     const productCopy =
       scenario === "product"
@@ -1569,6 +1588,8 @@ class ProjectStore {
       insights: scenario === "product" ? [] : extractMatchedCorpusInsights(combinedRaw, market, targetLang),
       productCopy,
       dramaCues,
+      dramaScenes,
+      dramaCover,
       adLawFindings: scanned.adLaw,
       culturalFindings: scanned.cultural,
     };

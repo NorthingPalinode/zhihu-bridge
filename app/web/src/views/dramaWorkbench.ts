@@ -1089,7 +1089,7 @@ export function renderDramaContent(p: ProjectData): string {
         </div>
       </div>
 
-      <!-- Drama Theater (Vertical 9:16 Nebula Cinema Stage + Risk Timeline + Evidence Card + 4-Market Sync) -->
+      <!-- Drama Theater (Full-Width Vertical 9:16 Nebula Cinema Stage + 4-Part Evidence Card + Risk Timeline + 4-Market Sync) -->
       ${renderDramaTheater(p)}
 
       <!-- Editable Bilingual Subtitle Cues (Live-Synced with Theater) -->
