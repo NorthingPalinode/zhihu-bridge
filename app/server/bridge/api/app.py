@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Optional
 
 import httpx
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..adapters.siliconflow import SUPPORTED_IMAGE_MODELS, SiliconFlowClient
@@ -114,7 +114,11 @@ def create_app(settings: Optional[Settings] = None, deps: Optional[AppDeps] = No
             app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
         @app.get("/{path:path}", include_in_schema=False)
-        def spa(path: str):
+        def spa(path: str, request: Request):
+            # 知乎 OAuth 回调地址可以只填作品首页：带授权码回到首页时转交给回调接口处理。
+            q = request.query_params
+            if path in ("", "index.html") and (q.get("authorization_code") or q.get("code")):
+                return RedirectResponse(f"/api/auth/zhihu/callback?{request.url.query}", status_code=302)
             target = (dist / path).resolve()
             if path and target.is_file() and dist.resolve() in target.parents:
                 return FileResponse(target)

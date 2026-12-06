@@ -63,3 +63,13 @@ def test_callback_without_login_intent_is_rejected(make_settings, monkeypatch):
     with TestClient(create_app(make_settings())) as client:
         cb = client.get("/api/auth/zhihu/callback?code=abc", follow_redirects=False)
         assert cb.status_code == 302 and "zhihu_login=expired" in cb.headers["location"]
+
+
+def test_homepage_with_code_forwards_to_callback(make_settings, tmp_path):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html></html>", encoding="utf-8")
+    with TestClient(create_app(make_settings(WEB_DIST=str(dist)))) as client:
+        r = client.get("/?authorization_code=abc", follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"] == "/api/auth/zhihu/callback?authorization_code=abc"
+        assert client.get("/").status_code == 200
