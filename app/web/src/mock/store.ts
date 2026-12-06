@@ -1,3 +1,4 @@
+import { buildHeirDemo, isStaleHeirDemo } from "../drama/demoHeir";
 import {
   buildSingleCorpusInsight, extractCharacterProfiles, extractMatchedCorpusInsights,
   getPresetPackInsights, IDIOM_PROVERB_CORPUS, planTimelineFixes,
@@ -209,6 +210,17 @@ export interface DramaCue {
   note?: string;
   complianceTag?: string;
   translations?: Partial<Record<LangKey, string>>;
+  /** Word-for-word English rendering, shown in the theater's 「直译」 mode to expose what goes wrong without localization. */
+  literal?: string;
+}
+
+/** A keyframe shown behind the subtitles in the drama theater, active between startSec and endSec. */
+export interface DramaScene {
+  id: string;
+  src: string;
+  startSec: number;
+  endSec: number;
+  label: string;
 }
 
 export interface ProductBulletTrace {
@@ -366,6 +378,11 @@ export interface ProjectData {
   productCopy?: ProductAdCopy;
   productGuardHistory?: { field: ProductCopyKey; excerpt: string; replacement?: string }[];
   dramaCues?: DramaCue[];
+  /** Keyframes for the drama theater (built-in demos only; uploads fall back to a gradient stage). */
+  dramaScenes?: DramaScene[];
+  dramaCover?: string;
+  /** Set once the AI script risk scan has run for this project's cues. */
+  riskScanAt?: string;
   adLawFindings: AdLawFinding[];
   culturalFindings: CulturalFinding[];
 }
@@ -445,128 +462,7 @@ const INITIAL_PROJECTS: ProjectData[] = [
     adLawFindings: [],
     culturalFindings: [],
   },
-  {
-    id: "heir-ep01",
-    name: "《豪门真千金归来》第 1 集 · 短剧字幕",
-    scenario: "drama",
-    market: "US",
-    channel: "ReelShort / YouTube 短剧",
-    tone: "强冲突快节奏",
-    updatedAt: "内置示例",
-    isDemo: true,
-    sources: [
-      { id: "s1", name: "EP01_原始时间轴.srt", size: "18 KB", type: "SRT" },
-      { id: "s2", name: "人物关系与人设表.csv", size: "6 KB", type: "CSV" },
-    ],
-    facts: [
-      { id: "f1", label: "核心爽点", value: "女主隐忍 3 年后以家族信托唯一受益人身份回归", source: "剧本 S01", status: "confirmed" },
-      { id: "f2", label: "字幕规范", value: "单行 ≤ 42 字符，阅读速率 CPS ≤ 17 字符/秒", source: "ReelShort 规范", status: "confirmed" },
-      { id: "f3", label: "角色译名", value: "林晚 → Evelyn；继母 → Victoria", source: "人设表", status: "pending" },
-    ],
-    insights: [
-      {
-        id: "i1",
-        term: "三年之期已到，恭迎小姐回府",
-        literal: "The 3-year period has arrived, welcome Miss back to the mansion",
-        localized: "Three years are up. The estate is hers.",
-        reason: "直译节奏拖沓；压缩为短句更符合北美短剧前 3 秒钩子节奏。",
-        zhihuCite: "知乎海外短剧编剧讨论 · 2.4k 赞同",
-        enabled: true,
-      },
-      {
-        id: "i2",
-        term: "还不快给老爷跪下磕头认错",
-        literal: "Kneel down and kowtow to the master to admit your mistake",
-        localized: "Drop the act and sign the settlement.",
-        reason: "欧美观众对“下跪磕头”极易产生封建压迫反感，改为签和解协议保留冲突张力。",
-        zhihuCite: "知乎短剧出海本土化专栏 · 1.8k 赞同",
-        enabled: true,
-      },
-    ],
-    dramaCues: [
-      {
-        id: "c1",
-        index: 1,
-        timecode: "00:00:01,200 --> 00:00:04,000",
-        durationSec: 2.8,
-        speaker: "管家 · Arthur",
-        zh: "三年之期已到，恭迎大小姐回府！",
-        en: "Three years are up. The estate is hers.",
-        note: "前 3 秒钩子 · 语速达标",
-      },
-      {
-        id: "c2",
-        index: 2,
-        timecode: "00:00:04,300 --> 00:00:07,500",
-        durationSec: 3.2,
-        speaker: "继母 · Victoria",
-        zh: "一个被赶出门的野丫头，还不快跪下磕头认错！",
-        en: "Drop the act and sign the settlement now.",
-        note: "礼节适配 · 已去除下跪羞辱表述",
-      },
-      {
-        id: "c3",
-        index: 3,
-        timecode: "00:00:07,800 --> 00:00:11,200",
-        durationSec: 3.4,
-        speaker: "女主 · Evelyn",
-        zh: "看清楚，这份家族信托的唯一签字人，是我。",
-        en: "Look closer. Only one name is on that trust—mine.",
-        note: "爽点反转 · Trust Fund 锚点",
-      },
-    ],
-    adLawFindings: [
-      {
-        id: "d-law-1",
-        market: "US",
-        severity: "high",
-        clause: "TikTok / YouTube Paid Drama Disclosure",
-        title: "切片投流结尾禁止使用“免费看全集”误导",
-        location: "EP01 结尾 00:58 引导贴片",
-        excerpt: "点击免费看全集！",
-        reason: "按集解锁的短剧在北美严禁宣称“免费看全集”，须标明试看集数。",
-        options: [
-          { id: "dl-1a", label: "改为试看引导（推荐）", preview: "Watch Episodes 1–5 free. Unlock the full season in-app." },
-          { id: "dl-1b", label: "强调立即追更", preview: "Stream the next episode now in the app." },
-        ],
-        selectedOption: null,
-      },
-    ],
-    culturalFindings: [
-      {
-        id: "d-cul-1",
-        market: "US",
-        dimension: "价值观与 DEI",
-        severity: "blocker",
-        title: "“跪下磕头”与羞辱女性台词易触发北美差评",
-        location: "EP01 · 字幕 #02",
-        excerpt: "一个被赶出门的野丫头，还不快跪下磕头认错！",
-        reason: "欧美女性向短剧观众对下跪顺从、人格羞辱高度敏感，易引发 Toxic 差评。",
-        zhihuCite: "知乎海外短剧复盘 · 1.8k 赞同",
-        options: [
-          { id: "dc-1a", label: "转为法律/财务压迫感（推荐）", preview: "Drop the act and sign the settlement now." },
-          { id: "dc-1b", label: "改为冷峻驱逐台词", preview: "You don't belong here. Leave before I call security." },
-        ],
-        selectedOption: "dc-1a",
-      },
-      {
-        id: "d-cul-2",
-        market: "US",
-        dimension: "幽默与语境",
-        severity: "medium",
-        title: "“彩礼 / 过门”缺乏北美观众生活锚点",
-        location: "EP01 · 后续剧情",
-        excerpt: "连一分钱彩礼都没给就想进门？",
-        reason: "建议转为婚前协议（Pre-nup）或信托条款冲突，海外观众一秒看懂。",
-        zhihuCite: "知乎中美婚恋文化对比 · 940 赞同",
-        options: [
-          { id: "dc-2a", label: "改为婚前协议冲突（推荐）", preview: "You expect to join this family without signing the pre-nup?" },
-          { id: "dc-2b", label: "改为家族董事会席位", preview: "You think a ring alone earns you a seat on the board?" },
-        ],
-        selectedOption: null,
-      },
-    ],
-  },
+  buildHeirDemo(),
 ];
 
 class ProjectStore {
@@ -583,6 +479,7 @@ class ProjectStore {
         const parsed = JSON.parse(raw) as ProjectData[];
         if (Array.isArray(parsed) && parsed.length > 0) {
           this.projects = parsed.map((project) => {
+            if (isStaleHeirDemo(project)) return buildHeirDemo();
             if (project.scenario !== "product") return project;
             const demo = project.id === "pulsering-x1" && project.isDemo;
             const legacyInsights = project.insights.some((item) => /^i[12]$/.test(item.id) && !item.sourceMode);
@@ -658,7 +555,7 @@ class ProjectStore {
       // 合并 SQLite 中已持久化的项目（后端记录优先，保留前端缺失的默认示例）
       const byId = new Map<string, ProjectData>();
       for (const proj of data.projects) {
-        if (proj && typeof proj.id === "string") byId.set(proj.id, proj);
+        if (proj && typeof proj.id === "string") byId.set(proj.id, isStaleHeirDemo(proj) ? buildHeirDemo() : proj);
       }
       for (const local of this.projects) {
         if (!byId.has(local.id)) byId.set(local.id, local);

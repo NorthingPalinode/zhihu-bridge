@@ -1,0 +1,157 @@
+/* Landing · short-drama showcase ("直译 vs 本地化" phone + evidence list). Always dark: it is a cinema. */
+.zb-sc-shell {
+  --sc-red: #ff5d6c;
+  --sc-ok: #4be3b0;
+  --sc-cyan: #6cc6ff;
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.75rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  color: #e8f0ff;
+  background:
+    radial-gradient(60% 70% at 18% 30%, rgba(23, 114, 255, 0.28), transparent 70%),
+    radial-gradient(50% 60% at 90% 90%, rgba(75, 227, 176, 0.12), transparent 70%),
+    linear-gradient(160deg, #061634 0%, #030b1d 60%, #02060f 100%);
+  box-shadow: 0 40px 80px -40px rgba(3, 17, 42, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.zb-sc-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(70% 60% at 50% 40%, #000, transparent);
+  pointer-events: none;
+}
+.zb-sc-head { position: relative; max-width: 46rem; }
+.zb-sc-kicker { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--sc-cyan); }
+.zb-sc-title {
+  margin-top: 0.75rem;
+  font-size: clamp(1.6rem, 3.4vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+.zb-sc-title span { color: var(--sc-red); text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: rgba(255, 93, 108, 0.6); }
+.zb-sc-title span.ok { color: var(--sc-ok); text-decoration: none; }
+.zb-sc-sub { margin-top: 0.75rem; font-size: 0.9rem; line-height: 1.7; color: #b8cbec; }
+
+.zb-sc-grid {
+  position: relative;
+  display: grid;
+  gap: clamp(1.5rem, 4vw, 3rem);
+  margin-top: 2rem;
+  align-items: center;
+}
+@media (min-width: 900px) { .zb-sc-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); } }
+
+/* Phone */
+.zb-sc-stage-wrap { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.zb-sc-phone {
+  position: relative;
+  width: min(100%, 300px);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 2.4rem;
+  background: #000;
+  box-shadow:
+    0 0 0 8px #0b1426,
+    0 0 0 9px rgba(255, 255, 255, 0.12),
+    0 30px 80px -10px rgba(23, 114, 255, 0.45),
+    0 0 120px -20px rgba(108, 198, 255, 0.35);
+}
+.zb-sc-island {
+  position: absolute; z-index: 5; top: 10px; left: 50%; translate: -50% 0;
+  width: 86px; height: 24px; border-radius: 999px; background: #000;
+}
+.zb-sc-scenes img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  opacity: 0; scale: 1.08; transition: opacity 900ms ease, scale 0s linear 900ms;
+}
+.zb-sc-scenes img.on { opacity: 1; scale: 1.18; transition: opacity 900ms ease, scale 6.5s linear; }
+.zb-sc-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.35), transparent 22%, transparent 52%, rgba(0, 0, 0, 0.82));
+}
+.zb-sc-badge { position: absolute; z-index: 4; top: 46px; left: 14px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; }
+.zb-sc-badge span {
+  display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.65rem; border-radius: 999px;
+  backdrop-filter: blur(10px); transition: opacity 300ms ease, transform 300ms ease;
+}
+.zb-sc-badge .lit { background: rgba(255, 93, 108, 0.22); color: #ffd3d8; box-shadow: inset 0 0 0 1px rgba(255, 93, 108, 0.55); }
+.zb-sc-badge .loc { position: absolute; left: 0; top: 0; white-space: nowrap; background: rgba(75, 227, 176, 0.2); color: #c9ffec; box-shadow: inset 0 0 0 1px rgba(75, 227, 176, 0.55); }
+.zb-sc-misread {
+  position: absolute; z-index: 4; left: 14px; right: 14px; top: 80px;
+  padding: 0.55rem 0.75rem; border-radius: 0.9rem; font-size: 12px; line-height: 1.5; color: #ffe1e4;
+  background: rgba(40, 6, 14, 0.62); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px rgba(255, 93, 108, 0.45);
+  transition: opacity 350ms ease, transform 350ms ease;
+}
+.zb-sc-misread b { color: var(--sc-red); font-weight: 700; }
+.zb-sc-subs { position: absolute; z-index: 4; left: 12px; right: 12px; bottom: 34px; text-align: center; }
+.zb-sc-en {
+  font-size: 15px; font-weight: 800; line-height: 1.3; color: #fff;
+  text-shadow: 0 2px 2px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.7);
+  transition: opacity 380ms ease, transform 380ms ease, filter 380ms ease;
+}
+.zb-sc-en.lit { color: #ffd9dd; text-decoration: line-through; text-decoration-color: rgba(255, 93, 108, 0.9); text-decoration-thickness: 2px; }
+.zb-sc-en.loc { position: absolute; left: 0; right: 0; top: 0; }
+.zb-sc-zh { margin-top: 0.35rem; font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 2px #000; }
+.zb-sc-progress { position: absolute; z-index: 4; left: 18px; right: 18px; bottom: 16px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+.zb-sc-progress i { display: block; height: 100%; width: 100%; transform-origin: left; background: linear-gradient(90deg, var(--sc-red) 0 43%, var(--sc-ok) 43%); animation: zb-sc-bar 5.6s linear forwards; }
+.zb-sc-phone.paused .zb-sc-progress i { animation-play-state: paused; }
+@keyframes zb-sc-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Mode states */
+.zb-sc-phone[data-mode="literal"] .zb-sc-badge .loc,
+.zb-sc-phone[data-mode="literal"] .zb-sc-en.loc { opacity: 0; transform: translateY(6px); filter: blur(4px); }
+.zb-sc-phone[data-mode="localized"] .zb-sc-badge .lit,
+.zb-sc-phone[data-mode="localized"] .zb-sc-en.lit,
+.zb-sc-phone[data-mode="localized"] .zb-sc-misread { opacity: 0; transform: translateY(-6px); filter: blur(4px); }
+.zb-sc-phone[data-mode="literal"] { box-shadow: 0 0 0 8px #0b1426, 0 0 0 9px rgba(255, 93, 108, 0.5), 0 30px 80px -10px rgba(255, 93, 108, 0.35), 0 0 120px -20px rgba(255, 93, 108, 0.3); transition: box-shadow 500ms ease; }
+.zb-sc-phone[data-mode="localized"] { transition: box-shadow 500ms ease; }
+
+.zb-sc-toggle { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.zb-sc-toggle button { cursor: pointer; padding: 0.4rem 0.85rem; border-radius: 999px; font-size: 12px; font-weight: 600; color: #b8cbec; transition: background 200ms, color 200ms; }
+.zb-sc-toggle button[aria-checked="true"] { background: rgba(108, 198, 255, 0.18); color: #fff; box-shadow: inset 0 0 0 1px rgba(108, 198, 255, 0.45); }
+
+/* Evidence list */
+.zb-sc-list { display: grid; gap: 0.6rem; }
+.zb-sc-list li { display: grid; gap: 0.3rem; }
+.zb-sc-item {
+  display: flex; gap: 0.85rem; width: 100%; cursor: pointer; text-align: left;
+  padding: 0.8rem 0.95rem; border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: background 220ms, box-shadow 220ms, transform 220ms;
+}
+.zb-sc-item:hover { background: rgba(255, 255, 255, 0.07); transform: translateX(3px); }
+.zb-sc-item.on { background: linear-gradient(90deg, rgba(23, 114, 255, 0.22), rgba(23, 114, 255, 0.05)); box-shadow: inset 0 0 0 1px rgba(108, 198, 255, 0.5), 0 10px 30px -14px rgba(23, 114, 255, 0.7); }
+.zb-sc-num { flex: none; font: 600 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--sc-cyan); padding-top: 0.1rem; }
+.zb-sc-body { display: grid; gap: 0.15rem; min-width: 0; }
+.zb-sc-term { font-size: 0.95rem; font-weight: 700; color: #fff; }
+.zb-sc-line { font-size: 0.8rem; line-height: 1.45; color: #ffb3bc; overflow-wrap: anywhere; }
+.zb-sc-line s { text-decoration-color: rgba(255, 93, 108, 0.8); }
+.zb-sc-line em { font-style: normal; color: #8ea6cc; margin-left: 0.5rem; }
+.zb-sc-line em::before { content: "→ "; }
+.zb-sc-line.ok { color: #aef3d9; }
+.zb-sc-cite {
+  display: inline-flex; align-items: center; gap: 0.35rem; max-width: 100%; margin-left: 2.6rem;
+  font-size: 11px; color: #8fb3e8; transition: color 160ms;
+}
+.zb-sc-cite span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zb-sc-cite:hover { color: #fff; }
+.zb-sc-list li:not(:has(.zb-sc-item.on)) .zb-sc-cite { display: none; }
+
+.zb-sc-cta { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 2.2rem; }
+.zb-sc-cta .zb-banner-btn { min-height: 2.75rem; padding: 0 1.4rem; font-size: 0.875rem; }
+.zb-sc-ghost {
+  cursor: pointer; min-height: 2.75rem; padding: 0 1.2rem; border-radius: 0.65rem; font-size: 0.875rem; font-weight: 600; color: #fff;
+  background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); transition: background 200ms;
+}
+.zb-sc-ghost:hover { background: rgba(255, 255, 255, 0.15); }
+
+@media (prefers-reduced-motion: reduce) {
+  .zb-sc-scenes img, .zb-sc-scenes img.on { transition: opacity 200ms ease; scale: 1.05; }
+  .zb-sc-progress { display: none; }
+  .zb-sc-item:hover { transform: none; }
+}

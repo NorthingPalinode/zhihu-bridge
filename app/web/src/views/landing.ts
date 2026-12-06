@@ -1,4 +1,5 @@
 import { icon, themeIcon } from "../ui/icons";
+import { renderDramaShowcase } from "./landingDrama";
 
 function renderCurvedSteppedArcSvg(): string {
   // Authentic tars.pro-inspired panoramic barrel-curved grid (viewBox 1350x560)
@@ -270,6 +271,7 @@ export function renderLanding(): string {
           </a>
           <nav class="col-span-2 col-start-1 row-start-2 mb-2 flex w-fit items-center gap-0.5 rounded-xl border border-border bg-muted/75 p-1 md:col-span-1 md:col-start-2 md:row-start-1 md:mb-0" aria-label="产品导航">
             <button type="button" data-landing-section="hero-interactive-zone" class="pill-nav-link cursor-pointer">产品概览</button>
+            <button type="button" data-landing-section="drama-showcase" class="pill-nav-link cursor-pointer">短剧放映厅</button>
             <button type="button" data-landing-section="landing-scenarios" class="pill-nav-link cursor-pointer">两大载体</button>
             <button type="button" data-landing-section="landing-compliance" class="pill-nav-link cursor-pointer">合规引擎</button>
           </nav>
@@ -344,6 +346,8 @@ export function renderLanding(): string {
         </div>
       </section>
 
+      ${renderDramaShowcase()}
+
       <!-- Framed Main Architectural Column -->
       <div class="mx-auto mt-10 max-w-5xl border-x border-border">
         <!-- 2. Centered Section Headline -->
@@ -386,8 +390,16 @@ export function renderLanding(): string {
         <!-- 4. Feature Split Row 2: AI Short Drama Subtitles -->
         <section class="grid border-b border-border md:grid-cols-2">
           <div class="zb-stage order-2 flex items-center justify-center border-t border-border p-8 sm:p-10 md:order-1 md:border-t-0 md:border-r">
-            <img src="/assets/feature-drama-func.png" alt="竖屏 AI 短剧画面、双语 SRT 字幕时间轴与礼节合规盾牌功能示意"
-              class="studio-img h-auto w-72 object-contain drop-shadow-[0_14px_28px_rgba(5,109,232,0.14)] sm:w-80" />
+            <figure class="relative w-56 overflow-hidden rounded-2xl shadow-[0_24px_48px_-18px_rgba(3,17,42,0.55)] ring-1 ring-black/5 sm:w-64">
+              <img src="/assets/drama/heir-ep01/cover.webp" width="720" height="1280" loading="lazy" decoding="async"
+                alt="示例短剧《豪门真千金归来》竖版剧照：女主居中，男主在侧后方，夜色中的豪宅"
+                class="aspect-[9/16] h-auto w-full object-cover" />
+              <figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-4 pb-4 pt-10 text-left">
+                <span class="block text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9cc6ff]">EP01 · US · TikTok</span>
+                <span class="mt-1 block text-lg font-extrabold leading-tight text-white">The Heiress Returns</span>
+                <span class="mt-0.5 block text-[11px] text-white/75">《豪门真千金归来》· 34 句 · 4 种语言</span>
+              </figcaption>
+            </figure>
           </div>
           <div class="order-1 flex flex-col justify-center space-y-5 p-8 sm:p-12 md:order-2">
             <span class="zb-chip zb-tone-info zb-chip-mono w-fit">SCENARIO 02 · AI 短剧字幕</span>
@@ -395,14 +407,14 @@ export function renderLanding(): string {
               短剧剧本与 SRT 字幕<br />文化爽点重构与礼节排雷
             </h3>
             <p class="text-sm leading-relaxed text-muted-foreground">
-              上传标准 .srt 字幕或中文剧本，自动拆句并实时校验英文阅读速率（CPS ≤ 17 字符/秒），规避欧美下跪羞辱与中东宗教饮食禁忌，直接导出双语 SRT 文件。
+              上传标准 .srt 字幕或中文剧本，AI 通读全剧找出直译会翻车的成语、网络黑话与文化禁忌，每处附知乎依据；在竖屏放映厅里按真实时间轴预览四个市场的字幕，导出双语 SRT、VTT 与 9:16 ASS。
             </p>
             <div class="flex flex-wrap items-center gap-3 pt-1">
               <button type="button" hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML"
                 class="btn zb-btn-glow" data-variant="primary" data-size="sm">
                 <span>新建 AI 短剧项目</span>${icon("arrowRight", "size-3.5")}
               </button>
-              <button type="button" hx-get="/hx/workbench/heir-ep01/materials" hx-target="#main-view" hx-swap="innerHTML"
+              <button type="button" hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view" hx-swap="innerHTML"
                 class="btn" data-variant="ghost" data-size="sm">体验示例</button>
             </div>
           </div>
