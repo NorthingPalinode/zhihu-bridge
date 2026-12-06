@@ -1,3 +1,4 @@
+import { riskScanKey } from "../drama/riskScan";
 import { renderMaterialsStep, renderInsightsStep, renderDramaContent, renderReviewStep } from "./dramaWorkbench";
 import { renderProductContentStep } from "../product/step4View";
 import { productPreviewToggle, renderProductLivePanel } from "../product/livePanel";
@@ -205,7 +206,7 @@ export function renderWorkbench(
     activeProjectId: p.id,
     step,
     header,
-    body: `<section ${p.scenario === "drama" && step === "materials" && p.needsAiFactExtraction ? `data-auto-extract-facts="${p.id}"` : ""} ${opts?.autoTranslate ? `data-auto-translate-drama="${p.id}"` : ""} ${p.scenario === "drama" && !p.isDemo && !p.riskScanAt && (p.dramaCues?.length ?? 0) > 0 ? `data-auto-risk-scan="${p.id}"` : ""} role="tabpanel" class="@container flex-[1_0_auto] px-4 py-5 sm:px-6 sm:py-6">${body}</section>`,
+    body: `<section ${p.scenario === "drama" && step === "materials" && p.needsAiFactExtraction ? `data-auto-extract-facts="${p.id}"` : ""} ${opts?.autoTranslate ? `data-auto-translate-drama="${p.id}"` : ""} ${p.scenario === "drama" && !p.isDemo && (p.dramaCues?.length ?? 0) > 0 && p.riskScanKey !== riskScanKey(p) ? `data-auto-risk-scan="${p.id}"` : ""} role="tabpanel" class="@container flex-[1_0_auto] px-4 py-5 sm:px-6 sm:py-6">${body}</section>`,
     footer: nextBar || undefined,
     rightPanel: p.scenario === "product" ? renderProductLivePanel(p, step, opts?.reviewTab ?? "adlaw") : undefined,
   });

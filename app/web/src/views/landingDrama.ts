@@ -153,14 +153,20 @@ export function installDramaShowcase(): void {
       flipAt = performance.now() + FLIP_MS;
     };
     const tick = () => {
-      if (!document.body.contains(root)) return;
+      if (!root.isConnected) return;
       if (mode === "auto" && phone.dataset.mode === "literal" && performance.now() >= flipAt) phone.dataset.mode = "localized";
       timer = window.setTimeout(tick, 200);
     };
-    let cycle = reduce ? 0 : window.setInterval(() => {
-      if (!document.body.contains(root)) { window.clearInterval(cycle); return; }
-      if (mode === "auto") show(current + 1);
-    }, LINE_MS);
+    let cycle = 0;
+    /** One scheduler for start and for clicks; it stops itself once the landing page is swapped out. */
+    const restartCycle = () => {
+      window.clearInterval(cycle);
+      if (reduce || mode !== "auto") return;
+      cycle = window.setInterval(() => {
+        if (!root.isConnected) { window.clearInterval(cycle); return; }
+        show(current + 1);
+      }, LINE_MS);
+    };
 
     root.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
@@ -168,16 +174,23 @@ export function installDramaShowcase(): void {
       const modeBtn = target.closest<HTMLElement>("[data-sc-mode]");
       if (pick) {
         show(Number(pick.dataset.scPick));
-        if (mode === "auto" && !reduce) { window.clearInterval(cycle); cycle = window.setInterval(() => mode === "auto" && show(current + 1), LINE_MS); }
+        restartCycle();
       } else if (modeBtn) {
         mode = modeBtn.dataset.scMode as typeof mode;
         root.querySelectorAll<HTMLElement>("[data-sc-mode]").forEach((b) => b.setAttribute("aria-checked", String(b === modeBtn)));
         phone.dataset.mode = mode === "localized" ? "localized" : mode === "literal" ? "literal" : phone.dataset.mode!;
         phone.classList.toggle("paused", mode !== "auto");
+        restartCycle();
       }
     });
+    // Reduced motion: hold the literal line still; the user flips it with the toggle.
+    if (reduce) {
+      mode = "literal";
+      root.querySelectorAll<HTMLElement>("[data-sc-mode]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.scMode === "literal")));
+    }
     show(0);
     tick();
+    restartCycle();
   };
   document.addEventListener("htmx:afterSettle", start);
   start();

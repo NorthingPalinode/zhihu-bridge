@@ -381,8 +381,8 @@ export interface ProjectData {
   /** Keyframes for the drama theater (built-in demos only; uploads fall back to a gradient stage). */
   dramaScenes?: DramaScene[];
   dramaCover?: string;
-  /** Set once the AI script risk scan has run for this project's cues. */
-  riskScanAt?: string;
+  /** Input fingerprint of the last completed AI script risk scan (see riskScanKey). */
+  riskScanKey?: string;
   adLawFindings: AdLawFinding[];
   culturalFindings: CulturalFinding[];
 }
