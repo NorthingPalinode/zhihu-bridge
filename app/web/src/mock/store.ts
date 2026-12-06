@@ -1,7 +1,16 @@
 import {
+  buildSingleCorpusInsight, extractCharacterProfiles, extractMatchedCorpusInsights,
+  getPresetPackInsights, IDIOM_PROVERB_CORPUS, planTimelineFixes,
+  type CorpusPackKey, type TimelineFixPreview,
+} from "../engine/knowledgeBase";
+import {
   buildProductCopyFromRaw,
   extractStructuredFacts,
   parseSrtOrScript,
+  localTranslateLine,
+  parseTimecodeRange,
+  buildDramaExport,
+  type DramaExportFormat,
   scanComplianceRules,
   type UploadedFilePayload,
 } from "../engine/parser";
@@ -40,7 +49,64 @@ export function visitorHeaders(): Record<string, string> {
 export type StepKey = "materials" | "insights" | "content" | "review";
 export type ScenarioKey = "product" | "drama";
 export type MarketKey = "US" | "GCC" | "JP" | "EU";
+export type LangKey = "en" | "ja" | "ar" | "es";
+export type PlatformKey = "general" | "tiktok" | "youtube" | "bilibili" | "meta";
 export type ReviewTab = "adlaw" | "customs";
+export const LANG_META: Record<
+  LangKey,
+  { label: string; short: string; englishName: string; maxCps: number; maxCpl: number }
+> = {
+  en: { label: "英语（EN）", short: "英语", englishName: "English", maxCps: 22, maxCpl: 64 },
+  ja: { label: "日语（JA）", short: "日语", englishName: "Japanese", maxCps: 11, maxCpl: 32 },
+  ar: { label: "阿拉伯语（AR）", short: "阿语", englishName: "Arabic", maxCps: 20, maxCpl: 58 },
+  es: { label: "西班牙语（ES）", short: "西语", englishName: "Spanish", maxCps: 22, maxCpl: 64 },
+};
+
+export function defaultLangForMarket(market: MarketKey): LangKey {
+  if (market === "JP") return "ja";
+  if (market === "GCC") return "ar";
+  return "en";
+}
+
+export const PLATFORM_META: Record<
+  PlatformKey,
+  { label: string; short: string; policyHint: string; aiStyleHint: string }
+> = {
+  general: {
+    label: "默认通用平台",
+    short: "通用平台",
+    policyHint: "跨平台通用法规与文化基线",
+    aiStyleHint: "Use clean, natural, compliance-safe phrasing suitable across major global platforms.",
+  },
+  tiktok: {
+    label: "TikTok / ReelShort",
+    short: "TikTok",
+    policyHint: "TikTok 防限流 Algospeak（避开暴力/精神污名/站外导流，推荐 cooked / unhinged / out of pocket 等爆款口语）",
+    aiStyleHint:
+      "Target TikTok / ReelShort vertical drama audience. Avoid shadowban triggers (kill/murder/suicide/psycho/free full episodes); prefer viral, punchy Gen-Z/drama phrasing like 'cooked', 'unhinged', 'out of pocket', 'take them down', 'drop her @'.",
+  },
+  youtube: {
+    label: "YouTube（防黄标）",
+    short: "YouTube",
+    policyHint: "YouTube 广告主友好规范（重点严防前 30 秒暴力/粗口/战争词汇触发 Limited Ads 黄标）",
+    aiStyleHint:
+      "Target YouTube Advertiser-Friendly (green-icon) monetization standards. Strictly avoid graphic violence, death, war, or profanity especially in the opening 30 seconds; use clean high-tension phrasing like 'take down', 'clash', 'lose control', 'cross the line'.",
+  },
+  bilibili: {
+    label: "B站（哔哩哔哩）",
+    short: "B站",
+    policyHint: "B站防隐形限流与社区友好规范（严防暴力直白词/拉踩网暴/诱导三连/私域导流，适配弹幕玩梗语境）",
+    aiStyleHint:
+      "Target Bilibili bilingual/drama audience. Avoid graphic violence, harassment, or off-platform funneling; keep English crisp and witty so it pairs naturally with popular Bilibili-safe phrasing (game over / rattled / absurd).",
+  },
+  meta: {
+    label: "Meta / IG Reels",
+    short: "Meta",
+    policyHint: "Meta Ads 防拒审红线（严禁 Personal Attributes 外貌痛点断言、免费全集误导与夸大承诺）",
+    aiStyleHint:
+      "Target Meta / Instagram Reels ad & drama policy. Never assert user personal attributes or misleading free promises; frame hooks around curiosity, story conflict, and positive aspiration.",
+  },
+};
 export type CulturalDim = "宗教与节庆" | "价值观与 DEI" | "符号数字色彩" | "幽默与语境" | "度量衡习惯";
 
 export const SCENARIO_META: Record<ScenarioKey, { label: string; short: string; defaultChannel: string }> = {
@@ -62,6 +128,9 @@ export const MARKET_META: Record<MarketKey, { label: string; short: string; lawF
   JP: { label: "日本（JP）", short: "日本 JP", lawFramework: "日本《景品表示法》+《药机法》广告审查标准" },
   EU: { label: "欧盟（EU）", short: "欧盟 EU", lawFramework: "欧盟 Omnibus 消费者指令 + CE/GDPR 宣称规范" },
 };
+
+export const TONE_OPTIONS = ["自然生活化", "强冲突快节奏", "克制专业", "高转化口播"] as const;
+export const DEFAULT_TONE = "自然生活化";
 
 export const CULTURAL_DIMS: CulturalDim[] = [
   "宗教与节庆",
@@ -105,6 +174,8 @@ export interface InsightItem {
   reason: string;
   zhihuCite: string;
   zhihuUrl?: string;
+  lang?: LangKey;
+  origin?: "ai" | "auto" | "manual" | "corpus";
   sourceMode?: "live" | "cache" | "seed" | "ai_inferred" | "custom";
   factRef?: string;
   enabled: boolean;
@@ -120,6 +191,13 @@ export interface InsightItem {
   zhihuExcerpt?: string;
 }
 
+export interface CharacterProfile {
+  speaker: string;
+  targetName: string;
+  voiceStyle: string;
+  lineCount: number;
+}
+
 export interface DramaCue {
   id: string;
   index: number;
@@ -129,6 +207,8 @@ export interface DramaCue {
   zh: string;
   en: string;
   note?: string;
+  complianceTag?: string;
+  translations?: Partial<Record<LangKey, string>>;
 }
 
 export interface ProductBulletTrace {
@@ -260,6 +340,13 @@ export interface ZhihuFeedbackBundle {
 }
 
 export interface ProjectData {
+  targetLang?: LangKey;
+  platform?: PlatformKey;
+  needsAiFactExtraction?: boolean;
+  aiFactExtractError?: string;
+  characters?: CharacterProfile[];
+  lastTimelineFixNote?: string;
+  lastTimelineFixes?: TimelineFixPreview[];
   id: string;
   name: string;
   scenario: ScenarioKey;
@@ -653,7 +740,7 @@ class ProjectStore {
     if (p.scenario === "product") return scanProductCompliance(p).adLaw;
     let list = p.adLawFindings.filter((f) => f.market === p.market);
     if (!list.length) {
-      list = scanComplianceRules(this.collectAllText(p), p.market, p.name).adLaw;
+      list = scanComplianceRules(this.collectAllText(p), p.market, p.name, p.scenario, p.platform).adLaw;
       p.adLawFindings.push(...list);
       this.save();
     }
@@ -664,7 +751,7 @@ class ProjectStore {
     if (p.scenario === "product") return scanProductCompliance(p).cultural;
     const list = p.culturalFindings.filter((f) => f.market === p.market);
     if (list.length > 0) return list;
-    const scanned = scanComplianceRules(this.collectAllText(p), p.market, p.name);
+    const scanned = scanComplianceRules(this.collectAllText(p), p.market, p.name, p.scenario, p.platform);
     p.culturalFindings.push(...scanned.cultural);
     this.save();
     return scanned.cultural;
@@ -672,7 +759,7 @@ class ProjectStore {
 
   rescanProject(projectId: string): ProjectData {
     const p = this.get(projectId);
-    const scanned = p.scenario === "product" ? scanProductCompliance(p) : scanComplianceRules(this.collectAllText(p), p.market, p.name);
+    const scanned = p.scenario === "product" ? scanProductCompliance(p) : scanComplianceRules(this.collectAllText(p), p.market, p.name, p.scenario, p.platform);
     p.adLawFindings = [...p.adLawFindings.filter((f) => f.market !== p.market), ...scanned.adLaw];
     p.culturalFindings = [...p.culturalFindings.filter((f) => f.market !== p.market), ...scanned.cultural];
     p.updatedAt = "刚刚重新扫描";
@@ -766,6 +853,64 @@ class ProjectStore {
     return p;
   }
 
+  updateFact(projectId: string, factId: string, label: string, value: string): ProjectData {
+    const p = this.get(projectId);
+    const f = p.facts.find((x) => x.id === factId);
+    if (f) {
+      if (label.trim()) f.label = label.trim();
+      if (value.trim()) f.value = value.trim();
+      f.source = f.source.includes("已矫正") ? f.source : `${f.source} · 已矫正`;
+      f.status = "confirmed";
+      p.updatedAt = "已矫正核心事实";
+      this.save(projectId);
+    }
+    return p;
+  }
+
+  replaceAiExtractedFacts(
+    projectId: string,
+    items: { label: string; value: string; source?: string }[]
+  ): ProjectData {
+    const p = this.get(projectId);
+    // Keep manually added/confirmed facts and project config facts; replace pending placeholder/previous AI facts
+    const preserved = p.facts.filter(
+      (f) =>
+        f.label === "目标市场" ||
+        f.source.includes("人工") ||
+        f.source.includes("已矫正") ||
+        (f.status === "confirmed" && !/^(SRT 字幕规模|核心内容摘要)$/.test(f.label))
+    );
+    const seen = new Set(preserved.map((f) => f.label));
+    const fresh: FactItem[] = [];
+    for (const item of items) {
+      const label = (item.label || "").trim().slice(0, 24);
+      const value = (item.value || "").trim().slice(0, 200);
+      if (!label || !value || seen.has(label)) continue;
+      seen.add(label);
+      fresh.push({
+        id: `f-ai-${Date.now().toString(36)}-${fresh.length + 1}`,
+        label,
+        value,
+        source: item.source || "AI Agent 提取",
+        status: "pending",
+      });
+    }
+    p.facts = [...fresh, ...preserved];
+    p.needsAiFactExtraction = false;
+    p.aiFactExtractError = undefined;
+    p.updatedAt = `AI 已提取 ${fresh.length} 条核心事实`;
+    this.save(projectId);
+    return p;
+  }
+
+  setAiFactExtractError(projectId: string, errMsg?: string): ProjectData {
+    const p = this.get(projectId);
+    p.needsAiFactExtraction = false;
+    p.aiFactExtractError = errMsg;
+    this.save(projectId);
+    return p;
+  }
+
   deleteFact(projectId: string, factId: string): ProjectData {
     const p = this.get(projectId);
     p.facts = p.facts.filter((f) => f.id !== factId);
@@ -774,11 +919,185 @@ class ProjectStore {
   }
 
   // --- Insight CRUD ---
+  getTargetLang(p: ProjectData): LangKey {
+    return p.targetLang ?? defaultLangForMarket(p.market);
+  }
+
+  getCharacters(p: ProjectData): CharacterProfile[] {
+    if (!p.dramaCues?.length) return [];
+    const previous = new Map(p.characters?.map((character) => [character.speaker, character]));
+    p.characters = extractCharacterProfiles(p.dramaCues, this.getTargetLang(p)).map((character) => {
+      const saved = previous.get(character.speaker);
+      return saved ? { ...saved, lineCount: character.lineCount } : character;
+    });
+    return p.characters;
+  }
+
+  updateCharacter(projectId: string, speaker: string, targetName: string, voiceStyle: string): ProjectData {
+    const p = this.get(projectId);
+    const chars = this.getCharacters(p);
+    const hit = chars.find((c) => c.speaker === speaker);
+    if (hit) {
+      if (targetName.trim()) hit.targetName = targetName.trim();
+      if (voiceStyle.trim()) hit.voiceStyle = voiceStyle.trim();
+      p.updatedAt = "已更新人物设定一致性";
+      this.save(projectId);
+    }
+    return p;
+  }
+
+  fixTimelineOverlaps(projectId: string, mode: "overlaps" | "all" = "overlaps"): { count: number; summary: string } {
+    const p = this.get(projectId);
+    if (!p.dramaCues || p.dramaCues.length === 0) return { count: 0, summary: "" };
+    const plan = planTimelineFixes(p.dramaCues, mode);
+    if (plan.length === 0) return { count: 0, summary: "当前所有时间轴均正常，无需调整" };
+
+    const actions = new Set<string>();
+    for (const fix of plan) {
+      const cue = p.dramaCues.find((c) => c.index === fix.cueIndex);
+      if (cue) {
+        cue.timecode = fix.afterTimecode;
+        cue.durationSec = fix.newDurationSec;
+        cue.note = `已自动校准时间轴（${fix.actionLabel}）`;
+        actions.add(fix.actionLabel);
+      }
+    }
+    const summary = `已按「${Array.from(actions).join(" + ")}」修正 ${plan.length} 条时间轴（首条变更：#${plan[0].cueIndex} → ${plan[0].afterTimecode}）`;
+    p.lastTimelineFixNote = summary;
+    p.lastTimelineFixes = plan;
+    p.updatedAt = `已校准 ${plan.length} 条时间轴`;
+    this.save(projectId);
+    return { count: plan.length, summary };
+  }
+
+  undoTimelineFix(projectId: string): number {
+    const p = this.get(projectId);
+    const prevFixes = p.lastTimelineFixes;
+    if (!p.dramaCues || !prevFixes || prevFixes.length === 0) return 0;
+    let restored = 0;
+    for (const fx of prevFixes) {
+      const cue = p.dramaCues.find((c) => c.index === fx.cueIndex);
+      if (cue) {
+        cue.timecode = fx.beforeTimecode;
+        cue.durationSec = fx.beforeDurationSec;
+        cue.note = "已撤销自动校准，恢复原始时间轴";
+        restored++;
+      }
+    }
+    p.lastTimelineFixNote = undefined;
+    p.lastTimelineFixes = undefined;
+    p.updatedAt = `已撤销 ${restored} 条时间轴修改`;
+    this.save(projectId);
+    return restored;
+  }
+
+  syncCorpusInsights(projectId: string): number {
+    const p = this.get(projectId);
+    const lang = this.getTargetLang(p);
+    const existing = new Set(p.insights.map((i) => i.term));
+    const matched = extractMatchedCorpusInsights(this.collectAllText(p), p.market, lang).filter(
+      (m) => !existing.has(m.term)
+    );
+    if (matched.length > 0) {
+      // Append AFTER existing AI-generated insights so AI items are never pushed away or overwritten!
+      p.insights.push(...matched);
+      this.save(projectId);
+    }
+    return matched.length;
+  }
+
+  toggleCorpusEntry(projectId: string, entryId: string): { added: boolean; term: string } {
+    const p = this.get(projectId);
+    const lang = this.getTargetLang(p);
+    const entry = IDIOM_PROVERB_CORPUS.find((e) => e.id === entryId);
+    if (!entry) return { added: false, term: "" };
+    const existingIdx = p.insights.findIndex((i) => i.term === entry.term);
+    if (existingIdx >= 0) {
+      // Only remove if it's a corpus/auto item; never wipe a user's AI-generated insight
+      if (p.insights[existingIdx].origin !== "ai") {
+        p.insights.splice(existingIdx, 1);
+        this.save(projectId);
+      }
+      return { added: false, term: entry.term };
+    }
+    const item = buildSingleCorpusInsight(entryId, lang);
+    if (item) {
+      // Append cleanly below any AI-generated insights so AI findings remain top & untouched
+      p.insights.push(item);
+      p.updatedAt = `已选用语料：${entry.term}`;
+      this.save(projectId);
+      return { added: true, term: entry.term };
+    }
+    return { added: false, term: "" };
+  }
+
+  applyCorpusPack(projectId: string, pack: CorpusPackKey): number {
+    const p = this.get(projectId);
+    const lang = this.getTargetLang(p);
+    const existing = new Set(p.insights.map((i) => i.term));
+    const toAdd = getPresetPackInsights(pack, existing, lang);
+    if (toAdd.length > 0) {
+      p.insights.push(...toAdd);
+      p.updatedAt = "已补充预置语料";
+      this.save(projectId);
+    }
+    return toAdd.length;
+  }
+
+  private relocalizeCorpusInsightsForLang(p: ProjectData, lang: LangKey): void {
+    // Update BOTH literal & localized for all corpus/auto/starter cards to match the active language cleanly;
+    // STRICTLY preserve user's AI-generated ("ai") and manually-added ("manual") insights!
+    const starterByLang: Record<LangKey, { literal: string; localized: string }> = {
+      en: {
+        literal: "逐字直译中文长句（易超 17 字符/秒）",
+        localized: "Concise, punchy spoken English aligned with reading speed",
+      },
+      ja: {
+        literal: "中国語の長文をそのまま直訳（1秒7文字を超過しやすい）",
+        localized: "自然でテンポの良い日本語字幕（1秒7文字以内）",
+      },
+      ar: {
+        literal: "ترجمة حرفية طويلة تفوق سرعة القراءة",
+        localized: "ترجمة عربية طبيعية وسريعة الإيقاع للعرض الرأسي",
+      },
+      es: {
+        literal: "Traducción literal larga que excede el ritmo de lectura",
+        localized: "Subtítulos naturales y concisos en español",
+      },
+    };
+    for (const ins of p.insights) {
+      if (ins.origin === "ai" || ins.origin === "manual") continue;
+      const entry = IDIOM_PROVERB_CORPUS.find((e) => e.term === ins.term || e.pattern.test(ins.term));
+      if (entry) {
+        ins.literal = entry.literalByLang[lang] || entry.literal;
+        ins.localized = entry.localizedByLang[lang] || entry.localized;
+        ins.lang = lang;
+      } else if (/短剧口语节奏|卖点本地化表达|中式强冲突台词|国内爆款绝对化卖点/.test(ins.term)) {
+        ins.term = p.scenario === "drama" ? `${LANG_META[lang].short}短剧口语节奏` : `${LANG_META[lang].short}卖点本地化表达`;
+        ins.literal = starterByLang[lang].literal;
+        ins.localized = starterByLang[lang].localized;
+        ins.lang = lang;
+      }
+    }
+  }
+
+  private switchDramaLanguage(p: ProjectData, lang: LangKey): void {
+    const previous = this.getTargetLang(p);
+    if (previous === lang) return;
+    for (const cue of p.dramaCues ?? []) {
+      const translations = cue.translations ??= {};
+      translations[previous] = cue.en;
+      cue.en = translations[lang] ?? localTranslateLine(cue.zh, lang);
+    }
+    p.targetLang = lang;
+    this.relocalizeCorpusInsightsForLang(p, lang);
+  }
+
   toggleInsight(projectId: string, insightId: string): ProjectData {
     const p = this.get(projectId);
     const ins = p.insights.find((x) => x.id === insightId);
     if (ins) ins.enabled = !ins.enabled;
-    this.save();
+    this.save(projectId);
     return p;
   }
 
@@ -789,7 +1108,8 @@ class ProjectStore {
     localized: string,
     reason: string,
     zhihuCite?: string,
-    zhihuUrl?: string
+    zhihuUrl?: string,
+    origin: "ai" | "manual" = "manual"
   ): ProjectData {
     const p = this.get(projectId);
     if (term.trim() && localized.trim()) {
@@ -799,12 +1119,12 @@ class ProjectStore {
         literal: literal.trim() || term.trim(),
         localized: localized.trim(),
         reason: reason.trim() || "自定义本地化表达规则",
-        ...(p.scenario === "product" ? { sourceMode: "custom" as const } : {}),
+        ...(p.scenario === "product" ? { sourceMode: "custom" as const } : { origin, lang: this.getTargetLang(p) }),
         zhihuCite: zhihuCite || "知乎跨文化转译讨论",
         zhihuUrl: zhihuUrl || `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(term.trim() + " 出海 翻译")}`,
         enabled: true,
       });
-      this.save();
+      this.save(projectId);
     }
     return p;
   }
@@ -812,7 +1132,7 @@ class ProjectStore {
   deleteInsight(projectId: string, insightId: string): ProjectData {
     const p = this.get(projectId);
     p.insights = p.insights.filter((i) => i.id !== insightId);
-    this.save();
+    this.save(projectId);
     return p;
   }
 
@@ -840,18 +1160,52 @@ class ProjectStore {
     const cue = p.dramaCues?.find((c) => c.id === cueId);
     if (cue) {
       Object.assign(cue, patch);
+      if (patch.timecode) cue.durationSec = parseTimecodeRange(patch.timecode)?.durationSec ?? cue.durationSec;
       p.updatedAt = "刚刚更新";
-      this.save();
+      this.save(projectId);
     }
     return p;
+  }
+
+  private findTargetDramaCue(p: ProjectData, excerpt?: string, location?: string): DramaCue | undefined {
+    const cues = p.dramaCues;
+    if (!cues || cues.length === 0) return undefined;
+    // 1. Match explicit cue index in location like "#02" or "第 2 条"
+    const numMatch = (location ?? "").match(/#0?(\d+)|第\s*(\d+)\s*条/);
+    if (numMatch) {
+      const idx = Number(numMatch[1] || numMatch[2]);
+      const byIdx = cues.find((c) => c.index === idx);
+      if (byIdx) return byIdx;
+    }
+    // 2. Match exact excerpt or clean keyword tokens against zh or en
+    const clean = (excerpt ?? "").replace(/[「」『』“”"']/g, "").trim();
+    if (clean) {
+      const exact = cues.find((c) => c.zh.includes(clean) || c.en.toLowerCase().includes(clean.toLowerCase()));
+      if (exact) return exact;
+      const tokens = clean
+        .split(/[\s，。！？、·/]+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 2);
+      for (const tok of tokens) {
+        const hit = cues.find((c) => c.zh.includes(tok) || c.en.toLowerCase().includes(tok.toLowerCase()));
+        if (hit) return hit;
+      }
+      if (clean.length >= 3) {
+        const prefix = clean.slice(0, 3);
+        const hit = cues.find((c) => c.zh.includes(prefix));
+        if (hit) return hit;
+      }
+    }
+    return undefined;
   }
 
   addDramaCue(projectId: string, speaker: string, zh: string, en: string): ProjectData {
     const p = this.get(projectId);
     if (!p.dramaCues) p.dramaCues = [];
     const idx = p.dramaCues.length + 1;
-    const startSec = idx * 3 + 1;
-    const fmt = (s: number) => `00:00:${String(s).padStart(2, "0")},000`;
+    const lastCue = p.dramaCues.at(-1);
+    const startSec = lastCue ? parseTimecodeRange(lastCue.timecode)?.endSec ?? idx * 3 + 1 : 1;
+    const fmt = (s: number) => new Date(s * 1000).toISOString().slice(11, 23).replace(".", ",");
     p.dramaCues.push({
       id: `cue-${Date.now().toString(36)}`,
       index: idx,
@@ -859,18 +1213,20 @@ class ProjectStore {
       durationSec: 3.0,
       speaker: speaker.trim() || `角色 ${idx}`,
       zh: zh.trim() || "新增中文台词",
-      en: en.trim() || "New English subtitle line.",
+      en: en.trim() || localTranslateLine(zh, this.getTargetLang(p)),
       note: "手动新增字幕",
     });
-    this.save();
+    this.save(projectId);
     return p;
   }
 
   deleteDramaCue(projectId: string, cueId: string): ProjectData {
     const p = this.get(projectId);
     if (!p.dramaCues) return p;
+    p.lastTimelineFixes = undefined;
+    p.lastTimelineFixNote = undefined;
     p.dramaCues = p.dramaCues.filter((c) => c.id !== cueId).map((c, i) => ({ ...c, index: i + 1 }));
-    this.save();
+    this.save(projectId);
     return p;
   }
 
@@ -887,16 +1243,17 @@ class ProjectStore {
       this.save();
       return p;
     }
-    const f = this.getAdLawFindings(p).find((x) => x.id === findingId);
-    if (f) {
-      const opt = f.options.find((o) => o.id === optionId);
-      f.selectedOption = optionId;
-      if (opt && p.productCopy) {
-        p.productCopy.subheadline = opt.preview;
-      }
-      p.updatedAt = "已应用合规改写";
-      this.save();
+    const finding = this.getAdLawFindings(p).find((item) => item.id === findingId);
+    const option = finding?.options.find((item) => item.id === optionId);
+    if (!finding || !option) return p;
+    finding.selectedOption = option.id;
+    const cue = this.findTargetDramaCue(p, finding.excerpt, finding.location);
+    if (cue && this.getTargetLang(p) === "en") {
+      cue.en = option.preview;
+      cue.note = "已应用合规改写";
     }
+    p.updatedAt = "已应用合规改写";
+    this.save(projectId);
     return p;
   }
 
@@ -912,28 +1269,54 @@ class ProjectStore {
       this.save();
       return p;
     }
-    const f = this.getCulturalFindings(p).find((x) => x.id === findingId);
-    if (f) {
-      f.selectedOption = optionId;
-      const opt = f.options.find((o) => o.id === optionId);
-      if (opt && p.dramaCues && p.dramaCues.length > 0) {
-        const target = p.dramaCues.find((c) => f.excerpt && c.zh.includes(f.excerpt.slice(0, 4))) ?? p.dramaCues[0];
-        target.en = opt.preview;
-        target.note = `已应用风俗改写（${f.dimension}）`;
-      } else if (opt && p.productCopy && p.productCopy.bullets.length > 0) {
-        p.productCopy.bullets[1] = opt.preview;
-      }
-      p.updatedAt = "已应用风俗适配";
-      this.save();
+    const finding = this.getCulturalFindings(p).find((item) => item.id === findingId);
+    const option = finding?.options.find((item) => item.id === optionId);
+    if (!finding || !option) return p;
+    finding.selectedOption = option.id;
+    const cue = this.findTargetDramaCue(p, finding.excerpt, finding.location);
+    if (cue && this.getTargetLang(p) === "en") {
+      cue.en = option.preview;
+      cue.note = "已应用风俗适配";
     }
+    p.updatedAt = "已应用风俗适配";
+    this.save(projectId);
     return p;
   }
 
-  updateSettings(projectId: string, market?: MarketKey, tone?: string): ProjectData {
+  updateSettings(
+    projectId: string,
+    market?: MarketKey,
+    tone?: string,
+    platform?: PlatformKey,
+    targetLang?: LangKey
+  ): ProjectData {
     const p = this.get(projectId);
-    if (market && MARKET_META[market]) p.market = market;
+    if (p.scenario === "product") {
+      if (market && MARKET_META[market]) p.market = market;
+      if (tone) p.tone = tone;
+      this.save();
+      return p;
+    }
+    let needRescan = false;
+    if (market && MARKET_META[market] && p.market !== market) {
+      this.switchDramaLanguage(p, targetLang ?? defaultLangForMarket(market));
+      p.market = market;
+      needRescan = true;
+    } else if (targetLang && LANG_META[targetLang]) {
+      this.switchDramaLanguage(p, targetLang);
+    }
+    if (platform && PLATFORM_META[platform] && (p.platform ?? "general") !== platform) {
+      p.platform = platform;
+      needRescan = true;
+    }
     if (tone) p.tone = tone;
-    this.save();
+    if (needRescan) {
+      const scanned = scanComplianceRules(this.collectAllText(p), p.market, p.name, p.scenario, p.platform ?? "general");
+      p.adLawFindings = [...p.adLawFindings.filter((f) => f.market !== p.market), ...scanned.adLaw];
+      p.culturalFindings = [...p.culturalFindings.filter((f) => f.market !== p.market), ...scanned.cultural];
+      p.updatedAt = `已按 ${PLATFORM_META[p.platform ?? "general"].short} 重扫`;
+    }
+    this.save(projectId);
     return p;
   }
 
@@ -995,18 +1378,19 @@ class ProjectStore {
           : {}),
       });
       if (p.scenario === "product") continue;
-      const extraFacts = extractStructuredFacts(f.content, f.name);
+      const extraFacts = extractStructuredFacts(f.content, f.name, "drama");
       for (const ef of extraFacts) {
         if (!p.facts.some((x) => x.label === ef.label)) p.facts.push(ef);
       }
       if (p.scenario === "drama" && f.content.trim()) {
-        const extraCues = parseSrtOrScript(f.content);
+        const extraCues = parseSrtOrScript(f.content, this.getTargetLang(p));
         if (!p.dramaCues) p.dramaCues = [];
         const baseIdx = p.dramaCues.length;
-        p.dramaCues.push(...extraCues.map((c, i) => ({ ...c, index: baseIdx + i + 1 })));
+        p.dramaCues.push(...extraCues.map((c, i) => ({ ...c, id: crypto.randomUUID(), index: baseIdx + i + 1 })));
       }
     }
     if (p.scenario === "product") this.updateProductFacts(p, previous);
+    else if (files.some((file) => file.content.trim())) p.needsAiFactExtraction = true;
     p.updatedAt = "已追加素材";
     this.save(projectId);
     return p;
@@ -1071,7 +1455,8 @@ class ProjectStore {
     rawText: string,
     uploadedFiles: UploadedFilePayload[] = [],
     draftText = "",
-    draftFiles: UploadedFilePayload[] = []
+    draftFiles: UploadedFilePayload[] = [],
+    dramaSettings?: { lang?: LangKey; platform?: PlatformKey; tone?: string }
   ): ProjectData {
     const id = `proj-${Date.now().toString(36)}${scenario === "product" ? "-" + Math.random().toString(36).slice(2, 9) : ""}`;
     const cleanName = name.trim() || (scenario === "drama" ? "未命名短剧字幕" : "未命名产品广告");
@@ -1150,7 +1535,7 @@ class ProjectStore {
     const primarySourceName = sources[0]?.name ?? "初始输入";
     const extractedFacts = scenario === "product"
       ? extractProductFacts(sources)
-      : extractStructuredFacts(combinedRaw, primarySourceName);
+      : extractStructuredFacts(combinedRaw, primarySourceName, scenario);
     extractedFacts.push({
       id: `f-${id}-market`,
       label: "目标市场",
@@ -1159,19 +1544,16 @@ class ProjectStore {
       status: "confirmed",
     });
 
-    const dramaCues =
-      scenario === "drama"
-        ? parseSrtOrScript(
-            combinedRaw || "管家：三年之期已到，恭迎大小姐回府！\n继母：还不快跪下磕头认错！"
-          )
-        : undefined;
+    const targetLang = dramaSettings?.lang ?? defaultLangForMarket(market);
+    const platform = dramaSettings?.platform ?? "tiktok";
+    const dramaCues = scenario === "drama" ? parseSrtOrScript(combinedRaw, targetLang) : undefined;
 
     const productCopy =
       scenario === "product"
         ? buildProductCopyFromRaw(cleanName, market, combinedRaw, extractedFacts.filter(isSpecification))
         : undefined;
 
-    const scanned = scenario === "drama" ? scanComplianceRules(`${cleanName}\n${combinedRaw}`, market, cleanName)
+    const scanned = scenario === "drama" ? scanComplianceRules(`${cleanName}\n${combinedRaw}`, market, cleanName, scenario, platform)
       : { adLaw: [], cultural: [] };
 
     const proj: ProjectData = {
@@ -1180,22 +1562,13 @@ class ProjectStore {
       scenario,
       market,
       channel: meta.defaultChannel,
-      tone: scenario === "drama" ? "强冲突快节奏" : "克制专业",
+      tone: scenario === "drama" ? dramaSettings?.tone || DEFAULT_TONE : "克制专业",
+      ...(scenario === "drama" ? { targetLang, platform, needsAiFactExtraction: combinedRaw.length >= 10 } : {}),
       updatedAt: "刚刚创建",
       unlockedSteps: ["materials"],
       sources,
       facts: extractedFacts,
-      insights: scenario === "product" ? [] : [
-        {
-          id: `i-${id}-1`,
-          term: "中式强冲突台词",
-          literal: "Direct word-for-word subtitle",
-          localized: "Punchy, culturally adapted English dialogue",
-          reason: `已按 ${MARKET_META[market].label} 受众认知与平台政策生成初步改写建议。`,
-          zhihuCite: "知乎内容出海实操经验 · 1.2k 赞同",
-          enabled: true,
-        },
-      ],
+      insights: scenario === "product" ? [] : extractMatchedCorpusInsights(combinedRaw, market, targetLang),
       productCopy,
       dramaCues,
       adLawFindings: scanned.adLaw,
@@ -1207,10 +1580,13 @@ class ProjectStore {
     return proj;
   }
 
+  buildDramaExportByFormat(p: ProjectData, format: DramaExportFormat): { label: string; ext: string; content: string } {
+    return buildDramaExport(p.dramaCues ?? [], format, p.name);
+  }
+
   buildPrimaryExport(p: ProjectData): { label: string; ext: string; content: string } {
     if (p.scenario === "drama" && p.dramaCues) {
-      const srt = p.dramaCues.map((c) => `${c.index}\n${c.timecode}\n${c.en}\n${c.zh}`).join("\n\n");
-      return { label: "双语 SRT 字幕", ext: "srt", content: srt };
+      return this.buildDramaExportByFormat(p, "srt-bi");
     }
     const c = p.productCopy;
     const md = [

@@ -447,10 +447,10 @@ try {
   assert.equal(await page.locator("[data-product-studio]").count(), 0);
   assert.equal(await preview.count(), 0);
   const firstCue = page.locator('form[hx-post*="/drama/"]:has(input[name="timecode"])').first();
-  const english = firstCue.locator('input[name="en"]');
+  const english = firstCue.locator('textarea[name="en"]');
   await english.fill("This deliberately long subtitle exceeds the reading speed limit for this cue.");
   await firstCue.getByRole("button", { name: "保存" }).click();
-  await firstCue.getByText(/字\/秒 · 偏长/).waitFor();
+  await firstCue.locator(".text-destructive").getByText(/CPS/).waitFor();
   await button("导出交付包").click();
   assert.match(await page.locator("#export-preview").innerText(), /-->.*\n/);
   assert.deepEqual(errors, []);

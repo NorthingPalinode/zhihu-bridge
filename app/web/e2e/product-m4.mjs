@@ -440,7 +440,7 @@ try {
   await button(page, "合规与礼节排查单").click();
   await preview(page).getByText(/合规与礼节习俗排查报告/).waitFor();
   await button(page, "知乎语境术语表").click();
-  await preview(page).getByText(/依据/).waitFor();
+  await page.waitForFunction(() => document.querySelector("#export-preview")?.textContent.includes("依据："));
   assert.deepEqual(errors, []);
   console.log("M4 drama: three original tabs and byte-for-byte SRT download passed");
 } finally {

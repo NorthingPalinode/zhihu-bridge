@@ -1,7 +1,8 @@
+import { runDramaAiTranslation, syncDramaView } from "./drama/actions";
 import "./styles.css";
 import htmx from "htmx.org";
 import { callLlmChat, getBackendCapabilities, hasLiveLlm, hydrateBackendCapabilities, searchZhihuInternal } from "./engine/llm";
-import { localTranslateLine, type UploadedFilePayload } from "./engine/parser";
+import { type UploadedFilePayload } from "./engine/parser";
 import { installHtmxMockAdapter } from "./mock/htmxAdapter";
 import { MARKET_META, store, type ReviewTab, type StepKey } from "./mock/store";
 import { runWithAiTransition } from "./ui/aiLoader";
@@ -248,6 +249,11 @@ window.zbRemoveModalFile = (role: "evidence" | "draft", index: number) => {
 };
 
 window.zbChangeUploadScenario = (select: HTMLSelectElement) => {
+  const fields = select.form?.querySelector<HTMLFieldSetElement>("#proj-drama-settings");
+  if (fields) {
+    fields.disabled = select.value !== "drama";
+    fields.classList.toggle("hidden", fields.disabled);
+  }
   const input = select.form?.querySelector<HTMLInputElement>("#proj-file-input");
   if (input) input.accept = select.value === "drama" ? ".srt,.md,.txt,.csv" : PRODUCT_FILE_ACCEPT;
   const label = select.form?.querySelector("#proj-file-label");
@@ -406,6 +412,10 @@ window.zbAppendProjectFiles = async (projectId: string, input: HTMLInputElement)
   if (!product || input.isConnected) {
     htmx.ajax("get", `/hx/workbench/${projectId}/materials`, { target: "#main-view", swap: "innerHTML" });
   }
+  if (!product) {
+    showToast("已追加短剧素材");
+    return;
+  }
   const unreadable = files.filter((file) => file.status && file.status !== "parsed").length;
   showToast(
     unreadable
@@ -455,6 +465,7 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
       await refreshProductInsights(p);
       store.save();
     } else if (nextStep === "insights") {
+      store.syncCorpusInsights(projectId);
       const hits = await searchZhihuInternal(`${p.name} ${MARKET_META[p.market].short} 出海 翻译 避坑`);
       const topHit = hits[0];
       if (hasLiveLlm()) {
@@ -478,9 +489,10 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
                 parsed.localized,
                 parsed.reason ?? "实时 AI 语境洞察",
                 topHit?.title ?? "知乎跨文化转译讨论",
-                topHit?.url
+                topHit?.url,
+                "ai"
               );
-              aiNote = "（已调用 Codex + 知乎站内检索）";
+              aiNote = "（已生成 AI 转译建议）";
             }
           }
         } catch {
@@ -505,6 +517,9 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
     } else if (nextStep === "content" && p.scenario === "product" && !store.isStepUnlocked(p, "content")) {
       store.updateProductCopy(projectId, assembleProductCopy(p, { preserveUserEdits: true }));
     }
+    if (nextStep === "content" && p.scenario === "drama" && !store.isStepUnlocked(p, "content")) {
+      if (await runDramaAiTranslation(p)) aiNote = "（已精译短剧字幕）";
+    }
     store.unlockStep(projectId, nextStep);
   });
 
@@ -528,55 +543,6 @@ window.zbRescanWithAi = async (projectId: string, reviewTab: ReviewTab) => {
 document.addEventListener("input", handleProductEdit);
 window.zbUploadProductImage = (projectId, input) => uploadProductImage(projectId, input, showToast);
 window.zbAiRewriteProduct = (projectId) => rewriteProductCopy(projectId, showToast);
-
-// Live LLM or Local Engine Translation for Short Drama Subtitles
-window.zbAiTranslateDrama = async (projectId: string) => {
-  const p = store.get(projectId);
-  if (!p.dramaCues || p.dramaCues.length === 0) return;
-  let usedLive = false;
-
-  await runWithAiTransition(
-    "正在重译 AI 短剧双语字幕…",
-    ["解析角色语气与情绪冲突", "按海外观众习惯重构台词", "校验每条字幕 CPS 阅读速率"],
-    async () => {
-      if (hasLiveLlm()) {
-        try {
-          const lines = p.dramaCues!.map((c) => `${c.index}. ${c.zh}`).join("\n");
-          const reply = await callLlmChat(
-            `You are a top short-drama subtitle localizer for ${MARKET_META[p.market].label}. Keep each subtitle punchy (<45 chars). Return one translated English line per input line without numbering.`,
-            lines,
-            320
-          );
-          if (reply) {
-            const translated = reply
-              .split("\n")
-              .map((l) => l.replace(/^\d+[\.\)]\s*/, "").trim())
-              .filter(Boolean);
-            p.dramaCues!.forEach((c, idx) => {
-              if (translated[idx]) {
-                c.en = translated[idx];
-                c.note = "已由实时 AI 重译";
-              }
-            });
-            store.save();
-            usedLive = true;
-            return;
-          }
-        } catch {
-          // fallback below
-        }
-      }
-      p.dramaCues!.forEach((c) => {
-        c.en = localTranslateLine(c.zh);
-        c.note = "已由本地语境规则重译";
-      });
-      store.save();
-    }
-  );
-
-  htmx.ajax("get", `/hx/workbench/${projectId}/content`, { target: "#main-view", swap: "innerHTML" });
-  showToast(usedLive ? "实时 AI 字幕重译完成" : "已由本地规则引擎重译字幕（后端配置模型 Key 后自动启用实时 AI）");
-};
 
 window.zbGenerateAiPoster = (projectId: string, step: StepKey, reviewTab: ReviewTab) => generateAiPoster(projectId, step, reviewTab, showToast);
 window.zbSaveAiPosterText = (projectId: string) => saveAiPosterText(projectId);
@@ -862,6 +828,7 @@ interface ViewPosition {
   sidebarY: number;
   tabsX: number;
   drawerOpen: boolean;
+  openDramaDrawers: string[];
   rightOpen: boolean;
   rightFocus?: string;
 }
@@ -897,6 +864,7 @@ mainView.addEventListener("htmx:beforeSwap", (event) => {
     workspaceY: workspaceScroll()?.scrollTop ?? 0,
     sidebarY: sidebarScroll()?.scrollTop ?? 0,
     tabsX: workbenchTabs()?.scrollLeft ?? 0,
+    openDramaDrawers: [...mainView.querySelectorAll<HTMLDetailsElement>("details[data-drawer-id][open]")].map((el) => el.dataset.drawerId ?? ""),
     drawerOpen: view?.hasAttribute("data-drawer-open") ?? false,
     rightOpen: view?.hasAttribute("data-right-panel-open") ?? false,
     rightFocus: focused && rightPanel()?.contains(focused) ? focused.id : undefined,
@@ -941,7 +909,13 @@ mainView.addEventListener("htmx:afterSwap", (event) => {
       view.querySelector<HTMLButtonElement>("[data-workspace-drawer-open]")?.focus({ preventScroll: true });
     }
   }
+  if (sameRoute) {
+    for (const drawer of view.querySelectorAll<HTMLDetailsElement>("details[data-drawer-id]")) {
+      if (previous.openDramaDrawers.includes(drawer.dataset.drawerId ?? "")) drawer.open = true;
+    }
+  }
   window.scrollTo({ top: sameRoute ? previous.windowY : 0, behavior: "instant" });
+  syncDramaView(view, sameRoute);
 });
 
 installHtmxMockAdapter({

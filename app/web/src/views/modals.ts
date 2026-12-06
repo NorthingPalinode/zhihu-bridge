@@ -1,4 +1,4 @@
-import { MARKET_META, SCENARIO_META, store, type MarketKey, type ScenarioKey } from "../mock/store";
+import { DEFAULT_TONE, LANG_META, MARKET_META, PLATFORM_META, TONE_OPTIONS, SCENARIO_META, store, type MarketKey, type ScenarioKey } from "../mock/store";
 import { icon } from "../ui/icons";
 import { escapeHtml } from "./home";
 
@@ -71,6 +71,29 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
             </select>
           </div>
         </div>
+
+
+        <fieldset id="proj-drama-settings" class="grid gap-3 sm:grid-cols-3 ${isProduct ? "hidden" : ""}" ${isProduct ? "disabled" : ""}>
+          <label class="space-y-1 text-xs font-medium text-foreground">
+            <span>目标语种</span>
+            <select name="targetLang" class="select w-full">
+              <option value="">按地区推荐</option>
+              ${Object.entries(LANG_META).map(([key, meta]) => `<option value="${key}">${meta.label}</option>`).join("")}
+            </select>
+          </label>
+          <label class="space-y-1 text-xs font-medium text-foreground">
+            <span>发布平台</span>
+            <select name="platform" class="select w-full">
+              ${Object.entries(PLATFORM_META).map(([key, meta]) => `<option value="${key}" ${key === "tiktok" ? "selected" : ""}>${meta.label}</option>`).join("")}
+            </select>
+          </label>
+          <label class="space-y-1 text-xs font-medium text-foreground">
+            <span>语气</span>
+            <select name="tone" class="select w-full">
+              ${TONE_OPTIONS.map((tone) => `<option value="${tone}" ${tone === DEFAULT_TONE ? "selected" : ""}>${tone}</option>`).join("")}
+            </select>
+          </label>
+        </fieldset>
 
         <div class="space-y-2 rounded-xl border border-border bg-muted/20 p-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
