@@ -37,7 +37,7 @@ const LINES: Line[] = [
   ["管家", "三年之期已到，恭迎大小姐回府！", "Three years are up. Welcome home, Miss Evelyn.",
     "The three-year period has arrived, respectfully welcome the eldest young miss back to the mansion!",
     "三年が経ちました。お帰りなさいませ、お嬢様。", "انتهت السنوات الثلاث. أهلًا بعودتكِ يا آنسة إيفلين.",
-    "Se acabaron los tres años. Bienvenida a casa, señorita Evelyn.", "前 3 秒钩子 · 短句起势"],
+    "Se acabaron los tres años. Bienvenida, señorita Evelyn.", "前 3 秒钩子 · 短句起势"],
   ["继母", "哼，你这个被赶出门的野丫头，怎么阴魂不散？", "You again? We threw you out. Why do you keep coming back?",
     "Hmph, you wild girl who was kicked out, why is your ghost still lingering?",
     "また来たの？追い出されたくせに、しつこいわね。", "أنتِ مجددًا؟ طردناكِ، فلماذا تعودين؟",
@@ -77,7 +77,7 @@ const LINES: Line[] = [
   ["继母", "不可能！老爷生前把庄园交给我管，你们这是要毁了我们全家！", "Impossible! He put me in charge of this estate. You're ruining this family!",
     "Impossible! The master handed the estate to me when alive, you want to destroy our whole family!",
     "ありえない！主人は生前この屋敷を私に任せたのよ。家族を壊す気？", "مستحيل! لقد أوكل إليّ إدارة الضيعة في حياته. أنتم تدمرون هذه العائلة!",
-    "¡Imposible! En vida me encargó administrar la finca. ¡Están arruinando a la familia!", "称谓转译 · 老爷"],
+    "¡Imposible! En vida me confió la finca. ¡Arruinan a la familia!", "称谓转译 · 老爷"],
   ["管家", "夫人，这是律师刚送到的公证函，股权交割已经生效。", "Ma'am, the lawyer just sent the notarized letter. The share transfer is final.",
     "Madam, this is the notarized letter the lawyer just delivered, the equity delivery has taken effect.",
     "奥様、弁護士から公証書が届きました。株式の移転は完了しています。", "سيدتي، أرسل المحامي الخطاب الموثّق للتو. نقل الأسهم نافذ.",
@@ -93,7 +93,7 @@ const LINES: Line[] = [
   ["表妹", "妈，她肯定是在吓唬我们！她哪来的钱收购债主手里的股权？", "Mom, she's bluffing! Where would she get the money for the creditors' shares?",
     "Mom, she must be scaring us! Where did she get the money to acquire the equity in the creditors' hands?",
     "ママ、ハッタリよ！債権者の株を買う金なんてどこにあるの？", "أمي، إنها تخدعنا! من أين لها المال لشراء أسهم الدائنين؟",
-    "Mamá, ¡está faroleando! ¿De dónde sacaría dinero para las acciones de los acreedores?"],
+    "Mamá, ¡es un farol! ¿De dónde saca dinero para esas acciones?"],
   ["管家", "小姐在海外创立的科技品牌已经完成并购，资金早已到账。", "Miss Evelyn's tech brand overseas was just acquired. The money's already in.",
     "The tech brand Miss founded overseas has completed the merger and acquisition, the funds have long arrived in the account.",
     "お嬢様が海外で創業したテック企業の買収が完了し、資金はすでに入金済みです。", "تم الاستحواذ على علامة الآنسة إيفلين التقنية في الخارج. والمال وصل بالفعل.",
@@ -106,7 +106,7 @@ const LINES: Line[] = [
     "From today on, every account of this manor must be re-audited.",
     "今日から、この屋敷の帳簿はすべて監査し直す。", "ابتداءً من اليوم، ستُدقَّق كل حسابات هذا البيت.",
     "Desde hoy, se auditará cada cuenta de esta casa."],
-  ["顾沉", "另外，林氏海外渠道的违约金通知，明天一早会发到你邮箱。", "And the breach-of-contract notice from Lin's overseas partners hits your inbox tomorrow.",
+  ["顾沉", "另外，林氏海外渠道的违约金通知，明天一早会发到你邮箱。", "And the breach notice from Lin's overseas partners hits your inbox tomorrow.",
     "In addition, the liquidated damages notice of Lin's overseas channels will be sent to your mailbox early tomorrow morning.",
     "それと、林家の海外取引先からの違約金通知は、明朝メールで届く。", "وإشعار الإخلال بالعقد من شركاء لين في الخارج سيصل بريدكِ غدًا.",
     "Y el aviso de incumplimiento de los socios de Lin llegará a tu correo mañana."],
@@ -178,8 +178,26 @@ const toSec = (t: string) => {
   return Number(h) * 3600 + Number(m) * 60 + Number(s) + Number(ms) / 1000;
 };
 
-export const HEIR_CUES: DramaCue[] = LINES.map(([who, zh, en, literal, ja, ar, es, note], i) => {
+/** Subtitle convention: anything longer than one comfortable line is split into two balanced lines. */
+function twoLines(text: string, lang: "en" | "ja" | "ar" | "es"): string {
+  const limit = lang === "ja" ? 18 : 42;
+  if (text.length <= limit) return text;
+  const mid = text.length / 2;
+  const breaks = lang === "ja" ? /[、。！？]/g : /[.,!?;:،؟]?\s/g;
+  let best = -1;
+  for (const m of text.matchAll(breaks)) {
+    const at = m.index! + m[0].length;
+    if (at < text.length - 2 && (best < 0 || Math.abs(at - mid) < Math.abs(best - mid))) best = at;
+  }
+  return best > 0 ? `${text.slice(0, best).trimEnd()}\n${text.slice(best).trimStart()}` : text;
+}
+
+export const HEIR_CUES: DramaCue[] = LINES.map(([who, zh, rawEn, literal, rawJa, rawAr, rawEs, note], i) => {
   const [start, end] = TIMES[i];
+  const en = twoLines(rawEn, "en");
+  const ja = twoLines(rawJa, "ja");
+  const ar = twoLines(rawAr, "ar");
+  const es = twoLines(rawEs, "es");
   return {
     id: `c${i + 1}`,
     index: i + 1,

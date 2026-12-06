@@ -280,6 +280,9 @@ window.zbReadUploadFiles = async (input: HTMLInputElement) => {
   delete input.dataset.uploadCategory;
   delete input.dataset.uploadRole;
   if (product) input.accept = PRODUCT_FILE_ACCEPT;
+  // Name the project after the first file when the user has not typed one (they can still edit it).
+  const nameInput = form?.querySelector<HTMLInputElement>("#proj-name");
+  if (nameInput && !nameInput.value.trim()) nameInput.value = selected[0].name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
 
   let existing: UploadedFilePayload[] = [];
   try {

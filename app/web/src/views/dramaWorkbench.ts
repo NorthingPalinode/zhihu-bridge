@@ -1,3 +1,4 @@
+import { renderDramaTheater } from "../drama/theater";
 import { auditDramaFileHealth, IDIOM_PROVERB_CORPUS, planTimelineFixes, PLATFORM_ALGORITHMIC_RULES } from "../engine/knowledgeBase";
 import { analyzeDramaCue } from "../engine/parser";
 import { CULTURAL_DIMS, LANG_META, MARKET_META, PLATFORM_META, store, type ProjectData, type ReviewTab } from "../mock/store";
@@ -824,7 +825,6 @@ export function renderDramaContent(p: ProjectData): string {
   const lang = store.getTargetLang(p);
   const langMeta = LANG_META[lang];
   const isRtl = lang === "ar";
-  const defaultSafeZone = p.platform === "tiktok" || p.platform === "meta";
   const cues = p.dramaCues ?? [];
   let prevEnd: number | undefined;
   const analyzed = cues.map((c) => {
@@ -836,33 +836,12 @@ export function renderDramaContent(p: ProjectData): string {
   const okCount = analyzed.filter((x) => !x.metrics.needsFix).length;
   const issueCount = analyzed.length - okCount;
   const enabledGlossaryCount = p.insights.filter((i) => i.enabled).length;
-  const first = analyzed[0];
-
-  const cuesPayload = analyzed.map(({ cue, metrics }) => ({
-    id: cue.id,
-    index: cue.index,
-    timecode: cue.timecode,
-    startSec: metrics.startSec,
-    endSec: metrics.endSec,
-    durationSec: metrics.durationSec,
-    speaker: cue.speaker,
-    zh: cue.zh,
-    en: cue.en,
-    cps: metrics.cps,
-    cpl: metrics.cpl,
-    cplOk: metrics.cplOk,
-    cpsOk: metrics.cpsOk,
-    maxCps: langMeta.maxCps,
-    maxCpl: langMeta.maxCpl,
-  }));
-
-  const safeJson = JSON.stringify(cuesPayload).replace(/</g, "\\u003c");
 
   return `
-    <div class="space-y-4">
+    <div class="space-y-3.5">
       <!-- Top Studio Header: Diagnostics + AI Glossary Translate + Multi-Format Export -->
-      <div class="surface-card rounded-xl p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div class="space-y-1">
+      <div class="surface-card rounded-xl px-4 py-2.5 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div class="space-y-0.5 min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-sm font-semibold text-foreground">AI 短剧双语字幕（中文 + ${langMeta.label}）</h2>
             <span class="badge" data-variant="secondary">已关联 ${enabledGlossaryCount} 条术语</span>
@@ -871,11 +850,11 @@ export function renderDramaContent(p: ProjectData): string {
             </span>
           </div>
           <p class="text-xs text-muted-foreground">
-            已按 ${langMeta.short} 放宽舒适阈值（CPS ≤ ${langMeta.maxCps} · 单条 ≤ ${langMeta.maxCpl} 字符）；右侧支持自定义字号、行距、位置及全屏预览。
+            已按 ${langMeta.short} 放宽舒适阈值（CPS ≤ ${langMeta.maxCps} · 单条 ≤ ${langMeta.maxCpl} 字符）；在下方放映厅实时试播、核验直译差异与四市场同步表现。
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onclick="window.zbAiTranslateDrama?.('${p.id}')"
@@ -916,359 +895,121 @@ export function renderDramaContent(p: ProjectData): string {
         </div>
       </div>
 
-      <!-- 2-Column Studio Body: Left Timeline Editor + Right Customizable Previewer -->
-      <div class="grid gap-6 lg:grid-cols-12 items-start">
-        <!-- LEFT: Editable Timeline Cues -->
-        <div class="lg:col-span-7 space-y-4">
-          <div class="surface-card rounded-xl divide-y divide-border overflow-hidden">
-            ${analyzed
-              .map(({ cue: c, metrics: m }, idx) => {
-                return `
-                <form
-                  id="drama-cue-card-${c.id}"
-                  data-cue-index="${idx}"
-                  hx-post="/hx/workbench/${p.id}/drama/${c.id}"
-                  hx-target="#main-view"
-                  hx-swap="innerHTML"
-                  onclick="window.zbDramaSelectCue?.(${idx})"
-                  class="p-4 space-y-3 transition-colors hover:bg-muted/20 ${idx === 0 ? "bg-secondary/20" : ""}"
-                >
-                  <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="font-mono font-semibold text-primary">#${String(c.index).padStart(2, "0")}</span>
-                      <input name="timecode" type="text" value="${escapeHtml(c.timecode)}" class="input h-7 w-56 font-mono text-[11px]" />
-                      <input name="speaker" type="text" value="${escapeHtml(c.speaker)}" class="input h-7 w-28 text-xs" />
-                      <span class="text-[11px] font-mono text-muted-foreground">${m.durationSec}s</span>
-                    </div>
+      <!-- Drama Theater (Vertical 9:16 Nebula Cinema Stage + Risk Timeline + Evidence Card + 4-Market Sync) -->
+      ${renderDramaTheater(p)}
 
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="text-xs font-medium ${m.cpsOk ? "text-primary" : "text-destructive"}">
-                        ${m.cps} CPS
-                      </span>
-                      <span class="text-[11px] ${m.cplOk ? "text-muted-foreground" : "text-destructive font-medium"}">
-                        · ${m.cpl} 字符
-                      </span>
-                      ${m.overlap ? `<span class="badge" data-variant="destructive">时间轴重叠</span>` : ""}
-                      ${m.tooShort ? `<span class="badge" data-variant="outline">时长 &lt; 0.8s</span>` : ""}
-                      ${c.complianceTag ? `<span class="badge" data-variant="secondary">${escapeHtml(c.complianceTag)}</span>` : ""}
-                      ${
-                        !m.cpsOk || !m.cplOk
-                          ? `<button
-                              type="button"
-                              onclick="event.stopPropagation(); window.zbCondenseDramaCue?.('${p.id}', '${c.id}')"
-                              class="btn"
-                              data-variant="secondary"
-                              data-size="xs"
-                              title="压缩至 ≤ ${m.maxChars} 字符以达标"
-                            >AI 压字</button>`
-                          : ""
-                      }
-                      <button type="submit" class="btn" data-variant="outline" data-size="xs">保存</button>
-                      <button
-                        type="button"
-                        hx-post="/hx/workbench/${p.id}/drama/${c.id}/delete"
-                        hx-target="#main-view"
-                        hx-swap="innerHTML"
-                        onclick="event.stopPropagation()"
-                        class="btn text-muted-foreground hover:text-destructive"
-                        data-variant="ghost"
-                        data-size="icon-xs"
-                        aria-label="删除字幕"
-                      >${icon("trash", "size-3.5")}</button>
-                    </div>
-                  </div>
-
-                  <div class="grid gap-2.5 sm:grid-cols-2">
-                    <div class="rounded-lg bg-muted/60 px-3 py-2">
-                      <div class="text-[11px] text-muted-foreground mb-1">中文原台词</div>
-                      <textarea
-                        name="zh"
-                        rows="2"
-                        oninput="window.zbDramaLiveEdit?.(${idx}, 'zh', this.value)"
-                        class="w-full resize-none bg-transparent text-xs leading-relaxed text-foreground focus:outline-none"
-                      >${escapeHtml(c.zh)}</textarea>
-                    </div>
-                    <div class="rounded-lg border ${m.cpsOk && m.cplOk ? "border-primary/25 bg-secondary/40" : "border-destructive/40 bg-destructive/5"} px-3 py-2">
-                      <div class="flex items-center justify-between text-[11px] mb-1">
-                        <span class="font-medium ${m.cpsOk && m.cplOk ? "text-primary" : "text-destructive"}">目标语字幕（${langMeta.short}）</span>
-                        <span class="font-mono text-muted-foreground">参考 ≤ ${m.maxChars} 字符</span>
-                      </div>
-                      <textarea
-                        name="en"
-                        rows="2"
-                        ${isRtl ? 'dir="rtl"' : ""}
-                        oninput="window.zbDramaLiveEdit?.(${idx}, 'en', this.value)"
-                        class="w-full resize-none bg-transparent text-xs leading-relaxed font-medium text-foreground focus:outline-none"
-                      >${escapeHtml(c.en)}</textarea>
-                    </div>
-                  </div>
-                  ${c.note ? `<div class="text-[11px] text-muted-foreground">${escapeHtml(c.note)}</div>` : ""}
-                </form>`;
-              })
-              .join("")}
+      <!-- Editable Bilingual Subtitle Cues (Live-Synced with Theater) -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-semibold text-foreground">逐句双语字幕精修</h3>
+            <span class="text-xs text-muted-foreground">共 ${cues.length} 句 · 点击任意句同步至放映厅，修改实时生效</span>
           </div>
-
-          <!-- Add New Subtitle Cue -->
-          <form
-            hx-post="/hx/workbench/${p.id}/drama/add"
-            hx-target="#main-view"
-            hx-swap="innerHTML"
-            class="surface-card rounded-xl p-4 grid gap-2.5 sm:grid-cols-12 sm:items-center"
-          >
-            <input name="speaker" type="text" placeholder="角色名" class="input sm:col-span-2 text-sm" />
-            <input name="zh" type="text" required placeholder="新增中文台词" class="input sm:col-span-4 text-sm" />
-            <input name="en" type="text" placeholder="${langMeta.short}字幕（留空自动生成）" class="input sm:col-span-4 text-sm" />
-            <button type="submit" class="btn sm:col-span-2 justify-center" data-variant="outline" data-size="sm">
-              ${icon("plus", "size-3.5")}
-              <span>新增字幕</span>
-            </button>
-          </form>
         </div>
 
-        <!-- RIGHT: Customizable Previewer + Optional Safe-Zone + Typography Sliders + Fullscreen Mode -->
-        <aside class="lg:col-span-5 lg:sticky lg:top-20 surface-card rounded-xl p-4 sm:p-5 space-y-3.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-semibold text-foreground">实时字幕预览与排版</h3>
-              <p class="text-[11px] text-muted-foreground">默认紧凑影院排版，支持导入 MP4、微调字号行距与全屏预览</p>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <button
-                type="button"
-                onclick="window.zbDramaOpenFullscreen?.()"
-                class="btn"
-                data-variant="secondary"
-                data-size="xs"
-                title="全屏沉浸式查看（支持 9:16 与 16:9 切换）"
-              >全屏查看</button>
-              <label class="btn cursor-pointer" data-variant="outline" data-size="xs">
-                ${icon("upload", "size-3")}
-                <span id="drama-video-label">导入视频</span>
-                <input
-                  type="file"
-                  accept="video/mp4,video/webm,video/quicktime"
-                  class="sr-only"
-                  onchange="window.zbDramaLoadVideo?.(this)"
-                />
-              </label>
-            </div>
-          </div>
+        <div class="surface-card rounded-xl divide-y divide-border overflow-hidden">
+          ${analyzed
+            .map(({ cue: c, metrics: m }, idx) => {
+              return `
+              <form
+                id="drama-cue-card-${c.id}"
+                data-cue-index="${idx}"
+                hx-post="/hx/workbench/${p.id}/drama/${c.id}"
+                hx-target="#main-view"
+                hx-swap="innerHTML"
+                onclick="window.zbDramaSelectCue?.(${idx})"
+                class="p-4 space-y-3 transition-colors hover:bg-muted/20 ${idx === 0 ? "bg-secondary/20" : ""}"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono font-semibold text-primary">#${String(c.index).padStart(2, "0")}</span>
+                    <input name="timecode" type="text" value="${escapeHtml(c.timecode)}" class="input h-7 w-56 max-w-full font-mono text-[11px]" />
+                    <input name="speaker" type="text" value="${escapeHtml(c.speaker)}" class="input h-7 w-28 text-xs" />
+                    <span class="text-[11px] font-mono text-muted-foreground">${m.durationSec}s</span>
+                  </div>
 
-          <!-- Display & Optional Safe-Zone Toggles -->
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="inline-flex items-center rounded-md bg-muted p-0.5">
-              <button
-                type="button"
-                id="drama-mode-bi"
-                onclick="window.zbDramaSetDisplay?.('bi')"
-                class="px-2.5 py-1 rounded-sm font-medium bg-card text-foreground shadow-xs cursor-pointer"
-              >双语字幕</button>
-              <button
-                type="button"
-                id="drama-mode-en"
-                onclick="window.zbDramaSetDisplay?.('en')"
-                class="px-2.5 py-1 rounded-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-              >纯${langMeta.short}上架版</button>
-            </div>
-
-            <button
-              type="button"
-              id="drama-safe-toggle"
-              data-active="${defaultSafeZone ? "1" : "0"}"
-              onclick="window.zbDramaToggleSafeZone?.()"
-              class="btn"
-              data-variant="${defaultSafeZone ? "secondary" : "outline"}"
-              data-size="xs"
-            >平台禁区参考线：${defaultSafeZone ? "开" : "关"}</button>
-          </div>
-
-          <!-- 9:16 Phone Viewport (Clean Compact Default Typography) -->
-          <div class="relative mx-auto w-full max-w-[244px] aspect-[9/16] rounded-[22px] border-2 border-border bg-[#0A0E17] overflow-hidden shadow-md select-none">
-            <video
-              id="drama-preview-video"
-              class="hidden absolute inset-0 h-full w-full object-cover"
-              playsinline
-              ontimeupdate="window.zbDramaOnVideoTime?.(this.currentTime)"
-            ></video>
-
-            <div id="drama-storyboard-bg" class="absolute inset-0 bg-gradient-to-b from-[#111A2E] via-[#0B1220] to-[#070B12] flex flex-col items-center justify-center p-5 text-center">
-              <div class="size-9 rounded-xl border border-primary/35 bg-primary/15 flex items-center justify-center text-primary mb-2">
-                ${icon("sparkles", "size-4")}
-              </div>
-              <div id="drama-stage-speaker" class="text-xs font-semibold tracking-wide text-white/90">
-                ${escapeHtml(first?.cue.speaker ?? "角色 1")}
-              </div>
-              <div id="drama-stage-tc" class="mt-1 font-mono text-[10px] text-white/50">
-                ${escapeHtml(first?.cue.timecode ?? "00:00:00,000 --> 00:00:03,000")}
-              </div>
-              <p class="mt-2.5 text-[10px] text-white/40 max-w-[180px] leading-relaxed">
-                支持导入本地 MP4 或点击右上「全屏查看」
-              </p>
-            </div>
-
-            <!-- Top Status Pill -->
-            <div class="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-center justify-between text-[10px] font-mono text-white/75">
-              <span class="rounded-full bg-black/45 px-2 py-0.5 backdrop-blur-xs">${MARKET_META[p.market].short} · ${langMeta.short}</span>
-              <span id="drama-stage-counter" class="rounded-full bg-black/45 px-2 py-0.5 backdrop-blur-xs">
-                #01 / ${String(cues.length).padStart(2, "0")}
-              </span>
-            </div>
-
-            <!-- Optional Platform Safe-Zone Overlay (OFF by default when not TikTok/Meta!) -->
-            <div id="drama-safe-overlay" class="${defaultSafeZone ? "" : "hidden "}pointer-events-none absolute inset-0 z-10">
-              <div class="absolute right-0 top-[36%] bottom-[19%] w-[18%] border-l border-y border-dashed border-primary/70 bg-primary/10 flex flex-col items-center justify-center gap-2.5">
-                <span class="size-4 rounded-full border border-white/30 bg-white/10"></span>
-                <span class="size-4 rounded-full border border-white/30 bg-white/10"></span>
-                <span class="size-4 rounded-full border border-white/30 bg-white/10"></span>
-                <span class="text-[8px] text-primary/90 font-medium [writing-mode:vertical-rl]">互动栏禁区</span>
-              </div>
-              <div class="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-primary/70 bg-primary/10 flex items-end justify-between px-3 pb-2">
-                <div class="space-y-1">
-                  <div class="h-1.5 w-16 rounded-full bg-white/25"></div>
-                  <div class="h-1.5 w-28 rounded-full bg-white/15"></div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs font-medium ${m.cpsOk ? "text-primary" : "text-destructive"}">
+                      ${m.cps} CPS
+                    </span>
+                    <span class="text-[11px] ${m.cplOk ? "text-muted-foreground" : "text-destructive font-medium"}">
+                      · ${m.cpl} 字符
+                    </span>
+                    ${m.overlap ? `<span class="badge" data-variant="destructive">时间轴重叠</span>` : ""}
+                    ${m.tooShort ? `<span class="badge" data-variant="outline">时长 &lt; 0.8s</span>` : ""}
+                    ${c.complianceTag ? `<span class="badge" data-variant="secondary">${escapeHtml(c.complianceTag)}</span>` : ""}
+                    ${
+                      !m.cpsOk || !m.cplOk
+                        ? `<button
+                            type="button"
+                            onclick="event.stopPropagation(); window.zbCondenseDramaCue?.('${p.id}', '${c.id}')"
+                            class="btn"
+                            data-variant="secondary"
+                            data-size="xs"
+                            title="压缩至 ≤ ${m.maxChars} 字符以达标"
+                          >AI 压字</button>`
+                        : ""
+                    }
+                    <button type="submit" class="btn" data-variant="outline" data-size="xs">保存</button>
+                    <button
+                      type="button"
+                      hx-post="/hx/workbench/${p.id}/drama/${c.id}/delete"
+                      hx-target="#main-view"
+                      hx-swap="innerHTML"
+                      onclick="event.stopPropagation()"
+                      class="btn text-muted-foreground hover:text-destructive"
+                      data-variant="ghost"
+                      data-size="icon-xs"
+                      aria-label="删除字幕"
+                    >${icon("trash", "size-3.5")}</button>
+                  </div>
                 </div>
-                <span class="text-[8px] text-primary/95 font-medium">底部禁区</span>
-              </div>
-            </div>
 
-            <!-- Live Subtitle Layer (Crisp, smaller font, tight line-height, user-adjustable via sliders) -->
-            <div
-              id="drama-sub-overlay"
-              class="pointer-events-none absolute ${defaultSafeZone ? "left-3 right-[20%]" : "inset-x-3"} z-20 flex flex-col items-center text-center"
-              style="bottom: ${defaultSafeZone ? "21" : "13"}%; gap: 2px;"
-            >
-              <div
-                id="drama-stage-en"
-                ${isRtl ? 'dir="rtl"' : ""}
-                class="inline-block max-w-full rounded px-2 py-0.5 font-medium text-white shadow-xs break-words"
-                style="font-size: 11px; line-height: 1.22; background: rgba(0, 0, 0, 0.52);"
-              >${escapeHtml(first?.cue.en ?? "")}</div>
-              <div
-                id="drama-stage-zh"
-                class="block max-w-full text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.92)] break-words"
-                style="font-size: 9.5px; line-height: 1.18;"
-              >${escapeHtml(first?.cue.zh ?? "")}</div>
-            </div>
-          </div>
-
-          <!-- Collapsible Live Typography & Spacing Controls -->
-          <details class="rounded-lg border border-border bg-muted/25 overflow-hidden">
-            <summary class="px-3 py-2 text-xs font-medium text-foreground cursor-pointer select-none list-none flex items-center justify-between hover:bg-muted/40 transition-colors">
-              <span>字幕排版与间距微调（字号 / 行距 / 位置 / 底色）</span>
-              <span class="text-[11px] text-primary">展开 / 收起</span>
-            </summary>
-            <div class="border-t border-border p-3 space-y-2.5 text-[11px]">
-              <div class="grid grid-cols-2 gap-2.5">
-                <label class="space-y-1">
-                  <div class="flex justify-between text-muted-foreground"><span>${langMeta.short}字号</span><span id="lbl-sub-en-size" class="font-mono text-foreground">11px</span></div>
-                  <input id="ctl-sub-en-size" type="range" min="9" max="17" step="0.5" value="11" oninput="window.zbDramaApplyStyle?.()" class="w-full accent-primary cursor-pointer" />
-                </label>
-                <label class="space-y-1">
-                  <div class="flex justify-between text-muted-foreground"><span>中文字号</span><span id="lbl-sub-zh-size" class="font-mono text-foreground">9.5px</span></div>
-                  <input id="ctl-sub-zh-size" type="range" min="8" max="14" step="0.5" value="9.5" oninput="window.zbDramaApplyStyle?.()" class="w-full accent-primary cursor-pointer" />
-                </label>
-                <label class="space-y-1">
-                  <div class="flex justify-between text-muted-foreground"><span>行间距</span><span id="lbl-sub-lh" class="font-mono text-foreground">1.22</span></div>
-                  <input id="ctl-sub-lh" type="range" min="1.05" max="1.65" step="0.05" value="1.22" oninput="window.zbDramaApplyStyle?.()" class="w-full accent-primary cursor-pointer" />
-                </label>
-                <label class="space-y-1">
-                  <div class="flex justify-between text-muted-foreground"><span>中英间距</span><span id="lbl-sub-gap" class="font-mono text-foreground">2px</span></div>
-                  <input id="ctl-sub-gap" type="range" min="0" max="10" step="1" value="2" oninput="window.zbDramaApplyStyle?.()" class="w-full accent-primary cursor-pointer" />
-                </label>
-                <label class="space-y-1">
-                  <div class="flex justify-between text-muted-foreground"><span>底部高度</span><span id="lbl-sub-bottom" class="font-mono text-foreground">${defaultSafeZone ? "21" : "13"}%</span></div>
-                  <input id="ctl-sub-bottom" type="range" min="6" max="36" step="1" value="${defaultSafeZone ? "21" : "13"}" oninput="window.zbDramaApplyStyle?.()" class="w-full accent-primary cursor-pointer" />
-                </label>
-                <label class="space-y-1">
-                  <div class="flex justify-between text-muted-foreground"><span>底色透明</span><span id="lbl-sub-bg" class="font-mono text-foreground">52%</span></div>
-                  <input id="ctl-sub-bg" type="range" min="0" max="85" step="5" value="52" oninput="window.zbDramaApplyStyle?.()" class="w-full accent-primary cursor-pointer" />
-                </label>
-              </div>
-              <div class="flex justify-end">
-                <button type="button" onclick="window.zbDramaResetStyle?.(${defaultSafeZone ? "true" : "false"})" class="btn" data-variant="ghost" data-size="xs">恢复推荐默认排版</button>
-              </div>
-            </div>
-          </details>
-
-          <!-- Playback & Status Footer Controls -->
-          <div class="space-y-2.5">
-            <div id="drama-safe-status" class="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs flex items-center justify-between gap-2">
-              <span class="text-muted-foreground">语速与长度检测</span>
-              <span class="font-medium ${first && first.metrics.cpsOk && first.metrics.cplOk ? "text-primary" : "text-destructive"}">
-                ${first && first.metrics.cpsOk && first.metrics.cplOk ? "阅读速率舒适达标" : "当前字幕偏长，可微调或压字"}
-              </span>
-            </div>
-
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                <button type="button" onclick="window.zbDramaStepCue?.(-1)" class="btn" data-variant="outline" data-size="xs">上一条</button>
-                <button type="button" id="drama-play-btn" onclick="window.zbDramaTogglePlay?.()" class="btn" data-variant="primary" data-size="xs">自动试播</button>
-                <button type="button" onclick="window.zbDramaStepCue?.(1)" class="btn" data-variant="outline" data-size="xs">下一条</button>
-              </div>
-              <span id="drama-stage-cps" class="text-xs font-mono text-muted-foreground">
-                ${first ? `${first.metrics.cps} CPS · ${first.metrics.cpl} 字符` : "--"}
-              </span>
-            </div>
-          </div>
-
-          <script type="application/json" id="drama-cues-data">${safeJson}</script>
-        </aside>
-      </div>
-
-      <!-- Immersive Full-Screen Theater Preview Lightbox (9:16 Vertical or 16:9 Widescreen) -->
-      <div id="drama-fs-modal" role="dialog" aria-modal="true" aria-label="字幕全屏预览" class="hidden fixed inset-0 z-50 bg-black/92 backdrop-blur-sm flex flex-col items-center justify-between p-4 sm:p-6 select-none">
-        <div class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-3 text-xs text-white/85">
-          <div class="flex items-center gap-2.5">
-            <span class="font-semibold text-white">${escapeHtml(p.name)}</span>
-            <span class="rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[11px]">${MARKET_META[p.market].short} · ${langMeta.short}</span>
-            <span id="drama-fs-counter" class="font-mono text-white/60">#01 / ${String(cues.length).padStart(2, "0")}</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="inline-flex items-center rounded-md bg-white/10 p-0.5">
-              <button type="button" id="drama-fs-ratio-916" onclick="window.zbDramaFsSetRatio?.('9:16')" class="px-2.5 py-1 rounded-sm font-medium bg-white text-black cursor-pointer">9:16 竖屏</button>
-              <button type="button" id="drama-fs-ratio-169" onclick="window.zbDramaFsSetRatio?.('16:9')" class="px-2.5 py-1 rounded-sm font-medium text-white/75 hover:text-white cursor-pointer">16:9 宽屏</button>
-            </div>
-            <button type="button" onclick="window.zbDramaToggleSafeZone?.()" class="rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-white hover:bg-white/20 cursor-pointer">切换禁区线</button>
-            <button type="button" onclick="window.zbDramaCloseFullscreen?.()" class="rounded-md bg-white/15 px-3 py-1 font-medium text-white hover:bg-white/25 cursor-pointer">退出全屏 (Esc)</button>
-          </div>
+                <div class="grid gap-2.5 sm:grid-cols-2">
+                  <div class="rounded-lg bg-muted/60 px-3 py-2">
+                    <div class="text-[11px] text-muted-foreground mb-1">中文原台词</div>
+                    <textarea
+                      name="zh"
+                      rows="2"
+                      oninput="window.zbDramaLiveEdit?.(${idx}, 'zh', this.value)"
+                      class="w-full resize-none bg-transparent text-xs leading-relaxed text-foreground focus:outline-none"
+                    >${escapeHtml(c.zh)}</textarea>
+                  </div>
+                  <div class="rounded-lg border ${m.cpsOk && m.cplOk ? "border-primary/25 bg-secondary/40" : "border-destructive/40 bg-destructive/5"} px-3 py-2">
+                    <div class="flex items-center justify-between text-[11px] mb-1">
+                      <span class="font-medium ${m.cpsOk && m.cplOk ? "text-primary" : "text-destructive"}">目标语字幕（${langMeta.short}）</span>
+                      <span class="font-mono text-muted-foreground">参考 ≤ ${m.maxChars} 字符</span>
+                    </div>
+                    <textarea
+                      name="en"
+                      rows="2"
+                      ${isRtl ? 'dir="rtl"' : ""}
+                      oninput="window.zbDramaLiveEdit?.(${idx}, 'en', this.value)"
+                      class="w-full resize-none bg-transparent text-xs leading-relaxed font-medium text-foreground focus:outline-none"
+                    >${escapeHtml(c.en)}</textarea>
+                  </div>
+                </div>
+                ${c.note ? `<div class="text-[11px] text-muted-foreground">${escapeHtml(c.note)}</div>` : ""}
+              </form>`;
+            })
+            .join("")}
         </div>
 
-        <div id="drama-fs-frame" class="relative my-3 h-[74vh] aspect-[9/16] max-w-full rounded-2xl border border-white/15 bg-[#090D16] overflow-hidden shadow-2xl flex items-center justify-center">
-          <video id="drama-fs-video" class="hidden absolute inset-0 h-full w-full object-contain bg-black" playsinline ontimeupdate="window.zbDramaOnVideoTime?.(this.currentTime)"></video>
-          <div id="drama-fs-bg" class="absolute inset-0 bg-gradient-to-b from-[#131F38] via-[#0B1220] to-[#060911] flex flex-col items-center justify-center p-8 text-center">
-            <div id="drama-fs-speaker" class="text-sm font-semibold text-white/90">${escapeHtml(first?.cue.speaker ?? "")}</div>
-            <div id="drama-fs-tc" class="mt-1 font-mono text-xs text-white/50">${escapeHtml(first?.cue.timecode ?? "")}</div>
-          </div>
-
-          <div id="drama-fs-safe-overlay" class="${defaultSafeZone ? "" : "hidden "}pointer-events-none absolute inset-0 z-10">
-            <div class="absolute right-0 top-[36%] bottom-[19%] w-[16%] border-l border-y border-dashed border-primary/70 bg-primary/10"></div>
-            <div class="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-primary/70 bg-primary/10"></div>
-          </div>
-
-          <div
-            id="drama-fs-sub-overlay"
-            class="pointer-events-none absolute inset-x-6 z-20 flex flex-col items-center text-center"
-            style="bottom: ${defaultSafeZone ? "21" : "12"}%; gap: 3px;"
-          >
-            <div
-              id="drama-fs-en"
-              ${isRtl ? 'dir="rtl"' : ""}
-              class="inline-block max-w-[90%] rounded-md px-3.5 py-1 font-medium text-white break-words"
-              style="font-size: 18px; line-height: 1.24; background: rgba(0, 0, 0, 0.55);"
-            >${escapeHtml(first?.cue.en ?? "")}</div>
-            <div
-              id="drama-fs-zh"
-              class="block max-w-[90%] text-white/80 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] break-words"
-              style="font-size: 14px; line-height: 1.2;"
-            >${escapeHtml(first?.cue.zh ?? "")}</div>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-3 text-xs">
-          <button type="button" onclick="window.zbDramaStepCue?.(-1)" class="rounded-md border border-white/20 bg-white/10 px-3.5 py-1.5 text-white hover:bg-white/20 cursor-pointer">← 上一条</button>
-          <button type="button" id="drama-fs-play-btn" onclick="window.zbDramaTogglePlay?.()" class="rounded-md bg-primary px-4 py-1.5 font-medium text-white hover:opacity-90 cursor-pointer">自动试播</button>
-          <button type="button" onclick="window.zbDramaStepCue?.(1)" class="rounded-md border border-white/20 bg-white/10 px-3.5 py-1.5 text-white hover:bg-white/20 cursor-pointer">下一条 →</button>
-        </div>
+        <!-- Add New Subtitle Cue -->
+        <form
+          hx-post="/hx/workbench/${p.id}/drama/add"
+          hx-target="#main-view"
+          hx-swap="innerHTML"
+          class="surface-card rounded-xl p-4 grid gap-2.5 sm:grid-cols-12 sm:items-center"
+        >
+          <input name="speaker" type="text" placeholder="角色名" class="input sm:col-span-2 text-sm" />
+          <input name="zh" type="text" required placeholder="新增中文台词" class="input sm:col-span-4 text-sm" />
+          <input name="en" type="text" placeholder="${langMeta.short}字幕（留空自动生成）" class="input sm:col-span-4 text-sm" />
+          <button type="submit" class="btn sm:col-span-2 justify-center" data-variant="outline" data-size="sm">
+            ${icon("plus", "size-3.5")}
+            <span>新增字幕</span>
+          </button>
+        </form>
       </div>
     </div>
   `;
