@@ -713,7 +713,21 @@ class ProjectStore {
     const p = this.get(projectId);
     if (!p.unlockedSteps) p.unlockedSteps = ["materials"];
     if (!p.unlockedSteps.includes(step)) p.unlockedSteps.push(step);
-    this.save();
+    if (step === "content" && p.scenario === "drama" && (!p.dramaScenes || p.dramaScenes.length === 0)) {
+      const packId = detectDramaScenePackId({
+        name: p.name,
+        market: p.market,
+        sourceNames: p.sources.map((s) => s.name),
+        rawText: (p.dramaCues ?? []).slice(0, 12).map((c) => `${c.speaker} ${c.zh}`).join(" "),
+      });
+      const totalSec = (p.dramaCues ?? []).reduce((acc, c) => {
+        const parsed = parseTimecodeRange(c.timecode);
+        return Math.max(acc, parsed?.endSec ?? c.durationSec);
+      }, 12);
+      p.dramaScenes = buildDramaScenesForPack(packId, totalSec);
+      if (!p.dramaCover) p.dramaCover = getDramaPackCover(packId);
+    }
+    this.save(projectId);
     return p;
   }
 
@@ -1546,24 +1560,9 @@ class ProjectStore {
     const targetLang = dramaSettings?.lang ?? defaultLangForMarket(market);
     const platform = dramaSettings?.platform ?? "tiktok";
     const dramaCues = scenario === "drama" ? parseSrtOrScript(combinedRaw, targetLang) : undefined;
-    const dramaPackId =
-      scenario === "drama"
-        ? detectDramaScenePackId({
-            name: cleanName,
-            market,
-            sourceNames: sources.map((s) => s.name),
-            rawText: combinedRaw,
-          })
-        : undefined;
-    const dramaTotalSec =
-      dramaCues && dramaCues.length > 0
-        ? dramaCues.reduce((acc, c) => {
-            const parsed = parseTimecodeRange(c.timecode);
-            return Math.max(acc, parsed?.endSec ?? c.durationSec);
-          }, 12)
-        : 120;
-    const dramaScenes = dramaPackId ? buildDramaScenesForPack(dramaPackId, dramaTotalSec) : undefined;
-    const dramaCover = dramaPackId ? getDramaPackCover(dramaPackId) : undefined;
+    // Keyframe scenes are matched once the project reaches Step 04 (双语字幕) via unlockStep(..., "content")
+    const dramaScenes = undefined;
+    const dramaCover = undefined;
 
     const productCopy =
       scenario === "product"

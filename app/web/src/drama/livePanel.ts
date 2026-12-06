@@ -81,7 +81,7 @@ export function renderDramaLivePanel(p: ProjectData, _step: StepKey): string {
     <div id="workspace-right-scroll" role="region" aria-label="放映厅与改动记录" tabindex="0" class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div id="live-panel-poster" role="tabpanel" aria-labelledby="live-tab-poster" class="space-y-3 p-3 sm:p-4">
         <div class="flex flex-wrap items-center gap-1.5 text-xs" aria-live="polite">
-          <span class="zb-chip zb-tone-info"><span class="zb-live-dot" style="--dot:var(--tone)" aria-hidden="true"></span>实时预览 · ${esc(MARKET_META[p.market].short)} / ${esc(langMeta.short)}</span>
+          <span class="zb-chip zb-tone-info"><span class="zb-live-dot" style="--dot:var(--tone)" aria-hidden="true"></span>${contentUnlocked ? `实时预览 · ${esc(MARKET_META[p.market].short)} / ${esc(langMeta.short)}` : "中文原稿试播 · 待进入第 04 步"}</span>
           ${pendingFacts ? `<span class="zb-chip zb-tone-warn">含 ${pendingFacts} 项待确认设定</span>` : ""}
           ${openRisks ? `<span class="zb-chip zb-tone-danger">含 ${openRisks} 处待处理风险</span>` : ""}
         </div>
@@ -95,7 +95,11 @@ export function renderDramaLivePanel(p: ProjectData, _step: StepKey): string {
 
         <div class="surface-card rounded-xl p-3 space-y-2.5 text-xs">
           <p class="text-[11px] leading-relaxed text-muted-foreground">
-            点击上方时间轴上的发光风险点，可直接在侧栏查看「原句 → 误读 → 知乎依据 → 改法」证据卡；进入第 04 步可展开完整大屏放映厅与四市场对照。
+            ${
+              contentUnlocked
+                ? "点击上方时间轴上的发光风险点，可直接在侧栏查看「原句 → 误读 → 知乎依据 → 改法」证据卡；进入第 04 步可展开完整大屏放映厅与四市场对照。"
+                : "第 01–03 步先以中文原稿试播并定位风险；推进至 04「双语字幕」后，系统将自动匹配专属 9:16 电影剧照并开启双语实时放映厅。"
+            }
           </p>
           <div class="grid grid-cols-2 gap-1.5">
             ${contentUnlocked

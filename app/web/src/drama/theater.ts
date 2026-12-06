@@ -89,6 +89,8 @@ interface TheaterPayload {
   lang: LangKey;
   langShort: string;
   isRtl: boolean;
+  /** True only after Step 04 (双语字幕) is unlocked; Steps 01–03 stay in Chinese script preview mode without finished scenes/bilingual subs. */
+  bilingualReady: boolean;
   totalSec: number;
   totalCues: number;
   riskCount: number;
@@ -356,8 +358,12 @@ function buildTheaterPayload(p: ProjectData): TheaterPayload {
     };
   });
 
-  const scenes: DramaScene[] =
-    rawScenes.length > 0 ? rawScenes : resolveDramaScenesForProject(p, Math.max(maxEnd, 12));
+  const bilingualReady = store.isStepUnlocked(p, "content");
+  const scenes: DramaScene[] = bilingualReady
+    ? rawScenes.length > 0
+      ? rawScenes
+      : resolveDramaScenesForProject(p, Math.max(maxEnd, 12))
+    : [];
   const sceneMaxEnd = scenes.reduce((acc, s) => Math.max(acc, s.endSec), 0);
   const totalSec = Math.max(maxEnd, sceneMaxEnd, 1);
 
@@ -379,6 +385,7 @@ function buildTheaterPayload(p: ProjectData): TheaterPayload {
     lang,
     langShort: langMeta.short,
     isRtl: lang === "ar",
+    bilingualReady,
     totalSec,
     totalCues: cues.length,
     riskCount,
@@ -650,27 +657,31 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
             <span>${compact ? "放映厅预览" : "短剧放映厅"}</span>
           </span>
           <span id="zb-th-scene-pill" class="zb-th-scene-pill truncate">
-            ${escapeHtml(initialScene?.label ?? data.marketLabel)}
+            ${escapeHtml(data.bilingualReady ? (initialScene?.label ?? data.marketLabel) : "待生成成片 · 第 04 步匹配剧照")}
           </span>
         </div>
 
-        <!-- Primary Segmented Control: Localized (default, left) vs Literal (right) -->
-        <div class="zb-th-segment" role="group" aria-label="字幕对照模式">
-          <button
-            type="button"
-            id="zb-th-mode-localized"
-            aria-pressed="true"
-            onclick="window.zbTheaterSetCompare?.('localized')"
-            class="zb-th-seg-btn is-active"
-          >本地化</button>
-          <button
-            type="button"
-            id="zb-th-mode-literal"
-            aria-pressed="false"
-            onclick="window.zbTheaterSetCompare?.('literal')"
-            class="zb-th-seg-btn"
-          >直译对照</button>
-        </div>
+        <!-- Primary Segmented Control: Localized vs Literal (unlocked once Step 04 bilingual subs are ready) -->
+        ${
+          data.bilingualReady
+            ? `<div class="zb-th-segment" role="group" aria-label="字幕对照模式">
+                <button
+                  type="button"
+                  id="zb-th-mode-localized"
+                  aria-pressed="true"
+                  onclick="window.zbTheaterSetCompare?.('localized')"
+                  class="zb-th-seg-btn is-active"
+                >本地化</button>
+                <button
+                  type="button"
+                  id="zb-th-mode-literal"
+                  aria-pressed="false"
+                  onclick="window.zbTheaterSetCompare?.('literal')"
+                  class="zb-th-seg-btn"
+                >直译对照</button>
+              </div>`
+            : `<span class="zb-chip zb-tone-neutral text-[11px] shrink-0">中文原稿预览</span>`
+        }
 
         ${compact ? "" : `<!-- Secondary Utility Toggles -->
         <div class="flex flex-wrap items-center gap-1.5">
@@ -813,7 +824,7 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
                   <div class="zb-th-fallback-glow"></div>
                   <div class="zb-th-fallback-emblem">
                     <span id="zb-th-fallback-speaker" class="text-xs font-semibold text-white/80">${escapeHtml(firstCue?.speaker ?? data.title)}</span>
-                    <span id="zb-th-fallback-scene" class="mt-1 text-[10px] text-white/45">${escapeHtml(initialScene?.label ?? "竖屏放映舞台")}</span>
+                    <span id="zb-th-fallback-scene" class="mt-1 text-[10px] text-white/55 px-3 text-center leading-relaxed">${escapeHtml(data.bilingualReady ? (initialScene?.label ?? "竖屏放映舞台") : "中文原稿试播 · 推进至 04 双语字幕后自动匹配 9:16 剧照")}</span>
                   </div>
                 </div>
 
@@ -885,13 +896,13 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
                     <div
                       id="zb-th-sub-main"
                       class="zb-th-sub-main"
-                      ${data.isRtl ? 'dir="rtl"' : ""}
+                      ${data.bilingualReady && data.isRtl ? 'dir="rtl"' : ""}
                       style="font-size: 12.5px; line-height: 1.24; background: rgba(6, 12, 24, 0.42);"
-                    >${escapeHtml(firstCue?.en ?? "")}</div>
+                    >${escapeHtml(data.bilingualReady ? (firstCue?.en ?? "") : (firstCue?.zh ?? ""))}</div>
                     <div id="zb-th-sub-nodiff" class="zb-th-sub-nodiff hidden">此句无差异</div>
                     <div
                       id="zb-th-sub-zh"
-                      class="zb-th-sub-zh"
+                      class="zb-th-sub-zh${data.bilingualReady ? "" : " hidden"}"
                       style="font-size: 10px; line-height: 1.2;"
                     >${escapeHtml(firstCue?.zh ?? "")}</div>
                   </div>
@@ -1269,16 +1280,19 @@ function updateSubtitles(cueIdx: number, animateSwap: boolean): void {
     },
   ];
 
-  const hasLiteralDiff = Boolean(cue?.literal?.trim() && cue.literal.trim() !== cue.en.trim());
+  const bilingualReady = runtime.data.bilingualReady;
+  const hasLiteralDiff = Boolean(bilingualReady && cue?.literal?.trim() && cue.literal.trim() !== cue.en.trim());
   const mainText = cue
-    ? isLiteral
-      ? hasLiteralDiff
-        ? cue.literal!.trim()
+    ? !bilingualReady
+      ? cue.zh
+      : isLiteral
+        ? hasLiteralDiff
+          ? cue.literal!.trim()
+          : cue.en
         : cue.en
-      : cue.en
     : "";
-  const showNoDiff = Boolean(cue && isLiteral && !hasLiteralDiff);
-  const showRiskAlert = Boolean(cue && isLiteral && cue.markerLevel !== "none" && cue.riskAlertText);
+  const showNoDiff = Boolean(bilingualReady && cue && isLiteral && !hasLiteralDiff);
+  const showRiskAlert = Boolean(bilingualReady && cue && isLiteral && cue.markerLevel !== "none" && cue.riskAlertText);
 
   const halo = document.getElementById("zb-th-phone-halo");
   if (halo) halo.classList.toggle("is-risk-alert", showRiskAlert);
@@ -1293,7 +1307,7 @@ function updateSubtitles(cueIdx: number, animateSwap: boolean): void {
 
     if (box) {
       box.classList.toggle("is-empty", !cue);
-      box.classList.toggle("is-literal-mode", isLiteral);
+      box.classList.toggle("is-literal-mode", bilingualReady && isLiteral);
       box.classList.toggle("is-risk-flash", showRiskAlert);
       if (animateSwap && cue) {
         box.classList.remove("is-swapping");
@@ -1304,7 +1318,7 @@ function updateSubtitles(cueIdx: number, animateSwap: boolean): void {
 
     if (main) {
       main.textContent = mainText;
-      if (isLiteral && hasLiteralDiff) {
+      if (!bilingualReady || (isLiteral && hasLiteralDiff)) {
         main.removeAttribute("dir");
       } else if (runtime.data.isRtl) {
         main.setAttribute("dir", "rtl");
@@ -1316,7 +1330,7 @@ function updateSubtitles(cueIdx: number, animateSwap: boolean): void {
     if (nodiff) nodiff.classList.toggle("hidden", !showNoDiff);
     if (zh) {
       zh.textContent = cue?.zh ?? "";
-      zh.classList.toggle("hidden", !showZh || !cue);
+      zh.classList.toggle("hidden", !bilingualReady || !showZh || !cue);
     }
 
     if (banner && bannerText) {
