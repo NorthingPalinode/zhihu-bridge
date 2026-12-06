@@ -197,3 +197,19 @@
 .zb-hero-case-title { font-size: 14.5px; font-weight: 800; white-space: nowrap; }
 .zb-hero-case-sub { font-size: 12px; color: #bcd3f5; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .zb-hero-case:hover { transform: none; } }
+
+/* Judge path */
+.zb-jp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.9rem; margin-bottom: 1rem; }
+.zb-jp-head h2 { font-size: clamp(1.2rem, 2.2vw, 1.6rem); font-weight: 800; letter-spacing: -0.02em; color: var(--foreground); }
+.zb-jp-list { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.zb-jp-step {
+  display: flex; gap: 0.7rem; width: 100%; height: 100%; cursor: pointer; text-align: left; padding: 0.85rem 0.95rem; border-radius: 1rem;
+  background: var(--card); box-shadow: inset 0 0 0 1px var(--border); transition: box-shadow 200ms, transform 200ms;
+}
+.zb-jp-step:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 55%, transparent), 0 14px 30px -18px color-mix(in oklab, var(--primary) 80%, transparent); }
+.zb-jp-num { display: grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem; border-radius: 0.5rem; font-weight: 800; font-size: 0.8rem; color: #fff; background: var(--primary); }
+.zb-jp-body { display: grid; gap: 0.3rem; min-width: 0; }
+.zb-jp-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.45rem; font-size: 0.9rem; font-weight: 700; color: var(--foreground); }
+.zb-jp-title em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--primary); }
+.zb-jp-detail { font-size: 12px; line-height: 1.6; color: var(--muted-foreground); }
+@media (prefers-reduced-motion: reduce) { .zb-jp-step:hover { transform: none; } }

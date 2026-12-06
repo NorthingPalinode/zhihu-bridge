@@ -221,3 +221,31 @@ export function renderHeroDuo(): string {
       </figure>
     </div>`;
 }
+
+/** 「评委 3 分钟」: every step names what to click and what appears, each one a direct link. */
+export function renderJudgePath(): string {
+  const steps: { time: string; title: string; detail: string; attrs: string }[] = [
+    { time: "30 秒", title: "放映厅里看一句台词怎么翻车", detail: "按播放，00:08 第 3 句出现红点；点开证据卡：原句 → 逐字直译 → 海外理解 → 本地化 → 知乎原帖。",
+      attrs: `hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view" hx-swap="innerHTML"` },
+    { time: "30 秒", title: "直译对照与一剧四市场", detail: "切到「直译对照」，风险句字幕闪红；打开「四市场对照」，英、阿、日、西四块屏同步播放。",
+      attrs: `hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view" hx-swap="innerHTML"` },
+    { time: "60 秒", title: "上传你自己的字幕", detail: "新建短剧项目，上传任意 .srt；约 30 秒后 AI 标出直译会翻车的台词，建议由你一键采用或逐条决定。",
+      attrs: `hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML"` },
+    { time: "45 秒", title: "科技产品：推广初稿 × 官方原件逐句对账", detail: "钉钉 AI 录音卡首屏：「无感记录」照搬官方中文宣传语，在美国十余州违法；点「按此试改」看风险分实时下降。",
+      attrs: `hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML"` },
+    { time: "15 秒", title: "回知乎去", detail: "任一项目点「写回知乎」：匹配知乎上适合回答的问题，用本项目真实改写记录生成回答草稿，由你确认后发布。",
+      attrs: `hx-get="/hx/workbench/heir-ep01/insights" hx-target="#main-view" hx-swap="innerHTML"` },
+  ];
+  return `
+  <section id="judge-path" class="zb-jp scroll-mt-28 px-3 pt-10 sm:px-5" aria-label="评委 3 分钟体验路径">
+    <div class="mx-auto max-w-6xl">
+      <div class="zb-jp-head"><span class="zb-kicker text-primary">3 分钟看懂</span><h2>免登录，五步走完两条业务和知乎闭环</h2></div>
+      <ol class="zb-jp-list">
+        ${steps.map((s, i) => `<li><button type="button" class="zb-jp-step" ${s.attrs}>
+          <span class="zb-jp-num">${i + 1}</span>
+          <span class="zb-jp-body"><span class="zb-jp-title">${s.title}<em>${s.time}</em></span><span class="zb-jp-detail">${s.detail}</span></span>
+        </button></li>`).join("")}
+      </ol>
+    </div>
+  </section>`;
+}

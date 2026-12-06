@@ -1,5 +1,5 @@
 import { icon, themeIcon } from "../ui/icons";
-import { renderDramaShowcase, renderHeroDuo } from "./landingDrama";
+import { renderDramaShowcase, renderHeroDuo, renderJudgePath } from "./landingDrama";
 import { renderZhihuAuthChip } from "../zhihu/auth";
 
 function renderCurvedSteppedArcSvg(): string {
@@ -341,6 +341,8 @@ export function renderLanding(): string {
           </div>
         </div>
       </section>
+
+      ${renderJudgePath()}
 
       ${renderDramaShowcase()}
 
