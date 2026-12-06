@@ -186,7 +186,12 @@ function cleanDramaTitle(name: string): string {
 
 function normalizeUrl(url?: string): string | undefined {
   if (!url) return undefined;
-  return /^https?:\/\//i.test(url) ? url : undefined;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function buildTheaterPayload(p: ProjectData): TheaterPayload {
@@ -195,10 +200,9 @@ function buildTheaterPayload(p: ProjectData): TheaterPayload {
   const rawCues: DramaCue[] = p.dramaCues ?? [];
   const scenes: DramaScene[] = p.dramaScenes ?? [];
 
-  const marketCultural = (p.culturalFindings ?? []).filter((f) => f.market === p.market);
-  const culturalFindings: CulturalFinding[] = marketCultural.length > 0 ? marketCultural : (p.culturalFindings ?? []);
-  const marketAdLaw = (p.adLawFindings ?? []).filter((f) => f.market === p.market);
-  const adLawFindings: AdLawFinding[] = marketAdLaw.length > 0 ? marketAdLaw : (p.adLawFindings ?? []);
+  // Only the current market's findings: another market's risks must never show on this timeline.
+  const culturalFindings: CulturalFinding[] = (p.culturalFindings ?? []).filter((f) => f.market === p.market);
+  const adLawFindings: AdLawFinding[] = (p.adLawFindings ?? []).filter((f) => f.market === p.market);
   // Switched-off AI suggestions still show on the timeline (marked as pending) so an upload is never a blank timeline.
   const enabledInsights: InsightItem[] = (p.insights ?? []).filter((item) => item.enabled || item.origin === "ai");
 
@@ -227,7 +231,8 @@ function buildTheaterPayload(p: ProjectData): TheaterPayload {
   let cursor = 0;
   let maxEnd = 0;
   const cues: TheaterCuePayload[] = rawCues.map((cue, idx) => {
-    const parsed = parseTimecodeRange(cue.timecode);
+    const range = parseTimecodeRange(cue.timecode);
+    const parsed = range && range.endSec > range.startSec ? range : null;
     const startSec = parsed ? parsed.startSec : +cursor.toFixed(3);
     const durationSec = parsed ? parsed.durationSec : Math.max(0.8, cue.durationSec || 2.8);
     const endSec = parsed ? parsed.endSec : +(startSec + durationSec).toFixed(3);
@@ -592,7 +597,7 @@ export function renderDramaTheater(p: ProjectData): string {
 
   const fourMarketHtml = FOUR_MARKETS.map((m) => {
     const initialText = firstCue
-      ? (m.key === "en" ? firstCue.en || firstCue.translations.en : firstCue.translations[m.key]) || ""
+      ? firstCue.translations[m.key] || ""
       : "";
     return `
       <div class="zb-th-mini-card" data-mini-lang="${m.key}">
@@ -1337,7 +1342,7 @@ function updateSubtitles(cueIdx: number, animateSwap: boolean): void {
       continue;
     }
     subEl.classList.remove("is-empty");
-    const tr = m.key === "en" ? cue.translations.en || cue.en : cue.translations[m.key] || "";
+    const tr = cue.translations[m.key] || "";
     if (tr.trim()) {
       subEl.textContent = tr.trim();
       subEl.classList.remove("is-missing");
@@ -1402,7 +1407,8 @@ function tick(now: number): void {
     return;
   }
 
-  const dtSec = Math.min(0.25, Math.max(0, (now - runtime.lastFrameMs) / 1000));
+  // Real elapsed time (capped at 2 s so a long background pause does not skip half the episode).
+  const dtSec = Math.min(2, Math.max(0, (now - runtime.lastFrameMs) / 1000));
   runtime.lastFrameMs = now;
 
   const activeVid = runtime.hasVideo
@@ -1663,7 +1669,7 @@ function bindGlobalKeyboardOnce(): void {
 
     if (event.code === "Space" || event.key === " ") {
       // Avoid hijacking spacebar when focus is explicitly on a button/link
-      if (target && (target.tagName === "BUTTON" || target.tagName === "A") && !runtime.fullscreenOpen) {
+      if (target && (target.tagName === "BUTTON" || target.tagName === "A" || target.getAttribute("role") === "button")) {
         return;
       }
       event.preventDefault();
@@ -1836,7 +1842,7 @@ window.zbTheaterOpenCue = (idx: number) => {
   if (!runtime) return;
   const cue = runtime.data.cues[idx];
   if (!cue) return;
-  seekToTime(cue.startSec + 0.05, true);
+  seekToTime(cue.startSec + Math.min(0.05, (cue.endSec - cue.startSec) / 2), true);
   openEvidenceForCue(idx);
   if (cue.markerLevel !== "none") triggerMarkerPulse(idx);
 };
@@ -1878,13 +1884,16 @@ window.zbTheaterLoadVideo = (input: HTMLInputElement) => {
 
   vid.onloadedmetadata = () => {
     if (!runtime) return;
-    if (Number.isFinite(vid.duration) && vid.duration > runtime.data.totalSec) {
-      runtime.data.totalSec = vid.duration;
-    }
+    // Keep the timeline scale tied to the subtitles so blocks and markers stay where they are.
     seekToTime(0, false);
     startPlayback();
+    window.zbToast?.(`已载入本地视频「${file.name}」并同步字幕时间轴`);
   };
-  window.zbToast?.(`已载入本地视频「${file.name}」并同步字幕时间轴`);
+  vid.onerror = () => {
+    vid.onerror = null;
+    window.zbTheaterClearVideo();
+    window.zbToast?.("这个视频无法在浏览器里播放，已切回剧照；可换成 H.264 编码的 MP4 再试");
+  };
 };
 
 window.zbTheaterClearVideo = () => {
