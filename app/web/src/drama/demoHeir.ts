@@ -207,7 +207,7 @@ export const HEIR_CUES: DramaCue[] = LINES.map(([who, zh, rawEn, literal, rawJa,
     zh,
     en,
     literal,
-    note,
+    ...(note ? { note } : {}),
     translations: { en, ja, ar, es },
   };
 });

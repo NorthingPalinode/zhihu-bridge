@@ -14,6 +14,9 @@ import {
 import { escapeHtml } from "../ui/html";
 import { icon } from "../ui/icons";
 
+/** Handlers are attached only in the browser, so SSR-loaded tests can import this module. */
+const browserWindow = (typeof window === "undefined" ? {} : window) as Window;
+
 type MarkerLevel = "danger" | "warn" | "insight" | "none";
 type CompareMode = "localized" | "literal";
 type BilingualMode = "bi" | "target";
@@ -1686,7 +1689,7 @@ function bindGlobalKeyboardOnce(): void {
 
 // ===== Window Action Bindings =====
 
-window.zbTheaterTogglePlay = () => {
+browserWindow.zbTheaterTogglePlay = () => {
   if (!runtime) return;
   if (runtime.playing) {
     pausePlayback();
@@ -1697,7 +1700,7 @@ window.zbTheaterTogglePlay = () => {
   }
 };
 
-window.zbTheaterStepCue = (delta: number) => {
+browserWindow.zbTheaterStepCue = (delta: number) => {
   if (!runtime || !runtime.data.cues.length) return;
   const total = runtime.data.cues.length;
   const base = runtime.activeCueIdx >= 0 ? runtime.activeCueIdx : runtime.lastCueIdx;
@@ -1710,7 +1713,7 @@ window.zbTheaterStepCue = (delta: number) => {
   }
 };
 
-window.zbTheaterSetSpeed = (speed: 1 | 2) => {
+browserWindow.zbTheaterSetSpeed = (speed: 1 | 2) => {
   if (!runtime) return;
   runtime.speed = speed;
   const b1 = document.getElementById("zb-th-speed-1");
@@ -1726,12 +1729,12 @@ window.zbTheaterSetSpeed = (speed: 1 | 2) => {
   }
 };
 
-window.zbTheaterToggleSpeed = () => {
+browserWindow.zbTheaterToggleSpeed = () => {
   if (!runtime) return;
   window.zbTheaterSetSpeed(runtime.speed === 1 ? 2 : 1);
 };
 
-window.zbTheaterSetCompare = (mode: CompareMode) => {
+browserWindow.zbTheaterSetCompare = (mode: CompareMode) => {
   if (!runtime) return;
   const changed = runtime.compareMode !== mode;
   runtime.compareMode = mode;
@@ -1761,7 +1764,7 @@ window.zbTheaterSetCompare = (mode: CompareMode) => {
   updateSubtitles(runtime.activeCueIdx, changed);
 };
 
-window.zbTheaterSetBilingual = (mode: BilingualMode) => {
+browserWindow.zbTheaterSetBilingual = (mode: BilingualMode) => {
   if (!runtime) return;
   runtime.bilingual = mode;
   document.getElementById("zb-th-bi-btn")?.classList.toggle("is-active", mode === "bi");
@@ -1769,7 +1772,7 @@ window.zbTheaterSetBilingual = (mode: BilingualMode) => {
   updateSubtitles(runtime.activeCueIdx, false);
 };
 
-window.zbTheaterToggleFourMarket = () => {
+browserWindow.zbTheaterToggleFourMarket = () => {
   if (!runtime) return;
   runtime.fourMarketOpen = !runtime.fourMarketOpen;
   const root = getTheaterRoot();
@@ -1784,7 +1787,7 @@ window.zbTheaterToggleFourMarket = () => {
   }
 };
 
-window.zbTheaterTogglePlatformUi = () => {
+browserWindow.zbTheaterTogglePlatformUi = () => {
   if (!runtime) return;
   runtime.platformUi = !runtime.platformUi;
   document.getElementById("zb-th-platform-ui")?.classList.toggle("hidden", !runtime.platformUi);
@@ -1793,7 +1796,7 @@ window.zbTheaterTogglePlatformUi = () => {
   btn?.setAttribute("aria-pressed", String(runtime.platformUi));
 };
 
-window.zbTheaterToggleSafeZone = () => {
+browserWindow.zbTheaterToggleSafeZone = () => {
   if (!runtime) return;
   runtime.safeZone = !runtime.safeZone;
   document.getElementById("zb-th-safe-zone")?.classList.toggle("hidden", !runtime.safeZone);
@@ -1811,7 +1814,7 @@ window.zbTheaterToggleSafeZone = () => {
   }
 };
 
-window.zbTheaterToggleStyleDrawer = () => {
+browserWindow.zbTheaterToggleStyleDrawer = () => {
   if (!runtime) return;
   runtime.styleDrawerOpen = !runtime.styleDrawerOpen;
   document.getElementById("zb-th-style-drawer")?.classList.toggle("hidden", !runtime.styleDrawerOpen);
@@ -1820,9 +1823,9 @@ window.zbTheaterToggleStyleDrawer = () => {
   btn?.setAttribute("aria-pressed", String(runtime.styleDrawerOpen));
 };
 
-window.zbTheaterApplyStyle = () => applyTypography();
+browserWindow.zbTheaterApplyStyle = () => applyTypography();
 
-window.zbTheaterResetStyle = () => {
+browserWindow.zbTheaterResetStyle = () => {
   if (!runtime) return;
   const setVal = (id: string, val: string) => {
     const el = document.getElementById(id) as HTMLInputElement | null;
@@ -1838,7 +1841,7 @@ window.zbTheaterResetStyle = () => {
   window.zbToast?.("已恢复默认字幕排版");
 };
 
-window.zbTheaterOpenCue = (idx: number) => {
+browserWindow.zbTheaterOpenCue = (idx: number) => {
   if (!runtime) return;
   const cue = runtime.data.cues[idx];
   if (!cue) return;
@@ -1847,9 +1850,9 @@ window.zbTheaterOpenCue = (idx: number) => {
   if (cue.markerLevel !== "none") triggerMarkerPulse(idx);
 };
 
-window.zbTheaterCloseEvidence = () => closeEvidenceCard();
+browserWindow.zbTheaterCloseEvidence = () => closeEvidenceCard();
 
-window.zbTheaterStepMarked = (delta: number) => {
+browserWindow.zbTheaterStepMarked = (delta: number) => {
   if (!runtime || !runtime.data.markedIndices.length) return;
   const list = runtime.data.markedIndices;
   const curIdx = runtime.evidenceCueIdx ?? runtime.activeCueIdx;
@@ -1864,7 +1867,7 @@ window.zbTheaterStepMarked = (delta: number) => {
   window.zbTheaterOpenCue(list[nextPos]);
 };
 
-window.zbTheaterLoadVideo = (input: HTMLInputElement) => {
+browserWindow.zbTheaterLoadVideo = (input: HTMLInputElement) => {
   if (!runtime) return;
   const file = input.files?.[0];
   if (!file) return;
@@ -1896,7 +1899,7 @@ window.zbTheaterLoadVideo = (input: HTMLInputElement) => {
   };
 };
 
-window.zbTheaterClearVideo = () => {
+browserWindow.zbTheaterClearVideo = () => {
   if (!runtime) return;
   pausePlayback();
   runtime.hasVideo = false;
@@ -1918,7 +1921,7 @@ window.zbTheaterClearVideo = () => {
   window.zbToast?.("已切回剧照放映模式");
 };
 
-window.zbTheaterOpenFullscreen = () => {
+browserWindow.zbTheaterOpenFullscreen = () => {
   if (!runtime) return;
   const modal = document.getElementById("zb-th-fs-modal");
   if (!modal) return;
@@ -1948,7 +1951,7 @@ window.zbTheaterOpenFullscreen = () => {
   syncFrame(true, false, false);
 };
 
-window.zbTheaterCloseFullscreen = () => {
+browserWindow.zbTheaterCloseFullscreen = () => {
   if (!runtime) return;
   const modal = document.getElementById("zb-th-fs-modal");
   if (!modal) return;
@@ -1971,7 +1974,7 @@ window.zbTheaterCloseFullscreen = () => {
   }
 };
 
-window.zbTheaterSetFsRatio = (ratio: "9:16" | "16:9") => {
+browserWindow.zbTheaterSetFsRatio = (ratio: "9:16" | "16:9") => {
   if (!runtime) return;
   runtime.fsRatio = ratio;
   const frame = document.getElementById("zb-th-fs-frame");
@@ -1994,7 +1997,7 @@ window.zbTheaterSetFsRatio = (ratio: "9:16" | "16:9") => {
 };
 
 // Keep seamless sync with the editable subtitle cards in dramaWorkbench.ts
-window.zbDramaSelectCue = (idx: number) => {
+browserWindow.zbDramaSelectCue = (idx: number) => {
   if (!runtime) return;
   const cue = runtime.data.cues[idx];
   if (!cue) return;
@@ -2004,7 +2007,7 @@ window.zbDramaSelectCue = (idx: number) => {
   }
 };
 
-window.zbDramaLiveEdit = (idx: number, field: "zh" | "en", val: string) => {
+browserWindow.zbDramaLiveEdit = (idx: number, field: "zh" | "en", val: string) => {
   if (!runtime) return;
   const cue = runtime.data.cues[idx];
   if (!cue) return;

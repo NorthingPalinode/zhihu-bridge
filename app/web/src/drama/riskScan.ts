@@ -1,9 +1,11 @@
-import htmx from "htmx.org";
 import { callLlmChat, hasLiveLlm, searchZhihuInternal } from "../engine/llm";
 import {
   LANG_META, MARKET_META, PLATFORM_META, store,
   type AdLawFinding, type CulturalDim, type CulturalFinding, type DramaCue, type InsightItem, type ProjectData,
 } from "../mock/store";
+
+/** Handlers are attached only in the browser, so SSR-loaded tests can import this module. */
+const browserWindow = (typeof window === "undefined" ? {} : window) as Window;
 
 /**
  * AI script risk scan for uploaded short dramas: finds the lines whose word-for-word translation would be
@@ -234,7 +236,9 @@ function refreshIfViewing(projectId: string): void {
   if (!match || match[1] !== projectId) return;
   const active = document.activeElement;
   if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
-  void htmx.ajax("get", `/hx/workbench/${projectId}/${match[2]}`, { target: "#main-view", swap: "innerHTML show:none" });
+  // htmx is read from window (main.ts exposes it): importing it here would break SSR-loaded unit tests.
+  void (window as unknown as { htmx?: { ajax: (verb: string, path: string, opts: object) => Promise<void> } }).htmx
+    ?.ajax("get", `/hx/workbench/${projectId}/${match[2]}`, { target: "#main-view", swap: "innerHTML show:none" });
 }
 
 declare global {
@@ -244,10 +248,10 @@ declare global {
   }
 }
 
-window.zbRiskScanNow = (projectId) => { void scanInBackground(projectId); };
+browserWindow.zbRiskScanNow = (projectId) => { void scanInBackground(projectId); };
 
 /** Switches every AI line suggestion on (or back off) in one go; the per-rule buttons still work afterwards. */
-window.zbAdoptAiSuggestions = (projectId, adopt) => {
+browserWindow.zbAdoptAiSuggestions = (projectId, adopt) => {
   const p = store.list("drama").find((project) => project.id === projectId);
   if (!p) return;
   let changed = 0;

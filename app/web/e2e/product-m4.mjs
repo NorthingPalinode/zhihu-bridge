@@ -433,7 +433,7 @@ try {
   assert.deepEqual(await drama.locator("button[hx-get*='tab=']").allTextContents().then((items) => items.map((item) => item.trim())),
     ["双语 SRT 字幕", "合规与礼节排查单", "知乎语境术语表"]);
   const srt = await preview(page).textContent();
-  assert.match(srt, /00:00:01,200 --> 00:00:04,000\nThree years are up\. The estate is hers\.\n三年之期已到，恭迎大小姐回府！/);
+  assert.match(srt, /00:00:01,000 --> 00:00:03,800\nThree years are up\.\nWelcome home, Miss Evelyn\.\n三年之期已到，恭迎大小姐回府！/);
   const [srtFile] = await downloads(page, "下载 .srt");
   assert.equal(srtFile.name, "heir-ep01-primary.srt");
   assert.equal(srtFile.bytes.toString("utf8"), srt);
