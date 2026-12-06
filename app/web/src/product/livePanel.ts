@@ -218,11 +218,11 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
     : mode === "ai" ? `AI 海报待生成 · 当前为矢量预览 · ${ratioLabel}` : `${layoutLabel} · ${themeLabel} · ${ratioLabel}`;
   return `
     <div class="zb-header flex shrink-0 items-center gap-2 px-3 py-2.5 sm:px-4">
-      <div role="tablist" aria-label="实时预览" class="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-border bg-[color-mix(in_srgb,var(--muted)_70%,var(--card))] p-1">
+      <div role="tablist" aria-label="实时预览" class="zb-seg-group grid min-w-0 flex-1 grid-cols-2">
         ${[["poster", "实时海报"], ["changes", "改动留痕"]].map(([key, label]) => `<button type="button"
           id="live-tab-${key}" data-live-tab="${key}" role="tab" aria-controls="live-panel-${key}"
           aria-selected="${key === "poster"}" tabindex="${key === "poster" ? 0 : -1}"
-          class="min-h-8 cursor-pointer rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground aria-selected:bg-[var(--navy)] aria-selected:font-bold aria-selected:text-white aria-selected:shadow-sm dark:aria-selected:bg-primary dark:aria-selected:text-primary-foreground">${label}</button>`).join("")}
+          class="zb-seg-tab min-h-8 w-full px-2 text-xs sm:text-sm">${label}</button>`).join("")}
       </div>
       <button type="button" id="workspace-right-dismiss" data-right-panel-close
         class="btn xl:hidden" data-variant="ghost" data-size="icon-sm" aria-label="关闭实时预览">${icon("x")}</button>
@@ -253,10 +253,10 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
         </figure>
         <section class="surface-card space-y-3 rounded-xl p-3 text-xs" aria-label="海报设置">
           ${control(posterBase, "ratio", "画幅", productPosterRatios, copy.posterRatio)}
-          <div class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-[color-mix(in_srgb,var(--muted)_70%,var(--card))] p-1" role="group" aria-label="海报来源">
+          <div class="zb-seg-group grid w-full grid-cols-2" role="group" aria-label="海报来源">
             ${([["vector", "矢量版式"], ["ai", "AI 商业海报"]] as const).map(([key, label]) => `<button type="button" aria-pressed="${mode === key}"
               hx-post="${posterBase}&source=${key}" ${hx}
-              class="min-h-8 cursor-pointer rounded-lg px-2 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-[var(--navy)] aria-pressed:font-bold aria-pressed:text-white dark:aria-pressed:bg-primary">${label}</button>`).join("")}
+              class="zb-seg-tab min-h-8 w-full px-2 text-xs">${label}</button>`).join("")}
           </div>
           ${mode === "ai"
             ? renderAiPosterControls(p, copy, posterBase, step, reviewTab)

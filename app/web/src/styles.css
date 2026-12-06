@@ -1,56 +1,61 @@
 @import "tailwindcss";
 @import "basecoat-css";
 
-/* Zhihu Bridge × Direction C · Cobalt Flagship
-   Light: Deep Zhihu Navy rail (#071A38) + Arctic Mist canvas (#EEF3FA) + embossed white cards.
-   Dark:  Couture obsidian-blue layers that keep the same hierarchy.
-   Semantics: success #059669 · warning #D97706 · danger #DC2626 · brand #056DE8. */
+/* Zhihu Bridge × Nebula Glass Flagship (Unified Product & Drama System)
+   Light: Deep Zhihu Navy rail (#071A38) + Arctic Mist canvas (#EDF3FB) + translucent embossed glass cards.
+   Dark:  Deep Nebula Navy (#050D1D) + cyan-blue radial aura + frosted deep-navy glass cards.
+   Semantics: success #059669/#34D399 · warning #D97706/#FBBF24 · danger #DC2626/#F87171 · brand #056DE8/#4C9AFF · cyan #0EA5E9/#38BDF8. */
 :root {
-  --radius: 0.75rem;
-  --background: #eef3fa;
-  --foreground: #0a1628;
+  --radius: 0.8rem;
+  --background: #edf3fb;
+  --foreground: #091529;
   --card: #ffffff;
-  --card-foreground: #0a1628;
+  --card-foreground: #091529;
   --popover: #ffffff;
-  --popover-foreground: #0a1628;
+  --popover-foreground: #091529;
   --primary: #056de8;
   --primary-foreground: #ffffff;
-  --secondary: #e6f0fe;
+  --secondary: #e6f1ff;
   --secondary-foreground: #0450b0;
-  --muted: #e9eff8;
-  --muted-foreground: #53647d;
-  --accent: #e6f0fe;
+  --muted: #e8eff9;
+  --muted-foreground: #4f617c;
+  --accent: #e6f1ff;
   --accent-foreground: #0450b0;
   --destructive: #dc2626;
-  --border: #d8e2f0;
-  --input: #c9d6e8;
+  --border: #d5e1f1;
+  --input: #c6d5ea;
   --ring: #056de8;
 
-  /* Cobalt Flagship surfaces */
+  /* Nebula Flagship surfaces */
   --navy: #071a38;
-  --navy-2: #0b2550;
+  --navy-2: #0b2654;
+  --cyan: #0ea5e9;
   --sidebar-bg: #071a38;
-  --stage-from: #e7effa;
-  --stage-to: #dce7f7;
-  --canvas-glow: rgba(5, 109, 232, 0.07);
-  --card-ring: rgba(182, 199, 224, 0.55);
-  --shadow-card: 0 1px 2px rgba(7, 26, 56, 0.04), 0 4px 14px rgba(7, 26, 56, 0.05);
-  --shadow-lift: 0 2px 4px rgba(7, 26, 56, 0.05), 0 14px 34px rgba(5, 109, 232, 0.12);
-  --shadow-hero: 0 18px 44px rgba(5, 109, 232, 0.18), 0 4px 14px rgba(7, 26, 56, 0.1);
+  --stage-from: #e6effb;
+  --stage-to: #d9e6f8;
+  --canvas-glow: rgba(5, 109, 232, 0.085);
+  --canvas-glow-2: rgba(14, 165, 233, 0.065);
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(173, 196, 228, 0.62);
+  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --card-ring: rgba(173, 196, 228, 0.62);
+  --shadow-card: 0 1px 2px rgba(7, 26, 56, 0.04), 0 6px 18px rgba(7, 26, 56, 0.05);
+  --shadow-lift: 0 4px 10px rgba(7, 26, 56, 0.06), 0 16px 36px rgba(5, 109, 232, 0.13);
+  --shadow-hero: 0 20px 48px rgba(5, 109, 232, 0.2), 0 4px 14px rgba(7, 26, 56, 0.12);
 
   /* Semantic tones: base / readable ink / soft fill */
   --ok: #059669;
   --ok-ink: #047857;
-  --ok-soft: #e7f8f1;
+  --ok-soft: #e6f9f1;
   --warn: #d97706;
   --warn-ink: #b45309;
-  --warn-soft: #fff4de;
+  --warn-soft: #fff5e0;
   --danger: #dc2626;
   --danger-ink: #b91c1c;
-  --danger-soft: #fdecec;
+  --danger-soft: #feecec;
   --info: #056de8;
   --info-ink: #0450b0;
-  --info-soft: #e6f0fe;
+  --info-soft: #e6f1ff;
 
   --font-sans: "Plus Jakarta Sans", "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -58,33 +63,38 @@
 }
 
 html.dark {
-  --background: #060e1c;
-  --foreground: #eaf1fb;
-  --card: #0c1a30;
-  --card-foreground: #eaf1fb;
-  --popover: #10203a;
-  --popover-foreground: #eaf1fb;
+  --background: #050d1d;
+  --foreground: #ebf2fc;
+  --card: #0b1931;
+  --card-foreground: #ebf2fc;
+  --popover: #0f203d;
+  --popover-foreground: #ebf2fc;
   --primary: #4c9aff;
   --primary-foreground: #041228;
-  --secondary: #13284a;
-  --secondary-foreground: #a9cbff;
-  --muted: #12223b;
-  --muted-foreground: #9fb2cc;
-  --accent: #13284a;
-  --accent-foreground: #a9cbff;
-  --destructive: #f05252;
-  --border: #1c2e4a;
-  --input: #2a4064;
-  --ring: #4c9aff;
+  --secondary: #12284d;
+  --secondary-foreground: #b2d1ff;
+  --muted: #10203a;
+  --muted-foreground: #9ab0ce;
+  --accent: #12284d;
+  --accent-foreground: #b2d1ff;
+  --destructive: #f43f5e;
+  --border: rgba(76, 154, 255, 0.17);
+  --input: rgba(76, 154, 255, 0.24);
+  --ring: #38bdf8;
 
+  --cyan: #38bdf8;
   --sidebar-bg: #040b18;
-  --stage-from: #08152b;
-  --stage-to: #0a1a34;
-  --canvas-glow: rgba(76, 154, 255, 0.08);
-  --card-ring: rgba(76, 154, 255, 0.1);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.28);
-  --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 36px rgba(0, 0, 0, 0.42);
-  --shadow-hero: 0 18px 44px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(76, 154, 255, 0.14);
+  --stage-from: #07142b;
+  --stage-to: #050f22;
+  --canvas-glow: rgba(5, 109, 232, 0.14);
+  --canvas-glow-2: rgba(56, 189, 248, 0.09);
+  --glass-bg: rgba(11, 25, 49, 0.76);
+  --glass-border: rgba(76, 154, 255, 0.2);
+  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --card-ring: rgba(76, 154, 255, 0.2);
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.36), 0 10px 26px rgba(0, 0, 0, 0.28);
+  --shadow-lift: 0 4px 12px rgba(0, 0, 0, 0.42), 0 18px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(56, 189, 248, 0.14);
+  --shadow-hero: 0 22px 52px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(56, 189, 248, 0.18);
 
   --ok: #34d399;
   --ok-ink: #6ee7b7;
@@ -92,12 +102,12 @@ html.dark {
   --warn: #fbbf24;
   --warn-ink: #fcd34d;
   --warn-soft: rgba(245, 158, 11, 0.14);
-  --danger: #f87171;
-  --danger-ink: #fca5a5;
-  --danger-soft: rgba(239, 68, 68, 0.15);
+  --danger: #fb7185;
+  --danger-ink: #fda4af;
+  --danger-soft: rgba(244, 63, 94, 0.15);
   --info: #4c9aff;
-  --info-ink: #a9cbff;
-  --info-soft: rgba(76, 154, 255, 0.14);
+  --info-ink: #93c5fd;
+  --info-soft: rgba(56, 189, 248, 0.13);
   color-scheme: dark;
 }
 
@@ -131,17 +141,22 @@ html.dark {
   font-variant-numeric: tabular-nums;
 }
 
-/* ===== Surfaces ===== */
+/* ===== Surfaces (Nebula Glass) ===== */
 .surface-card {
-  background-color: var(--card);
-  border: 1px solid var(--card-ring);
-  box-shadow: var(--shadow-card);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-card), var(--glass-inset);
+  backdrop-filter: blur(16px);
+}
+html.dark .surface-card {
+  background: linear-gradient(168deg, rgba(13, 29, 58, 0.86) 0%, rgba(8, 19, 40, 0.9) 100%);
 }
 
 .zb-lift {
   transition: box-shadow 220ms var(--ease-out), transform 220ms var(--ease-out), border-color 150ms ease;
 }
 .zb-lift:hover {
+  border-color: color-mix(in srgb, var(--primary) 36%, var(--glass-border));
   box-shadow: var(--shadow-lift);
   transform: translateY(-1px);
 }
@@ -195,22 +210,40 @@ html.dark {
   letter-spacing: -0.01em;
 }
 
-/* Status tile used by the step guide strips */
+/* Status tile used by the step guide strips (Nebula Glass Stat Card) */
 .zb-stat {
   position: relative;
   overflow: hidden;
-  border-radius: 0.875rem;
-  background: var(--card);
-  border: 1px solid var(--card-ring);
-  box-shadow: var(--shadow-card);
-  padding: 0.8rem 0.95rem 0.85rem 1.1rem;
+  border-radius: 0.95rem;
+  background: var(--glass-bg);
+  border: 1px solid color-mix(in srgb, var(--tone, var(--primary)) 20%, var(--glass-border));
+  box-shadow: var(--shadow-card), var(--glass-inset);
+  backdrop-filter: blur(16px);
+  padding: 0.85rem 1rem 0.9rem 1.15rem;
+  transition: border-color 180ms ease, box-shadow 200ms var(--ease-out), transform 180ms var(--ease-out);
+}
+.zb-stat:hover {
+  border-color: color-mix(in srgb, var(--tone, var(--primary)) 42%, var(--glass-border));
 }
 .zb-stat::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
-  width: 4px;
-  background: var(--tone, var(--primary));
+  width: 3.5px;
+  background: linear-gradient(180deg, var(--tone, var(--primary)), color-mix(in srgb, var(--tone, var(--primary)) 55%, var(--cyan)));
+}
+.zb-stat::after {
+  content: "";
+  position: absolute;
+  inset: -40% -20% auto auto;
+  width: 110px;
+  height: 110px;
+  border-radius: 999px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tone, var(--primary)) 16%, transparent), transparent 72%);
+  pointer-events: none;
+}
+html.dark .zb-stat {
+  background: linear-gradient(155deg, rgba(13, 30, 60, 0.88) 0%, rgba(8, 19, 40, 0.92) 100%);
 }
 .zb-stat .zb-num {
   color: var(--tone-ink, var(--foreground));
@@ -221,28 +254,31 @@ html.dark {
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
-  border-radius: 0.75rem;
-  padding: 0.6rem 0.85rem;
+  border-radius: 0.85rem;
+  padding: 0.65rem 0.9rem;
   font-size: 0.8125rem;
-  line-height: 1.45;
+  line-height: 1.48;
   color: var(--tone-ink, var(--info-ink));
-  background: var(--tone-soft, var(--info-soft));
-  border: 1px solid color-mix(in srgb, var(--tone, var(--info)) 24%, transparent);
+  background: color-mix(in srgb, var(--tone-soft, var(--info-soft)) 84%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--tone, var(--info)) 26%, transparent);
+  backdrop-filter: blur(12px);
 }
 .zb-guide strong {
   font-weight: 700;
 }
 
-/* Deep navy flagship banner */
+/* Deep navy flagship banner (Nebula Aura) */
 .zb-banner {
   position: relative;
   overflow: hidden;
-  border-radius: 1.1rem;
+  border-radius: 1.15rem;
   color: #f2f7ff;
+  border: 1px solid rgba(56, 189, 248, 0.24);
   background:
-    radial-gradient(120% 140% at 100% 0%, rgba(36, 132, 255, 0.55) 0%, rgba(36, 132, 255, 0) 55%),
-    linear-gradient(118deg, #071a38 0%, #0a2b5e 52%, #0456c0 100%);
-  box-shadow: var(--shadow-hero);
+    radial-gradient(90% 130% at 96% 6%, rgba(56, 189, 248, 0.34) 0%, rgba(5, 109, 232, 0.16) 42%, transparent 72%),
+    radial-gradient(60% 100% at 12% 100%, rgba(5, 109, 232, 0.28) 0%, transparent 65%),
+    linear-gradient(125deg, #06152f 0%, #092149 52%, #073377 100%);
+  box-shadow: var(--shadow-hero), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 .zb-banner::after {
   content: "";
@@ -447,52 +483,55 @@ html.dark .zb-vs-disc {
   min-width: 0;
 }
 
-/* Step progress rail */
+/* Step progress rail (Unified Nebula Capsule Rail) */
 .zb-step {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.42rem;
   flex-shrink: 0;
-  height: 1.95rem;
+  height: 1.9rem;
   border-radius: 999px;
-  padding: 0 0.8rem 0 0.35rem;
-  font-size: 0.8125rem;
+  padding: 0 0.78rem 0 0.32rem;
+  font-size: 0.78rem;
   white-space: nowrap;
   border: 1px solid transparent;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 180ms ease;
 }
 .zb-step-num {
   display: grid;
   place-items: center;
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.3rem;
+  height: 1.3rem;
   border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 0.625rem;
   font-weight: 700;
 }
 .zb-step[data-state="active"] {
-  background: var(--navy);
+  background: linear-gradient(135deg, #082047 0%, #0555be 100%);
   color: #ffffff;
   font-weight: 700;
-  box-shadow: 0 6px 16px rgba(7, 26, 56, 0.25);
+  border-color: rgba(56, 189, 248, 0.42);
+  box-shadow: 0 6px 18px rgba(5, 109, 232, 0.3), 0 0 0 1px rgba(56, 189, 248, 0.16);
 }
 .zb-step[data-state="active"] .zb-step-num {
   background: #ffffff;
-  color: var(--navy);
+  color: #0555be;
 }
 html.dark .zb-step[data-state="active"] {
-  background: #1d4ed8;
-  background: linear-gradient(180deg, #1e5fd6, #1747a8);
+  background: linear-gradient(135deg, #1677ff 0%, #056de8 100%);
+  border-color: rgba(125, 211, 252, 0.55);
+  box-shadow: 0 6px 20px rgba(5, 109, 232, 0.48), 0 0 16px rgba(56, 189, 248, 0.22);
 }
 html.dark .zb-step[data-state="active"] .zb-step-num {
-  color: #1747a8;
+  background: #ffffff;
+  color: #0450b0;
 }
 .zb-step[data-state="done"] {
-  background: var(--ok-soft);
+  background: color-mix(in srgb, var(--ok-soft) 88%, var(--card));
   color: var(--ok-ink);
   font-weight: 600;
-  border-color: color-mix(in srgb, var(--ok) 25%, transparent);
+  border-color: color-mix(in srgb, var(--ok) 30%, transparent);
 }
 .zb-step[data-state="done"] .zb-step-num {
   background: var(--ok);
@@ -502,9 +541,9 @@ html.dark .zb-step[data-state="done"] .zb-step-num {
   color: #04261a;
 }
 .zb-step[data-state="open"] {
-  background: var(--card);
+  background: var(--glass-bg);
   color: var(--foreground);
-  border-color: var(--border);
+  border-color: var(--glass-border);
 }
 .zb-step[data-state="open"] .zb-step-num {
   background: var(--info-soft);
@@ -512,67 +551,83 @@ html.dark .zb-step[data-state="done"] .zb-step-num {
 }
 .zb-step[data-state="done"]:hover,
 .zb-step[data-state="open"]:hover {
-  border-color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 65%, transparent);
+  box-shadow: 0 4px 12px rgba(5, 109, 232, 0.14);
 }
 .zb-step[data-state="locked"] {
-  color: color-mix(in srgb, var(--muted-foreground) 70%, transparent);
-  background: transparent;
-  border: 1px dashed var(--border);
+  color: color-mix(in srgb, var(--muted-foreground) 72%, transparent);
+  background: color-mix(in srgb, var(--muted) 38%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--border) 95%, transparent);
   cursor: not-allowed;
 }
 .zb-step[data-state="locked"] .zb-step-num {
-  background: var(--muted);
-  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--muted) 90%, var(--card));
+  color: color-mix(in srgb, var(--muted-foreground) 80%, transparent);
 }
 .zb-step-link {
-  width: 0.9rem;
-  height: 1px;
+  width: 0.75rem;
+  height: 1.5px;
   flex-shrink: 0;
   align-self: center;
-  background: var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 90%, transparent);
+}
+.zb-step-link.is-done {
+  background: linear-gradient(90deg, var(--ok), var(--cyan));
 }
 
-/* Right poster studio: arctic gradient + navy pedestal */
+/* Right live preview studio: Nebula stage + ambient cyan-blue halo pedestal */
 .zb-stage {
-  background: linear-gradient(180deg, var(--stage-from) 0%, var(--stage-to) 100%);
+  background:
+    radial-gradient(380px 260px at 50% 18%, var(--canvas-glow), transparent 72%),
+    linear-gradient(180deg, var(--stage-from) 0%, var(--stage-to) 100%);
 }
 .zb-pedestal {
-  border-radius: 1.1rem;
-  padding: 0.8rem;
+  border-radius: 1.15rem;
+  padding: 0.85rem;
+  border: 1px solid rgba(56, 189, 248, 0.24);
   background:
-    radial-gradient(120% 70% at 50% 0%, rgba(36, 132, 255, 0.22), transparent 70%),
-    #071a38;
-  box-shadow: 0 24px 52px rgba(7, 26, 56, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    radial-gradient(110% 68% at 50% 0%, rgba(56, 189, 248, 0.24), transparent 68%),
+    radial-gradient(90% 60% at 50% 100%, rgba(5, 109, 232, 0.2), transparent 72%),
+    #06152e;
+  box-shadow:
+    0 22px 50px rgba(4, 14, 34, 0.34),
+    0 0 36px rgba(5, 109, 232, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 html.dark .zb-pedestal {
+  border-color: rgba(56, 189, 248, 0.24);
   background:
-    radial-gradient(120% 70% at 50% 0%, rgba(76, 154, 255, 0.16), transparent 70%),
-    #030812;
-  box-shadow: 0 24px 52px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(76, 154, 255, 0.16);
+    radial-gradient(110% 68% at 50% 0%, rgba(56, 189, 248, 0.18), transparent 68%),
+    radial-gradient(90% 60% at 50% 100%, rgba(5, 109, 232, 0.18), transparent 72%),
+    #040c1c;
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.6),
+    0 0 42px rgba(56, 189, 248, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
-/* Step 04 telemetry follows the live guard without a re-render */
-[data-product-studio]:has([data-product-guard-alert]) [data-telemetry="ok"],
-[data-product-studio]:not(:has([data-product-guard-alert])) [data-telemetry="alert"] {
-  display: none;
-}
-
 .zb-pedestal-frame {
   overflow: hidden;
   border-radius: 0.55rem;
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.45);
 }
 
-/* Header glass */
+/* Header glass (Nebula Top Glass) */
 .zb-header {
-  background: color-mix(in srgb, var(--card) 88%, transparent);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 1px 0 var(--border), 0 6px 20px rgba(7, 26, 56, 0.04);
+  background: color-mix(in srgb, var(--card) 86%, transparent);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 1px 0 var(--border), 0 8px 24px rgba(7, 26, 56, 0.05);
+}
+html.dark .zb-header {
+  background: rgba(7, 17, 36, 0.86);
+  box-shadow: 0 1px 0 rgba(76, 154, 255, 0.16), 0 10px 28px rgba(0, 0, 0, 0.36);
 }
 
-/* Workspace canvas */
+/* Workspace canvas (Dual-aura Nebula Canvas) */
 .zb-canvas {
   background:
-    radial-gradient(900px 320px at 18% -80px, var(--canvas-glow), transparent 70%),
+    radial-gradient(880px 360px at 14% -60px, var(--canvas-glow), transparent 68%),
+    radial-gradient(640px 320px at 88% 8%, var(--canvas-glow-2), transparent 64%),
     var(--background);
 }
 
@@ -717,6 +772,12 @@ html.dark .zb-hero {
 } /* end @layer components */
 
 /* ===== Layout state (unlayered: must beat flex / w-* utilities) ===== */
+/* Step 04 telemetry follows the live guard without a re-render */
+[data-product-studio]:has([data-product-guard-alert]) [data-telemetry="ok"],
+[data-product-studio]:not(:has([data-product-guard-alert])) [data-telemetry="alert"] {
+  display: none;
+}
+
 #workspace-scroll,
 #workspace-right-scroll,
 #workspace-projects {
@@ -2760,3 +2821,470 @@ html.dark .zb-th-block {
 
 /* Two-line subtitles: cues may carry a line break. */
 .zb-th-sub-main, .zb-th-mini-sub, .zb-sc-en.loc, .zb-sc-line.ok { white-space: pre-line; }
+
+/* ============================================================================
+   Unified Workbench Skeleton · Strategy Controls, Zhihu Loop Bar,
+   Unified 4-Part Evidence Card & Compact Drama Live Theater
+   ============================================================================ */
+@layer components {
+
+/* --- 1. Unified Strategy Bar (Same Position & Same Control in Both Workbenches) --- */
+.zb-strategy-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.zb-strategy-bar::-webkit-scrollbar {
+  display: none;
+}
+.zb-strategy-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  height: 1.9rem;
+  padding: 0 0.25rem 0 0.55rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--card) 76%, var(--muted));
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.zb-strategy-field:hover,
+.zb-strategy-field:focus-within {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: var(--card);
+}
+html.dark .zb-strategy-field {
+  background: rgba(12, 27, 54, 0.72);
+  border-color: rgba(76, 154, 255, 0.2);
+}
+html.dark .zb-strategy-field:hover,
+html.dark .zb-strategy-field:focus-within {
+  background: rgba(16, 36, 70, 0.9);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+.zb-strategy-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.zb-strategy-select {
+  height: 1.65rem;
+  border: 0 !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  padding: 0 1.35rem 0 0.2rem !important;
+  font-size: 0.74rem !important;
+  font-weight: 600;
+  color: var(--foreground);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.zb-strategy-select:focus {
+  outline: none;
+}
+
+/* --- 2. Zhihu Loop Bar (「从知乎来 → 用在判断里 → 回知乎去」) --- */
+.zb-zloop {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.36rem 0.45rem 0.36rem 0.5rem;
+  margin-bottom: 0.55rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 26%, var(--border));
+  background:
+    radial-gradient(60% 140% at 0% 50%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 65%),
+    radial-gradient(50% 140% at 100% 50%, color-mix(in srgb, var(--cyan) 10%, transparent), transparent 65%),
+    color-mix(in srgb, var(--info-soft) 55%, var(--card));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 10px rgba(5, 109, 232, 0.06);
+}
+html.dark .zb-zloop {
+  border-color: rgba(56, 189, 248, 0.26);
+  background:
+    radial-gradient(55% 150% at 0% 50%, rgba(5, 109, 232, 0.22), transparent 68%),
+    radial-gradient(50% 150% at 100% 50%, rgba(56, 189, 248, 0.14), transparent 68%),
+    rgba(9, 23, 47, 0.78);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 16px rgba(0, 0, 0, 0.28);
+}
+.zb-zloop-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 0.42rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(135deg, #1d7dff 0%, #056de8 100%);
+  box-shadow: 0 4px 12px rgba(5, 109, 232, 0.36);
+  flex-shrink: 0;
+}
+.zb-zloop-steps {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.zb-zloop-steps::-webkit-scrollbar {
+  display: none;
+}
+.zb-zloop-steps > li {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+.zb-zloop-steps > li + li {
+  padding-left: 0.95rem;
+}
+.zb-zloop-steps > li + li::before {
+  content: "→";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--primary) 65%, var(--muted-foreground));
+}
+.zb-zloop-steps > li > b {
+  font-weight: 700;
+  color: var(--info-ink);
+  white-space: nowrap;
+}
+html.dark .zb-zloop-steps > li > b {
+  color: #7dd3fc;
+}
+.zb-zloop-steps > li > span {
+  color: var(--foreground);
+  opacity: 0.86;
+  white-space: nowrap;
+}
+.zb-zloop-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  height: 1.65rem;
+  padding: 0 0.72rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: #ffffff;
+  background: linear-gradient(135deg, #1677ff 0%, #056de8 100%);
+  border: 1px solid rgba(125, 211, 252, 0.38);
+  box-shadow: 0 4px 12px rgba(5, 109, 232, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out), box-shadow 150ms ease, filter 150ms ease;
+}
+.zb-zloop-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(5, 109, 232, 0.44);
+  filter: brightness(1.06);
+}
+.zb-zloop-btn:active {
+  transform: scale(0.97);
+}
+.zb-zloop-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .zb-zloop {
+    gap: 0.45rem;
+    padding: 0.32rem 0.4rem;
+  }
+  .zb-zloop-steps > li:last-child {
+    display: none;
+  }
+}
+
+/* --- 3. Unified 4-Part Evidence Card (原句 → 问题/误读 → 依据 → 改法) --- */
+.zb-ev-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  padding: 1rem 1.05rem 1rem 1.2rem;
+  background: var(--glass-bg);
+  border: 1px solid color-mix(in srgb, var(--tone, var(--primary)) 22%, var(--glass-border));
+  box-shadow: var(--shadow-card), var(--glass-inset);
+  backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  transition: border-color 180ms ease, box-shadow 220ms var(--ease-out), transform 200ms var(--ease-out);
+}
+html.dark .zb-ev-card {
+  background: linear-gradient(166deg, rgba(12, 27, 54, 0.86) 0%, rgba(7, 17, 36, 0.92) 100%);
+  border-color: color-mix(in srgb, var(--tone, var(--primary)) 28%, rgba(76, 154, 255, 0.2));
+}
+.zb-ev-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3.5px;
+  background: var(--tone, var(--primary));
+}
+.zb-ev-card:hover {
+  border-color: color-mix(in srgb, var(--tone, var(--primary)) 45%, var(--glass-border));
+  box-shadow: var(--shadow-lift);
+}
+
+.zb-ev-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+.zb-ev-flow {
+  display: grid;
+  gap: 0.5rem;
+}
+.zb-ev-step {
+  border-radius: 0.72rem;
+  padding: 0.55rem 0.78rem;
+  border: 1px solid transparent;
+  min-width: 0;
+}
+.zb-ev-step-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  margin-bottom: 0.26rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.zb-ev-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* ① 原句 */
+.zb-ev-step.is-source {
+  background: color-mix(in srgb, var(--muted) 64%, var(--card));
+  border-color: color-mix(in srgb, var(--border) 85%, transparent);
+}
+html.dark .zb-ev-step.is-source {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(148, 197, 255, 0.12);
+}
+.zb-ev-step.is-source .zb-ev-step-tag { color: var(--muted-foreground); }
+.zb-ev-step.is-source .zb-ev-step-num { background: color-mix(in srgb, var(--muted-foreground) 18%, transparent); color: var(--foreground); }
+
+/* ② 问题 / 误读 */
+.zb-ev-step.is-issue {
+  background: color-mix(in srgb, var(--danger-soft) 72%, var(--card));
+  border-color: color-mix(in srgb, var(--danger) 24%, transparent);
+}
+.zb-ev-step.is-issue.is-warn {
+  background: color-mix(in srgb, var(--warn-soft) 76%, var(--card));
+  border-color: color-mix(in srgb, var(--warn) 26%, transparent);
+}
+.zb-ev-step.is-issue .zb-ev-step-tag { color: var(--danger-ink); }
+.zb-ev-step.is-issue.is-warn .zb-ev-step-tag { color: var(--warn-ink); }
+.zb-ev-step.is-issue .zb-ev-step-num { background: var(--danger); color: #ffffff; }
+.zb-ev-step.is-issue.is-warn .zb-ev-step-num { background: var(--warn); color: #ffffff; }
+
+/* ③ 依据（知乎原帖 / 官方原件） */
+.zb-ev-step.is-evidence {
+  background: color-mix(in srgb, var(--info-soft) 65%, var(--card));
+  border-color: color-mix(in srgb, var(--primary) 24%, transparent);
+}
+.zb-ev-step.is-evidence .zb-ev-step-tag { color: var(--info-ink); }
+.zb-ev-step.is-evidence .zb-ev-step-num { background: var(--primary); color: #ffffff; }
+
+/* ④ 改法（推荐表达 / 合规改法 / 处理方案） */
+.zb-ev-step.is-fix {
+  background: color-mix(in srgb, var(--ok-soft) 68%, var(--card));
+  border-color: color-mix(in srgb, var(--ok) 30%, transparent);
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.zb-ev-step.is-fix .zb-ev-step-tag { color: var(--ok-ink); }
+.zb-ev-step.is-fix .zb-ev-step-num { background: var(--ok); color: #ffffff; }
+
+/* Evidence inline Zhihu link row */
+.zb-ev-cite-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--info-ink);
+  transition: color 140ms ease;
+}
+.zb-ev-cite-row:hover {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Reconcile Card upgraded to Nebula Glass + Unified 4-Part Row */
+.zb-rc {
+  border-radius: 1.15rem;
+  background: var(--glass-bg);
+  border: 1px solid color-mix(in srgb, var(--primary) 20%, var(--glass-border));
+  box-shadow: var(--shadow-lift), var(--glass-inset);
+  backdrop-filter: blur(18px);
+}
+html.dark .zb-rc {
+  background: linear-gradient(168deg, rgba(11, 25, 49, 0.88) 0%, rgba(6, 15, 32, 0.94) 100%);
+  border-color: rgba(76, 154, 255, 0.24);
+}
+.zb-rc-head {
+  background:
+    radial-gradient(110% 140% at 100% 0%, rgba(56, 189, 248, 0.34), transparent 56%),
+    linear-gradient(128deg, #06152f 0%, #0a2450 56%, #073477 100%);
+}
+.zb-rc-quad {
+  display: grid;
+  gap: 0.55rem;
+}
+@container (min-width: 42rem) {
+  .zb-rc-quad {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* --- 4. Compact Drama Live Theater (Right Panel in Steps 01–03) --- */
+.zb-theater.is-compact {
+  border-radius: 1.05rem;
+  box-shadow: var(--shadow-card);
+}
+.zb-theater.is-compact .zb-th-topbar {
+  padding: 0.52rem 0.7rem;
+  gap: 0.45rem;
+}
+.zb-theater.is-compact .zb-th-stage-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+  padding: 0.7rem 0.75rem 0.65rem;
+  gap: 0.7rem;
+}
+.zb-theater.is-compact .zb-th-phone-bezel {
+  width: 196px;
+  padding: 5px;
+  border-radius: 28px;
+}
+.zb-theater.is-compact .zb-th-screen {
+  border-radius: 23px;
+}
+.zb-theater.is-compact .zb-th-island {
+  top: 10px;
+  width: 56px;
+  height: 15px;
+}
+.zb-theater.is-compact .zb-th-phone-halo {
+  padding: 3px;
+  border-radius: 32px;
+}
+.zb-theater.is-compact .zb-th-idle-panel {
+  display: none !important;
+}
+.zb-theater.is-compact .zb-th-deck {
+  padding: 0.55rem 0.72rem 0.65rem;
+  gap: 0.42rem;
+}
+.zb-theater.is-compact .zb-th-marker-lane {
+  height: 20px;
+}
+.zb-theater.is-compact .zb-th-block-lane {
+  height: 20px;
+}
+.zb-theater.is-compact .zb-th-play-btn {
+  height: 1.8rem;
+  padding: 0 0.78rem;
+  font-size: 0.73rem;
+}
+.zb-theater.is-compact .zb-th-ctrl-btn {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+.zb-theater.is-compact .zb-th-evidence-card {
+  padding: 0.68rem 0.78rem;
+}
+.zb-theater.is-compact #zb-th-cue-status {
+  display: none;
+}
+
+/* Segmented tab switcher shared by Step 03 review & right panel */
+.zb-seg-group {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem;
+  border-radius: 0.8rem;
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--muted) 75%, var(--card));
+}
+html.dark .zb-seg-group {
+  background: rgba(6, 15, 32, 0.76);
+  border-color: rgba(76, 154, 255, 0.2);
+}
+.zb-seg-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0 0.78rem;
+  border-radius: 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.zb-seg-tab:hover {
+  color: var(--foreground);
+}
+.zb-seg-tab[aria-pressed="true"],
+.zb-seg-tab[aria-selected="true"] {
+  background: linear-gradient(135deg, #082047 0%, #0555be 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(5, 109, 232, 0.28);
+}
+html.dark .zb-seg-tab[aria-pressed="true"],
+html.dark .zb-seg-tab[aria-selected="true"] {
+  background: linear-gradient(135deg, #1677ff 0%, #056de8 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(5, 109, 232, 0.42);
+}
+
+} /* end @layer components (Unified Workbench) */

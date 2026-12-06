@@ -32,33 +32,55 @@ function findingCard(p: ProjectData, finding: Finding, tab: ReviewTab): string {
   const context = "clause" in finding ? finding.clause : finding.dimension;
   const tone = blocker ? "zb-tone-danger" : done ? "zb-tone-ok" : "zb-tone-warn";
   const status = numeric ? "数值守门 · " + (done ? "已应用" : "待处理") : blocker ? "阻断发布" : done ? "已应用" : "待处理";
-  return `<article class="surface-card ${tone} relative overflow-hidden rounded-2xl p-4 pl-5 ${blocker ? "border-[color-mix(in_srgb,var(--danger)_40%,transparent)]" : ""}">
-    <span aria-hidden="true" class="absolute inset-y-0 left-0 w-1 bg-[var(--tone)]"></span>
-    <div class="flex flex-wrap items-center gap-2">
-      <span class="zb-chip"${blocker ? ' style="background:var(--danger);color:#fff"' : ""}>${icon(blocker ? "alert" : done ? "check" : "shield", "size-3")}${status}</span>
-      <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${esc(context)}"><span>${esc(context)}</span></span>
-      <span class="min-w-0 truncate text-xs text-muted-foreground">${esc(finding.location)}</span>
+  const linkUrl = productFindingLink(p, finding);
+  const citeLabel = finding.zhihuCite?.trim() || (tab === "adlaw" ? "查看知乎合规检索" : "查看知乎礼节检索");
+  const isPost = Boolean(finding.zhihuUrl && /zhihu\.com\/(question|p\/|answer|zvideo)|zhuanlan\.zhihu\.com/.test(finding.zhihuUrl) && !/\/search\?/.test(finding.zhihuUrl));
+  return `<article class="zb-ev-card ${tone}">
+    <div class="zb-ev-card-head">
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <span class="zb-chip"${blocker ? ' style="background:var(--danger);color:#fff"' : ""}>${icon(blocker ? "alert" : done ? "check" : "shield", "size-3")}<span>${status}</span></span>
+        <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${esc(context)}"><span>${esc(context)}</span></span>
+        <span class="min-w-0 truncate text-xs text-muted-foreground">${esc(finding.location)}</span>
+      </div>
     </div>
-    <h3 class="mt-3 break-words text-base font-bold">${esc(finding.title)}</h3>
-    <p class="mt-2 break-words text-sm leading-relaxed text-muted-foreground"><span class="mr-1.5 text-xs font-semibold">命中原文</span><mark class="zb-hit ${done ? "zb-tone-ok" : tone}">${esc(finding.excerpt)}</mark></p>
-    <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs">
-      <p class="min-w-0 flex-1 basis-60 break-words text-muted-foreground">${esc(finding.reason)}</p>
-      <a class="zb-chip zb-tone-info shrink-0 hover:border-primary" href="${esc(productFindingLink(p, finding))}" target="_blank" rel="noopener noreferrer">
-        ${tab === "adlaw" ? "查看知乎合规检索" : "查看知乎礼节检索"} ↗
-      </a>
-    </div>
-    <div class="mt-3 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
-      ${finding.options.map((option) => {
-        const checked = finding.selectedOption === option.id;
-        return `<button type="button" aria-pressed="${checked}" hx-post="${base}?option=${encodeURIComponent(option.id)}" ${target}
-          class="zb-option">
-          <span aria-hidden="true" class="zb-radio"></span>
-          <span class="min-w-0 break-words">
-            <span class="block text-sm font-semibold">${esc(option.label)}</span>
-            ${option.preview ? '<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">' + esc(option.preview) + '</span>' : ""}
-          </span>
-        </button>`;
-      }).join("")}
+
+    <div class="zb-ev-flow">
+      <div class="zb-ev-step is-source">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 命中原文</span></div>
+        <p class="break-words text-[13.5px] leading-relaxed text-foreground"><mark class="zb-hit ${done ? "zb-tone-ok" : tone}">${esc(finding.excerpt)}</mark></p>
+      </div>
+
+      <div class="zb-ev-step is-issue ${blocker ? "" : "is-warn"}">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读</span></div>
+        <h3 class="break-words text-sm font-bold text-foreground">${esc(finding.title)}</h3>
+        <p class="mt-1 break-words text-xs leading-relaxed text-muted-foreground">${esc(finding.reason)}</p>
+      </div>
+
+      <div class="zb-ev-step is-evidence">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · ${isPost ? "知乎原帖" : "知乎检索"}</span></div>
+        <a class="zb-ev-cite-row" href="${esc(linkUrl)}" target="_blank" rel="noopener noreferrer" title="${esc(citeLabel)}">
+          <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+          <span class="min-w-0 flex-1 truncate">${esc(citeLabel)}</span>
+          ${icon("external", "size-3.5 shrink-0 opacity-75")}
+        </a>
+      </div>
+
+      <div class="zb-ev-step is-fix">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 选择合规处理方案</span></div>
+        <div class="mt-1.5 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
+          ${finding.options.map((option) => {
+            const checked = finding.selectedOption === option.id;
+            return `<button type="button" aria-pressed="${checked}" hx-post="${base}?option=${encodeURIComponent(option.id)}" ${target}
+              class="zb-option">
+              <span aria-hidden="true" class="zb-radio"></span>
+              <span class="min-w-0 break-words">
+                <span class="block text-sm font-semibold text-foreground">${esc(option.label)}</span>
+                ${option.preview ? '<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">' + esc(option.preview) + '</span>' : ""}
+              </span>
+            </button>`;
+          }).join("")}
+        </div>
+      </div>
     </div>
   </article>`;
 }
@@ -73,17 +95,17 @@ function renderRadar(law: Finding[], customs: Finding[], blockers: number, pendi
     ["zb-tone-warn", "礼节风俗待处理", open(customs) + "/" + customs.length, "五维礼节"],
     ["zb-tone-ok", "已通过", resolved + "/" + total, "已选定方案"],
   ] as const;
-  let guide = `<p class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4")}<span><strong>红线已全部排除</strong>：点击底部「下一步」，生成英文文案与海报。</span></p>`;
+  let guide = `<p class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4 shrink-0")}<span><strong>红线已全部排除</strong>：点击底部「下一步」，生成英文文案与海报。</span></p>`;
   if (blockers) {
-    guide = `<p class="zb-guide zb-tone-danger">${icon("alert", "mt-0.5 size-4")}<span><strong>先解除 ${blockers} 项阻断</strong>：在红色卡片里点选一个处理方案，右侧海报会立刻换成安全表达。</span></p>`;
+    guide = `<p class="zb-guide zb-tone-danger">${icon("alert", "mt-0.5 size-4 shrink-0")}<span><strong>先解除 ${blockers} 项阻断</strong>：在红色卡片里点选一个处理方案，右侧海报会立刻换成安全表达。</span></p>`;
   } else if (pending) {
-    guide = `<p class="zb-guide zb-tone-warn">${icon("arrowRight", "mt-0.5 size-4")}<span><strong>还有 ${pending} 项建议处理</strong>：不阻断发布，但处理后海外投放更稳；${tab === "adlaw" ? "也别忘了切到「当地礼节习俗排查」" : "可切回「当地广告法排查」复核"}。</span></p>`;
+    guide = `<p class="zb-guide zb-tone-warn">${icon("arrowRight", "mt-0.5 size-4 shrink-0")}<span><strong>还有 ${pending} 项建议处理</strong>：不阻断发布，但处理后海外投放更稳；${tab === "adlaw" ? "也别忘了切到「当地礼节习俗排查」" : "可切回「当地广告法排查」复核"}。</span></p>`;
   }
   return `<div class="space-y-3">
     <div class="grid grid-cols-2 gap-2.5 @2xl:grid-cols-4">
       ${tiles.map(([tone, label, value, note]) => `<div class="zb-stat ${tone} min-w-0">
-        <div class="text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${label}</div>
-        <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5"><span class="zb-num text-[1.6rem]">${value}</span><span class="text-[11px] font-medium text-[var(--tone-ink)]">${note}</span></div>
+        <div class="truncate text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${label}</div>
+        <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5"><span class="zb-num text-[1.6rem]">${value}</span><span class="whitespace-nowrap text-[11px] font-medium text-[var(--tone-ink)]">${note}</span></div>
       </div>`).join("")}
     </div>
     <div class="zb-meter" role="img" aria-label="风险雷达：阻断 ${blockers}，待处理 ${pending}，已通过 ${resolved}">
@@ -117,13 +139,12 @@ export function renderProductReviewStep(p: ProjectData, tab: ReviewTab): string 
       ${mode === "audit" ? reconcileCarryOver(p) : ""}
       ${renderRadar(law, customs, blockers, pending, resolved, tab)}
       <div class="flex flex-wrap items-center justify-between gap-2.5">
-        <div role="group" aria-label="排查类别" class="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-xs">
+        <div role="group" aria-label="排查类别" class="zb-seg-group">
           ${tabs.map(([key, label, list]) => {
             const left = open(list);
             return `
             <button type="button" hx-get="${base}?tab=${key}" ${target} aria-pressed="${tab === key}"
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-primary
-              ${tab === key ? "bg-[var(--navy)] font-semibold text-white shadow-sm dark:bg-primary dark:text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}">
+              class="zb-seg-tab focus-visible:outline-2 focus-visible:outline-primary">
               ${label} (${list.length})${left ? `<span aria-hidden="true" class="size-1.5 rounded-full bg-[var(--warn)]"></span>` : ""}
             </button>`;
           }).join("")}
@@ -131,7 +152,7 @@ export function renderProductReviewStep(p: ProjectData, tab: ReviewTab): string 
         <div class="flex flex-wrap items-center gap-2.5">
           <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${esc(PRODUCT_MARKET_FRAMEWORK[p.market])}"><span>适用 · ${esc(PRODUCT_MARKET_FRAMEWORK[p.market])}</span></span>
           <button type="button" hx-post="${base}/rescan?tab=${tab}" ${target}
-            class="btn" data-variant="outline" data-size="sm">${icon("refresh", "size-3.5")}重新扫描当前内容</button>
+            class="btn whitespace-nowrap" data-variant="outline" data-size="sm">${icon("refresh", "size-3.5")}重新扫描当前内容</button>
         </div>
       </div>
 

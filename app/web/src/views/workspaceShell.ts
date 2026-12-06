@@ -1,3 +1,4 @@
+import { renderZhihuAuthChip } from "../zhihu/auth";
 import { getBackendCapabilities } from "../engine/llm";
 import { MARKET_META, SCENARIO_META, store, type ProjectData, type ScenarioKey, type StepKey } from "../mock/store";
 import { isFactPending } from "../product/facts";
@@ -68,6 +69,7 @@ interface WorkspaceShellOptions {
   /** Pinned to the bottom of the content column (sticky); the body should grow (flex-1) so it rests at the bottom on short pages. */
   footer?: string;
   rightPanel?: string;
+  rightPanelLabel?: string;
 }
 
 export function renderWorkspaceShell(opts: WorkspaceShellOptions & (
@@ -112,6 +114,7 @@ export function renderWorkspaceShell(opts: WorkspaceShellOptions & (
 
         <div class="flex shrink-0 flex-col gap-1 border-t border-white/10 p-3">
           ${engineStatusCard()}
+          ${renderZhihuAuthChip("sidebar")}
           <button type="button" data-theme-toggle class="btn justify-start text-[#c4d7f2]" data-variant="ghost" data-size="sm"
             aria-label="切换深浅色模式" title="切换深浅色模式">${themeIcon()}<span data-sidebar-label>深浅色切换</span></button>
           <a href="#/landing" hx-get="/hx/landing" hx-target="#main-view" class="btn justify-start text-[#c4d7f2]" data-variant="ghost" data-size="sm"
@@ -129,7 +132,7 @@ export function renderWorkspaceShell(opts: WorkspaceShellOptions & (
           </div>
           ${opts.rightPanel ? `
             <div data-right-panel-backdrop class="workspace-right-backdrop fixed inset-0 z-30 bg-[#030a18]/55 backdrop-blur-[2px]" aria-hidden="true"></div>
-            <aside id="workspace-right-panel" aria-label="海报实时预览" class="workspace-right-panel zb-stage min-h-0 w-[430px] shrink-0 flex-col border-l border-border">
+            <aside id="workspace-right-panel" aria-label="${escapeHtml(opts.rightPanelLabel ?? "海报实时预览")}" class="workspace-right-panel zb-stage min-h-0 w-[430px] shrink-0 flex-col border-l border-border">
               ${opts.rightPanel}
             </aside>` : ""}
         </div>

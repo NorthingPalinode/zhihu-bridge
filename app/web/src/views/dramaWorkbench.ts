@@ -11,8 +11,51 @@ function zhihuLinkHref(url: string | undefined, fallbackQuery: string): string {
   return `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(fallbackQuery)}`;
 }
 
+function statTile(tone: string, label: string, value: string, note: string): string {
+  return `<div class="zb-stat ${tone} min-w-0">
+    <div class="truncate text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${label}</div>
+    <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+      <span class="zb-num text-[1.6rem] sm:text-[1.85rem]">${value}</span>
+      <span class="whitespace-nowrap text-[11px] font-medium text-[var(--tone-ink)]">${note}</span>
+    </div>
+  </div>`;
+}
+
+function highlightTerm(text: string, term: string): string {
+  if (!term) return escapeHtml(text);
+  const at = text.indexOf(term);
+  if (at < 0) return escapeHtml(text);
+  return `${escapeHtml(text.slice(0, at))}<mark class="zb-term-mark">${escapeHtml(term)}</mark>${escapeHtml(text.slice(at + term.length))}`;
+}
+
+function isRealZhihuPost(url?: string): boolean {
+  return Boolean(url && /zhihu\.com\/(question|p\/|answer|zvideo)|zhuanlan\.zhihu\.com/.test(url) && !/\/search\?/.test(url));
+}
+
 export function renderMaterialsStep(p: ProjectData): string {
   const confirmed = p.facts.filter((f) => f.status === "confirmed").length;
+  const pendingFacts = p.facts.length - confirmed;
+  const cuesCount = (p.dramaCues ?? []).length;
+  const marketCultural = p.culturalFindings.filter((f) => f.market === p.market);
+  const marketAdLaw = p.adLawFindings.filter((f) => f.market === p.market);
+  const rsInsights = p.insights.filter((i) => i.id.startsWith("rs-"));
+  const aiRiskTotal = marketCultural.length + marketAdLaw.length + rsInsights.length;
+  const openRisks =
+    marketCultural.filter((f) => !f.selectedOption).length +
+    marketAdLaw.filter((f) => !f.selectedOption).length +
+    rsInsights.filter((i) => !i.enabled).length;
+
+  const tiles = [
+    statTile("zb-tone-info", "已解析素材", String(p.sources.length), cuesCount ? `${cuesCount} 句字幕台词` : "等待导入台词"),
+    statTile(pendingFacts ? "zb-tone-warn" : "zb-tone-ok", "待确认设定", String(pendingFacts), pendingFacts ? `已确认 ${confirmed}/${p.facts.length}` : "已全部确认"),
+    statTile(openRisks ? "zb-tone-danger" : aiRiskTotal ? "zb-tone-info" : "zb-tone-ok", "AI 发现风险", String(aiRiskTotal),
+      openRisks ? `${openRisks} 处待处理` : aiRiskTotal ? "已全部处理" : "暂未检出"),
+  ];
+
+  const guide = pendingFacts
+    ? `<div class="zb-guide zb-tone-warn">${icon("arrowRight", "mt-0.5 size-4 shrink-0")}<span><strong>先确认 ${pendingFacts} 条剧情与角色设定</strong>：确认后进入知乎转译，全集人名、称谓与口吻将自动保持一致。</span></div>`
+    : `<div class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4 shrink-0")}<span><strong>剧情与核心设定已全部确认</strong>：点击底部「下一步」，进入知乎语境转译与时间轴体检。</span></div>`;
+
   const devErrorHtml =
     import.meta.env.DEV && p.aiFactExtractError
       ? `
@@ -20,204 +63,214 @@ export function renderMaterialsStep(p: ProjectData): string {
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 font-semibold text-destructive">
               ${icon("alert", "size-3.5")}
-              <span>[测试期 AI 诊断报错] 核心事实自动提取失败</span>
+              <span>核心事实自动提取失败</span>
             </div>
             <button
               type="button"
               onclick="window.zbAiExtractFacts?.('${p.id}')"
-              class="btn"
+              class="btn whitespace-nowrap"
               data-variant="outline"
               data-size="xs"
             >重试 AI 提取</button>
           </div>
           <p class="font-mono text-[11px] text-foreground/90 break-all">${escapeHtml(p.aiFactExtractError)}</p>
-          <p class="text-[11px] text-muted-foreground">提示：可在 Finder 查看完整调用日志 <code class="font-mono">app/web/.codex-logs/</code> 或终端 stderr（此报错条仅在 Dev 测试阶段展示，正式构建自动隐藏）。</p>
         </div>`
       : "";
 
   return `
-    <div class="grid gap-6 lg:grid-cols-12">
-      <aside class="lg:col-span-4 space-y-3">
-        <div class="flex items-center justify-between px-0.5">
-          <div class="flex items-center gap-2">
-            <h2 class="text-sm font-semibold text-foreground">原始素材</h2>
-            <span class="text-xs text-muted-foreground">${p.sources.length} 份</span>
-          </div>
-          <label class="btn cursor-pointer" data-variant="ghost" data-size="xs">
-            ${icon("plus", "size-3")}
-            <span class="text-primary">追加文件</span>
-            <input
-              type="file"
-              multiple
-              accept=".srt,.md,.txt,.csv"
-              class="sr-only"
-              onchange="window.zbAppendProjectFiles?.('${p.id}', this)"
-            />
-          </label>
-        </div>
-        <div class="surface-card divide-y divide-border rounded-xl">
-          ${p.sources
-            .map(
-              (s) => `
-            <div class="flex items-center gap-3 p-3.5">
-              <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
-                ${icon("file", "size-4")}
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="truncate text-sm font-medium text-foreground">${escapeHtml(s.name)}</div>
-                <div class="text-xs text-muted-foreground">${escapeHtml(s.type)} · ${escapeHtml(s.size)}</div>
-              </div>
-              <span class="text-xs text-muted-foreground shrink-0">已解析</span>
-            </div>`
-            )
-            .join("")}
-        </div>
-      </aside>
+    <div class="space-y-5">
+      <div class="space-y-2.5">
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-3">${tiles.join("")}</div>
+        ${guide}
+      </div>
 
-      <section class="lg:col-span-8 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
-          <div>
-            <h2 class="text-sm font-semibold text-foreground">核心事实与设定核验</h2>
-            <p class="text-[11px] text-muted-foreground mt-0.5">可用 AI 提取素材中的事实与设定，并逐条确认或编辑。</p>
+      <div class="grid gap-5 lg:grid-cols-12">
+        <aside class="lg:col-span-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 px-0.5">
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-bold text-foreground whitespace-nowrap">原始素材</h2>
+              <span class="zb-chip zb-tone-info">${p.sources.length} 份</span>
+            </div>
+            <label class="btn cursor-pointer whitespace-nowrap" data-variant="outline" data-size="xs">
+              ${icon("plus", "size-3")}
+              <span class="text-primary">追加文件</span>
+              <input
+                type="file"
+                multiple
+                accept=".srt,.md,.txt,.csv"
+                class="sr-only"
+                onchange="window.zbAppendProjectFiles?.('${p.id}', this)"
+              />
+            </label>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onclick="window.zbAiExtractFacts?.('${p.id}')"
-              class="btn"
-              data-variant="outline"
-              data-size="xs"
-            >
-              ${icon("sparkles", "size-3")}
-              <span>AI 重新提取</span>
-            </button>
-            <span class="text-xs text-muted-foreground">已确认 ${confirmed}/${p.facts.length}</span>
-            ${
-              confirmed < p.facts.length
-                ? `<button
-                    type="button"
-                    hx-post="/hx/workbench/${p.id}/facts/confirm-all"
-                    hx-target="#main-view"
-                    hx-swap="innerHTML show:none"
-                    class="btn"
-                    data-variant="secondary"
-                    data-size="xs"
-                  >
-                    ${icon("check", "size-3")}
-                    <span>一键全部确认</span>
-                  </button>`
-                : `<span class="text-xs font-medium text-primary">已全部确认</span>`
-            }
+          <div class="surface-card divide-y divide-border/70 rounded-2xl overflow-hidden">
+            ${p.sources
+              .map(
+                (s) => `
+              <div class="flex items-center gap-3 p-3.5">
+                <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--navy)] font-mono text-[10px] font-bold text-white dark:bg-secondary dark:text-secondary-foreground">
+                  ${escapeHtml(s.type)}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="truncate text-[13px] font-semibold text-foreground" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>
+                  <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span class="font-mono">${escapeHtml(s.size)}</span>
+                    <span class="zb-chip zb-tone-ok">已解析</span>
+                  </div>
+                </div>
+              </div>`
+              )
+              .join("")}
           </div>
-        </div>
+        </aside>
+
+        <section class="lg:col-span-8 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-sm font-bold text-foreground whitespace-nowrap">核心事实与设定核验</h2>
+                <span class="zb-chip ${confirmed === p.facts.length ? "zb-tone-ok" : "zb-tone-info"}">已确认 <span class="zb-num">${confirmed}/${p.facts.length}</span></span>
+              </div>
+              <p class="text-[11px] text-muted-foreground mt-0.5">AI 自动提取剧集人设、爽点与关键道具，逐条确认或直接编辑矫正。</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onclick="window.zbAiExtractFacts?.('${p.id}')"
+                class="btn whitespace-nowrap"
+                data-variant="outline"
+                data-size="xs"
+              >
+                ${icon("sparkles", "size-3")}
+                <span>AI 重新提取</span>
+              </button>
+              ${
+                confirmed < p.facts.length
+                  ? `<button
+                      type="button"
+                      hx-post="/hx/workbench/${p.id}/facts/confirm-all"
+                      hx-target="#main-view"
+                      hx-swap="innerHTML show:none"
+                      class="btn zb-btn-glow whitespace-nowrap"
+                      data-variant="primary"
+                      data-size="xs"
+                    >
+                      ${icon("check", "size-3")}
+                      <span>一键全部确认</span>
+                    </button>`
+                  : `<span class="zb-chip zb-tone-ok">${icon("check", "size-3")}已全部确认</span>`
+              }
+            </div>
+          </div>
 
 ${devErrorHtml}
 
-        <div class="surface-card divide-y divide-border rounded-xl">
-          ${p.facts
-            .map((f) => {
-              const isOk = f.status === "confirmed";
-              return `
-              <div class="p-4 space-y-2.5" data-fact-row="${f.id}">
-                <div id="fact-view-${f.id}" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div class="space-y-1 min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="text-sm font-medium text-foreground">${escapeHtml(f.label)}</span>
-                      <span class="badge" data-variant="${f.source.includes("AI") ? "secondary" : "outline"}">${escapeHtml(f.source)}</span>
+          <div class="surface-card divide-y divide-border/70 rounded-2xl overflow-hidden">
+            ${p.facts
+              .map((f) => {
+                const isOk = f.status === "confirmed";
+                return `
+                <div class="p-4 space-y-2.5 transition-colors hover:bg-muted/20" data-fact-row="${f.id}">
+                  <div id="fact-view-${f.id}" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="space-y-1 min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-bold text-foreground">${escapeHtml(f.label)}</span>
+                        <span class="zb-chip ${f.source.includes("AI") ? "zb-tone-info" : "zb-tone-neutral"}">${escapeHtml(f.source)}</span>
+                      </div>
+                      <p class="text-[13px] leading-relaxed text-muted-foreground break-words">${escapeHtml(f.value)}</p>
                     </div>
-                    <p class="text-sm text-muted-foreground break-words">${escapeHtml(f.value)}</p>
+                    <div class="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
+                      <button
+                        type="button"
+                        onclick="document.getElementById('fact-view-${f.id}')?.classList.add('hidden'); document.getElementById('fact-edit-${f.id}')?.classList.remove('hidden');"
+                        class="btn whitespace-nowrap"
+                        data-variant="ghost"
+                        data-size="xs"
+                        title="矫正这条核心事实"
+                      >编辑</button>
+                      <button
+                        type="button"
+                        hx-post="/hx/workbench/${p.id}/facts/${f.id}/toggle"
+                        hx-target="#main-view"
+                        hx-swap="innerHTML show:none"
+                        class="btn whitespace-nowrap"
+                        data-variant="${isOk ? "secondary" : "outline"}"
+                        data-size="xs"
+                      >
+                        ${isOk ? `${icon("check", "size-3.5")}<span>已确认</span>` : `<span class="text-primary">确认</span>`}
+                      </button>
+                      <button
+                        type="button"
+                        hx-post="/hx/workbench/${p.id}/facts/${f.id}/delete"
+                        hx-target="#main-view"
+                        hx-swap="innerHTML show:none"
+                        class="btn text-muted-foreground hover:text-destructive"
+                        data-variant="ghost"
+                        data-size="icon-xs"
+                        title="删除"
+                        aria-label="删除事实"
+                      >${icon("trash", "size-3.5")}</button>
+                    </div>
                   </div>
-                  <div class="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
-                    <button
-                      type="button"
-                      onclick="document.getElementById('fact-view-${f.id}')?.classList.add('hidden'); document.getElementById('fact-edit-${f.id}')?.classList.remove('hidden');"
-                      class="btn"
-                      data-variant="ghost"
-                      data-size="sm"
-                      title="矫正这条核心事实"
-                    >编辑</button>
-                    <button
-                      type="button"
-                      hx-post="/hx/workbench/${p.id}/facts/${f.id}/toggle"
-                      hx-target="#main-view"
-                      hx-swap="innerHTML show:none"
-                      class="btn"
-                      data-variant="${isOk ? "secondary" : "outline"}"
-                      data-size="sm"
-                    >
-                      ${isOk ? `${icon("check", "size-3.5")}<span>已确认</span>` : `<span class="text-primary">确认</span>`}
-                    </button>
-                    <button
-                      type="button"
-                      hx-post="/hx/workbench/${p.id}/facts/${f.id}/delete"
-                      hx-target="#main-view"
-                      hx-swap="innerHTML show:none"
-                      class="btn text-muted-foreground hover:text-destructive"
-                      data-variant="ghost"
-                      data-size="icon-sm"
-                      title="删除"
-                      aria-label="删除事实"
-                    >${icon("trash", "size-3.5")}</button>
-                  </div>
-                </div>
 
-                <!-- Inline Fact Correction Form -->
-                <form
-                  id="fact-edit-${f.id}"
-                  hx-post="/hx/workbench/${p.id}/facts/${f.id}/update"
-                  hx-target="#main-view"
-                  hx-swap="innerHTML show:none"
-                  class="hidden space-y-2.5 rounded-lg border border-primary/30 bg-secondary/20 p-3"
-                >
-                  <div class="grid gap-2 sm:grid-cols-12">
-                    <input
-                      name="label"
-                      type="text"
-                      required
-                      value="${escapeHtml(f.label)}"
-                      placeholder="项名称"
-                      class="input sm:col-span-4 text-sm"
-                    />
-                    <input
-                      name="value"
-                      type="text"
-                      required
-                      value="${escapeHtml(f.value)}"
-                      placeholder="矫正后的事实或设定内容"
-                      class="input sm:col-span-8 text-sm"
-                    />
-                  </div>
-                  <div class="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onclick="document.getElementById('fact-edit-${f.id}')?.classList.add('hidden'); document.getElementById('fact-view-${f.id}')?.classList.remove('hidden');"
-                      class="btn"
-                      data-variant="ghost"
-                      data-size="xs"
-                    >取消</button>
-                    <button type="submit" class="btn" data-variant="primary" data-size="xs">保存矫正并确认</button>
-                  </div>
-                </form>
-              </div>`;
-            })
-            .join("")}
-        </div>
+                  <!-- Inline Fact Correction Form -->
+                  <form
+                    id="fact-edit-${f.id}"
+                    hx-post="/hx/workbench/${p.id}/facts/${f.id}/update"
+                    hx-target="#main-view"
+                    hx-swap="innerHTML show:none"
+                    class="hidden space-y-2.5 rounded-xl border border-primary/35 bg-[var(--info-soft)]/45 p-3"
+                  >
+                    <div class="grid gap-2 sm:grid-cols-12">
+                      <input
+                        name="label"
+                        type="text"
+                        required
+                        value="${escapeHtml(f.label)}"
+                        placeholder="项名称"
+                        class="input sm:col-span-4 text-sm"
+                      />
+                      <input
+                        name="value"
+                        type="text"
+                        required
+                        value="${escapeHtml(f.value)}"
+                        placeholder="矫正后的事实或设定内容"
+                        class="input sm:col-span-8 text-sm"
+                      />
+                    </div>
+                    <div class="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onclick="document.getElementById('fact-edit-${f.id}')?.classList.add('hidden'); document.getElementById('fact-view-${f.id}')?.classList.remove('hidden');"
+                        class="btn whitespace-nowrap"
+                        data-variant="ghost"
+                        data-size="xs"
+                      >取消</button>
+                      <button type="submit" class="btn zb-btn-glow whitespace-nowrap" data-variant="primary" data-size="xs">保存矫正并确认</button>
+                    </div>
+                  </form>
+                </div>`;
+              })
+              .join("")}
+          </div>
 
-        <!-- Add New Fact Form -->
-        <form
-          hx-post="/hx/workbench/${p.id}/facts/add"
-          hx-target="#main-view"
-          hx-swap="innerHTML show:none"
-          class="surface-card rounded-xl p-4 grid gap-2.5 sm:grid-cols-12 sm:items-center"
-        >
-          <input name="label" type="text" required placeholder="新增项名称（如：保修期 / 主角人设）" class="input sm:col-span-3 text-sm" />
-          <input name="value" type="text" required placeholder="输入可核验的事实或剧情设定" class="input sm:col-span-7 text-sm" />
-          <button type="submit" class="btn sm:col-span-2 justify-center" data-variant="outline" data-size="sm">
-            ${icon("plus", "size-3.5")}
-            <span>添加</span>
-          </button>
-        </form>
-      </section>
+          <!-- Add New Fact Form -->
+          <form
+            hx-post="/hx/workbench/${p.id}/facts/add"
+            hx-target="#main-view"
+            hx-swap="innerHTML show:none"
+            class="surface-card rounded-2xl border-dashed p-3.5 grid gap-2.5 sm:grid-cols-12 sm:items-center"
+          >
+            <input name="label" type="text" required placeholder="新增设定项（如：主角人设 / 称谓）" class="input h-8 sm:col-span-3 text-xs" />
+            <input name="value" type="text" required placeholder="输入可核验的剧情设定或固定译名规则" class="input h-8 sm:col-span-7 text-xs" />
+            <button type="submit" class="btn h-8 sm:col-span-2 justify-center whitespace-nowrap" data-variant="outline" data-size="sm">
+              ${icon("plus", "size-3.5")}
+              <span>添加设定</span>
+            </button>
+          </form>
+        </section>
+      </div>
     </div>
   `;
 }
@@ -476,14 +529,32 @@ export function renderInsightsStep(p: ProjectData): string {
           ? `<div class="px-3 py-1.5 text-[10px] font-sans text-muted-foreground bg-muted/20">其余 ${list.length - 6} 条按相同规则一并校准…</div>`
           : "");
 
+  const zhihuBackedCount = new Set(p.insights.map((i) => i.zhihuUrl).filter(isRealZhihuPost)).size;
+  const funnelSteps: [string, string, string][] = [
+    [String(dramaCues.length), "句中文台词", "已扫描"],
+    [String(p.insights.length), "处直译陷阱", "识别"],
+    [String(zhihuBackedCount), "篇知乎原帖", zhihuBackedCount ? "实检依据" : "待实检"],
+    [String(enabledCount), "条生效规则", "已启用"],
+  ];
+
   return `
-    <div class="space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <div>
-          <h2 class="text-sm font-semibold text-foreground">知乎语境转译 · 语义吻合与一致性校验（地区：${MARKET_META[p.market].short} · 语种：${langMeta.label}）</h2>
-          <p class="text-xs text-muted-foreground mt-0.5">本步专注确保核心含义准确、人物称谓统一及真实时间戳体检；地区民俗禁忌、法规与平台防限流统一放在「03 法规与礼节排查」。</p>
+    <div class="space-y-4">
+      <div class="zb-banner px-5 py-4 sm:px-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0 flex-1 basis-72 space-y-1.5">
+            <span class="zb-kicker zb-banner-muted inline-flex items-center gap-1.5"><span class="zb-live-dot" style="--dot:#4ade80" aria-hidden="true"></span>Zhihu Consensus · ${escapeHtml(MARKET_META[p.market].short)} · ${escapeHtml(langMeta.short)}</span>
+            <p class="text-lg font-extrabold tracking-[-0.02em] text-white sm:text-xl">知乎社区跨文化共识</p>
+            <p class="zb-banner-muted max-w-2xl text-[12.5px] leading-relaxed">把短剧台词里的成语、热梗与人物称谓交给知乎出海实操经验校准：先看直译会让海外观众怎么误读，再换成符合当地节奏的口语表达。</p>
+          </div>
+          <span class="zb-chip shrink-0 border-white/20 bg-white/12 text-white">已启用 <span class="zb-num">${enabledCount}/${p.insights.length}</span> 条</span>
         </div>
-        <span class="badge" data-variant="secondary">已启用 ${enabledCount}/${p.insights.length} 条规则</span>
+        <ol class="mt-3.5 grid grid-cols-2 gap-2 @2xl:grid-cols-4" aria-label="短剧转译工作量">
+          ${funnelSteps.map(([num, unit, caption], i) => `<li class="relative rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/12">
+            <span class="block text-[10.5px] font-semibold text-[#9cc6ff] whitespace-nowrap">${i + 1} · ${caption}</span>
+            <span class="mt-0.5 flex items-baseline gap-1 text-white"><span class="zb-num text-xl">${num}</span><span class="text-xs font-semibold whitespace-nowrap">${unit}</span></span>
+            ${i < 3 ? `<span aria-hidden="true" class="absolute -right-2 top-1/2 z-10 hidden -translate-y-1/2 text-[#9cc6ff] @2xl:block">${icon("arrowRight", "size-3.5")}</span>` : ""}
+          </li>`).join("")}
+        </ol>
       </div>
 
       ${
@@ -671,11 +742,18 @@ export function renderInsightsStep(p: ProjectData): string {
 
       ${renderRiskScanBar(p)}
 
-      <!-- Active Translation & Idiom Rules (Preserves AI-retrieved insights strictly; dynamically renders active targetLang for corpus cards!) -->
-      <div class="grid gap-4">
+      <header class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-base font-bold tracking-[-0.01em] whitespace-nowrap">知乎语境转译规则</h2>
+          <span class="zb-chip ${enabledCount === p.insights.length ? "zb-tone-ok" : "zb-tone-info"}">已启用 <span class="zb-num">${enabledCount}/${p.insights.length}</span></span>
+        </div>
+        <p class="text-xs text-muted-foreground">统一四段证据：原句 → 问题/误读 → 知乎依据 → 本地化改法</p>
+      </header>
+
+      <!-- Active Translation & Idiom Rules (Unified 4-Part Evidence Card) -->
+      <div class="grid gap-3.5">
         ${p.insights
           .map((ins) => {
-            // Dynamically resolve corpus literal & localized in the active targetLang so even previously saved projects show zero stale English!
             const corpusMatch =
               ins.origin !== "ai" && ins.origin !== "manual"
                 ? IDIOM_PROVERB_CORPUS.find((e) => e.term === ins.term || e.pattern.test(ins.term))
@@ -683,35 +761,48 @@ export function renderInsightsStep(p: ProjectData): string {
             const displayLiteral = corpusMatch ? corpusMatch.literalByLang[lang] || ins.literal : ins.literal;
             const displayLocalized = corpusMatch ? corpusMatch.localizedByLang[lang] || ins.localized : ins.localized;
 
-            const originBadge =
+            const matchedCue = ins.sourceQuote
+              ? dramaCues.find((c) => c.zh === ins.sourceQuote)
+              : dramaCues.find((c) => c.zh.includes(ins.term));
+            const sourceQuote = ins.sourceQuote || matchedCue?.zh || "";
+            const sourceMeta = matchedCue
+              ? `字幕 #${String(matchedCue.index).padStart(2, "0")} · ${matchedCue.speaker}`
+              : ins.sourceFile || "剧集台词";
+
+            const originChip =
               ins.origin === "ai"
-                ? `<span class="badge" data-variant="primary">AI 检索生成</span>`
+                ? `<span class="zb-chip zb-tone-info">AI 检索生成</span>`
                 : ins.origin === "corpus"
-                  ? `<span class="badge" data-variant="outline">语料库选用</span>`
+                  ? `<span class="zb-chip zb-tone-neutral">语料库选用</span>`
                   : ins.origin === "manual"
-                    ? `<span class="badge" data-variant="outline">手动添加</span>`
-                    : `<span class="badge" data-variant="secondary">原文自动命中</span>`;
+                    ? `<span class="zb-chip zb-tone-neutral">手动添加</span>`
+                    : `<span class="zb-chip zb-tone-ok">知乎实检</span>`;
             const staleLangBadge =
               ins.origin === "ai" && ins.lang && ins.lang !== lang
-                ? `<span class="badge" data-variant="outline">原语种：${LANG_META[ins.lang].short}</span>`
+                ? `<span class="zb-chip zb-tone-warn">原语种：${LANG_META[ins.lang].short}</span>`
                 : "";
+            const zhihuHref = zhihuLinkHref(ins.zhihuUrl, `${ins.term} ${langMeta.short} 本地化 翻译`);
+            const zhihuTitle = ins.zhihuTitle || ins.zhihuCite.split("·")[0].trim() || `在知乎检索「${ins.term}」`;
+            const grounded = isRealZhihuPost(ins.zhihuUrl);
+            const isRtl = lang === "ar";
+
             return `
-          <article class="surface-card rounded-xl p-5 space-y-4 ${ins.enabled ? "" : "opacity-60"}">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-sm font-semibold text-foreground">${escapeHtml(ins.term)}</span>
-                ${originBadge}
+          <article class="zb-ev-card ${ins.enabled ? "zb-tone-info" : "zb-tone-neutral opacity-65"}">
+            <div class="zb-ev-card-head">
+              <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <h3 class="text-base font-bold text-foreground">${escapeHtml(ins.term)}</h3>
+                <span class="zb-chip ${ins.enabled ? "zb-tone-ok" : "zb-tone-neutral"}">${ins.enabled ? icon("check", "size-3") : ""}${ins.enabled ? "已启用" : "已停用"}</span>
+                ${originChip}
                 ${staleLangBadge}
-                <span class="badge" data-variant="${ins.enabled ? "secondary" : "outline"}">${ins.enabled ? "已启用" : "已停用"}</span>
               </div>
-              <div class="flex items-center gap-1">
+              <div class="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   hx-post="/hx/workbench/${p.id}/insights/${ins.id}/toggle"
                   hx-target="#main-view"
                   hx-swap="innerHTML show:none"
-                  class="btn"
-                  data-variant="ghost"
+                  class="btn whitespace-nowrap"
+                  data-variant="outline"
                   data-size="xs"
                 >${ins.enabled ? "停用" : "启用"}</button>
                 <button
@@ -727,30 +818,42 @@ export function renderInsightsStep(p: ProjectData): string {
               </div>
             </div>
 
-            <div class="grid gap-3 sm:grid-cols-2">
-              <div class="rounded-lg bg-muted/70 px-4 py-3">
-                <div class="text-[11px] text-muted-foreground mb-1">常见直译（${langMeta.short}易失真）</div>
-                <div class="text-[13px] text-muted-foreground line-through decoration-muted-foreground/60">${escapeHtml(displayLiteral)}</div>
-              </div>
-              <div class="rounded-lg border border-primary/25 bg-secondary/50 px-4 py-3">
-                <div class="text-[11px] font-medium text-primary mb-1">推荐本地化表达（${langMeta.short}）</div>
-                <div class="text-sm font-medium text-foreground">${escapeHtml(displayLocalized)}</div>
-              </div>
-            </div>
+            <div class="zb-ev-flow">
+              ${sourceQuote ? `
+                <div class="zb-ev-step is-source">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 中文台词</span></span>
+                    <span class="text-[11px] font-mono text-muted-foreground">${escapeHtml(sourceMeta)}</span>
+                  </div>
+                  <p class="text-[13.5px] font-medium leading-relaxed text-foreground">${highlightTerm(sourceQuote, ins.term)}</p>
+                </div>` : ""}
 
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground">
-              <span>${escapeHtml(ins.reason)}</span>
-              <a
-                href="${escapeHtml(zhihuLinkHref(ins.zhihuUrl, `${ins.term} ${langMeta.short} 本地化 翻译`))}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="shrink-0 inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                title="${escapeHtml(ins.zhihuCite)}"
-              >
-                ${icon("book", "size-3.5")}
-                <span>${escapeHtml(ins.zhihuCite.split("·")[0].trim())}</span>
-                ${icon("external", "size-3")}
-              </a>
+              <div class="zb-ev-step is-issue">
+                <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读 · 常见直译（${langMeta.short}易失真）</span></div>
+                <p class="zb-ev-literal-strike">${escapeHtml(displayLiteral || "—")}</p>
+                ${ins.misread ? `<p class="mt-1.5 text-xs font-semibold leading-relaxed text-[var(--warn-ink)]">海外观众会误读成：${escapeHtml(ins.misread)}</p>` : ""}
+                ${ins.reason ? `<p class="mt-1 text-xs leading-relaxed text-muted-foreground">${escapeHtml(ins.reason)}</p>` : ""}
+              </div>
+
+              <div class="zb-ev-step is-evidence">
+                <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · ${grounded ? "知乎原帖" : "知乎检索"}</span></div>
+                <a
+                  href="${escapeHtml(zhihuHref)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="zb-ev-cite-row"
+                  title="${escapeHtml(ins.zhihuCite)}"
+                >
+                  <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+                  <span class="min-w-0 flex-1 truncate">${escapeHtml(zhihuTitle)}</span>
+                  ${icon("external", "size-3.5 shrink-0 opacity-75")}
+                </a>
+              </div>
+
+              <div class="zb-ev-step is-fix">
+                <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 推荐本地化表达（${langMeta.short}）</span></div>
+                <p class="text-sm font-bold leading-snug text-foreground" ${isRtl ? 'dir="rtl"' : ""}>${escapeHtml(displayLocalized)}</p>
+              </div>
             </div>
           </article>`;
           })
@@ -843,17 +946,17 @@ export function renderDramaContent(p: ProjectData): string {
   return `
     <div class="space-y-3.5">
       <!-- Top Studio Header: Diagnostics + AI Glossary Translate + Multi-Format Export -->
-      <div class="surface-card rounded-xl px-4 py-2.5 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+      <div class="surface-card rounded-2xl px-4 py-3 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         <div class="space-y-0.5 min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-sm font-semibold text-foreground">AI 短剧双语字幕（中文 + ${langMeta.label}）</h2>
-            <span class="badge" data-variant="secondary">已关联 ${enabledGlossaryCount} 条术语</span>
-            <span class="badge" data-variant="${issueCount === 0 ? "outline" : "destructive"}">
+            <h2 class="text-sm font-bold text-foreground whitespace-nowrap">AI 短剧双语字幕（中文 + ${langMeta.label}）</h2>
+            <span class="zb-chip zb-tone-info">已关联 <span class="zb-num">${enabledGlossaryCount}</span> 条术语</span>
+            <span class="zb-chip ${issueCount === 0 ? "zb-tone-ok" : "zb-tone-danger"}">
               ${issueCount === 0 ? `全部 ${cues.length} 条达标` : `${issueCount} 条偏长或过短`}
             </span>
           </div>
           <p class="text-xs text-muted-foreground">
-            已按 ${langMeta.short} 放宽舒适阈值（CPS ≤ ${langMeta.maxCps} · 单条 ≤ ${langMeta.maxCpl} 字符）；在下方放映厅实时试播、核验直译差异与四市场同步表现。
+            按 ${langMeta.short} 舒适阅读节奏校验（CPS ≤ ${langMeta.maxCps} · 单条 ≤ ${langMeta.maxCpl} 字符）；下方放映厅实时试播、核验直译差异与四市场同步表现。
           </p>
         </div>
 
@@ -861,7 +964,7 @@ export function renderDramaContent(p: ProjectData): string {
           <button
             type="button"
             onclick="window.zbAiTranslateDrama?.('${p.id}')"
-            class="btn"
+            class="btn zb-btn-glow whitespace-nowrap"
             data-variant="primary"
             data-size="sm"
           >
@@ -869,29 +972,29 @@ export function renderDramaContent(p: ProjectData): string {
             <span>AI 分批精译为${langMeta.short}</span>
           </button>
 
-          <div class="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
+          <div class="zb-seg-group text-xs">
             <button
               type="button"
               onclick="window.zbExportDrama?.('${p.id}', 'srt-bi')"
-              class="px-2.5 py-1 rounded-md font-medium text-foreground hover:bg-card transition-colors cursor-pointer"
+              class="px-2.5 py-1 rounded-md font-semibold text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
               title="下载双语 SRT"
             >双语 SRT</button>
             <button
               type="button"
               onclick="window.zbExportDrama?.('${p.id}', 'srt-en')"
-              class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer"
+              class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
               title="下载纯${langMeta.short}上架 SRT"
             >纯${langMeta.short} SRT</button>
             <button
               type="button"
               onclick="window.zbExportDrama?.('${p.id}', 'vtt')"
-              class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer"
+              class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
               title="下载 WebVTT 字幕"
             >VTT</button>
             <button
               type="button"
               onclick="window.zbExportDrama?.('${p.id}', 'ass')"
-              class="px-2.5 py-1 rounded-md font-medium text-primary hover:bg-card transition-colors cursor-pointer"
+              class="px-2.5 py-1 rounded-md font-semibold text-primary hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
               title="下载 9:16 竖屏 ASS（可直接进剪映/FFmpeg 压制）"
             >9:16 ASS</button>
           </div>
@@ -1018,55 +1121,150 @@ export function renderDramaContent(p: ProjectData): string {
   `;
 }
 
-// Step 4: Dual-Engine Screening (Live Rescan + Apply Actually Mutates Copy/Subtitles!)
+// Step 3: Dual-Engine Screening (Unified 4-Part Evidence Card + Nebula Risk Radar)
 export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw"): string {
   const lawList = store.getAdLawFindings(p);
   const culList = store.getCulturalFindings(p);
+  const all = [...lawList, ...culList];
   const openLaw = lawList.filter((f) => !f.selectedOption).length;
   const openCul = culList.filter((f) => !f.selectedOption).length;
-  const blockers = [...lawList, ...culList].filter((f) => f.severity === "blocker" && !f.selectedOption).length;
+  const blockers = all.filter((f) => f.severity === "blocker" && !f.selectedOption).length;
+  const openAll = openLaw + openCul;
+  const pending = Math.max(0, openAll - blockers);
+  const resolved = all.length - openAll;
+  const total = all.length;
+  const width = (n: number) => (total ? ((n / total) * 100).toFixed(2) + "%" : "0%");
   const marketInfo = MARKET_META[p.market];
   const platInfo = PLATFORM_META[p.platform ?? "general"];
-  const triggeredDims = new Set(culList.map((c) => c.dimension));
+  const activeList = reviewTab === "adlaw" ? lawList : culList;
+
+  let guide = `<div class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4 shrink-0")}<span><strong>合规与礼节排查已全部通过</strong>：点击底部「下一步」，进入双语字幕与大屏放映厅。</span></div>`;
+  if (blockers) {
+    guide = `<div class="zb-guide zb-tone-danger">${icon("alert", "mt-0.5 size-4 shrink-0")}<span><strong>先解除 ${blockers} 项阻断红线</strong>：在红色卡片底部点选推荐方案，右侧放映厅字幕将同步更新为安全表达。</span></div>`;
+  } else if (pending) {
+    guide = `<div class="zb-guide zb-tone-warn">${icon("arrowRight", "mt-0.5 size-4 shrink-0")}<span><strong>还有 ${pending} 项建议处理</strong>：点选改写方案后海外投流更稳；${reviewTab === "adlaw" ? "可同时切到「当地礼节习俗排查」复核" : "可切回「法规与平台限流」复核"}。</span></div>`;
+  }
+
+  const radarTiles = [
+    statTile(blockers ? "zb-tone-danger" : "zb-tone-ok", "未解除阻断项", String(blockers), blockers ? "必须先处理" : "红线已清零"),
+    statTile(openLaw ? "zb-tone-warn" : "zb-tone-ok", "法规与平台限流待处理", `${openLaw}/${lawList.length}`, "条款与限流词"),
+    statTile(openCul ? "zb-tone-warn" : "zb-tone-ok", "礼节风俗待处理", `${openCul}/${culList.length}`, "五维礼节"),
+    statTile("zb-tone-ok", "已通过", `${resolved}/${total}`, "已选定方案"),
+  ];
+
+  const renderFindingCard = (f: (typeof all)[number], kind: "adlaw" | "customs") => {
+    const resolvedItem = Boolean(f.selectedOption);
+    const isBlocker = f.severity === "blocker" && !resolvedItem;
+    const tone = isBlocker ? "zb-tone-danger" : resolvedItem ? "zb-tone-ok" : "zb-tone-warn";
+    const statusLabel = isBlocker
+      ? kind === "adlaw" ? "阻断发布" : "礼节红线"
+      : resolvedItem
+        ? "已应用至正文"
+        : kind === "adlaw" ? "高危拒审" : "习俗建议";
+    const context = "clause" in f ? f.clause : f.dimension;
+    const zhihuHref = zhihuLinkHref(f.zhihuUrl, `${marketInfo.short} ${context} ${f.excerpt}`);
+    const zhihuTitle = f.zhihuCite ? f.zhihuCite.trim() : kind === "adlaw" ? "查看知乎合规讨论" : "查看知乎礼节踩坑回答";
+    const grounded = isRealZhihuPost(f.zhihuUrl);
+
+    return `
+      <article class="zb-ev-card ${tone}">
+        <div class="zb-ev-card-head">
+          <div class="flex min-w-0 flex-wrap items-center gap-2">
+            <span class="zb-chip"${isBlocker ? ' style="background:var(--danger);color:#fff"' : ""}>${icon(isBlocker ? "alert" : resolvedItem ? "check" : "shield", "size-3")}<span>${statusLabel}</span></span>
+            <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${escapeHtml(context)}"><span>${escapeHtml(context)}</span></span>
+            <span class="min-w-0 truncate text-xs text-muted-foreground">${escapeHtml(f.location)}</span>
+          </div>
+        </div>
+
+        <div class="zb-ev-flow">
+          <div class="zb-ev-step is-source">
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 命中台词</span></div>
+            <p class="text-[13.5px] leading-relaxed text-foreground"><mark class="zb-hit ${resolvedItem ? "zb-tone-ok" : tone}">${escapeHtml(f.excerpt)}</mark></p>
+          </div>
+
+          <div class="zb-ev-step is-issue ${isBlocker ? "" : "is-warn"}">
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读</span></div>
+            <h3 class="text-sm font-bold text-foreground">${escapeHtml(f.title)}</h3>
+            <p class="mt-1 text-xs leading-relaxed text-muted-foreground">${escapeHtml(f.reason)}</p>
+          </div>
+
+          <div class="zb-ev-step is-evidence">
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · ${grounded ? "知乎原帖" : "知乎检索"}</span></div>
+            <a
+              href="${escapeHtml(zhihuHref)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="zb-ev-cite-row"
+              title="${escapeHtml(zhihuTitle)}"
+            >
+              <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+              <span class="min-w-0 flex-1 truncate">${escapeHtml(zhihuTitle)}</span>
+              ${icon("external", "size-3.5 shrink-0 opacity-75")}
+            </a>
+          </div>
+
+          <div class="zb-ev-step is-fix">
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 选择合规处理方案</span></div>
+            <div class="mt-1.5 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
+              ${f.options
+                .map((opt) => {
+                  const on = f.selectedOption === opt.id;
+                  return `
+                  <button
+                    type="button"
+                    aria-pressed="${on}"
+                    hx-post="/hx/workbench/${p.id}/review/${kind}/${f.id}?option=${encodeURIComponent(opt.id)}"
+                    hx-target="#main-view"
+                    hx-swap="innerHTML show:none"
+                    class="zb-option"
+                  >
+                    <span aria-hidden="true" class="zb-radio"></span>
+                    <span class="min-w-0 break-words">
+                      <span class="block text-sm font-semibold text-foreground">${escapeHtml(opt.label)}</span>
+                      ${opt.preview ? `<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">${escapeHtml(opt.preview)}</span>` : ""}
+                    </span>
+                  </button>`;
+                })
+                .join("")}
+            </div>
+          </div>
+        </div>
+      </article>`;
+  };
 
   return `
-    <div class="space-y-6">
-      <div class="surface-card rounded-xl grid grid-cols-3 divide-x divide-border">
-        <div class="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-          <span class="text-xs text-muted-foreground">法规与平台限流待处理</span>
-          <span class="text-lg font-semibold tabular-nums ${openLaw > 0 ? "text-primary" : "text-foreground"}">${openLaw}<span class="text-xs font-normal text-muted-foreground">/${lawList.length}</span></span>
+    <section class="space-y-4">
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-2.5 @2xl:grid-cols-4">${radarTiles.join("")}</div>
+        <div class="zb-meter" role="img" aria-label="风险雷达：阻断 ${blockers}，待处理 ${pending}，已通过 ${resolved}">
+          <span style="width:${width(blockers)};background:var(--danger)"></span>
+          <span style="width:${width(pending)};background:var(--warn)"></span>
+          <span style="width:${width(resolved)};background:var(--ok)"></span>
         </div>
-        <div class="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-          <span class="text-xs text-muted-foreground">礼节风俗待处理</span>
-          <span class="text-lg font-semibold tabular-nums ${openCul > 0 ? "text-primary" : "text-foreground"}">${openCul}<span class="text-xs font-normal text-muted-foreground">/${culList.length}</span></span>
-        </div>
-        <div class="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-          <span class="text-xs text-muted-foreground">未解除阻断项</span>
-          <span class="text-lg font-semibold tabular-nums ${blockers > 0 ? "text-destructive" : "text-foreground"}">${blockers}</span>
-        </div>
+        ${guide}
       </div>
 
       <!-- Active Platform Anti-Shadowban Lexicon Banner + Collapsible Reference Drawer -->
-      <details data-drawer-id="platform-lexicon" class="rounded-lg border border-primary/20 bg-secondary/35 overflow-hidden">
-        <summary class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs cursor-pointer select-none list-none hover:bg-secondary/50 transition-colors">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="badge" data-variant="secondary">${escapeHtml(platInfo.label)}</span>
-            <span class="text-foreground">${escapeHtml(platInfo.policyHint)}</span>
+      <details data-drawer-id="platform-lexicon" class="surface-card rounded-2xl overflow-hidden">
+        <summary class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs cursor-pointer select-none list-none hover:bg-muted/25 transition-colors">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="zb-chip zb-tone-info">${escapeHtml(platInfo.label)}</span>
+            <span class="text-foreground/90">${escapeHtml(platInfo.policyHint)}</span>
           </div>
-          <span class="text-[11px] font-medium text-primary shrink-0">展开查看本平台限流敏感词与热词对照 / 收起</span>
+          <span class="text-[11px] font-semibold text-primary shrink-0 whitespace-nowrap">展开平台防限流词库 / 收起</span>
         </summary>
-        <div class="border-t border-primary/15 bg-card/85 px-4 py-3 space-y-2">
+        <div class="border-t border-border/70 px-4 py-3 space-y-2">
           ${PLATFORM_ALGORITHMIC_RULES.filter(
             (r) => (p.platform ?? "general") === "general" || r.platforms.includes(p.platform ?? "general")
           )
             .slice(0, 6)
             .map(
               (r) => `
-            <div class="rounded-md border border-border bg-muted/25 px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="rounded-xl border border-border/80 bg-muted/25 px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div class="space-y-0.5">
                 <div class="flex items-center gap-1.5">
-                  <span class="badge" data-variant="outline">${escapeHtml(r.badge)}</span>
-                  <span class="font-medium text-foreground">${escapeHtml(r.title)}</span>
+                  <span class="zb-chip zb-tone-neutral">${escapeHtml(r.badge)}</span>
+                  <span class="font-semibold text-foreground">${escapeHtml(r.title)}</span>
                 </div>
                 <div class="text-[11px] text-muted-foreground">推荐安全热词：${escapeHtml(r.options[0]?.preview ?? "")}</div>
               </div>
@@ -1074,7 +1272,7 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
                 href="${escapeHtml(zhihuLinkHref(undefined, r.zhihuQuery))}"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="shrink-0 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                class="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline whitespace-nowrap"
               >知乎讨论 ${icon("external", "size-3")}</a>
             </div>`
             )
@@ -1082,192 +1280,54 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
         </div>
       </details>
 
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="inline-flex items-center rounded-lg bg-muted p-1 self-start" role="tablist">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div role="group" aria-label="排查类别" class="zb-seg-group">
           <button
             type="button"
             hx-get="/hx/workbench/${p.id}/review?tab=adlaw"
             hx-target="#main-view"
             hx-swap="innerHTML"
-            class="px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-              reviewTab === "adlaw" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-            }"
-          >法规与平台限流 (${lawList.length})</button>
+            aria-pressed="${reviewTab === "adlaw"}"
+            class="zb-seg-tab"
+          >法规与平台限流 (${lawList.length})${openLaw ? `<span aria-hidden="true" class="size-1.5 rounded-full bg-[var(--warn)]"></span>` : ""}</button>
           <button
             type="button"
             hx-get="/hx/workbench/${p.id}/review?tab=customs"
             hx-target="#main-view"
             hx-swap="innerHTML"
-            class="px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-              reviewTab === "customs" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-            }"
-          >当地礼节习俗排查 (${culList.length})</button>
+            aria-pressed="${reviewTab === "customs"}"
+            class="zb-seg-tab"
+          >当地礼节习俗排查 (${culList.length})${openCul ? `<span aria-hidden="true" class="size-1.5 rounded-full bg-[var(--warn)]"></span>` : ""}</button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-          <span class="text-xs text-muted-foreground">适用：<span class="font-medium text-foreground">${escapeHtml(marketInfo.lawFramework)}</span></span>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${escapeHtml(marketInfo.lawFramework)}"><span>适用 · ${escapeHtml(marketInfo.lawFramework)}</span></span>
           <button
             type="button"
             onclick="window.zbRescanWithAi?.('${p.id}', '${reviewTab}')"
-            class="btn"
+            class="btn whitespace-nowrap"
             data-variant="outline"
-            data-size="xs"
+            data-size="sm"
           >
-            ${icon("refresh", "size-3")}
+            ${icon("refresh", "size-3.5")}
             <span>重新扫描当前内容</span>
           </button>
         </div>
       </div>
 
-      ${
-        reviewTab === "adlaw"
-          ? `
-        <div class="grid gap-4">
-          ${lawList
-            .map((f) => {
-              const resolved = Boolean(f.selectedOption);
-              const isBlocker = f.severity === "blocker" && !resolved;
-              return `
-              <article class="surface-card rounded-xl p-5 space-y-3.5 ${isBlocker ? "border-destructive/40" : ""}">
-                <div class="flex flex-wrap items-center gap-2">
-                  ${
-                    isBlocker
-                      ? `<span class="badge" data-variant="destructive">阻断发布</span>`
-                      : resolved
-                        ? `<span class="badge" data-variant="secondary">已应用至正文</span>`
-                        : `<span class="badge" data-variant="outline">高危拒审</span>`
-                  }
-                  <span class="font-mono text-xs font-medium text-primary bg-secondary px-2 py-0.5 rounded">${escapeHtml(f.clause)}</span>
-                  <span class="text-xs text-muted-foreground">${escapeHtml(f.location)}</span>
-                </div>
+      <div class="space-y-3.5">
+        ${activeList.map((f) => renderFindingCard(f, reviewTab === "adlaw" ? "adlaw" : "customs")).join("") ||
+          `<p class="surface-card flex items-center gap-2 rounded-2xl p-5 text-sm text-muted-foreground">${icon("check", "size-4 text-[var(--ok)]")}当前剧集内容未命中此类排查规则。</p>`}
+      </div>
 
-                <div class="space-y-1">
-                  <h3 class="text-sm font-semibold text-foreground">${escapeHtml(f.title)}</h3>
-                  <p class="text-xs text-muted-foreground leading-relaxed">${escapeHtml(f.reason)}</p>
-                </div>
-
-                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg bg-muted/60 px-3.5 py-2 text-xs text-muted-foreground">
-                  <span>命中高风险原文：<span class="text-foreground font-medium">${escapeHtml(f.excerpt)}</span></span>
-                  <a
-                    href="${escapeHtml(zhihuLinkHref(f.zhihuUrl, `${MARKET_META[p.market].short} ${f.clause} ${f.excerpt}`))}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="shrink-0 inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                  >
-                    ${icon("book", "size-3.5")}
-                    <span>${escapeHtml(f.zhihuCite ? f.zhihuCite.slice(0, 18) : "查看知乎合规讨论")}</span>
-                    ${icon("external", "size-3")}
-                  </a>
-                </div>
-
-                <div class="grid gap-3 sm:grid-cols-2 pt-0.5">
-                  ${f.options
-                    .map((opt) => {
-                      const on = f.selectedOption === opt.id;
-                      return `
-                      <button
-                        type="button"
-                        hx-post="/hx/workbench/${p.id}/review/adlaw/${f.id}?option=${opt.id}"
-                        hx-target="#main-view"
-                        hx-swap="innerHTML show:none"
-                        class="flex flex-col items-start gap-1.5 rounded-lg border p-3.5 text-left transition-colors cursor-pointer ${
-                          on ? "border-primary bg-secondary/50" : "border-border hover:border-primary/45 hover:bg-muted/40"
-                        }"
-                      >
-                        <div class="flex w-full items-center justify-between gap-2 text-xs font-medium ${on ? "text-primary" : "text-foreground"}">
-                          <span>${escapeHtml(opt.label)}</span>
-                          ${on ? icon("check", "size-3.5") : ""}
-                        </div>
-                        <div class="text-[13px] text-foreground/85 leading-snug">${escapeHtml(opt.preview)}</div>
-                      </button>`;
-                    })
-                    .join("")}
-                </div>
-              </article>`;
-            })
-            .join("")}
-        </div>
-      `
-          : `
-        <div class="space-y-4">
-          <div class="flex flex-wrap items-center gap-2">
-            ${CULTURAL_DIMS.map((dim) => {
-              const hit = triggeredDims.has(dim);
-              return `<span class="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${
-                hit ? "border-primary/40 bg-secondary/60 text-primary font-medium" : "border-border bg-card text-muted-foreground"
-              }">${hit ? icon("alert", "size-3") : icon("check", "size-3")}<span>${dim}</span></span>`;
-            }).join("")}
-          </div>
-
-          <div class="grid gap-4">
-            ${culList
-              .map((f) => {
-                const resolved = Boolean(f.selectedOption);
-                const isBlocker = f.severity === "blocker" && !resolved;
-                return `
-                <article class="surface-card rounded-xl p-5 space-y-3.5 ${isBlocker ? "border-destructive/40" : ""}">
-                  <div class="flex flex-wrap items-center gap-2">
-                    ${
-                      isBlocker
-                        ? `<span class="badge" data-variant="destructive">礼节红线</span>`
-                        : resolved
-                          ? `<span class="badge" data-variant="secondary">已应用至正文</span>`
-                          : `<span class="badge" data-variant="outline">习俗建议</span>`
-                    }
-                    <span class="text-xs font-medium text-primary bg-secondary px-2 py-0.5 rounded">${escapeHtml(f.dimension)}</span>
-                    <span class="text-xs text-muted-foreground">${escapeHtml(f.location)}</span>
-                  </div>
-
-                  <div class="space-y-1">
-                    <h3 class="text-sm font-semibold text-foreground">${escapeHtml(f.title)}</h3>
-                    <p class="text-xs text-muted-foreground leading-relaxed">${escapeHtml(f.reason)}</p>
-                  </div>
-
-                  <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg bg-muted/60 px-3.5 py-2 text-xs text-muted-foreground">
-                    <span>命中高风险片段：<span class="text-foreground font-medium">${escapeHtml(f.excerpt)}</span></span>
-                    <a
-                      href="${escapeHtml(zhihuLinkHref(f.zhihuUrl, `${MARKET_META[p.market].short} ${f.dimension} ${f.excerpt}`))}"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="shrink-0 inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                      title="${escapeHtml(f.zhihuCite)}"
-                    >
-                      ${icon("book", "size-3.5")}
-                      <span>知乎踩坑回答</span>
-                      ${icon("external", "size-3")}
-                    </a>
-                  </div>
-
-                  <div class="grid gap-3 sm:grid-cols-2 pt-0.5">
-                    ${f.options
-                      .map((opt) => {
-                        const on = f.selectedOption === opt.id;
-                        return `
-                        <button
-                          type="button"
-                          hx-post="/hx/workbench/${p.id}/review/customs/${f.id}?option=${opt.id}"
-                          hx-target="#main-view"
-                          hx-swap="innerHTML show:none"
-                          class="flex flex-col items-start gap-1.5 rounded-lg border p-3.5 text-left transition-colors cursor-pointer ${
-                            on ? "border-primary bg-secondary/50" : "border-border hover:border-primary/45 hover:bg-muted/40"
-                          }"
-                        >
-                          <div class="flex w-full items-center justify-between gap-2 text-xs font-medium ${on ? "text-primary" : "text-foreground"}">
-                            <span>${escapeHtml(opt.label)}</span>
-                            ${on ? icon("check", "size-3.5") : ""}
-                          </div>
-                          <div class="text-[13px] text-foreground/85 leading-snug">${escapeHtml(opt.preview)}</div>
-                        </button>`;
-                      })
-                      .join("")}
-                  </div>
-                </article>`;
-              })
-              .join("")}
-          </div>
-        </div>
-      `
-      }
-    </div>
+      <ul aria-label="五维礼节状态" class="zb-header bottom-3 z-10 grid grid-cols-2 gap-1.5 rounded-2xl border border-border p-1.5 text-xs @2xl:grid-cols-5 lg:sticky">
+        ${CULTURAL_DIMS.map((dimension) => {
+          const findings = culList.filter((finding) => finding.dimension === dimension);
+          const left = findings.filter((f) => !f.selectedOption).length;
+          const tone = left ? "zb-tone-warn" : findings.length ? "zb-tone-ok" : "zb-tone-neutral";
+          return `<li class="${tone} flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--tone-soft)] px-2 py-1.5 text-center font-medium text-foreground"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span class="min-w-0 truncate">${dimension}<span class="text-[var(--tone-ink)]">${left ? " · " + left + " 待处理" : findings.length ? " · 已处理" : ""}</span></span></li>`;
+        }).join("")}
+      </ul>
+    </section>
   `;
 }

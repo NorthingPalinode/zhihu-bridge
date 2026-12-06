@@ -12,10 +12,10 @@ const numericLead = /^\s*[-+]?\d/;
 
 function statTile(tone: string, label: string, value: string, note: string): string {
   return `<div class="zb-stat ${tone} min-w-0">
-    <div class="text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${label}</div>
+    <div class="truncate text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${label}</div>
     <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
       <span class="zb-num text-[1.6rem] sm:text-[1.85rem]">${value}</span>
-      <span class="text-[11px] font-medium text-[var(--tone-ink)]">${note}</span>
+      <span class="whitespace-nowrap text-[11px] font-medium text-[var(--tone-ink)]">${note}</span>
     </div>
   </div>`;
 }

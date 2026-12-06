@@ -424,7 +424,13 @@ try {
     const tab = page.getByRole("tab", { name: new RegExp(step) });
     await tab.click();
     await page.getByRole("tab", { name: new RegExp(step), selected: true }).waitFor();
-    assert.equal(await page.locator("#workspace-right-panel").count(), 0);
+    if (step === "双语字幕") {
+      assert.equal(await page.locator("#workspace-right-panel").count(), 0);
+      assert.equal(await page.locator('#zb-drama-theater:not([data-compact="1"])').count(), 1);
+    } else {
+      assert.equal(await page.locator("#workspace-right-panel").count(), 1);
+      assert.equal(await page.locator('#workspace-right-panel #zb-drama-theater[data-compact="1"]').count(), 1);
+    }
     assert.ok(Math.abs(await headerHeight() - dramaHeight) <= 2);
   }
   await button(page, "导出交付包").click();

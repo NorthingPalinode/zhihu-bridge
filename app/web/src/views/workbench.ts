@@ -1,3 +1,4 @@
+import { renderDramaLivePanel } from "../drama/livePanel";
 import { riskScanKey } from "../drama/riskScan";
 import { renderMaterialsStep, renderInsightsStep, renderDramaContent, renderReviewStep } from "./dramaWorkbench";
 import { renderProductContentStep } from "../product/step4View";
@@ -14,6 +15,7 @@ import {
 } from "../mock/store";
 import { icon } from "../ui/icons";
 import { escapeHtml } from "../ui/html";
+import { renderZhihuLoopBar } from "../zhihu/loopBar";
 import { renderWorkspaceShell, workspaceMenuButton } from "./workspaceShell";
 import { isFactPending } from "../product/facts";
 import { renderProductMaterialsStep } from "../product/step1View";
@@ -59,8 +61,17 @@ export function renderWorkbench(
     body = p.scenario === "product" ? renderProductReviewStep(p, tab) : renderReviewStep(p, tab);
   }
 
+  // Right live-preview panel: product has live poster across all 4 steps;
+  // drama has compact live theater in steps 1–3 and collapses the right panel in step 4
+  // so the full theater in the main stage stays the single active theater runtime on the page.
+  const hasRightPanel = p.scenario === "product" || step !== "content";
+  const rightPanel = p.scenario === "product"
+    ? renderProductLivePanel(p, step, opts?.reviewTab ?? "adlaw")
+    : step !== "content"
+      ? renderDramaLivePanel(p, step)
+      : undefined;
+
   const statusTone = open ? "zb-tone-warn" : "zb-tone-ok";
-  // The step's primary action sits where the user finishes the step: a bar pinned to the bottom of the content column.
   const footerStatus = open ? `${badgeLabel} · 也可带风险继续` : badgeLabel === "可导出" ? "本步已完成" : badgeLabel;
   const nextBar = nextStep ? `
     <div data-step-footer class="sticky bottom-0 z-10 border-t border-border bg-[color-mix(in_srgb,var(--background)_88%,transparent)] px-4 py-3 backdrop-blur-md sm:px-6">
@@ -69,7 +80,7 @@ export function renderWorkbench(
         <button
           type="button"
           onclick="window.zbAdvanceStep?.('${p.id}', '${nextStep.key}')"
-          class="btn zb-btn-glow max-sm:w-full"
+          class="btn zb-btn-glow max-sm:w-full whitespace-nowrap"
           data-variant="primary"
         >
           <span>下一步：${nextLabel}</span>
@@ -77,25 +88,63 @@ export function renderWorkbench(
         </button>
       </div>
     </div>` : "";
+
+  const strategyForm = `
+    <form
+      hx-post="/hx/workbench/${p.id}/settings?step=${step}&reviewTab=${opts?.reviewTab ?? "adlaw"}"
+      hx-trigger="change"
+      hx-target="#main-view"
+      hx-swap="innerHTML"
+      aria-label="出海策略配置"
+      class="zb-strategy-bar shrink-0"
+    >
+      <label class="zb-strategy-field">
+        <span class="zb-strategy-label max-xl:sr-only">市场</span>
+        <select name="market" aria-label="目标市场" class="select zb-strategy-select w-[5.6rem]">
+          ${MARKETS.map((m) => `<option value="${m}" ${p.market === m ? "selected" : ""}>${MARKET_META[m].short}</option>`).join("")}
+        </select>
+      </label>
+      ${p.scenario === "drama" ? `
+        <label class="zb-strategy-field">
+          <span class="zb-strategy-label max-xl:sr-only">语种</span>
+          <select name="targetLang" aria-label="目标语种" class="select zb-strategy-select w-[5.8rem]">
+            ${Object.entries(LANG_META).map(([lang, meta]) => `<option value="${lang}" ${lang === store.getTargetLang(p) ? "selected" : ""}>${meta.label}</option>`).join("")}
+          </select>
+        </label>
+        <label class="zb-strategy-field">
+          <span class="zb-strategy-label max-xl:sr-only">平台</span>
+          <select name="platform" aria-label="发布平台" class="select zb-strategy-select w-[5.4rem]">
+            ${Object.entries(PLATFORM_META).map(([key, meta]) => `<option value="${key}" ${key === (p.platform ?? "general") ? "selected" : ""}>${meta.short}</option>`).join("")}
+          </select>
+        </label>` : ""}
+      <label class="zb-strategy-field">
+        <span class="zb-strategy-label max-xl:sr-only">语气</span>
+        <select name="tone" aria-label="语气风格" class="select zb-strategy-select w-[6.5rem]">
+          ${TONES.map((t) => `<option value="${t}" ${p.tone === t ? "selected" : ""}>${t}</option>`).join("")}
+        </select>
+      </label>
+    </form>`;
+
   const header = `
     <div class="px-4 sm:px-6">
-      <div class="flex h-16 items-center justify-between gap-2">
+      <!-- Row 1: Unified Title & Primary Actions -->
+      <div class="flex h-14 items-center justify-between gap-2">
         <div class="flex min-w-0 items-center gap-2">
           ${workspaceMenuButton()}
-          <div class="flex min-w-0 items-center gap-2.5">
-            <h1 class="min-w-0 truncate text-base font-extrabold tracking-[-0.02em] text-foreground sm:text-xl" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h1>
+          <div class="flex min-w-0 items-center gap-2">
+            <h1 class="min-w-0 truncate text-base font-extrabold tracking-[-0.02em] text-foreground sm:text-lg" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h1>
             <span class="zb-chip zb-tone-info shrink-0 max-lg:hidden">${scMeta.short}</span>
-            <span class="zb-chip ${statusTone} shrink-0 max-lg:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span>${badgeLabel}</span>
+            <span class="zb-chip ${statusTone} shrink-0 max-lg:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span>${badgeLabel}</span></span>
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          ${p.scenario === "product" ? productPreviewToggle() : ""}
+          ${hasRightPanel ? productPreviewToggle() : ""}
           <button
             type="button"
             hx-get="/hx/modal/export/${p.id}"
             hx-target="#modal-root"
             hx-swap="innerHTML"
-            class="btn ${nextStep ? "" : "zb-btn-glow"}"
+            class="btn whitespace-nowrap ${nextStep ? "" : "zb-btn-glow"}"
             data-variant="${nextStep ? "outline" : "primary"}"
             data-size="sm"
           >
@@ -104,15 +153,19 @@ export function renderWorkbench(
           </button>
         </div>
       </div>
-      <div class="flex h-12 items-center justify-between gap-2">
-        <div class="flex min-w-0 items-center gap-1 overflow-x-auto py-1 [scrollbar-width:none]" role="tablist" aria-label="工作台四步流程">
+
+      <!-- Row 2: Unified Step Rail + Same-Position Strategy Controls -->
+      <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-border/60 py-1.5 lg:flex-nowrap">
+        <div class="flex min-w-0 items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none]" role="tablist" aria-label="工作台四步流程">
           ${STEPS.map((s, i) => {
             const active = s.key === step;
             const unlocked = store.isStepUnlocked(p, s.key);
             const following = STEPS[i + 1];
             const done = unlocked && !active && Boolean(following && store.isStepUnlocked(p, following.key));
             const label = s.key === "content" ? (p.scenario === "drama" ? "双语字幕" : "文案与海报") : s.label;
-            const link = i ? '<span class="zb-step-link" aria-hidden="true"></span>' : "";
+            const prevStep = i ? STEPS[i - 1] : undefined;
+            const prevDone = Boolean(prevStep && store.isStepUnlocked(p, prevStep.key) && store.isStepUnlocked(p, s.key));
+            const link = i ? `<span class="zb-step-link ${prevDone ? "is-done" : ""}" aria-hidden="true"></span>` : "";
             if (!unlocked) {
               return `${link}
                 <button
@@ -146,60 +199,11 @@ export function renderWorkbench(
               </button>`;
           }).join("")}
         </div>
-        ${p.scenario === "product" ? `<form
-          hx-post="/hx/workbench/${p.id}/settings?step=${step}&reviewTab=${opts?.reviewTab ?? "adlaw"}"
-          hx-trigger="change"
-          hx-target="#main-view"
-          hx-swap="innerHTML"
-          class="flex shrink-0 items-center gap-1.5 text-xs md:gap-3"
-        >
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only md:not-sr-only">目标市场</span>
-            <select name="market" class="select h-8 w-[5.3rem] truncate pr-6 text-xs sm:w-28">
-              ${MARKETS.map((m) => `<option value="${m}" ${p.market === m ? "selected" : ""}>${MARKET_META[m].label}</option>`).join("")}
-            </select>
-          </label>
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only md:not-sr-only">语气</span>
-            <select name="tone" class="select h-8 w-[5.3rem] truncate pr-6 text-xs sm:w-28">
-              ${TONES.map((t) => `<option value="${t}" ${p.tone === t ? "selected" : ""}>${t}</option>`).join("")}
-            </select>
-          </label>
-        </form>` : ""}
+        ${strategyForm}
       </div>
-      ${p.scenario === "drama" ? `<form
-          hx-post="/hx/workbench/${p.id}/settings?step=${step}&reviewTab=${opts?.reviewTab ?? "adlaw"}"
-          hx-trigger="change"
-          hx-target="#main-view"
-          hx-swap="innerHTML"
-          class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border py-2 text-xs"
-        >
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only md:not-sr-only">目标市场</span>
-            <select name="market" class="select h-8 w-[5.3rem] truncate pr-6 text-xs sm:w-28">
-              ${MARKETS.map((m) => `<option value="${m}" ${p.market === m ? "selected" : ""}>${MARKET_META[m].label}</option>`).join("")}
-            </select>
-          </label>
 
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only sm:not-sr-only">目标语种</span>
-            <select name="targetLang" class="select h-8 min-w-24 text-xs">
-              ${Object.entries(LANG_META).map(([lang, meta]) => `<option value="${lang}" ${lang === store.getTargetLang(p) ? "selected" : ""}>${meta.label}</option>`).join("")}
-            </select>
-          </label>
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only sm:not-sr-only">发布平台</span>
-            <select name="platform" class="select h-8 min-w-24 text-xs">
-              ${Object.entries(PLATFORM_META).map(([key, meta]) => `<option value="${key}" ${key === (p.platform ?? "general") ? "selected" : ""}>${meta.short}</option>`).join("")}
-            </select>
-          </label>
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only md:not-sr-only">语气</span>
-            <select name="tone" class="select h-8 w-[5.3rem] truncate pr-6 text-xs sm:w-28">
-              ${TONES.map((t) => `<option value="${t}" ${p.tone === t ? "selected" : ""}>${t}</option>`).join("")}
-            </select>
-          </label>
-        </form>` : ""}
+      <!-- Row 3: Unified Zhihu Loop Bar (从知乎来 → 用在判断里 → 回知乎去) -->
+      ${renderZhihuLoopBar(p)}
     </div>`;
 
   return renderWorkspaceShell({
@@ -208,6 +212,7 @@ export function renderWorkbench(
     header,
     body: `<section ${p.scenario === "drama" && step === "materials" && p.needsAiFactExtraction ? `data-auto-extract-facts="${p.id}"` : ""} ${opts?.autoTranslate ? `data-auto-translate-drama="${p.id}"` : ""} ${p.scenario === "drama" && !p.isDemo && (p.dramaCues?.length ?? 0) > 0 && p.riskScanKey !== riskScanKey(p) ? `data-auto-risk-scan="${p.id}"` : ""} role="tabpanel" class="@container flex-[1_0_auto] px-4 py-5 sm:px-6 sm:py-6">${body}</section>`,
     footer: nextBar || undefined,
-    rightPanel: p.scenario === "product" ? renderProductLivePanel(p, step, opts?.reviewTab ?? "adlaw") : undefined,
+    rightPanel,
+    rightPanelLabel: p.scenario === "product" ? "海报实时预览" : "放映厅实时预览",
   });
 }

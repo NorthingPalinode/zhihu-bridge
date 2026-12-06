@@ -94,24 +94,35 @@ function renderZhihu(rule: InsightItem, url: string): string {
   const grounded = source === "live" || source === "cache";
   const title = rule.zhihuTitle || (grounded ? rule.zhihuCite : "");
   if (rule.zhihuExcerpt) {
-    return `<figure class="zb-zhihu-quote">
-      <figcaption class="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--info-ink)]">${zhihuMark()}知乎怎么说</figcaption>
+    return `<div class="zb-ev-step is-evidence">
+      <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · 知乎原帖</span></div>
       <blockquote class="text-[13px] leading-relaxed text-foreground">「${esc(rule.zhihuExcerpt)}」</blockquote>
-      <a class="mt-1.5 inline-flex max-w-full items-center gap-1 text-[11.5px] font-medium text-primary hover:underline" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
-        <span class="truncate">— ${esc(title || "知乎讨论")}</span><span aria-hidden="true">↗</span></a>
-    </figure>`;
+      <a class="zb-ev-cite-row mt-1.5" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+        <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+        <span class="min-w-0 flex-1 truncate">${esc(title || "查看知乎讨论")}</span>
+        ${icon("external", "size-3.5 shrink-0 opacity-75")}
+      </a>
+    </div>`;
   }
   if (grounded && title) {
-    return `<a class="zb-zhihu-quote flex items-center gap-2 text-[13px] hover:border-primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
-      ${zhihuMark()}<span class="min-w-0 flex-1"><span class="block text-[11px] font-semibold text-[var(--info-ink)]">知乎讨论</span><span class="block truncate font-medium text-foreground">${esc(title)}</span></span><span aria-hidden="true" class="text-primary">↗</span></a>`;
+    return `<div class="zb-ev-step is-evidence">
+      <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · 知乎原帖</span></div>
+      <a class="zb-ev-cite-row" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+        <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+        <span class="min-w-0 flex-1 truncate">${esc(title)}</span>
+        ${icon("external", "size-3.5 shrink-0 opacity-75")}
+      </a>
+    </div>`;
   }
-  return `<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-    <span class="flex items-center gap-1.5">${zhihuMark()}知乎依据待实检${source === "ai_inferred" ? " · 当前为 AI 语境推断" : ""}</span>
-    <a class="font-semibold text-primary hover:underline" href="${esc(url)}" target="_blank" rel="noopener noreferrer">在知乎搜「${esc(rule.term)}」↗</a>
+  return `<div class="zb-ev-step is-evidence">
+    <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · 知乎检索${source === "ai_inferred" ? "（AI 语境推断）" : ""}</span></div>
+    <a class="zb-ev-cite-row" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+      <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+      <span class="min-w-0 flex-1 truncate">在知乎搜「${esc(rule.term)}」查看同行出海经验</span>
+      ${icon("external", "size-3.5 shrink-0 opacity-75")}
+    </a>
   </div>`;
 }
-
-const zhihuMark = () => '<span aria-hidden="true" class="grid size-4 shrink-0 place-items-center rounded bg-primary text-[9px] font-bold text-white">知</span>';
 
 function renderRule(p: ProjectData, base: string, rule: InsightItem, copy: ProductAdCopy): string {
   const path = base + "/" + encodeURIComponent(rule.id);
@@ -122,40 +133,45 @@ function renderRule(p: ProjectData, base: string, rule: InsightItem, copy: Produ
   const misread = rule.misread ?? termDefinition(rule.term)?.misread;
   const located = locateRule(p, rule);
   const landing = landingFor(rule, copy);
-  return `<article class="surface-card zb-lift space-y-3 rounded-2xl p-4 ${rule.enabled ? "" : "opacity-70"}" data-source-mode="${source}"
+  return `<article class="zb-ev-card zb-lift ${rule.enabled ? "zb-tone-info" : "zb-tone-neutral opacity-65"}" data-source-mode="${source}"
       data-rule-id="${esc(rule.id)}" data-poster-target="${landing.field}">
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="zb-ev-card-head">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
         <h3 class="break-words text-base font-bold">${esc(rule.term)}</h3>
         <span class="zb-chip ${rule.enabled ? "zb-tone-ok" : "zb-tone-neutral"}">${rule.enabled ? icon("check", "size-3") : ""}${rule.enabled ? "已启用" : "已停用"}</span>
         ${jargon ? '<span class="zb-chip zb-tone-warn">营销黑话</span>' : ""}
         <span class="zb-chip ${tones[source]}">${labels[source]}</span>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 shrink-0">
         <span class="zb-chip ${landing.tone}" title="${landing.field ? "鼠标停在这张卡片上，右侧海报会高亮对应位置" : ""}">${icon("arrowRight", "size-3")}<span>${landing.label}</span></span>
-        <button type="button" hx-post="${path}/toggle" ${target} class="btn" data-variant="outline" data-size="xs" data-rule-toggle>${rule.enabled ? "停用" : "启用"}</button>
+        <button type="button" hx-post="${path}/toggle" ${target} class="btn whitespace-nowrap" data-variant="outline" data-size="xs" data-rule-toggle>${rule.enabled ? "停用" : "启用"}</button>
         <button type="button" hx-post="${path}/delete" ${target} class="btn text-muted-foreground hover:text-destructive" data-variant="ghost" data-size="icon-xs"
           aria-label="删除 ${esc(rule.term)}">${icon("trash", "size-4")}</button>
       </div>
     </div>
-    ${located ? `<figure class="rounded-xl bg-[color-mix(in_srgb,var(--muted)_55%,var(--card))] px-3 py-2">
-      <figcaption class="mb-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground"><span class="font-semibold">中文原句</span>${located.file ? `<span class="inline-flex min-w-0 items-center gap-1">${icon("file", "size-3 shrink-0")}${fileLabel(p, located.file)}</span>` : ""}</figcaption>
-      <blockquote class="break-words text-[13px] leading-relaxed text-foreground">${highlight(located.quote, rule)}</blockquote>
-    </figure>` : ""}
-    <div class="grid items-stretch gap-2 @lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.15fr)]">
-      <div class="zb-diff-del min-w-0 px-3 py-2.5">
-        <span class="zb-chip zb-tone-danger">${icon("x", "size-3")}踩坑直译</span>
-        <p class="mt-1.5 break-words text-sm font-medium">${esc(rule.literal || "—")}</p>
-        ${misread ? `<p class="mt-1.5 text-xs leading-relaxed text-[var(--danger-ink)]"><span class="font-semibold">海外读者会读成：</span>${esc(misread)}</p>` : ""}
+    <div class="zb-ev-flow">
+      ${located ? `<div class="zb-ev-step is-source">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 中文原句</span></span>
+          ${located.file ? `<span class="inline-flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">${icon("file", "size-3 shrink-0")}${fileLabel(p, located.file)}</span>` : ""}
+        </div>
+        <blockquote class="break-words text-[13.5px] font-medium leading-relaxed text-foreground">${highlight(located.quote, rule)}</blockquote>
+      </div>` : ""}
+
+      <div class="zb-ev-step is-issue">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读 · 踩坑直译</span></div>
+        <p class="zb-ev-literal-strike">${esc(rule.literal || "—")}</p>
+        ${misread ? `<p class="mt-1.5 text-xs font-semibold leading-relaxed text-[var(--warn-ink)]">海外读者会读成：${esc(misread)}</p>` : ""}
       </div>
-      <span aria-hidden="true" class="grid place-items-center text-primary @max-lg:rotate-90">${icon("arrowRight", "size-4")}</span>
-      <div class="zb-diff-add min-w-0 px-3 py-2.5">
-        <span class="zb-chip zb-tone-info">${icon("sparkles", "size-3")}${jargon ? "推荐措辞" : "海外高转化表达"}</span>
-        <p class="mt-1.5 break-words text-[15px] font-bold leading-snug text-foreground">${esc(rule.localized)}</p>
-        <p class="mt-1.5 text-xs leading-relaxed text-muted-foreground" title="${esc(rule.reason)}">${esc(rule.reason)}${!jargon && rule.factRef && p.facts.some((fact) => fact.label === rule.factRef) ? " · 依据：" + esc(rule.factRef) : ""}</p>
+
+      ${renderZhihu(rule, url)}
+
+      <div class="zb-ev-step is-fix">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · ${jargon ? "推荐措辞" : "海外高转化表达"}</span></div>
+        <p class="break-words text-[15px] font-bold leading-snug text-foreground">${esc(rule.localized)}</p>
+        <p class="mt-1 text-xs leading-relaxed text-muted-foreground" title="${esc(rule.reason)}">${esc(rule.reason)}${!jargon && rule.factRef && p.facts.some((fact) => fact.label === rule.factRef) ? " · 依据：" + esc(rule.factRef) : ""}</p>
       </div>
     </div>
-    ${renderZhihu(rule, url)}
   </article>`;
 }
 
@@ -170,12 +186,14 @@ export function renderProductInsightsStep(p: ProjectData): string {
       ${renderBanner(p, scan, items)}
       <header class="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="text-lg font-bold tracking-[-0.01em]">知乎语境转译规则</h2>
+          <h2 class="text-base font-bold tracking-[-0.01em] whitespace-nowrap">知乎语境转译规则</h2>
           <span class="zb-chip ${enabled === items.length ? "zb-tone-ok" : "zb-tone-info"}">已启用 <span class="zb-num">${enabled}/${items.length}</span></span>
         </div>
-        <p class="text-xs text-muted-foreground">每条规则：中文原句 → 直译踩坑 → 推荐表达 → 知乎依据 · 鼠标停在卡片上可在右侧海报看到落点</p>
+        <p class="text-xs text-muted-foreground">统一四段证据：原句 → 问题/误读 → 知乎依据 → 海外表达 · 悬停卡片可在右侧海报定位</p>
       </header>
-      ${items.map((rule) => renderRule(p, base, rule, copy)).join("") || '<p class="surface-card rounded-2xl p-5 text-sm text-muted-foreground">补充产品资料后可提取术语，也可以手动添加规则。</p>'}
+      <div class="grid gap-3.5">
+        ${items.map((rule) => renderRule(p, base, rule, copy)).join("") || '<p class="surface-card rounded-2xl p-5 text-sm text-muted-foreground">补充产品资料后可提取术语，也可以手动添加规则。</p>'}
+      </div>
       <form class="surface-card space-y-3 rounded-2xl border-dashed p-4" hx-post="${base}/add" ${target}>
         <h3 class="flex items-center gap-2 text-sm font-bold">${icon("plus", "size-4 text-primary")}新增自定义转译规则</h3>
         <div class="grid items-end gap-3 sm:grid-cols-[1fr_1.1fr_1.35fr_auto]">
@@ -185,10 +203,10 @@ export function renderProductInsightsStep(p: ProjectData): string {
           <label class="min-w-0 space-y-1 text-xs font-semibold text-[var(--danger-ink)]">常见直译
             <input name="literal" maxlength="300" class="input h-8 w-full" placeholder="例如：High refresh rate screen" />
           </label>
-          <label class="min-w-0 space-y-1 text-xs font-semibold text-[var(--info-ink)]">本地化表达
+          <label class="min-w-0 space-y-1 text-xs font-semibold text-[var(--ok-ink)]">本地化表达
             <input name="localized" required maxlength="400" class="input h-8 w-full" placeholder="例如：High-refresh display" />
           </label>
-          <button class="btn zb-btn-glow" data-variant="primary" data-size="sm" type="submit">添加规则</button>
+          <button class="btn zb-btn-glow whitespace-nowrap" data-variant="primary" data-size="sm" type="submit">添加规则</button>
         </div>
       </form>
     </section>`;

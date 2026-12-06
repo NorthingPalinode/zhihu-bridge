@@ -17,29 +17,40 @@
       ${icon(`shield`,`size-3`)}监管原文与律所解读</button>`}function lawPanel(e,t){let r=t.lawQuery?law.get(zhihuKey(e,t.id)):void 0;return r?r.status===`loading`?`<p class="zb-rc-zh" role="status">${icon(`refresh`,`size-3 animate-spin`)}正在检索官方监管来源…</p>`:r.hits.length?`<div class="zb-rc-zh">
     <p class="zb-rc-zh-label">${icon(`shield`,`size-3`)}监管来源 · 全网实时检索</p>
     <ul>${r.hits.map(e=>`<li><span class="zb-rc-tier ${e.tier===`official`?`is-official`:``}">${e.tier===`official`?`官方原文`:`律所解读`}</span><a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(e.title)}</a> <span class="zb-rc-host">${escapeHtml(e.host.replace(/^www\./,``))}</span></li>`).join(``)}</ul>
-  </div>`:`<p class="zb-rc-zh">${escapeHtml(r.note||`这次没有检索到官方监管原文或律所解读`)}，不用营销文章充数。</p>`:``}async function loadLawForFinding(e,t,r){let i=reconcileProject(e)?.base.findings.find(e=>e.id===t);if(!i?.lawQuery)return;let a=zhihuKey(e.id,t);if(law.get(a)?.status===`loading`)return;law.set(a,{status:`loading`}),r();let o={status:`done`,hits:[],note:`全网检索暂不可用`};try{let e=await(await fetch(`/api/regulator-sources`,{method:`POST`,headers:{"Content-Type":`application/json`},body:JSON.stringify({query:i.lawQuery})})).json();o={status:`done`,hits:Array.isArray(e.items)?e.items:[],note:e.note||e.detail}}catch{}law.set(a,o),r()}async function loadZhihuForFinding(e,t,r){let i=reconcileProject(e)?.base.findings.find(e=>e.id===t);if(!i)return;let a=zhihuKey(e.id,t);if(zhihu$1.get(a)?.status===`loading`)return;let o=zhihuQuery(e,i);zhihu$1.set(a,{status:`loading`}),r();let s=await searchZhihuInternal(o);zhihu$1.set(a,{status:`done`,query:o,hits:s.filter(e=>/zhihu\.com/.test(e.url))}),r()}function officialDocs(e){return e.sources.filter(e=>!isDraftSource(e)&&(!e.status||e.status===`parsed`)&&e.content?.trim()).map(e=>({name:e.name,content:e.content}))}function reconcileProject(e){let t=getDraftSourcesText(e),r=officialDocs(e);if(!t.trim()||!r.length)return null;let i={market:e.market},a=reconcileDraft(t,r,i),o=tried.get(e.id)??new Set,s=a.findings.filter(e=>o.has(e.id));return{base:a,current:s.length?reconcileDraft(applyFixes(t,s),r,i):a,applied:o}}function highlight$1(e,t){let r=e.indexOf(t);return r<0?escapeHtml(e):`${escapeHtml(e.slice(0,r))}<mark class="zb-rc-hit">${escapeHtml(t)}</mark>${escapeHtml(e.slice(r+t.length))}`}function shortSource(e){return e?e.replace(/\.(pdf|docx?|md|txt|csv)$/i,``).replace(/_/g,` `).slice(0,34):``}function row(e,t,r){let i=[lawPanel(e,t),zhihuPanel(e,t)].filter(Boolean);return`<li class="zb-rc-row ${r?`is-fixed`:``}" data-finding="${escapeHtml(t.id)}">
-    <div class="zb-rc-main">
-      <div class="zb-rc-cell">
-        <div class="zb-rc-label"><span class="zb-chip ${KIND_TONE[t.kind]}">${KIND_LABEL[t.kind]}</span><span>推广初稿</span></div>
+  </div>`:`<p class="zb-rc-zh">${escapeHtml(r.note||`这次没有检索到官方监管原文或律所解读`)}，不用营销文章充数。</p>`:``}async function loadLawForFinding(e,t,r){let i=reconcileProject(e)?.base.findings.find(e=>e.id===t);if(!i?.lawQuery)return;let a=zhihuKey(e.id,t);if(law.get(a)?.status===`loading`)return;law.set(a,{status:`loading`}),r();let o={status:`done`,hits:[],note:`全网检索暂不可用`};try{let e=await(await fetch(`/api/regulator-sources`,{method:`POST`,headers:{"Content-Type":`application/json`},body:JSON.stringify({query:i.lawQuery})})).json();o={status:`done`,hits:Array.isArray(e.items)?e.items:[],note:e.note||e.detail}}catch{}law.set(a,o),r()}async function loadZhihuForFinding(e,t,r){let i=reconcileProject(e)?.base.findings.find(e=>e.id===t);if(!i)return;let a=zhihuKey(e.id,t);if(zhihu$1.get(a)?.status===`loading`)return;let o=zhihuQuery(e,i);zhihu$1.set(a,{status:`loading`}),r();let s=await searchZhihuInternal(o);zhihu$1.set(a,{status:`done`,query:o,hits:s.filter(e=>/zhihu\.com/.test(e.url))}),r()}function officialDocs(e){return e.sources.filter(e=>!isDraftSource(e)&&(!e.status||e.status===`parsed`)&&e.content?.trim()).map(e=>({name:e.name,content:e.content}))}function reconcileProject(e){let t=getDraftSourcesText(e),r=officialDocs(e);if(!t.trim()||!r.length)return null;let i={market:e.market},a=reconcileDraft(t,r,i),o=tried.get(e.id)??new Set,s=a.findings.filter(e=>o.has(e.id));return{base:a,current:s.length?reconcileDraft(applyFixes(t,s),r,i):a,applied:o}}function highlight$1(e,t){let r=e.indexOf(t);return r<0?escapeHtml(e):`${escapeHtml(e.slice(0,r))}<mark class="zb-rc-hit">${escapeHtml(t)}</mark>${escapeHtml(e.slice(r+t.length))}`}function shortSource(e){return e?e.replace(/\.(pdf|docx?|md|txt|csv)$/i,``).replace(/_/g,` `).slice(0,34):``}function row(e,t,r){let i=[lawPanel(e,t),zhihuPanel(e,t)].filter(Boolean),a=t.kind===`comparative`||t.kind===`absolute`,o=t.officialEcho?`依据 · 官方中文也这样写（海外照搬违法）`:t.officialQuote?`依据 · 官方原件原文`:t.kind===`market`?`依据 · 目标市场法规`:`依据 · 官方核验`;return`<li class="zb-rc-row ${r?`is-fixed`:``}" data-finding="${escapeHtml(t.id)}">
+    <div class="zb-rc-quad">
+      <div class="zb-ev-step is-source">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 推广初稿</span></span>
+          <span class="zb-chip ${KIND_TONE[t.kind]}">${KIND_LABEL[t.kind]}</span>
+        </div>
         <p class="zb-rc-draft">${highlight$1(t.sentence,t.hit)}</p>
-        <div class="zb-rc-fixbox">
-          <div class="zb-rc-label">${icon(`check`,`size-3.5`)}<span>合规改法</span></div>
+      </div>
+
+      <div class="zb-ev-step is-issue ${a?`is-warn`:``}">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读</span></div>
+        <p class="text-[12.5px] leading-relaxed text-foreground/90">${escapeHtml(t.why)}</p>
+      </div>
+
+      <div class="zb-ev-step is-evidence">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>${o}</span></div>
+        ${t.officialQuote?`<blockquote class="zb-rc-quote ${t.officialEcho?`is-echo`:``}">${escapeHtml(t.officialQuote.replace(/^[•·#\s-]+/,``))}</blockquote>
+             <p class="zb-rc-src" title="${escapeHtml(t.officialSource??``)}">${escapeHtml(shortSource(t.officialSource))}</p>`:t.kind===`market`?`<p class="text-xs text-muted-foreground">按目标市场监管条款判定，可点击下方检索官方监管原文或知乎同行经验。</p>`:`<p class="text-xs text-muted-foreground">原始资料中未检出对应支撑依据。</p>`}
+        <div class="mt-2 flex flex-wrap items-center gap-1.5">${lawButton(e,t)}${zhihuButton(e,t)}</div>
+      </div>
+
+      <div class="zb-ev-step is-fix flex flex-col justify-between gap-2">
+        <div>
+          <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 合规改法</span></div>
           <p class="zb-rc-fix">${escapeHtml(t.fix)}</p>
         </div>
+        <div class="zb-rc-actions">
+          <button type="button" class="zb-rc-try" aria-pressed="${r}"
+            onclick="window.zbReconcileTry?.('${encodeURIComponent(e)}','${escapeHtml(t.id)}')">
+            ${r?`${icon(`refresh`,`size-3`)}撤回试改`:`${icon(`sparkles`,`size-3`)}按此试改`}
+          </button>
+        </div>
       </div>
-      <div class="zb-rc-cell">
-        <div class="zb-rc-label">${icon(`file`,`size-3.5`)}<span>${t.officialEcho?`官方中文原文也这样写 · 国内可用，海外照搬违法`:t.officialQuote?`官方原件原文`:t.kind===`market`?`目标市场法规`:`官方依据`}</span></div>
-        ${t.officialQuote?`<blockquote class="zb-rc-quote ${t.officialEcho?`is-echo`:``}">${escapeHtml(t.officialQuote.replace(/^[•·#\s-]+/,``))}</blockquote>
-             <p class="zb-rc-src" title="${escapeHtml(t.officialSource??``)}">${escapeHtml(shortSource(t.officialSource))}</p>`:t.kind===`market`?``:`<p class="zb-rc-why">原始资料中没有任何依据。</p>`}
-        <p class="zb-rc-why">${escapeHtml(t.why)}</p>
-      </div>
-    </div>
-    <div class="zb-rc-actions">
-      <button type="button" class="zb-rc-try" aria-pressed="${r}"
-        onclick="window.zbReconcileTry?.('${encodeURIComponent(e)}','${escapeHtml(t.id)}')">
-        ${r?`${icon(`refresh`,`size-3`)}撤回试改`:`${icon(`sparkles`,`size-3`)}按此试改`}
-      </button>
-      ${lawButton(e,t)}${zhihuButton(e,t)}
     </div>
     ${i.length?`<div class="zb-rc-evidence ${i.length>1?`is-pair`:``}">${i.join(``)}</div>`:``}
   </li>`}function renderReconcileCard(e){let t=reconcileProject(e);if(!t)return``;let{base:r,current:i,applied:a}=t;if(!r.findings.length)return`<section id="zb-reconcile" class="zb-rc zb-rc-clean">
@@ -343,9 +354,9 @@ Directives & Standards:
         </ol>
       </div>
     </div>
-  `;let s=(e,t)=>{let r=document.getElementById(`ai-loader-bar`),a=document.getElementById(`ai-loader-pct`);r&&(r.style.width=`${t}%`),a&&(a.textContent=`${t}%`),i.querySelectorAll(`[data-stage-idx]`).forEach(t=>{let r=Number(t.dataset.stageIdx),i=t.querySelector(`.stage-dot`);r<e?(t.className=`flex items-center gap-2.5 text-muted-foreground transition-colors`,i&&(i.className=`stage-dot flex size-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground`,i.innerHTML=`<svg class="size-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`)):r===e&&(t.className=`flex items-center gap-2.5 text-foreground font-medium transition-colors`,i&&(i.className=`stage-dot flex size-4 shrink-0 items-center justify-center rounded-full border border-primary bg-secondary text-primary`,i.innerHTML=`<span class="size-1.5 rounded-full bg-primary animate-pulse"></span>`))})},c=r(),l=Math.max(260,Math.round(840/Math.max(t.length,1)));for(let e=0;e<t.length;e++)s(e,Math.min(88,Math.round((e+.5)/t.length*85)+10)),await wait(l);let u=await c;s(t.length,100),await wait(performance.now()-o<700?220:140);let d=document.getElementById(`ai-loader-overlay`);return d&&(d.style.opacity=`0`,await wait(160)),i.innerHTML=``,u}var browserWindow$1=typeof window>`u`?{}:window,FOUR_MARKETS=[{key:`en`,code:`US · EN`,region:`北美英语`},{key:`ar`,code:`GCC · AR`,region:`中东阿语`,dir:`rtl`},{key:`ja`,code:`JP · JA`,region:`日本日语`},{key:`es`,code:`EU · ES`,region:`欧盟西语`}];function formatClock(e){let t=Math.max(0,Math.floor(Number.isFinite(e)?e:0)),r=Math.floor(t/60),i=t%60;return`${String(r).padStart(2,`0`)}:${String(i).padStart(2,`0`)}`}function severityLabel(e){return e===`blocker`?`阻断风险`:e===`high`?`高风险`:`中风险`}function parseLocationCueNumber(e){if(!e)return null;let t=e.match(/#\s*0*(\d+)/);return t?Number(t[1]):null}function cleanDramaTitle(e){return e.replace(/\s*·\s*短剧字幕\s*$/,``).trim()||e}function normalizeUrl(e){if(e)try{let t=new URL(e);return t.protocol===`https:`||t.protocol===`http:`?t.href:void 0}catch{return}}function buildTheaterPayload(e){let t=store.getTargetLang(e),r=LANG_META[t],i=e.dramaCues??[],a=e.dramaScenes??[],o=(e.culturalFindings??[]).filter(t=>t.market===e.market),s=(e.adLawFindings??[]).filter(t=>t.market===e.market),c=(e.insights??[]).filter(e=>e.enabled||e.origin===`ai`),l=new Map,u=(e,t)=>{let r=parseLocationCueNumber(e.location);if(r===null)return;let i=l.get(r)??[];i.push({kind:t,severity:e.severity,badge:severityLabel(e.severity),title:e.title,reason:e.reason,zhihuCite:e.zhihuCite,zhihuUrl:normalizeUrl(e.zhihuUrl),resolved:!!e.selectedOption}),l.set(r,i)};for(let e of o)u(e,`cultural`);for(let e of s)u(e,`adlaw`);let d=0,f=0,p=i.map((e,r)=>{let i=parseTimecodeRange(e.timecode),a=i&&i.endSec>i.startSec?i:null,o=a?a.startSec:+d.toFixed(3),s=a?a.durationSec:Math.max(.8,e.durationSec||2.8),u=a?a.endSec:+(o+s).toFixed(3);d=u+.4,u>f&&(f=u);let p=l.get(e.index)??[],m={blocker:0,high:1,medium:2};p.sort((e,t)=>m[e.severity]-m[t.severity]);let h=c.filter(t=>t.sourceQuote?e.zh.includes(t.sourceQuote)||t.sourceQuote.includes(e.zh):!!(t.term&&e.zh.includes(t.term))).map(e=>({term:e.term,literal:e.literal,misread:e.misread,localized:e.localized,reason:e.reason,zhihuTitle:e.zhihuTitle,zhihuCite:e.zhihuCite,zhihuUrl:normalizeUrl(e.zhihuUrl),pending:!e.enabled})),g=p[0],_=h[0],v=`none`;g?v=g.severity===`blocker`||g.severity===`high`?`danger`:`warn`:_&&(v=`insight`);let y=g?g.badge:_?_.pending?`AI 建议 · 待确认`:`知乎转译`:`字幕详情`,b=g?g.title:_?`「${_.term}」知乎转译`:e.zh.slice(0,18),x=e.literal?.trim()||_?.literal?.trim()||``,S=_?.misread?.trim()||g?.title?.trim()||``,C=_?.misread?.trim()&&g?.title?.trim()?g.title.trim():void 0,w=[];g?.reason?.trim()&&w.push(g.reason.trim()),_?.reason?.trim()&&!w.includes(_.reason.trim())&&w.push(_.reason.trim()),w.length===0&&e.note?.trim()&&w.push(e.note.trim());let T=_?.zhihuUrl||g?.zhihuUrl,E=_?.zhihuTitle?.trim()||g?.zhihuCite?.trim()||_?.zhihuCite?.trim()||void 0,D=_?.misread?.trim()||g?.reason?.trim()||_?.reason?.trim()||g?.title?.trim()||``,O={...e.translations??{},[t]:e.en};return t===`en`&&(O.en=e.en),{idx:r,id:e.id,index:e.index,timecode:e.timecode,startSec:o,endSec:u,durationSec:s,speaker:e.speaker,zh:e.zh,en:e.en,literal:e.literal,note:e.note,translations:O,markerLevel:v,hasFinding:p.length>0,hasInsight:h.length>0,markerLabel:b,riskAlertText:D,evidence:{badge:y,markerLevel:v,zh:e.zh,literal:x,misread:S,localized:e.en,reason:w.join(` `),zhihuUrl:T,zhihuLabel:E,secondaryTitle:C}}}),m=a.reduce((e,t)=>Math.max(e,t.endSec),0),h=Math.max(f,m,1),g=p.filter(e=>e.markerLevel!==`none`).map(e=>e.idx),_=o.length+s.length,v=p.filter(e=>e.hasInsight||e.hasFinding&&(l.get(e.index)?.some(e=>e.resolved)??!1)).length,y=v>0?v:p.filter(e=>!!e.en.trim()&&(!e.literal||e.en.trim()!==e.literal.trim())).length;return{projectId:e.id,title:cleanDramaTitle(e.name),channel:e.channel||`TikTok / ReelShort`,marketLabel:`${MARKET_META[e.market].short} · ${r.short}`,lang:t,langShort:r.short,isRtl:t===`ar`,totalSec:h,totalCues:p.length,riskCount:_,localizedCount:y,markedIndices:g,scenes:a,cues:p}}function getSceneAt(e,t){if(!e.length)return null;for(let r of e)if(t>=r.startSec&&t<r.endSec)return r;return t<e[0].startSec?e[0]:e[e.length-1]}function getCueIndexAt(e,t){for(let r=0;r<e.length;r++)if(t>=e[r].startSec&&t<=e[r].endSec)return r;return-1}function renderEvidenceHtml(e,t,r){let i=e.evidence,a=i.markerLevel===`danger`?`zb-tone-danger`:i.markerLevel===`warn`?`zb-tone-warn`:i.markerLevel===`insight`?`zb-tone-info`:`zb-tone-neutral`,o=t.markedIndices.length,s=o>0?r>=0?`第 ${r+1} / ${o} 处标记`:`共 ${o} 处风险与转译`:`第 ${e.index} / ${t.totalCues} 句`,c=i.literal?`<p class="zb-ev-literal-strike">${escapeHtml(i.literal)}</p>`:`<p class="text-xs text-muted-foreground">此句无直译差异</p>`,l=i.misread?`<p class="zb-ev-misread-text">${escapeHtml(i.misread)}</p>${i.secondaryTitle?`<p class="mt-1 text-[11px] text-muted-foreground">关联排查：${escapeHtml(i.secondaryTitle)}</p>`:``}`:`<p class="text-xs text-muted-foreground">当前台词未检出文化误读或法规风险，可直接沿用本地化字幕。</p>`,u=i.reason?`<p class="text-xs leading-relaxed text-foreground/90">${escapeHtml(i.reason)}</p>`:`<p class="text-xs text-muted-foreground">已按目标市场节奏与角色口吻完成自然本地化。</p>`,d=i.zhihuUrl?`
-      <div class="zb-ev-block">
-        <div class="zb-ev-label">知乎依据</div>
+  `;let s=(e,t)=>{let r=document.getElementById(`ai-loader-bar`),a=document.getElementById(`ai-loader-pct`);r&&(r.style.width=`${t}%`),a&&(a.textContent=`${t}%`),i.querySelectorAll(`[data-stage-idx]`).forEach(t=>{let r=Number(t.dataset.stageIdx),i=t.querySelector(`.stage-dot`);r<e?(t.className=`flex items-center gap-2.5 text-muted-foreground transition-colors`,i&&(i.className=`stage-dot flex size-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground`,i.innerHTML=`<svg class="size-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`)):r===e&&(t.className=`flex items-center gap-2.5 text-foreground font-medium transition-colors`,i&&(i.className=`stage-dot flex size-4 shrink-0 items-center justify-center rounded-full border border-primary bg-secondary text-primary`,i.innerHTML=`<span class="size-1.5 rounded-full bg-primary animate-pulse"></span>`))})},c=r(),l=Math.max(260,Math.round(840/Math.max(t.length,1)));for(let e=0;e<t.length;e++)s(e,Math.min(88,Math.round((e+.5)/t.length*85)+10)),await wait(l);let u=await c;s(t.length,100),await wait(performance.now()-o<700?220:140);let d=document.getElementById(`ai-loader-overlay`);return d&&(d.style.opacity=`0`,await wait(160)),i.innerHTML=``,u}var browserWindow$1=typeof window>`u`?{}:window,FOUR_MARKETS=[{key:`en`,code:`US · EN`,region:`北美英语`},{key:`ar`,code:`GCC · AR`,region:`中东阿语`,dir:`rtl`},{key:`ja`,code:`JP · JA`,region:`日本日语`},{key:`es`,code:`EU · ES`,region:`欧盟西语`}];function formatClock(e){let t=Math.max(0,Math.floor(Number.isFinite(e)?e:0)),r=Math.floor(t/60),i=t%60;return`${String(r).padStart(2,`0`)}:${String(i).padStart(2,`0`)}`}function severityLabel(e){return e===`blocker`?`阻断风险`:e===`high`?`高风险`:`中风险`}function parseLocationCueNumber(e){if(!e)return null;let t=e.match(/#\s*0*(\d+)/);return t?Number(t[1]):null}function cleanDramaTitle(e){return e.replace(/\s*·\s*短剧字幕\s*$/,``).trim()||e}function normalizeUrl(e){if(e)try{let t=new URL(e);return t.protocol===`https:`||t.protocol===`http:`?t.href:void 0}catch{return}}function buildTheaterPayload(e){let t=store.getTargetLang(e),r=LANG_META[t],i=e.dramaCues??[],a=e.dramaScenes??[],o=(e.culturalFindings??[]).filter(t=>t.market===e.market),s=(e.adLawFindings??[]).filter(t=>t.market===e.market),c=(e.insights??[]).filter(e=>e.enabled||e.origin===`ai`),l=new Map,u=(e,t)=>{let r=parseLocationCueNumber(e.location);if(r===null)return;let i=l.get(r)??[];i.push({kind:t,severity:e.severity,badge:severityLabel(e.severity),title:e.title,reason:e.reason,zhihuCite:e.zhihuCite,zhihuUrl:normalizeUrl(e.zhihuUrl),resolved:!!e.selectedOption}),l.set(r,i)};for(let e of o)u(e,`cultural`);for(let e of s)u(e,`adlaw`);let d=0,f=0,p=i.map((e,r)=>{let i=parseTimecodeRange(e.timecode),a=i&&i.endSec>i.startSec?i:null,o=a?a.startSec:+d.toFixed(3),s=a?a.durationSec:Math.max(.8,e.durationSec||2.8),u=a?a.endSec:+(o+s).toFixed(3);d=u+.4,u>f&&(f=u);let p=l.get(e.index)??[],m={blocker:0,high:1,medium:2};p.sort((e,t)=>m[e.severity]-m[t.severity]);let h=c.filter(t=>t.sourceQuote?e.zh.includes(t.sourceQuote)||t.sourceQuote.includes(e.zh):!!(t.term&&e.zh.includes(t.term))).map(e=>({term:e.term,literal:e.literal,misread:e.misread,localized:e.localized,reason:e.reason,zhihuTitle:e.zhihuTitle,zhihuCite:e.zhihuCite,zhihuUrl:normalizeUrl(e.zhihuUrl),pending:!e.enabled})),g=p[0],_=h[0],v=`none`;g?v=g.severity===`blocker`||g.severity===`high`?`danger`:`warn`:_&&(v=`insight`);let y=g?g.badge:_?_.pending?`AI 建议 · 待确认`:`知乎转译`:`字幕详情`,b=g?g.title:_?`「${_.term}」知乎转译`:e.zh.slice(0,18),x=e.literal?.trim()||_?.literal?.trim()||``,S=_?.misread?.trim()||g?.title?.trim()||``,C=_?.misread?.trim()&&g?.title?.trim()?g.title.trim():void 0,w=[];g?.reason?.trim()&&w.push(g.reason.trim()),_?.reason?.trim()&&!w.includes(_.reason.trim())&&w.push(_.reason.trim()),w.length===0&&e.note?.trim()&&w.push(e.note.trim());let T=_?.zhihuUrl||g?.zhihuUrl,E=_?.zhihuTitle?.trim()||g?.zhihuCite?.trim()||_?.zhihuCite?.trim()||void 0,D=_?.misread?.trim()||g?.reason?.trim()||_?.reason?.trim()||g?.title?.trim()||``,O={...e.translations??{},[t]:e.en};return t===`en`&&(O.en=e.en),{idx:r,id:e.id,index:e.index,timecode:e.timecode,startSec:o,endSec:u,durationSec:s,speaker:e.speaker,zh:e.zh,en:e.en,literal:e.literal,note:e.note,translations:O,markerLevel:v,hasFinding:p.length>0,hasInsight:h.length>0,markerLabel:b,riskAlertText:D,evidence:{badge:y,markerLevel:v,zh:e.zh,literal:x,misread:S,localized:e.en,reason:w.join(` `),zhihuUrl:T,zhihuLabel:E,secondaryTitle:C}}}),m=a.reduce((e,t)=>Math.max(e,t.endSec),0),h=Math.max(f,m,1),g=p.filter(e=>e.markerLevel!==`none`).map(e=>e.idx),_=o.length+s.length,v=p.filter(e=>e.hasInsight||e.hasFinding&&(l.get(e.index)?.some(e=>e.resolved)??!1)).length,y=v>0?v:p.filter(e=>!!e.en.trim()&&(!e.literal||e.en.trim()!==e.literal.trim())).length;return{projectId:e.id,title:cleanDramaTitle(e.name),channel:e.channel||`TikTok / ReelShort`,marketLabel:`${MARKET_META[e.market].short} · ${r.short}`,lang:t,langShort:r.short,isRtl:t===`ar`,totalSec:h,totalCues:p.length,riskCount:_,localizedCount:y,markedIndices:g,scenes:a,cues:p}}function getSceneAt(e,t){if(!e.length)return null;for(let r of e)if(t>=r.startSec&&t<r.endSec)return r;return t<e[0].startSec?e[0]:e[e.length-1]}function getCueIndexAt(e,t){for(let r=0;r<e.length;r++)if(t>=e[r].startSec&&t<=e[r].endSec)return r;return-1}function renderEvidenceHtml(e,t,r){let i=e.evidence,a=i.markerLevel===`danger`?`zb-tone-danger`:i.markerLevel===`warn`?`zb-tone-warn`:i.markerLevel===`insight`?`zb-tone-info`:`zb-tone-neutral`,o=t.markedIndices.length,s=o>0?r>=0?`第 ${r+1} / ${o} 处标记`:`共 ${o} 处风险与转译`:`第 ${e.index} / ${t.totalCues} 句`,c=i.literal?`<p class="zb-ev-literal-strike">${escapeHtml(i.literal)}</p>`:`<p class="text-xs text-muted-foreground">此句无直译差异</p>`,l=i.misread?`<p class="zb-ev-misread-text">${escapeHtml(i.misread)}</p>${i.secondaryTitle?`<p class="mt-1 text-[11px] text-muted-foreground">关联排查：${escapeHtml(i.secondaryTitle)}</p>`:``}`:`<p class="text-xs text-muted-foreground">当前台词未检出文化误读或法规风险，可直接沿用本地化字幕。</p>`,u=i.reason?`<p class="mt-1 text-[11.5px] leading-relaxed text-foreground/85">${escapeHtml(i.reason)}</p>`:``,d=i.zhihuUrl?`
+      <div class="zb-ev-step is-evidence">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · 知乎原帖</span></div>
         <a
           href="${escapeHtml(i.zhihuUrl)}"
           target="_blank"
@@ -356,7 +367,11 @@ Directives & Standards:
           <span class="min-w-0 flex-1 line-clamp-2">${escapeHtml(i.zhihuLabel||`查看知乎相关讨论`)}</span>
           ${icon(`external`,`size-3.5 shrink-0 opacity-75`)}
         </a>
-      </div>`:``;return`
+      </div>`:`
+      <div class="zb-ev-step is-evidence">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据</span></div>
+        <p class="text-xs text-muted-foreground">已按目标市场节奏与角色口吻完成自然本地化。</p>
+      </div>`;return`
     <div class="zb-ev-header">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
         <span class="zb-ev-index">#${String(e.index).padStart(2,`0`)}</span>
@@ -373,32 +388,27 @@ Directives & Standards:
     </div>
 
     <div class="zb-ev-body">
-      <div class="zb-ev-block zb-ev-block-zh">
-        <div class="zb-ev-label">中文原台词</div>
+      <div class="zb-ev-step is-source">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 中文原台词</span></div>
         <p class="text-sm font-medium leading-relaxed text-foreground">${escapeHtml(i.zh)}</p>
       </div>
 
-      <div class="zb-ev-block zb-ev-block-literal">
-        <div class="zb-ev-label zb-ev-label-danger">直译会被读成</div>
+      <div class="zb-ev-step is-issue ${i.markerLevel===`danger`?``:`is-warn`}">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读 · 直译会被读成</span></div>
         ${c}
-      </div>
-
-      <div class="zb-ev-block zb-ev-block-misread">
-        <div class="zb-ev-label zb-ev-label-warn">海外观众可能这样理解</div>
-        ${l}
-      </div>
-
-      <div class="zb-ev-block zb-ev-block-localized">
-        <div class="zb-ev-label zb-ev-label-info">本地化后的台词</div>
-        <p class="text-sm font-semibold leading-relaxed text-foreground" ${t.isRtl?`dir="rtl"`:``}>${escapeHtml(i.localized)}</p>
-      </div>
-
-      <div class="zb-ev-block">
-        <div class="zb-ev-label">原因</div>
-        ${u}
+        <div class="mt-1.5 pt-1.5 border-t border-border/50">
+          <div class="text-[11px] font-semibold text-[var(--warn-ink)] mb-0.5">海外观众可能这样理解</div>
+          ${l}
+          ${u}
+        </div>
       </div>
 
       ${d}
+
+      <div class="zb-ev-step is-fix">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 本地化后的台词</span></div>
+        <p class="text-sm font-semibold leading-relaxed text-foreground" ${t.isRtl?`dir="rtl"`:``}>${escapeHtml(i.localized)}</p>
+      </div>
     </div>
 
     <div class="zb-ev-footer">
@@ -416,11 +426,11 @@ Directives & Standards:
         ${o===0?`disabled`:``}
       >下一处风险 →</button>
     </div>
-  `}function renderDramaTheater(e){let t=buildTheaterPayload(e),r=t.cues[0],i=r?r.startSec+.05:0,a=getSceneAt(t.scenes,i),o=r?0:-1,s=Math.min(100,Math.max(0,i/t.totalSec*100)),c=JSON.stringify(t).replace(/</g,`\\u003c`),l=t.markedIndices.map(e=>t.cues[e]),u=t.cues.filter(e=>e.markerLevel!==`none`).map(e=>{let r=Math.min(99,Math.max(1,(e.startSec+e.endSec)/2/t.totalSec*100)),i=e.hasFinding&&e.hasInsight?` is-dual`:``,a=`第 ${e.index} 句 · ${e.evidence.badge}：${e.markerLabel}`;return`
+  `}function renderDramaTheater(e,t){let r=!!t?.compact,i=buildTheaterPayload(e),a=i.cues[0],o=a?a.startSec+.05:0,s=getSceneAt(i.scenes,o),c=a?0:-1,l=Math.min(100,Math.max(0,o/i.totalSec*100)),u=JSON.stringify(i).replace(/</g,`\\u003c`),d=i.markedIndices.map(e=>i.cues[e]),f=i.cues.filter(e=>e.markerLevel!==`none`).map(e=>{let t=Math.min(99,Math.max(1,(e.startSec+e.endSec)/2/i.totalSec*100)),r=e.hasFinding&&e.hasInsight?` is-dual`:``,a=`第 ${e.index} 句 · ${e.evidence.badge}：${e.markerLabel}`;return`
         <button
           type="button"
-          class="zb-th-marker is-${e.markerLevel}${i}"
-          style="left: ${r.toFixed(3)}%;"
+          class="zb-th-marker is-${e.markerLevel}${r}"
+          style="left: ${t.toFixed(3)}%;"
           data-th-marker="${e.idx}"
           data-cue-idx="${e.idx}"
           aria-label="${escapeHtml(a)}"
@@ -428,16 +438,16 @@ Directives & Standards:
         >
           <span class="zb-th-marker-ring" aria-hidden="true"></span>
           <span class="zb-th-marker-dot" aria-hidden="true"></span>
-        </button>`}).join(``),d=t.cues.map(e=>{let r=Math.min(99.5,Math.max(0,e.startSec/t.totalSec*100)),i=Math.max(.8,(e.endSec-e.startSec)/t.totalSec*100),a=e.idx===o;return`
+        </button>`}).join(``),p=i.cues.map(e=>{let t=Math.min(99.5,Math.max(0,e.startSec/i.totalSec*100)),r=Math.max(.8,(e.endSec-e.startSec)/i.totalSec*100),a=e.idx===c;return`
         <button
           type="button"
           class="zb-th-block is-${e.markerLevel}${a?` is-active`:``}"
-          style="left: ${r.toFixed(3)}%; width: ${i.toFixed(3)}%;"
+          style="left: ${t.toFixed(3)}%; width: ${r.toFixed(3)}%;"
           data-th-block="${e.idx}"
           data-cue-idx="${e.idx}"
           aria-label="跳到第 ${e.index} 句：${escapeHtml(e.zh.slice(0,24))}"
           onclick="window.zbTheaterOpenCue?.(${e.idx})"
-        ></button>`}).join(``),f=l.length>0?l.map(e=>{let t=e.markerLevel===`danger`?`bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.75)]`:e.markerLevel===`warn`?`bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.75)]`:`bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.75)]`;return`
+        ></button>`}).join(``),m=d.length>0?d.map(e=>{let t=e.markerLevel===`danger`?`bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.75)]`:e.markerLevel===`warn`?`bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.75)]`:`bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.75)]`;return`
               <button
                 type="button"
                 onclick="window.zbTheaterOpenCue?.(${e.idx})"
@@ -450,11 +460,11 @@ Directives & Standards:
                 <span class="text-[11px] text-muted-foreground shrink-0">${escapeHtml(e.evidence.badge)}</span>
               </button>`}).join(``):`<div class="rounded-xl border border-border/60 bg-muted/25 px-3.5 py-4 text-xs text-muted-foreground">
           点击下方时间轴上的任意字幕块，即可暂停并查看该句台词详情。
-        </div>`,p=FOUR_MARKETS.map(e=>{let t=r&&r.translations[e.key]||``;return`
+        </div>`,h=FOUR_MARKETS.map(e=>{let t=a&&a.translations[e.key]||``;return`
       <div class="zb-th-mini-card" data-mini-lang="${e.key}">
         <div class="zb-th-mini-screen">
           <div class="zb-th-fallback" aria-hidden="true"></div>
-          ${a?`<img class="zb-th-mini-img is-active" data-mini-img="${e.key}" src="${escapeHtml(a.src)}" alt="${escapeHtml(a.label)}" onerror="this.classList.add('is-broken')" />`:`<img class="zb-th-mini-img is-broken" data-mini-img="${e.key}" alt="" />`}
+          ${s?`<img class="zb-th-mini-img is-active" data-mini-img="${e.key}" src="${escapeHtml(s.src)}" alt="${escapeHtml(s.label)}" onerror="this.classList.add('is-broken')" />`:`<img class="zb-th-mini-img is-broken" data-mini-img="${e.key}" alt="" />`}
           <div class="zb-th-scrim" aria-hidden="true"></div>
           <div class="zb-th-mini-badge">
             <span class="font-mono font-bold">${e.code}</span>
@@ -471,23 +481,24 @@ Directives & Standards:
       </div>`}).join(``);return`
     <section
       id="zb-drama-theater"
-      class="zb-theater @container rounded-2xl"
+      class="zb-theater ${r?`is-compact`:``} @container rounded-2xl"
       data-project-id="${escapeHtml(e.id)}"
       data-compare="localized"
       data-playing="0"
       data-evidence-open="0"
       data-four-market="0"
-      aria-label="短剧放映厅"
+      ${r?`data-compact="1"`:``}
+      aria-label="${r?`短剧放映厅实时预览`:`短剧放映厅`}"
     >
       <!-- Top Cinema Header & Mode Switch -->
       <div class="zb-th-topbar">
-        <div class="flex min-w-0 items-center gap-2.5">
+        <div class="flex min-w-0 items-center gap-2">
           <span class="zb-th-live-pill">
             <span class="zb-th-live-dot" aria-hidden="true"></span>
-            <span>短剧放映厅</span>
+            <span>${r?`放映厅预览`:`短剧放映厅`}</span>
           </span>
           <span id="zb-th-scene-pill" class="zb-th-scene-pill truncate">
-            ${escapeHtml(a?.label??t.marketLabel)}
+            ${escapeHtml(s?.label??i.marketLabel)}
           </span>
         </div>
 
@@ -509,7 +520,7 @@ Directives & Standards:
           >直译对照</button>
         </div>
 
-        <!-- Secondary Utility Toggles -->
+        ${r?``:`<!-- Secondary Utility Toggles -->
         <div class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -577,10 +588,10 @@ Directives & Standards:
             ${icon(`expand`,`size-3.5`)}
             <span>全屏</span>
           </button>
-        </div>
+        </div>`}
       </div>
 
-      <!-- Optional Collapsible Typography & Spacing Drawer (Hidden by default) -->
+      ${r?``:`<!-- Optional Collapsible Typography & Spacing Drawer (Hidden by default) -->
       <div id="zb-th-style-drawer" class="zb-th-style-drawer hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border/60">
           <div class="inline-flex items-center rounded-lg bg-muted/70 p-0.5 text-xs">
@@ -595,13 +606,13 @@ Directives & Standards:
               id="zb-th-target-btn"
               onclick="window.zbTheaterSetBilingual?.('target')"
               class="zb-th-mini-seg"
-            >纯${t.langShort}版</button>
+            >纯${i.langShort}版</button>
           </div>
           <button type="button" onclick="window.zbTheaterResetStyle?.()" class="zb-th-pill-btn">恢复默认排版</button>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2.5 text-[11px]">
           <label class="space-y-1">
-            <div class="flex justify-between text-muted-foreground"><span>${t.langShort}字号</span><span id="zb-th-lbl-en" class="font-mono text-foreground">12.5px</span></div>
+            <div class="flex justify-between text-muted-foreground"><span>${i.langShort}字号</span><span id="zb-th-lbl-en" class="font-mono text-foreground">12.5px</span></div>
             <input id="zb-th-ctl-en" type="range" min="10" max="18" step="0.5" value="12.5" oninput="window.zbTheaterApplyStyle?.()" class="w-full accent-primary cursor-pointer" />
           </label>
           <label class="space-y-1">
@@ -625,7 +636,7 @@ Directives & Standards:
             <input id="zb-th-ctl-bg" type="range" min="0" max="85" step="5" value="42" oninput="window.zbTheaterApplyStyle?.()" class="w-full accent-primary cursor-pointer" />
           </label>
         </div>
-      </div>
+      </div>`}
 
       <!-- Main Stage Area: 9:16 Nebula Phone + Right Glass Evidence Card -->
       <div class="zb-th-stage-grid">
@@ -649,16 +660,16 @@ Directives & Standards:
                 <div class="zb-th-fallback" aria-hidden="true">
                   <div class="zb-th-fallback-glow"></div>
                   <div class="zb-th-fallback-emblem">
-                    <span id="zb-th-fallback-speaker" class="text-xs font-semibold text-white/80">${escapeHtml(r?.speaker??t.title)}</span>
-                    <span id="zb-th-fallback-scene" class="mt-1 text-[10px] text-white/45">${escapeHtml(a?.label??`竖屏放映舞台`)}</span>
+                    <span id="zb-th-fallback-speaker" class="text-xs font-semibold text-white/80">${escapeHtml(a?.speaker??i.title)}</span>
+                    <span id="zb-th-fallback-scene" class="mt-1 text-[10px] text-white/45">${escapeHtml(s?.label??`竖屏放映舞台`)}</span>
                   </div>
                 </div>
 
                 <!-- Dual Crossfade Scene Layers with Ken Burns -->
                 <img
                   id="zb-th-scene-a"
-                  class="zb-th-scene-img zb-kb-a${a?` is-active`:` is-broken`}"
-                  ${a?`src="${escapeHtml(a.src)}" alt="${escapeHtml(a.label)}"`:`alt=""`}
+                  class="zb-th-scene-img zb-kb-a${s?` is-active`:` is-broken`}"
+                  ${s?`src="${escapeHtml(s.src)}" alt="${escapeHtml(s.label)}"`:`alt=""`}
                   onerror="this.classList.add('is-broken')"
                 />
                 <img
@@ -697,8 +708,8 @@ Directives & Standards:
                     </span>
                   </div>
                   <div class="zb-th-platform-meta">
-                    <div class="zb-th-platform-title">${escapeHtml(t.title)}</div>
-                    <div class="zb-th-platform-channel">${escapeHtml(t.channel)}</div>
+                    <div class="zb-th-platform-title">${escapeHtml(i.title)}</div>
+                    <div class="zb-th-platform-channel">${escapeHtml(i.channel)}</div>
                   </div>
                 </div>
 
@@ -722,15 +733,15 @@ Directives & Standards:
                     <div
                       id="zb-th-sub-main"
                       class="zb-th-sub-main"
-                      ${t.isRtl?`dir="rtl"`:``}
+                      ${i.isRtl?`dir="rtl"`:``}
                       style="font-size: 12.5px; line-height: 1.24; background: rgba(6, 12, 24, 0.42);"
-                    >${escapeHtml(r?.en??``)}</div>
+                    >${escapeHtml(a?.en??``)}</div>
                     <div id="zb-th-sub-nodiff" class="zb-th-sub-nodiff hidden">此句无差异</div>
                     <div
                       id="zb-th-sub-zh"
                       class="zb-th-sub-zh"
                       style="font-size: 10px; line-height: 1.2;"
-                    >${escapeHtml(r?.zh??``)}</div>
+                    >${escapeHtml(a?.zh??``)}</div>
                   </div>
                 </div>
               </div>
@@ -752,11 +763,11 @@ Directives & Standards:
                   <p class="text-[11px] text-muted-foreground">点击任意标记点，查看「直译误读 → 本地化证据」</p>
                 </div>
               </div>
-              <span class="zb-chip zb-tone-info shrink-0">${t.markedIndices.length} 处标记</span>
+              <span class="zb-chip zb-tone-info shrink-0">${i.markedIndices.length} 处标记</span>
             </div>
 
             <div class="zb-th-rail-list" role="list" aria-label="本集风险与转译标记列表">
-              ${f}
+              ${m}
             </div>
           </div>
 
@@ -770,7 +781,7 @@ Directives & Standards:
         </div>
       </div>
 
-      <!-- Expandable 4-Market Synchronized Comparison Panel -->
+      ${r?``:`<!-- Expandable 4-Market Synchronized Comparison Panel -->
       <div id="zb-th-four-market" class="zb-th-four-market hidden" aria-label="一剧四市场实时对照">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2">
@@ -784,20 +795,20 @@ Directives & Standards:
           >收起对照</button>
         </div>
         <div class="zb-th-four-grid">
-          ${p}
+          ${h}
         </div>
-      </div>
+      </div>`}
 
       <!-- Timeline, Dynamic Stats & Transport Controls -->
       <div class="zb-th-deck">
         <!-- Dynamic Stats Line + Legend -->
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div id="zb-th-stats" class="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
-            <span>本集 <strong class="font-mono tabular-nums text-foreground">${t.totalCues}</strong> 句</span>
+            <span>本集 <strong class="font-mono tabular-nums text-foreground">${i.totalCues}</strong> 句</span>
             <span class="text-muted-foreground">·</span>
-            <span>发现 <strong class="font-mono tabular-nums text-rose-500 dark:text-rose-400">${t.riskCount}</strong> 处风险</span>
+            <span>发现 <strong class="font-mono tabular-nums text-rose-500 dark:text-rose-400">${i.riskCount}</strong> 处风险</span>
             <span class="text-muted-foreground">·</span>
-            <span>已本地化 <strong class="font-mono tabular-nums text-primary">${t.localizedCount}</strong> 处</span>
+            <span>已本地化 <strong class="font-mono tabular-nums text-primary">${i.localizedCount}</strong> 处</span>
           </div>
           <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
             <span class="inline-flex items-center gap-1.5"><span class="zb-th-legend-dot is-danger"></span>阻断 / 高危</span>
@@ -810,11 +821,11 @@ Directives & Standards:
         <div id="zb-th-timeline" class="zb-th-timeline" role="group" aria-label="字幕时间轴与风险标记">
           <div id="zb-th-tooltip" class="zb-th-tooltip hidden" role="tooltip"></div>
           <div class="zb-th-marker-lane">
-            ${u}
+            ${f}
           </div>
           <div id="zb-th-track" class="zb-th-block-lane">
-            ${d}
-            <div id="zb-th-playhead" class="zb-th-playhead" style="left: ${s.toFixed(3)}%;" aria-hidden="true">
+            ${p}
+            <div id="zb-th-playhead" class="zb-th-playhead" style="left: ${l.toFixed(3)}%;" aria-hidden="true">
               <span class="zb-th-playhead-knob"></span>
             </div>
           </div>
@@ -858,15 +869,15 @@ Directives & Standards:
 
           <div class="flex min-w-0 flex-1 items-center justify-center gap-2.5 text-xs">
             <span id="zb-th-clock" class="font-mono tabular-nums font-semibold text-foreground shrink-0">
-              ${formatClock(i)} / ${formatClock(t.totalSec)}
+              ${formatClock(o)} / ${formatClock(i.totalSec)}
             </span>
             <span id="zb-th-cue-status" class="truncate text-[11px] text-muted-foreground max-sm:hidden">
-              ${r?`第 ${String(r.index).padStart(2,`0`)} / ${String(t.totalCues).padStart(2,`0`)} 句 · ${escapeHtml(r.speaker)}`:`暂无字幕`}
+              ${a?`第 ${String(a.index).padStart(2,`0`)} / ${String(i.totalCues).padStart(2,`0`)} 句 · ${escapeHtml(a.speaker)}`:`暂无字幕`}
             </span>
           </div>
 
           <div class="flex items-center gap-2">
-            <span class="hidden xl:inline text-[11px] text-muted-foreground">空格 播放 · ←/→ 切句</span>
+            ${r?``:`<span class="hidden xl:inline text-[11px] text-muted-foreground">空格 播放 · ←/→ 切句</span>`}
             <div class="inline-flex items-center rounded-lg bg-muted/70 p-0.5 text-[11px]" role="group" aria-label="播放倍速">
               <button
                 type="button"
@@ -885,13 +896,13 @@ Directives & Standards:
         </div>
       </div>
 
-      <!-- Fullscreen Cinema Lightbox -->
+      ${r?``:`<!-- Fullscreen Cinema Lightbox -->
       <div id="zb-th-fs-modal" role="dialog" aria-modal="true" aria-label="全屏影院预览" class="zb-th-fs-modal hidden">
         <div class="zb-th-fs-header">
           <div class="flex min-w-0 items-center gap-2.5">
-            <span class="truncate text-sm font-semibold text-white">${escapeHtml(t.title)}</span>
-            <span class="rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[11px] text-white/80 shrink-0">${escapeHtml(t.marketLabel)}</span>
-            <span id="zb-th-fs-clock" class="font-mono text-xs tabular-nums text-white/65 shrink-0">${formatClock(i)} / ${formatClock(t.totalSec)}</span>
+            <span class="truncate text-sm font-semibold text-white">${escapeHtml(i.title)}</span>
+            <span class="rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[11px] text-white/80 shrink-0">${escapeHtml(i.marketLabel)}</span>
+            <span id="zb-th-fs-clock" class="font-mono text-xs tabular-nums text-white/65 shrink-0">${formatClock(o)} / ${formatClock(i.totalSec)}</span>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex items-center rounded-lg bg-white/10 p-0.5 text-xs">
@@ -913,8 +924,8 @@ Directives & Standards:
           </div>
           <img
             id="zb-th-fs-scene-a"
-            class="zb-th-scene-img zb-kb-a${a?` is-active`:` is-broken`}"
-            ${a?`src="${escapeHtml(a.src)}" alt="${escapeHtml(a.label)}"`:`alt=""`}
+            class="zb-th-scene-img zb-kb-a${s?` is-active`:` is-broken`}"
+            ${s?`src="${escapeHtml(s.src)}" alt="${escapeHtml(s.label)}"`:`alt=""`}
             onerror="this.classList.add('is-broken')"
           />
           <img id="zb-th-fs-scene-b" class="zb-th-scene-img zb-kb-b" alt="" onerror="this.classList.add('is-broken')" />
@@ -936,15 +947,15 @@ Directives & Standards:
               <div
                 id="zb-th-fs-sub-main"
                 class="zb-th-sub-main"
-                ${t.isRtl?`dir="rtl"`:``}
+                ${i.isRtl?`dir="rtl"`:``}
                 style="font-size: 21px; line-height: 1.26; background: rgba(6, 12, 24, 0.48);"
-              >${escapeHtml(r?.en??``)}</div>
+              >${escapeHtml(a?.en??``)}</div>
               <div id="zb-th-fs-sub-nodiff" class="zb-th-sub-nodiff hidden">此句无差异</div>
               <div
                 id="zb-th-fs-sub-zh"
                 class="zb-th-sub-zh"
                 style="font-size: 16px; line-height: 1.22;"
-              >${escapeHtml(r?.zh??``)}</div>
+              >${escapeHtml(a?.zh??``)}</div>
             </div>
           </div>
         </div>
@@ -955,11 +966,11 @@ Directives & Standards:
           <button type="button" onclick="window.zbTheaterStepCue?.(1)" class="rounded-lg border border-white/20 bg-white/10 px-3.5 py-1.5 text-white hover:bg-white/20 cursor-pointer">下一句 →</button>
           <button type="button" id="zb-th-fs-speed-btn" onclick="window.zbTheaterToggleSpeed?.()" class="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 font-mono text-white hover:bg-white/20 cursor-pointer">1×</button>
         </div>
-      </div>
+      </div>`}
 
-      <script type="application/json" id="zb-theater-data">${c}<\/script>
+      <script type="application/json" id="zb-theater-data">${u}<\/script>
     </section>
-  `}var runtime=null,rafId=null,videoObjectUrl=null,tapGlyphTimer,keydownBound=!1,PLAY_SVG=`<polygon points="6 4 20 12 6 20 6 4"/>`,PAUSE_SVG=`<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>`;function stopRaf(){rafId!==null&&(window.cancelAnimationFrame(rafId),rafId=null)}function getTheaterRoot(){return document.getElementById(`zb-drama-theater`)}function getPrimaryVideo(){return document.getElementById(`zb-th-video`)}function getFsVideo(){return document.getElementById(`zb-th-fs-video`)}function updatePlayButtons(){if(!runtime)return;let e=getTheaterRoot();e&&(e.dataset.playing=runtime.playing?`1`:`0`);let t=document.getElementById(`zb-th-play-icon`),r=document.getElementById(`zb-th-play-label`),i=document.getElementById(`zb-th-play-btn`),a=document.getElementById(`zb-th-fs-play-btn`);t&&(t.innerHTML=runtime.playing?PAUSE_SVG:PLAY_SVG),r&&(r.textContent=runtime.playing?`暂停`:`播放`),i&&i.setAttribute(`aria-label`,runtime.playing?`暂停`:`播放`),a&&(a.textContent=runtime.playing?`暂停`:`播放`)}function flashTapGlyph(e){let t=document.getElementById(`zb-th-tap-glyph`);t&&(tapGlyphTimer&&window.clearTimeout(tapGlyphTimer),t.innerHTML=`<svg class="size-7" viewBox="0 0 24 24" fill="currentColor">${e?PLAY_SVG:PAUSE_SVG}</svg>`,t.classList.remove(`is-visible`),t.offsetWidth,t.classList.add(`is-visible`),tapGlyphTimer=window.setTimeout(()=>t.classList.remove(`is-visible`),480))}function updateSceneImage(e){if(!runtime)return;let t=e?.id??null;if(t===runtime.activeSceneId)return;runtime.activeSceneId=t;let r=document.getElementById(`zb-th-scene-pill`);r&&(r.textContent=e?.label??runtime.data.marketLabel);let i=document.getElementById(`zb-th-fallback-scene`);i&&(i.textContent=e?.label??`竖屏放映舞台`);let a=(t,r,i)=>{let a=document.getElementById(t),o=document.getElementById(r);if(!a||!o)return;if(!e){a.classList.remove(`is-active`),o.classList.remove(`is-active`);return}let s=runtime[i]===`a`?`b`:`a`,c=s===`a`?a:o,l=s===`a`?o:a;c.classList.remove(`is-broken`),c.src=e.src,c.alt=e.label,c.classList.add(`is-active`),l.classList.remove(`is-active`),runtime[i]=s};a(`zb-th-scene-a`,`zb-th-scene-b`,`activeSceneSlot`),a(`zb-th-fs-scene-a`,`zb-th-fs-scene-b`,`fsSceneSlot`);for(let t of FOUR_MARKETS){let r=document.querySelector(`[data-mini-img="${t.key}"]`);r&&(e?(r.classList.remove(`is-broken`),r.src=e.src,r.alt=e.label):r.classList.add(`is-broken`))}}function triggerMarkerPulse(e){let t=document.querySelector(`[data-th-marker="${e}"]`);t&&(t.classList.remove(`is-pulsing`),t.offsetWidth,t.classList.add(`is-pulsing`))}function updateSubtitles(e,t){if(!runtime)return;let r=e>=0?runtime.data.cues[e]:null,i=runtime.compareMode===`literal`,a=runtime.bilingual===`bi`,o=[{box:`zb-th-sub-box`,main:`zb-th-sub-main`,nodiff:`zb-th-sub-nodiff`,zh:`zb-th-sub-zh`,banner:`zb-th-risk-banner`,bannerText:`zb-th-risk-banner-text`},{box:`zb-th-fs-sub-box`,main:`zb-th-fs-sub-main`,nodiff:`zb-th-fs-sub-nodiff`,zh:`zb-th-fs-sub-zh`,banner:`zb-th-fs-risk-banner`,bannerText:`zb-th-fs-risk-text`}],s=!!(r?.literal?.trim()&&r.literal.trim()!==r.en.trim()),c=r?i&&s?r.literal.trim():r.en:``,l=!!(r&&i&&!s),u=!!(r&&i&&r.markerLevel!==`none`&&r.riskAlertText),d=document.getElementById(`zb-th-phone-halo`);d&&d.classList.toggle(`is-risk-alert`,u);for(let e of o){let o=document.getElementById(e.box),d=document.getElementById(e.main),f=document.getElementById(e.nodiff),p=document.getElementById(e.zh),m=document.getElementById(e.banner),h=document.getElementById(e.bannerText);o&&(o.classList.toggle(`is-empty`,!r),o.classList.toggle(`is-literal-mode`,i),o.classList.toggle(`is-risk-flash`,u),t&&r&&(o.classList.remove(`is-swapping`),o.offsetWidth,o.classList.add(`is-swapping`))),d&&(d.textContent=c,i&&s?d.removeAttribute(`dir`):runtime.data.isRtl?d.setAttribute(`dir`,`rtl`):d.removeAttribute(`dir`)),f&&f.classList.toggle(`hidden`,!l),p&&(p.textContent=r?.zh??``,p.classList.toggle(`hidden`,!a||!r)),m&&h&&(m.classList.toggle(`hidden`,!u),u&&r&&(h.textContent=`海外观众可能这样理解：${r.riskAlertText}`))}let f=document.getElementById(`zb-th-fallback-speaker`);f&&(f.textContent=r?.speaker??runtime.data.title);let p=document.getElementById(`zb-th-cue-status`);p&&(p.textContent=r?`第 ${String(r.index).padStart(2,`0`)} / ${String(runtime.data.totalCues).padStart(2,`0`)} 句 · ${r.speaker}`:`台词间隙`);for(let e of FOUR_MARKETS){let t=document.querySelector(`[data-mini-sub="${e.key}"]`);if(!t)continue;if(!r){t.textContent=``,t.classList.add(`is-empty`),t.classList.remove(`is-missing`);continue}t.classList.remove(`is-empty`);let i=r.translations[e.key]||``;i.trim()?(t.textContent=i.trim(),t.classList.remove(`is-missing`)):(t.textContent=`该语种未生成`,t.classList.add(`is-missing`))}document.querySelectorAll(`[data-th-block]`).forEach(t=>{t.classList.toggle(`is-active`,Number(t.dataset.thBlock)===e)}),document.querySelectorAll(`[data-th-marker]`).forEach(t=>{t.classList.toggle(`is-active`,Number(t.dataset.thMarker)===e)}),document.querySelectorAll(`[data-th-rail-item]`).forEach(t=>{t.classList.toggle(`is-active`,Number(t.dataset.thRailItem)===e)}),document.querySelectorAll(`[data-cue-index]`).forEach(t=>{t.classList.toggle(`bg-secondary/20`,Number(t.dataset.cueIndex)===e)})}function syncFrame(e=!1,t=!1,r=!1){if(!runtime)return;let i=Math.min(runtime.data.totalSec,Math.max(0,runtime.currentSec));runtime.currentSec=i;let a=i/runtime.data.totalSec*100,o=document.getElementById(`zb-th-playhead`);o&&(o.style.left=`${a.toFixed(3)}%`);let s=`${formatClock(i)} / ${formatClock(runtime.data.totalSec)}`,c=document.getElementById(`zb-th-clock`);c&&(c.textContent=s);let l=document.getElementById(`zb-th-fs-clock`);l&&(l.textContent=s),updateSceneImage(getSceneAt(runtime.data.scenes,i));let u=getCueIndexAt(runtime.data.cues,i),d=u!==runtime.activeCueIdx;if(d&&(runtime.activeCueIdx=u,u>=0&&(runtime.lastCueIdx=u)),(d||e)&&(updateSubtitles(u,t),r&&d&&u>=0)){let e=runtime.data.cues[u];e&&e.markerLevel!==`none`&&triggerMarkerPulse(u)}}function tick(e){if(!runtime||!runtime.playing||!getTheaterRoot()){stopRaf();return}let t=Math.min(2,Math.max(0,(e-runtime.lastFrameMs)/1e3));runtime.lastFrameMs=e;let r=runtime.hasVideo?runtime.fullscreenOpen?getFsVideo():getPrimaryVideo():null;if(r&&!r.classList.contains(`hidden`)&&Number.isFinite(r.currentTime)){if(runtime.currentSec=r.currentTime,r.ended){pausePlayback();return}}else if(runtime.currentSec+=t*runtime.speed,runtime.currentSec>=runtime.data.totalSec){runtime.currentSec=runtime.data.totalSec,syncFrame(!1,!1,!0),pausePlayback();return}syncFrame(!1,!1,!0),rafId=window.requestAnimationFrame(tick)}function startPlayback(){if(runtime){if(runtime.currentSec>=runtime.data.totalSec-.05&&(runtime.currentSec=0),runtime.playing=!0,runtime.lastFrameMs=performance.now(),updatePlayButtons(),runtime.hasVideo){let e=runtime.fullscreenOpen?getFsVideo():getPrimaryVideo();if(e&&!e.classList.contains(`hidden`)){if(e.playbackRate=runtime.speed,Math.abs(e.currentTime-runtime.currentSec)>.25)try{e.currentTime=runtime.currentSec}catch{}e.play().catch(()=>{})}}stopRaf(),rafId=window.requestAnimationFrame(tick)}}function pausePlayback(){runtime&&(runtime.playing=!1,stopRaf(),updatePlayButtons(),getPrimaryVideo()?.pause(),getFsVideo()?.pause())}function seekToTime(e,t=!1){if(runtime){if(t&&runtime.playing&&pausePlayback(),runtime.currentSec=Math.min(runtime.data.totalSec,Math.max(0,e)),runtime.hasVideo){for(let e of[getPrimaryVideo(),getFsVideo()])if(e&&!e.classList.contains(`hidden`))try{e.currentTime=runtime.currentSec}catch{}}syncFrame(!0,!1,!1)}}function openEvidenceForCue(e){if(!runtime)return;let t=runtime.data.cues[e];if(!t)return;runtime.evidenceCueIdx=e;let r=getTheaterRoot();r&&(r.dataset.evidenceOpen=`1`);let i=document.getElementById(`zb-th-idle-panel`),a=document.getElementById(`zb-th-evidence-card`);if(i&&i.classList.add(`hidden`),a){let r=runtime.data.markedIndices.indexOf(e);a.dataset.level=t.markerLevel,a.innerHTML=renderEvidenceHtml(t,runtime.data,r),a.classList.remove(`hidden`,`zb-ev-enter`),a.offsetWidth,a.classList.add(`zb-ev-enter`)}}function closeEvidenceCard(){if(!runtime)return;runtime.evidenceCueIdx=null;let e=getTheaterRoot();e&&(e.dataset.evidenceOpen=`0`),document.getElementById(`zb-th-evidence-card`)?.classList.add(`hidden`),document.getElementById(`zb-th-idle-panel`)?.classList.remove(`hidden`)}function applyTypography(){if(!runtime)return;let e=(e,t)=>{let r=document.getElementById(e);return r?Number(r.value):t},t={enSize:e(`zb-th-ctl-en`,runtime.style.enSize),zhSize:e(`zb-th-ctl-zh`,runtime.style.zhSize),lineHeight:e(`zb-th-ctl-lh`,runtime.style.lineHeight),gap:e(`zb-th-ctl-gap`,runtime.style.gap),bottom:e(`zb-th-ctl-bottom`,runtime.style.bottom),bgPct:e(`zb-th-ctl-bg`,runtime.style.bgPct)};runtime.style=t;let r=(e,t)=>{let r=document.getElementById(e);r&&(r.textContent=t)};r(`zb-th-lbl-en`,`${t.enSize}px`),r(`zb-th-lbl-zh`,`${t.zhSize}px`),r(`zb-th-lbl-lh`,t.lineHeight.toFixed(2)),r(`zb-th-lbl-gap`,`${t.gap}px`),r(`zb-th-lbl-bottom`,`${t.bottom}%`),r(`zb-th-lbl-bg`,`${t.bgPct}%`);let i=`rgba(6, 12, 24, ${(t.bgPct/100).toFixed(2)})`,a=document.getElementById(`zb-th-sub-layer`),o=document.getElementById(`zb-th-sub-main`),s=document.getElementById(`zb-th-sub-zh`);a&&(a.style.bottom=`${t.bottom}%`,a.style.gap=`${t.gap}px`),o&&(o.style.fontSize=`${t.enSize}px`,o.style.lineHeight=String(t.lineHeight),o.style.background=i),s&&(s.style.fontSize=`${t.zhSize}px`,s.style.lineHeight=String(Math.max(1.05,+(t.lineHeight-.04).toFixed(2))));let c=document.getElementById(`zb-th-fs-sub-layer`),l=document.getElementById(`zb-th-fs-sub-main`),u=document.getElementById(`zb-th-fs-sub-zh`);c&&(c.style.bottom=`${Math.max(8,t.bottom-2)}%`,c.style.gap=`${Math.round(t.gap*1.4)}px`),l&&(l.style.fontSize=`${Math.round(t.enSize*1.6)}px`,l.style.lineHeight=String(t.lineHeight),l.style.background=i),u&&(u.style.fontSize=`${Math.round(t.zhSize*1.5)}px`,u.style.lineHeight=String(Math.max(1.05,+(t.lineHeight-.04).toFixed(2))))}function bindTimelineInteractions(e){let t=e.querySelector(`#zb-th-timeline`),r=e.querySelector(`#zb-th-track`),i=e.querySelector(`#zb-th-tooltip`);if(!t||!r||!i)return;let a=(e,r)=>{if(!runtime)return;let a=runtime.data.cues[e];if(!a)return;let o=t.getBoundingClientRect(),s=r.getBoundingClientRect(),c=s.left-o.left+s.width/2,l=Math.min(o.width-96,Math.max(96,c)),u=a.markerLevel===`none`?``:`<span class="zb-th-tt-badge is-${a.markerLevel}">${escapeHtml(a.evidence.badge)}</span>`;i.innerHTML=`
+  `}var runtime=null,rafId=null,videoObjectUrl=null,tapGlyphTimer,keydownBound=!1,PLAY_SVG=`<polygon points="6 4 20 12 6 20 6 4"/>`,PAUSE_SVG=`<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>`;function stopRaf(){rafId!==null&&(window.cancelAnimationFrame(rafId),rafId=null)}function getTheaterRoot(){return document.getElementById(`zb-drama-theater`)}function getPrimaryVideo(){return document.getElementById(`zb-th-video`)}function getFsVideo(){return document.getElementById(`zb-th-fs-video`)}function updatePlayButtons(){if(!runtime)return;let e=getTheaterRoot();e&&(e.dataset.playing=runtime.playing?`1`:`0`);let t=document.getElementById(`zb-th-play-icon`),r=document.getElementById(`zb-th-play-label`),i=document.getElementById(`zb-th-play-btn`),a=document.getElementById(`zb-th-fs-play-btn`);t&&(t.innerHTML=runtime.playing?PAUSE_SVG:PLAY_SVG),r&&(r.textContent=runtime.playing?`暂停`:`播放`),i&&i.setAttribute(`aria-label`,runtime.playing?`暂停`:`播放`),a&&(a.textContent=runtime.playing?`暂停`:`播放`)}function flashTapGlyph(e){let t=document.getElementById(`zb-th-tap-glyph`);t&&(tapGlyphTimer&&window.clearTimeout(tapGlyphTimer),t.innerHTML=`<svg class="size-7" viewBox="0 0 24 24" fill="currentColor">${e?PLAY_SVG:PAUSE_SVG}</svg>`,t.classList.remove(`is-visible`),t.offsetWidth,t.classList.add(`is-visible`),tapGlyphTimer=window.setTimeout(()=>t.classList.remove(`is-visible`),480))}function updateSceneImage(e){if(!runtime)return;let t=e?.id??null;if(t===runtime.activeSceneId)return;runtime.activeSceneId=t;let r=document.getElementById(`zb-th-scene-pill`);r&&(r.textContent=e?.label??runtime.data.marketLabel);let i=document.getElementById(`zb-th-fallback-scene`);i&&(i.textContent=e?.label??`竖屏放映舞台`);let a=(t,r,i)=>{let a=document.getElementById(t),o=document.getElementById(r);if(!a||!o)return;if(!e){a.classList.remove(`is-active`),o.classList.remove(`is-active`);return}let s=runtime[i]===`a`?`b`:`a`,c=s===`a`?a:o,l=s===`a`?o:a;c.classList.remove(`is-broken`),c.src=e.src,c.alt=e.label,c.classList.add(`is-active`),l.classList.remove(`is-active`),runtime[i]=s};a(`zb-th-scene-a`,`zb-th-scene-b`,`activeSceneSlot`),a(`zb-th-fs-scene-a`,`zb-th-fs-scene-b`,`fsSceneSlot`);for(let t of FOUR_MARKETS){let r=document.querySelector(`[data-mini-img="${t.key}"]`);r&&(e?(r.classList.remove(`is-broken`),r.src=e.src,r.alt=e.label):r.classList.add(`is-broken`))}}function triggerMarkerPulse(e){let t=document.querySelector(`[data-th-marker="${e}"]`);t&&(t.classList.remove(`is-pulsing`),t.offsetWidth,t.classList.add(`is-pulsing`))}function updateSubtitles(e,t){if(!runtime)return;let r=e>=0?runtime.data.cues[e]:null,i=runtime.compareMode===`literal`,a=runtime.bilingual===`bi`,o=[{box:`zb-th-sub-box`,main:`zb-th-sub-main`,nodiff:`zb-th-sub-nodiff`,zh:`zb-th-sub-zh`,banner:`zb-th-risk-banner`,bannerText:`zb-th-risk-banner-text`},{box:`zb-th-fs-sub-box`,main:`zb-th-fs-sub-main`,nodiff:`zb-th-fs-sub-nodiff`,zh:`zb-th-fs-sub-zh`,banner:`zb-th-fs-risk-banner`,bannerText:`zb-th-fs-risk-text`}],s=!!(r?.literal?.trim()&&r.literal.trim()!==r.en.trim()),c=r?i&&s?r.literal.trim():r.en:``,l=!!(r&&i&&!s),u=!!(r&&i&&r.markerLevel!==`none`&&r.riskAlertText),d=document.getElementById(`zb-th-phone-halo`);d&&d.classList.toggle(`is-risk-alert`,u);for(let e of o){let o=document.getElementById(e.box),d=document.getElementById(e.main),f=document.getElementById(e.nodiff),p=document.getElementById(e.zh),m=document.getElementById(e.banner),h=document.getElementById(e.bannerText);o&&(o.classList.toggle(`is-empty`,!r),o.classList.toggle(`is-literal-mode`,i),o.classList.toggle(`is-risk-flash`,u),t&&r&&(o.classList.remove(`is-swapping`),o.offsetWidth,o.classList.add(`is-swapping`))),d&&(d.textContent=c,i&&s?d.removeAttribute(`dir`):runtime.data.isRtl?d.setAttribute(`dir`,`rtl`):d.removeAttribute(`dir`)),f&&f.classList.toggle(`hidden`,!l),p&&(p.textContent=r?.zh??``,p.classList.toggle(`hidden`,!a||!r)),m&&h&&(m.classList.toggle(`hidden`,!u),u&&r&&(h.textContent=`海外观众可能这样理解：${r.riskAlertText}`))}let f=document.getElementById(`zb-th-fallback-speaker`);f&&(f.textContent=r?.speaker??runtime.data.title);let p=document.getElementById(`zb-th-cue-status`);p&&(p.textContent=r?`第 ${String(r.index).padStart(2,`0`)} / ${String(runtime.data.totalCues).padStart(2,`0`)} 句 · ${r.speaker}`:`台词间隙`);for(let e of FOUR_MARKETS){let t=document.querySelector(`[data-mini-sub="${e.key}"]`);if(!t)continue;if(!r){t.textContent=``,t.classList.add(`is-empty`),t.classList.remove(`is-missing`);continue}t.classList.remove(`is-empty`);let i=r.translations[e.key]||``;i.trim()?(t.textContent=i.trim(),t.classList.remove(`is-missing`)):(t.textContent=`该语种未生成`,t.classList.add(`is-missing`))}document.querySelectorAll(`[data-th-block]`).forEach(t=>{t.classList.toggle(`is-active`,Number(t.dataset.thBlock)===e)}),document.querySelectorAll(`[data-th-marker]`).forEach(t=>{t.classList.toggle(`is-active`,Number(t.dataset.thMarker)===e)}),document.querySelectorAll(`[data-th-rail-item]`).forEach(t=>{t.classList.toggle(`is-active`,Number(t.dataset.thRailItem)===e)}),document.querySelectorAll(`[data-cue-index]`).forEach(t=>{t.classList.toggle(`bg-secondary/20`,Number(t.dataset.cueIndex)===e)})}function syncFrame(e=!1,t=!1,r=!1){if(!runtime)return;let i=Math.min(runtime.data.totalSec,Math.max(0,runtime.currentSec));runtime.currentSec=i;let a=i/runtime.data.totalSec*100,o=document.getElementById(`zb-th-playhead`);o&&(o.style.left=`${a.toFixed(3)}%`);let s=`${formatClock(i)} / ${formatClock(runtime.data.totalSec)}`,c=document.getElementById(`zb-th-clock`);c&&(c.textContent=s);let l=document.getElementById(`zb-th-fs-clock`);l&&(l.textContent=s),updateSceneImage(getSceneAt(runtime.data.scenes,i));let u=getCueIndexAt(runtime.data.cues,i),d=u!==runtime.activeCueIdx;if(d&&(runtime.activeCueIdx=u,u>=0&&(runtime.lastCueIdx=u)),(d||e)&&(updateSubtitles(u,t),r&&d&&u>=0)){let e=runtime.data.cues[u];e&&e.markerLevel!==`none`&&triggerMarkerPulse(u)}}function tick(e){if(!runtime||!runtime.playing||!getTheaterRoot()){stopRaf();return}let t=Math.min(2,Math.max(0,(e-runtime.lastFrameMs)/1e3));runtime.lastFrameMs=e;let r=runtime.hasVideo?runtime.fullscreenOpen?getFsVideo():getPrimaryVideo():null;if(r&&!r.classList.contains(`hidden`)&&Number.isFinite(r.currentTime)){if(runtime.currentSec=r.currentTime,r.ended){pausePlayback();return}}else if(runtime.currentSec+=t*runtime.speed,runtime.currentSec>=runtime.data.totalSec){runtime.currentSec=runtime.data.totalSec,syncFrame(!1,!1,!0),pausePlayback();return}syncFrame(!1,!1,!0),rafId=window.requestAnimationFrame(tick)}function startPlayback(){if(runtime){if(runtime.currentSec>=runtime.data.totalSec-.05&&(runtime.currentSec=0),runtime.playing=!0,runtime.lastFrameMs=performance.now(),updatePlayButtons(),runtime.hasVideo){let e=runtime.fullscreenOpen?getFsVideo():getPrimaryVideo();if(e&&!e.classList.contains(`hidden`)){if(e.playbackRate=runtime.speed,Math.abs(e.currentTime-runtime.currentSec)>.25)try{e.currentTime=runtime.currentSec}catch{}e.play().catch(()=>{})}}stopRaf(),rafId=window.requestAnimationFrame(tick)}}function pausePlayback(){runtime&&(runtime.playing=!1,stopRaf(),updatePlayButtons(),getPrimaryVideo()?.pause(),getFsVideo()?.pause())}function seekToTime(e,t=!1){if(runtime){if(t&&runtime.playing&&pausePlayback(),runtime.currentSec=Math.min(runtime.data.totalSec,Math.max(0,e)),runtime.hasVideo){for(let e of[getPrimaryVideo(),getFsVideo()])if(e&&!e.classList.contains(`hidden`))try{e.currentTime=runtime.currentSec}catch{}}syncFrame(!0,!1,!1)}}function openEvidenceForCue(e){if(!runtime)return;let t=runtime.data.cues[e];if(!t)return;runtime.evidenceCueIdx=e;let r=getTheaterRoot();r&&(r.dataset.evidenceOpen=`1`);let i=document.getElementById(`zb-th-idle-panel`),a=document.getElementById(`zb-th-evidence-card`);if(i&&i.classList.add(`hidden`),a){let i=runtime.data.markedIndices.indexOf(e);a.dataset.level=t.markerLevel,a.innerHTML=renderEvidenceHtml(t,runtime.data,i),a.classList.remove(`hidden`,`zb-ev-enter`),a.offsetWidth,a.classList.add(`zb-ev-enter`),r?.dataset.compact===`1`&&a.scrollIntoView({behavior:`smooth`,block:`nearest`})}}function closeEvidenceCard(){if(!runtime)return;runtime.evidenceCueIdx=null;let e=getTheaterRoot();e&&(e.dataset.evidenceOpen=`0`),document.getElementById(`zb-th-evidence-card`)?.classList.add(`hidden`),document.getElementById(`zb-th-idle-panel`)?.classList.remove(`hidden`)}function applyTypography(){if(!runtime)return;let e=(e,t)=>{let r=document.getElementById(e);return r?Number(r.value):t},t={enSize:e(`zb-th-ctl-en`,runtime.style.enSize),zhSize:e(`zb-th-ctl-zh`,runtime.style.zhSize),lineHeight:e(`zb-th-ctl-lh`,runtime.style.lineHeight),gap:e(`zb-th-ctl-gap`,runtime.style.gap),bottom:e(`zb-th-ctl-bottom`,runtime.style.bottom),bgPct:e(`zb-th-ctl-bg`,runtime.style.bgPct)};runtime.style=t;let r=(e,t)=>{let r=document.getElementById(e);r&&(r.textContent=t)};r(`zb-th-lbl-en`,`${t.enSize}px`),r(`zb-th-lbl-zh`,`${t.zhSize}px`),r(`zb-th-lbl-lh`,t.lineHeight.toFixed(2)),r(`zb-th-lbl-gap`,`${t.gap}px`),r(`zb-th-lbl-bottom`,`${t.bottom}%`),r(`zb-th-lbl-bg`,`${t.bgPct}%`);let i=`rgba(6, 12, 24, ${(t.bgPct/100).toFixed(2)})`,a=document.getElementById(`zb-th-sub-layer`),o=document.getElementById(`zb-th-sub-main`),s=document.getElementById(`zb-th-sub-zh`);a&&(a.style.bottom=`${t.bottom}%`,a.style.gap=`${t.gap}px`),o&&(o.style.fontSize=`${t.enSize}px`,o.style.lineHeight=String(t.lineHeight),o.style.background=i),s&&(s.style.fontSize=`${t.zhSize}px`,s.style.lineHeight=String(Math.max(1.05,+(t.lineHeight-.04).toFixed(2))));let c=document.getElementById(`zb-th-fs-sub-layer`),l=document.getElementById(`zb-th-fs-sub-main`),u=document.getElementById(`zb-th-fs-sub-zh`);c&&(c.style.bottom=`${Math.max(8,t.bottom-2)}%`,c.style.gap=`${Math.round(t.gap*1.4)}px`),l&&(l.style.fontSize=`${Math.round(t.enSize*1.6)}px`,l.style.lineHeight=String(t.lineHeight),l.style.background=i),u&&(u.style.fontSize=`${Math.round(t.zhSize*1.5)}px`,u.style.lineHeight=String(Math.max(1.05,+(t.lineHeight-.04).toFixed(2))))}function bindTimelineInteractions(e){let t=e.querySelector(`#zb-th-timeline`),r=e.querySelector(`#zb-th-track`),i=e.querySelector(`#zb-th-tooltip`);if(!t||!r||!i)return;let a=(e,r)=>{if(!runtime)return;let a=runtime.data.cues[e];if(!a)return;let o=t.getBoundingClientRect(),s=r.getBoundingClientRect(),c=s.left-o.left+s.width/2,l=Math.min(o.width-96,Math.max(96,c)),u=a.markerLevel===`none`?``:`<span class="zb-th-tt-badge is-${a.markerLevel}">${escapeHtml(a.evidence.badge)}</span>`;i.innerHTML=`
       <div class="flex items-center gap-1.5">
         <span class="font-mono font-bold text-sky-300">#${String(a.index).padStart(2,`0`)}</span>
         <span class="text-white/75 truncate">${escapeHtml(a.speaker)}</span>
@@ -1067,7 +1078,9 @@ endstream
     ${x.svg}
     ${specRow(e,{x:i,y:b,w:y.w,h:v},`aurora`)}
     ${_.svg}`}function buildProductPosterSvg(e,t=`product-poster`,r={}){t=t.replace(/[^a-z\d_-]/gi,``)||`product-poster`;let[i,a]=dimensions[e.posterRatio]??dimensions.portrait,o=posterPalettes[Object.hasOwn(posterPalettes,e.posterTheme)?e.posterTheme:defaultPosterTheme],s=e.posterLayout??`editorial`,c=i>a,l={w:i,h:a,land:c,story:e.posterRatio===`story`,square:i===a,pad:c?40:Math.round(i*.062),uid:t,paint:o,copy:e,project:r},u=s===`editorial`?studioLayout(l):s===`split-visual`?auroraLayout(l):labLayout(l);return`<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="${i}" height="${a}" viewBox="0 0 ${i} ${a}" font-family="${posterFont}" role="img" aria-label="${escapeXml(e.brand)} product poster">${u.replace(`<!--disclaimer-->`,``)}
-  </svg>`}async function encodeProductImage(e){if(e.size>15728640||!/^image\/(?:png|jpeg|webp)$/i.test(e.type))throw Error(`请选择 15 MB 以内的 PNG、JPEG 或 WebP 图片`);let t=await createImageBitmap(e);try{let e=document.createElement(`canvas`),r=e.getContext(`2d`);if(!r)throw Error(`当前浏览器无法处理图片`);for(let i of[900,720,540,420,320]){let a=Math.min(1,i/Math.max(t.width,t.height));e.width=Math.max(1,Math.round(t.width*a)),e.height=Math.max(1,Math.round(t.height*a)),r.drawImage(t,0,0,e.width,e.height);let o=e.toDataURL(`image/webp`,.84);if(safeProductImage(o))return o}throw Error(`压缩后仍超过单图保存上限，请使用较小的图片`)}finally{t.close()}}var aiPosterTemplates=[[`spotlight`,`暗场聚光`,`黑色影棚 + 顶部光柱，产品悬浮于暗色岩石之上`],[`action`,`极限运动`,`运动实拍场景，阳光与动感，产品在使用中`],[`tech`,`科技透视`,`半透明透视，内部结构发出蓝光，配引线标注`],[`macro`,`微距质感`,`极近距离特写，展示材质与做工`],[`studio-white`,`极简白`,`纯白无缝影棚，柔光与轻阴影，克制留白`],[`aurora`,`星云极光`,`深空海军蓝 + 极光 + 地平线弧光`]],defaultAiPosterTemplate=`spotlight`;function posterSubject(e,t){let r=[t.name,e.brand,e.eyebrow].filter(Boolean).join(` `);return/\b(action|camera|osmo|gopro|insta360)\b|相机|相機/i.test(r)?`camera`:/\b(headphones?|earbuds?|headsets?|earphones?|shokz|openfit|openrun|buds)\b|耳机|耳機/i.test(r)?`audio`:/\bring\b|ringconn|pulse[ -]?ring|戒指|指輪/i.test(r)?`ring`:/\bwatch\b|手表|手錶/i.test(r)?`watch`:`generic`}function productReferenceImage(e,t){if(safeProductImage(e.productImageDataUrl))return e.productImageDataUrl;let r=[t.name,e.brand,e.eyebrow].filter(Boolean).join(` `);return officialArtwork.find(([e])=>e.test(r))?.[1].href}var escapeRegExp=e=>e.replace(/[.*+?^${}()|[\]\\/]/g,`\\$&`),DANGLING_TAIL=/\s+(?:to|with|for|in|of|and|or|&|\+|the|a|an|up|via|on|at|by|from|two|three)$/i;function tidyPhrase(e){let t=e.replace(/\s*\([^)]*$/,``).replace(/[\s,·–—\-:;(]+$/,``).trim();for(;DANGLING_TAIL.test(t);)t=t.replace(DANGLING_TAIL,``).replace(/[\s,·–—\-:;(]+$/,``).trim();return t}function compactBadge(e){let t=e.trim();if(t.split(/\s+/).length<=7&&!/\s[·—–]\s/.test(t))return t;let r=tidyPhrase(t.split(/\s+[·—–]\s+|;\s+|,\s+|\s+\+\s+/)[0]),i=heroValue(r);if(i){let e=tidyPhrase(r.replace(RegExp(`${escapeRegExp(i.num)}\\s*-?${escapeRegExp(i.unit)}`,`i`),``).replace(/\([^)]*\)/g,``).replace(/\s+/g,` `).replace(/^[\s,·–—-]+/,``).split(` `).filter(Boolean).slice(0,5).join(` `));return e?`${i.num} ${i.unit} · ${e.charAt(0).toUpperCase()}${e.slice(1)}`:`${i.num} ${i.unit}`}let a=r.split(/\s+/);if(a.length<=8)return r;let o=tidyPhrase(r.split(/\s+(?:with|via|for)\s+/i)[0]);return o.split(/\s+/).length<=8?o:tidyPhrase(a.slice(0,7).join(` `))}function defaultAiPosterText(e){return{name:productName(e.brand),headline:e.headline.trim(),badges:e.bullets.map(e=>e.trim()).filter(Boolean).slice(0,3).map(compactBadge),cta:e.cta.trim()}}function aiPosterFor(e){return e.posterSource===`vector`?void 0:e.aiPosters?.[e.posterRatio]}function buildPosterSvg(e,t=`product-poster`,r={}){let i=aiPosterFor(e);if(!i||!/^\/api\/assets\/[A-Za-z0-9._-]+$/.test(i.assetUrl))return buildProductPosterSvg(e,t,r);let[a,o]=dimensions[e.posterRatio]??dimensions.portrait;return`<svg xmlns="http://www.w3.org/2000/svg" width="${a}" height="${o}" viewBox="0 0 ${a} ${o}" role="img" aria-label="${escapeXml(e.brand)} AI poster" data-ai-poster="${escapeXml(i.template)}"><image href="${i.assetUrl}" width="${a}" height="${o}" preserveAspectRatio="xMidYMid slice"/></svg>`}var han$1=/\p{Script=Han}/u,english=e=>!han$1.test(e)&&/[a-z]/i.test(e)?e.trim():``,sentence=e=>e&&/[.!?]$/.test(e)?e:e?e+`.`:``,decisions=e=>[...e.adLawFindings,...e.culturalFindings].flatMap(t=>{let r=t.market===e.market&&t.options.find(e=>e.id===t.selectedOption);return r?[{finding:t,option:r}]:[]});function computeProductUpstreamFingerprint(e){let t=new Set(confirmedProductFacts(e)),r=JSON.stringify([e.market,e.tone,e.name,e.facts.filter(e=>t.has(e)||e.kind===`conflict`&&e.selectedOption).map(({id:e,label:t,value:r,source:i,quote:a,selectedOption:o})=>[e,t,r,i,a,o]),e.insights.filter(e=>e.enabled).map(({id:e,term:t,literal:r,localized:i,factRef:a,zhihuUrl:o})=>[e,t,r,i,a,o]),decisions(e).map(({finding:e,option:t})=>[e.id,e.copyKey,e.copyMatch,t.id,t.preview,`injectDisclaimer`in e?e.injectDisclaimer:void 0]).sort((e,t)=>String(e[0]).localeCompare(String(t[0])))]),i=2166136261;for(let e of r)i=Math.imul(i^e.codePointAt(0),16777619);return`m3-`+(i>>>0).toString(36)}function factText(e,t){let r=e.value,i=e.label+` `+r,a=findQuantities(r.normalize(`NFKC`),e.label),o=e=>a.find(t=>t.metric===e)?.raw.trim(),s=o(`weight`)?.replace(/\s*(kg|g|lbs?|oz|千克|克)$/i,(e,t)=>` `+(t===`克`?`g`:t===`千克`?`kg`:t));if(/Apple Health/i.test(i)&&/计划/.test(r)&&/单向数据导出/.test(r))return`Exports data to Apple Health at launch; two-way sync is planned.`;if(o(`pcb`))return a.find(e=>e.metric===`pcb`).value+`-layer circuit board`;if(o(`pressure`))return o(`pressure`)+` water resistance`;if(o(`ingress`))return`${o(`ingress`)} ingress protection`;if(s){let e=r.match(/(\d+)\s*号指围|size\s+(\d+)/i);return s+(t&&/钛合金|titanium|重量冲突/i.test(i)?` titanium body`:` product weight`)+(e?` (size `+(e[1]||e[2])+`)`:``)}if(o(`runtime`)&&!/待.{0,12}测试|实测中|计划|expected/i.test(r)){let e=a.find(e=>e.metric===`runtime`).display;return(/[实]测|lab.test/i.test(r)?`Lab-tested for `:`Rated for `)+e+` of `+(/播放|playback/i.test(r)?`playback`:`battery life`)}let c=r.match(/(\d+(?:\.\d+)?)\s*bar\b/i);if(c)return`Pump pressure rated at `+c[1]+` bar`;let l=r.match(/(\d+(?:\.\d+)?)\s*GB\b/i);if(l&&/存储|storage/i.test(i))return l[1]+` GB of onboard storage`;if(/胜肽|玻尿酸/i.test(r)){let e=r.match(/(\d+(?:\.\d+)?)\s*%\s*植物胜肽/);return[/胜肽/.test(r)?(e?e[1]+`% `:``)+`plant peptides`:``,/玻尿酸/.test(r)?`hyaluronic acid`:``].filter(Boolean).join(` and `)}if(/28\s*天.{0,24}保湿/.test(r))return`Hydration assessed in a 28-day volunteer self-assessment`;if(/钛合金/.test(r))return`Titanium alloy construction`;if(/续航/.test(i)&&/实测中|待.{0,12}测试/.test(r))return`Battery testing is in progress`;if(/固件/.test(i)&&/不开源/.test(r))return`Firmware is closed-source`;if(/USB-C/i.test(r))return`USB-C charging`;let u=r.match(/(\d+)\s*颗全向麦\s*\+\s*(\d+)\s*颗骨传导/);return u?`${u[1]} omnidirectional mics + ${u[2]} bone-conduction mic`:/骨传导/.test(r)&&!/麦|mic/i.test(r)?`Bone-conduction audio`:/^(?:产品名称|素材要点)$/.test(e.label)&&/\b(?:product brief|draft)\b/i.test(r)?``:english(r)}function traceFor(e){return e?{factLabel:e.label,factQuote:e.kind===`conflict`?e.value:e.quote||e.value,factSource:e.source,conflictDecision:e.kind===`conflict`?`已拍板 `+(e.customValue||e.value.match(/^[\d.]+\s*[a-z]+/i)?.[0]||e.options?.find(t=>t.id===e.selectedOption)?.label||e.value):void 0}:{}}function relatedFact(e,t){let r=[e.factRef,e.term].filter(e=>!!e),i=t.filter(e=>r.some(t=>e.value.toLowerCase().includes(t.toLowerCase())));if(i.length)return i[0];let a=t.filter(t=>t.label===e.factRef||t.label===e.term);return a.length===1?a[0]:void 0}var copyByCategory={hardware:[`Design made for everyday use`,`Explore how it fits into your day.`],appliance:[`Made for your daily routine`,`Explore the design and how to use it.`],skincare:[`A place in your daily skincare routine`,`Get to know the formula and directions for use.`],general:[`Discover the details`,`Get to know the product before you choose.`]};function assembleProductCopy(e,t={}){let r=confirmedProductFacts(e).filter(t=>!isDraftEvidence(e,t)),i=detectProductCategory(e),a=e.productCopy,o=/PulseRing X1/i.test(e.name),s=r.some(e=>/钛合金|titanium/i.test(e.value)),c=e.name.split(/\s*[·—|]|[\p{Script=Han}]/u)[0].trim()||e.name.split(/\s*[·—|]/u)[0].match(/[A-Za-z][A-Za-z0-9 .+-]{1,40}/)?.[0].trim()||`PRODUCT`,l=o?`Smart Ring · Kickstarter Launch`:{US:`North America`,EU:`Europe`,JP:`Japan`,GCC:`Gulf Region`}[e.market]+` · Product Introduction`,u=r.filter(e=>e.label!==`产品名称`).map((e,t)=>{let r=factText(e,s),i=o?/PCB|主板/.test(e.label)?0:/防水/.test(e.label)?1:/重量/.test(e.label)?2:20+t:/重量|电池|防水|成分|实测|Bar/i.test(e.label+` `+r)?t:10+t;return{text:r,trace:traceFor(e),fact:e,priority:i}}).filter(e=>e.text),d=e.facts.filter(e=>e.kind===`conflict`&&e.selectedOption===`omit`);for(let t of e.insights.filter(e=>e.enabled&&!isJargonRule(e))){let i=english(t.localized);if(!i||d.some(e=>[t.term,t.factRef,i].some(t=>t&&(e.label.includes(t)||/Apple Health/i.test(e.label)&&/Apple Health/i.test(t)))))continue;let a=relatedFact(t,r),s=a?void 0:e.sources.map(e=>({source:e.name,quote:e.content?.split(/\r?\n/).find(e=>[t.factRef,t.term].some(t=>t&&e.toLowerCase().includes(t.toLowerCase())))})).find(e=>e.quote),c={...s?{factLabel:`原始资料 · 待核验`,factSource:s.source,factQuote:s.quote}:{},...traceFor(a),insightTerm:t.term,insightLiteral:t.literal,insightLocalized:t.localized,zhihuUrl:t.zhihuUrl??zhihuSearchUrl(t.term+` 出海 英文 文案`)},l=u.find(e=>a&&e.fact===a&&!e.trace.insightTerm),f=l&&(a?.kind===`conflict`||findQuantities(l.text).some(e=>!findQuantities(i).some(t=>t.metric===e.metric)));l&&!f?Object.assign(l,{text:i,trace:c}):u.push({text:i,trace:c,fact:a,priority:l?l.priority+10:o?30:4})}u.sort((e,t)=>e.priority-t.priority);let f=u.filter((e,t)=>u.findIndex(t=>t.text===e.text)===t),[p,m]=copyByCategory[i],h=a?{posterRatio:a.posterRatio,posterTheme:a.posterTheme,posterLayout:a.posterLayout,posterDesign:a.posterDesign,productImageDataUrl:a.productImageDataUrl,aiPosters:a.aiPosters,posterSource:a.posterSource,aiPosterTemplate:a.aiPosterTemplate,aiPosterText:a.aiPosterText}:void 0,g={brand:c.toUpperCase(),eyebrow:l,headline:o?`Wellness, Designed for Everyday Wear.`:e.isDemo&&a?.headline||p,subheadline:e.isDemo&&a?.subheadline||m,bullets:[],cta:e.market===`JP`?`Learn more`:e.tone===`自然生活化`?`See how it works`:e.tone===`高转化口播`?o?`Reserve your ring`:`Shop now`:e.tone===`强冲突快节奏`?`Take a closer look`:o?`Reserve Early Bird`:`Explore product details`,posterRatio:`portrait`,posterTheme:defaultPosterTheme,posterDesign:3,...h,posterLayout:a?.posterLayout??(e.id,`editorial`)},_=[],v=(e,t)=>{e&&!_.some(t=>t.text===e)&&_.push({text:e,trace:t})},y=decisions(e);for(let{finding:t,option:r}of y){let i=english(r.preview);if(`dimension`in t&&t.dimension===`度量衡习惯`&&t.copyMatch&&i){let a=[...t.copyMatch.matchAll(/[\d.]+|[a-z]+|克|米/gi)].map(e=>(e[0]===`克`?`g`:e[0]===`米`?`m`:e[0]).replace(/[.*+?^${}()|[\]\\]/g,`\\$&`)).join(`\\s*`),o=RegExp(`(?<![\\d.])`+a+`(?![\\w.])`,`i`),s=i.match(e.market===`US`?/[\d.]+\s*(?:ft|oz|lbs?)\b/i:/[\d.-]+\s*(?:g|kg|°C)/i)?.[0];for(let t of f.filter(e=>o.test(e.text)))t.trace.unitTag||(t.text=t.text.replace(o,i),t.trace.unitTag=(e.market===`US`?`美区 `:`欧盟 `)+(s??i),t.trace.complianceTag=r.label);continue}let a=(`clause`in t?t.clause:t.dimension)+` · `+r.label;if(`injectDisclaimer`in t&&t.injectDisclaimer&&r.id===`rewrite`&&(g.disclaimer=[...new Set([g.disclaimer,t.injectDisclaimer])].filter(Boolean).join(` `)),`dimension`in t&&t.dimension===`符号数字色彩`){g.headline=i||p;continue}if(`dimension`in t&&t.dimension===`幽默与语境`){g.cta=i||`Learn more`;continue}if(t.copyKey&&!t.copyKey.startsWith(`bullet:`)&&t.copyMatch&&readProductField(g,t.copyKey).toLowerCase().includes(t.copyMatch.toLowerCase())){writeProductField(g,t.copyKey,i);continue}let o=t.copyMatch&&f.find(e=>e.text.toLowerCase().includes(t.copyMatch.toLowerCase()));o?(o.text=i,o.trace.complianceTag=a):i&&!/^\d|^(?:IP\d|(?:See|Explore|View) the (?:product|verified|current))/i.test(i)&&v(i,{factLabel:t.location,factQuote:t.excerpt,complianceTag:a})}for(let t of f)t.text&&scanProductCopyGuard({...e,productCopy:{...g,brand:``,eyebrow:``,headline:``,subheadline:``,cta:``,disclaimer:``,bullets:[t.text]}}).length&&(t.text=t.fact?factText(t.fact,s):``,t.trace.insightTerm&&(t.trace=traceFor(t.fact)));let b=f.filter(t=>t.text&&!scanProductCopyGuard({...e,productCopy:{...g,brand:``,eyebrow:``,headline:``,subheadline:``,cta:``,disclaimer:``,bullets:[t.text]}}).length),x=b.find(e=>e.trace.insightTerm===`高密度堆料主板`)?.text.match(/\b\d+[- ]layer PCB\b/i)?.[0],S=y.some(({finding:e})=>e.copyKey===`headline`||`dimension`in e&&e.dimension===`符号数字色彩`);o&&x&&!S&&(g.headline=`Precision Wellness, Engineered on a `+x.replace(/layer/i,`Layer`)+`.`);let C=b.slice(0,3);for(let e of b.slice(3))v(e.text,e.trace);let w=_.filter(({text:t})=>!scanProductCopyGuard({...e,productCopy:{...g,brand:``,eyebrow:``,headline:``,subheadline:t,cta:``,disclaimer:``,bullets:[]}}).length);g.bullets=Array.from({length:3},(e,t)=>C[t]?.text??``),g.bulletTraces=Array.from({length:3},(e,t)=>C[t]?.trace??{});let T=({text:e,trace:t})=>/exports data to Apple Health at launch/i.test(e)?0:/battery testing is in progress/i.test(e)?1:t.unitTag||t.conflictDecision||findQuantities(e).length?2:3,E=[];g.supplementalTraces=[];for(let{text:e,trace:t}of w.sort((e,t)=>T(e)-T(t))){let r=sentence(e);if(!(/[.!?]\s+[A-Z]/.test(r)||[...E,r].join(` `).length>135)&&(E.push(r),g.supplementalTraces.push(t),E.length===2))break}g.subheadline=E.join(` `)||g.subheadline;for(let t of scanProductCopyGuard({...e,productCopy:g})){let e=t.fieldKey===`headline`?p:t.fieldKey===`brand`?`PRODUCT`:t.fieldKey===`cta`?`Learn more`:t.fieldKey===`subheadline`?m:``;writeProductField(g,t.fieldKey,e),t.fieldKey===`subheadline`&&(g.supplementalTraces=[])}if(g.syncedFingerprint=computeProductUpstreamFingerprint(e),g.userEditedFields=t.preserveUserEdits?[...a?.userEditedFields??[]]:[],a)for(let e of productTextFields)g.userEditedFields.includes(e)&&writeProductField(g,e,readProductField(a,e));return g}var SCENARIOS=[`product`,`drama`],NAV_ITEM=`zb-nav-item flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors`;function nextResumeStep(e){return e.facts.some(t=>e.scenario===`product`?isFactPending(t):t.status===`pending`)||!store.isStepUnlocked(e,`insights`)?`materials`:store.isStepUnlocked(e,`review`)?store.isStepUnlocked(e,`content`)?`content`:`review`:`insights`}function projectGroup(e,t,r){let i=SCENARIO_META[e].label;return`
+  </svg>`}async function encodeProductImage(e){if(e.size>15728640||!/^image\/(?:png|jpeg|webp)$/i.test(e.type))throw Error(`请选择 15 MB 以内的 PNG、JPEG 或 WebP 图片`);let t=await createImageBitmap(e);try{let e=document.createElement(`canvas`),r=e.getContext(`2d`);if(!r)throw Error(`当前浏览器无法处理图片`);for(let i of[900,720,540,420,320]){let a=Math.min(1,i/Math.max(t.width,t.height));e.width=Math.max(1,Math.round(t.width*a)),e.height=Math.max(1,Math.round(t.height*a)),r.drawImage(t,0,0,e.width,e.height);let o=e.toDataURL(`image/webp`,.84);if(safeProductImage(o))return o}throw Error(`压缩后仍超过单图保存上限，请使用较小的图片`)}finally{t.close()}}var aiPosterTemplates=[[`spotlight`,`暗场聚光`,`黑色影棚 + 顶部光柱，产品悬浮于暗色岩石之上`],[`action`,`极限运动`,`运动实拍场景，阳光与动感，产品在使用中`],[`tech`,`科技透视`,`半透明透视，内部结构发出蓝光，配引线标注`],[`macro`,`微距质感`,`极近距离特写，展示材质与做工`],[`studio-white`,`极简白`,`纯白无缝影棚，柔光与轻阴影，克制留白`],[`aurora`,`星云极光`,`深空海军蓝 + 极光 + 地平线弧光`]],defaultAiPosterTemplate=`spotlight`;function posterSubject(e,t){let r=[t.name,e.brand,e.eyebrow].filter(Boolean).join(` `);return/\b(action|camera|osmo|gopro|insta360)\b|相机|相機/i.test(r)?`camera`:/\b(headphones?|earbuds?|headsets?|earphones?|shokz|openfit|openrun|buds)\b|耳机|耳機/i.test(r)?`audio`:/\bring\b|ringconn|pulse[ -]?ring|戒指|指輪/i.test(r)?`ring`:/\bwatch\b|手表|手錶/i.test(r)?`watch`:`generic`}function productReferenceImage(e,t){if(safeProductImage(e.productImageDataUrl))return e.productImageDataUrl;let r=[t.name,e.brand,e.eyebrow].filter(Boolean).join(` `);return officialArtwork.find(([e])=>e.test(r))?.[1].href}var escapeRegExp=e=>e.replace(/[.*+?^${}()|[\]\\/]/g,`\\$&`),DANGLING_TAIL=/\s+(?:to|with|for|in|of|and|or|&|\+|the|a|an|up|via|on|at|by|from|two|three)$/i;function tidyPhrase(e){let t=e.replace(/\s*\([^)]*$/,``).replace(/[\s,·–—\-:;(]+$/,``).trim();for(;DANGLING_TAIL.test(t);)t=t.replace(DANGLING_TAIL,``).replace(/[\s,·–—\-:;(]+$/,``).trim();return t}function compactBadge(e){let t=e.trim();if(t.split(/\s+/).length<=7&&!/\s[·—–]\s/.test(t))return t;let r=tidyPhrase(t.split(/\s+[·—–]\s+|;\s+|,\s+|\s+\+\s+/)[0]),i=heroValue(r);if(i){let e=tidyPhrase(r.replace(RegExp(`${escapeRegExp(i.num)}\\s*-?${escapeRegExp(i.unit)}`,`i`),``).replace(/\([^)]*\)/g,``).replace(/\s+/g,` `).replace(/^[\s,·–—-]+/,``).split(` `).filter(Boolean).slice(0,5).join(` `));return e?`${i.num} ${i.unit} · ${e.charAt(0).toUpperCase()}${e.slice(1)}`:`${i.num} ${i.unit}`}let a=r.split(/\s+/);if(a.length<=8)return r;let o=tidyPhrase(r.split(/\s+(?:with|via|for)\s+/i)[0]);return o.split(/\s+/).length<=8?o:tidyPhrase(a.slice(0,7).join(` `))}function defaultAiPosterText(e){return{name:productName(e.brand),headline:e.headline.trim(),badges:e.bullets.map(e=>e.trim()).filter(Boolean).slice(0,3).map(compactBadge),cta:e.cta.trim()}}function aiPosterFor(e){return e.posterSource===`vector`?void 0:e.aiPosters?.[e.posterRatio]}function buildPosterSvg(e,t=`product-poster`,r={}){let i=aiPosterFor(e);if(!i||!/^\/api\/assets\/[A-Za-z0-9._-]+$/.test(i.assetUrl))return buildProductPosterSvg(e,t,r);let[a,o]=dimensions[e.posterRatio]??dimensions.portrait;return`<svg xmlns="http://www.w3.org/2000/svg" width="${a}" height="${o}" viewBox="0 0 ${a} ${o}" role="img" aria-label="${escapeXml(e.brand)} AI poster" data-ai-poster="${escapeXml(i.template)}"><image href="${i.assetUrl}" width="${a}" height="${o}" preserveAspectRatio="xMidYMid slice"/></svg>`}var han$1=/\p{Script=Han}/u,english=e=>!han$1.test(e)&&/[a-z]/i.test(e)?e.trim():``,sentence=e=>e&&/[.!?]$/.test(e)?e:e?e+`.`:``,decisions=e=>[...e.adLawFindings,...e.culturalFindings].flatMap(t=>{let r=t.market===e.market&&t.options.find(e=>e.id===t.selectedOption);return r?[{finding:t,option:r}]:[]});function computeProductUpstreamFingerprint(e){let t=new Set(confirmedProductFacts(e)),r=JSON.stringify([e.market,e.tone,e.name,e.facts.filter(e=>t.has(e)||e.kind===`conflict`&&e.selectedOption).map(({id:e,label:t,value:r,source:i,quote:a,selectedOption:o})=>[e,t,r,i,a,o]),e.insights.filter(e=>e.enabled).map(({id:e,term:t,literal:r,localized:i,factRef:a,zhihuUrl:o})=>[e,t,r,i,a,o]),decisions(e).map(({finding:e,option:t})=>[e.id,e.copyKey,e.copyMatch,t.id,t.preview,`injectDisclaimer`in e?e.injectDisclaimer:void 0]).sort((e,t)=>String(e[0]).localeCompare(String(t[0])))]),i=2166136261;for(let e of r)i=Math.imul(i^e.codePointAt(0),16777619);return`m3-`+(i>>>0).toString(36)}function factText(e,t){let r=e.value,i=e.label+` `+r,a=findQuantities(r.normalize(`NFKC`),e.label),o=e=>a.find(t=>t.metric===e)?.raw.trim(),s=o(`weight`)?.replace(/\s*(kg|g|lbs?|oz|千克|克)$/i,(e,t)=>` `+(t===`克`?`g`:t===`千克`?`kg`:t));if(/Apple Health/i.test(i)&&/计划/.test(r)&&/单向数据导出/.test(r))return`Exports data to Apple Health at launch; two-way sync is planned.`;if(o(`pcb`))return a.find(e=>e.metric===`pcb`).value+`-layer circuit board`;if(o(`pressure`))return o(`pressure`)+` water resistance`;if(o(`ingress`))return`${o(`ingress`)} ingress protection`;if(s){let e=r.match(/(\d+)\s*号指围|size\s+(\d+)/i);return s+(t&&/钛合金|titanium|重量冲突/i.test(i)?` titanium body`:` product weight`)+(e?` (size `+(e[1]||e[2])+`)`:``)}if(o(`runtime`)&&!/待.{0,12}测试|实测中|计划|expected/i.test(r)){let e=a.find(e=>e.metric===`runtime`).display;return(/[实]测|lab.test/i.test(r)?`Lab-tested for `:`Rated for `)+e+` of `+(/播放|playback/i.test(r)?`playback`:`battery life`)}let c=r.match(/(\d+(?:\.\d+)?)\s*bar\b/i);if(c)return`Pump pressure rated at `+c[1]+` bar`;let l=r.match(/(\d+(?:\.\d+)?)\s*GB\b/i);if(l&&/存储|storage/i.test(i))return l[1]+` GB of onboard storage`;if(/胜肽|玻尿酸/i.test(r)){let e=r.match(/(\d+(?:\.\d+)?)\s*%\s*植物胜肽/);return[/胜肽/.test(r)?(e?e[1]+`% `:``)+`plant peptides`:``,/玻尿酸/.test(r)?`hyaluronic acid`:``].filter(Boolean).join(` and `)}if(/28\s*天.{0,24}保湿/.test(r))return`Hydration assessed in a 28-day volunteer self-assessment`;if(/钛合金/.test(r))return`Titanium alloy construction`;if(/续航/.test(i)&&/实测中|待.{0,12}测试/.test(r))return`Battery testing is in progress`;if(/固件/.test(i)&&/不开源/.test(r))return`Firmware is closed-source`;if(/USB-C/i.test(r))return`USB-C charging`;let u=r.match(/(\d+)\s*颗全向麦\s*\+\s*(\d+)\s*颗骨传导/);return u?`${u[1]} omnidirectional mics + ${u[2]} bone-conduction mic`:/骨传导/.test(r)&&!/麦|mic/i.test(r)?`Bone-conduction audio`:/^(?:产品名称|素材要点)$/.test(e.label)&&/\b(?:product brief|draft)\b/i.test(r)?``:english(r)}function traceFor(e){return e?{factLabel:e.label,factQuote:e.kind===`conflict`?e.value:e.quote||e.value,factSource:e.source,conflictDecision:e.kind===`conflict`?`已拍板 `+(e.customValue||e.value.match(/^[\d.]+\s*[a-z]+/i)?.[0]||e.options?.find(t=>t.id===e.selectedOption)?.label||e.value):void 0}:{}}function relatedFact(e,t){let r=[e.factRef,e.term].filter(e=>!!e),i=t.filter(e=>r.some(t=>e.value.toLowerCase().includes(t.toLowerCase())));if(i.length)return i[0];let a=t.filter(t=>t.label===e.factRef||t.label===e.term);return a.length===1?a[0]:void 0}var copyByCategory={hardware:[`Design made for everyday use`,`Explore how it fits into your day.`],appliance:[`Made for your daily routine`,`Explore the design and how to use it.`],skincare:[`A place in your daily skincare routine`,`Get to know the formula and directions for use.`],general:[`Discover the details`,`Get to know the product before you choose.`]};function assembleProductCopy(e,t={}){let r=confirmedProductFacts(e).filter(t=>!isDraftEvidence(e,t)),i=detectProductCategory(e),a=e.productCopy,o=/PulseRing X1/i.test(e.name),s=r.some(e=>/钛合金|titanium/i.test(e.value)),c=e.name.split(/\s*[·—|]|[\p{Script=Han}]/u)[0].trim()||e.name.split(/\s*[·—|]/u)[0].match(/[A-Za-z][A-Za-z0-9 .+-]{1,40}/)?.[0].trim()||`PRODUCT`,l=o?`Smart Ring · Kickstarter Launch`:{US:`North America`,EU:`Europe`,JP:`Japan`,GCC:`Gulf Region`}[e.market]+` · Product Introduction`,u=r.filter(e=>e.label!==`产品名称`).map((e,t)=>{let r=factText(e,s),i=o?/PCB|主板/.test(e.label)?0:/防水/.test(e.label)?1:/重量/.test(e.label)?2:20+t:/重量|电池|防水|成分|实测|Bar/i.test(e.label+` `+r)?t:10+t;return{text:r,trace:traceFor(e),fact:e,priority:i}}).filter(e=>e.text),d=e.facts.filter(e=>e.kind===`conflict`&&e.selectedOption===`omit`);for(let t of e.insights.filter(e=>e.enabled&&!isJargonRule(e))){let i=english(t.localized);if(!i||d.some(e=>[t.term,t.factRef,i].some(t=>t&&(e.label.includes(t)||/Apple Health/i.test(e.label)&&/Apple Health/i.test(t)))))continue;let a=relatedFact(t,r),s=a?void 0:e.sources.map(e=>({source:e.name,quote:e.content?.split(/\r?\n/).find(e=>[t.factRef,t.term].some(t=>t&&e.toLowerCase().includes(t.toLowerCase())))})).find(e=>e.quote),c={...s?{factLabel:`原始资料 · 待核验`,factSource:s.source,factQuote:s.quote}:{},...traceFor(a),insightTerm:t.term,insightLiteral:t.literal,insightLocalized:t.localized,zhihuUrl:t.zhihuUrl??zhihuSearchUrl(t.term+` 出海 英文 文案`)},l=u.find(e=>a&&e.fact===a&&!e.trace.insightTerm),f=l&&(a?.kind===`conflict`||findQuantities(l.text).some(e=>!findQuantities(i).some(t=>t.metric===e.metric)));l&&!f?Object.assign(l,{text:i,trace:c}):u.push({text:i,trace:c,fact:a,priority:l?l.priority+10:o?30:4})}u.sort((e,t)=>e.priority-t.priority);let f=u.filter((e,t)=>u.findIndex(t=>t.text===e.text)===t),[p,m]=copyByCategory[i],h=a?{posterRatio:a.posterRatio,posterTheme:a.posterTheme,posterLayout:a.posterLayout,posterDesign:a.posterDesign,productImageDataUrl:a.productImageDataUrl,aiPosters:a.aiPosters,posterSource:a.posterSource,aiPosterTemplate:a.aiPosterTemplate,aiPosterText:a.aiPosterText}:void 0,g={brand:c.toUpperCase(),eyebrow:l,headline:o?`Wellness, Designed for Everyday Wear.`:e.isDemo&&a?.headline||p,subheadline:e.isDemo&&a?.subheadline||m,bullets:[],cta:e.market===`JP`?`Learn more`:e.tone===`自然生活化`?`See how it works`:e.tone===`高转化口播`?o?`Reserve your ring`:`Shop now`:e.tone===`强冲突快节奏`?`Take a closer look`:o?`Reserve Early Bird`:`Explore product details`,posterRatio:`portrait`,posterTheme:defaultPosterTheme,posterDesign:3,...h,posterLayout:a?.posterLayout??(e.id,`editorial`)},_=[],v=(e,t)=>{e&&!_.some(t=>t.text===e)&&_.push({text:e,trace:t})},y=decisions(e);for(let{finding:t,option:r}of y){let i=english(r.preview);if(`dimension`in t&&t.dimension===`度量衡习惯`&&t.copyMatch&&i){let a=[...t.copyMatch.matchAll(/[\d.]+|[a-z]+|克|米/gi)].map(e=>(e[0]===`克`?`g`:e[0]===`米`?`m`:e[0]).replace(/[.*+?^${}()|[\]\\]/g,`\\$&`)).join(`\\s*`),o=RegExp(`(?<![\\d.])`+a+`(?![\\w.])`,`i`),s=i.match(e.market===`US`?/[\d.]+\s*(?:ft|oz|lbs?)\b/i:/[\d.-]+\s*(?:g|kg|°C)/i)?.[0];for(let t of f.filter(e=>o.test(e.text)))t.trace.unitTag||(t.text=t.text.replace(o,i),t.trace.unitTag=(e.market===`US`?`美区 `:`欧盟 `)+(s??i),t.trace.complianceTag=r.label);continue}let a=(`clause`in t?t.clause:t.dimension)+` · `+r.label;if(`injectDisclaimer`in t&&t.injectDisclaimer&&r.id===`rewrite`&&(g.disclaimer=[...new Set([g.disclaimer,t.injectDisclaimer])].filter(Boolean).join(` `)),`dimension`in t&&t.dimension===`符号数字色彩`){g.headline=i||p;continue}if(`dimension`in t&&t.dimension===`幽默与语境`){g.cta=i||`Learn more`;continue}if(t.copyKey&&!t.copyKey.startsWith(`bullet:`)&&t.copyMatch&&readProductField(g,t.copyKey).toLowerCase().includes(t.copyMatch.toLowerCase())){writeProductField(g,t.copyKey,i);continue}let o=t.copyMatch&&f.find(e=>e.text.toLowerCase().includes(t.copyMatch.toLowerCase()));o?(o.text=i,o.trace.complianceTag=a):i&&!/^\d|^(?:IP\d|(?:See|Explore|View) the (?:product|verified|current))/i.test(i)&&v(i,{factLabel:t.location,factQuote:t.excerpt,complianceTag:a})}for(let t of f)t.text&&scanProductCopyGuard({...e,productCopy:{...g,brand:``,eyebrow:``,headline:``,subheadline:``,cta:``,disclaimer:``,bullets:[t.text]}}).length&&(t.text=t.fact?factText(t.fact,s):``,t.trace.insightTerm&&(t.trace=traceFor(t.fact)));let b=f.filter(t=>t.text&&!scanProductCopyGuard({...e,productCopy:{...g,brand:``,eyebrow:``,headline:``,subheadline:``,cta:``,disclaimer:``,bullets:[t.text]}}).length),x=b.find(e=>e.trace.insightTerm===`高密度堆料主板`)?.text.match(/\b\d+[- ]layer PCB\b/i)?.[0],S=y.some(({finding:e})=>e.copyKey===`headline`||`dimension`in e&&e.dimension===`符号数字色彩`);o&&x&&!S&&(g.headline=`Precision Wellness, Engineered on a `+x.replace(/layer/i,`Layer`)+`.`);let C=b.slice(0,3);for(let e of b.slice(3))v(e.text,e.trace);let w=_.filter(({text:t})=>!scanProductCopyGuard({...e,productCopy:{...g,brand:``,eyebrow:``,headline:``,subheadline:t,cta:``,disclaimer:``,bullets:[]}}).length);g.bullets=Array.from({length:3},(e,t)=>C[t]?.text??``),g.bulletTraces=Array.from({length:3},(e,t)=>C[t]?.trace??{});let T=({text:e,trace:t})=>/exports data to Apple Health at launch/i.test(e)?0:/battery testing is in progress/i.test(e)?1:t.unitTag||t.conflictDecision||findQuantities(e).length?2:3,E=[];g.supplementalTraces=[];for(let{text:e,trace:t}of w.sort((e,t)=>T(e)-T(t))){let r=sentence(e);if(!(/[.!?]\s+[A-Z]/.test(r)||[...E,r].join(` `).length>135)&&(E.push(r),g.supplementalTraces.push(t),E.length===2))break}g.subheadline=E.join(` `)||g.subheadline;for(let t of scanProductCopyGuard({...e,productCopy:g})){let e=t.fieldKey===`headline`?p:t.fieldKey===`brand`?`PRODUCT`:t.fieldKey===`cta`?`Learn more`:t.fieldKey===`subheadline`?m:``;writeProductField(g,t.fieldKey,e),t.fieldKey===`subheadline`&&(g.supplementalTraces=[])}if(g.syncedFingerprint=computeProductUpstreamFingerprint(e),g.userEditedFields=t.preserveUserEdits?[...a?.userEditedFields??[]]:[],a)for(let e of productTextFields)g.userEditedFields.includes(e)&&writeProductField(g,e,readProductField(a,e));return g}var state={configured:!1,loggedIn:!1,user:null};function currentZhihuUser(){return state.loggedIn?state.user:null}var esc$1=e=>e.replace(/[&<>"']/g,e=>`&#${e.charCodeAt(0)};`);function renderZhihuAuthChip(e=`sidebar`){if(!state.configured)return`<span data-zhihu-auth="${e}" hidden></span>`;let t=`zb-zauth zb-zauth-${e}`;return state.loggedIn&&state.user?`<span data-zhihu-auth="${e}" class="${t}">${/^https:\/\//.test(state.user.avatar)?`<img src="${esc$1(state.user.avatar)}" alt="" class="zb-zauth-avatar" referrerpolicy="no-referrer" />`:`<span class="zb-zauth-avatar zb-zauth-fallback">知</span>`}<span class="zb-zauth-name">${esc$1(state.user.name)}</span>
+      <button type="button" class="zb-zauth-out" onclick="window.zbZhihuLogout()">退出</button></span>`:`<button type="button" data-zhihu-auth="${e}" class="${t} zb-zauth-login" onclick="window.zbZhihuLogin()">
+    <span class="zb-zauth-avatar zb-zauth-fallback">知</span>使用知乎账号登录</button>`}function repaint(){document.querySelectorAll(`[data-zhihu-auth]`).forEach(e=>{e.outerHTML=renderZhihuAuthChip(e.dataset.zhihuAuth||`sidebar`)})}async function hydrateZhihuAuth(){try{let e=await fetch(`/api/auth/me`,{credentials:`same-origin`});e.ok&&(state=await e.json())}catch{}repaint();let e=new URLSearchParams(location.hash.split(`?`)[1]??``).get(`zhihu_login`);if(e){let t={ok:state.user?`已用知乎账号「${state.user.name}」登录`:`知乎登录成功`,expired:`登录已过期，请重新点一次「使用知乎账号登录」`};window.zbToast?.(t[e]??`知乎登录没有完成，请稍后再试`),history.replaceState(null,``,location.hash.split(`?`)[0]||`#/landing`)}}function installZhihuAuth(){window.zbZhihuLogin=()=>{location.href=`/api/auth/zhihu/login?next=${encodeURIComponent(`/`+(location.hash||`#/landing`))}`},window.zbZhihuLogout=async()=>{await fetch(`/api/auth/logout`,{method:`POST`,credentials:`same-origin`}).catch(()=>{}),state={...state,loggedIn:!1,user:null},repaint(),window.zbToast?.(`已退出知乎账号`)},document.addEventListener(`htmx:afterSettle`,repaint),hydrateZhihuAuth()}var SCENARIOS=[`product`,`drama`],NAV_ITEM=`zb-nav-item flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors`;function nextResumeStep(e){return e.facts.some(t=>e.scenario===`product`?isFactPending(t):t.status===`pending`)||!store.isStepUnlocked(e,`insights`)?`materials`:store.isStepUnlocked(e,`review`)?store.isStepUnlocked(e,`content`)?`content`:`review`:`insights`}function projectGroup(e,t,r){let i=SCENARIO_META[e].label;return`
     <section class="space-y-1" aria-label="${i}">
       <h2 data-sidebar-label class="zb-sidebar-group px-2.5 pb-1">${i}</h2>
       ${t.map(e=>{let t=e.id===r,i=`workbench/${e.id}/${nextResumeStep(e)}`,a=store.openCount(e),o=escapeHtml(e.name),s=escapeHtml(e.name.replace(/^[《「『]/,``).slice(0,2)),c=`${o} · ${e.market}${a?` · 待处理 ${a}`:``}`;return`
@@ -1125,6 +1138,7 @@ endstream
 
         <div class="flex shrink-0 flex-col gap-1 border-t border-white/10 p-3">
           ${engineStatusCard()}
+          ${renderZhihuAuthChip(`sidebar`)}
           <button type="button" data-theme-toggle class="btn justify-start text-[#c4d7f2]" data-variant="ghost" data-size="sm"
             aria-label="切换深浅色模式" title="切换深浅色模式">${themeIcon()}<span data-sidebar-label>深浅色切换</span></button>
           <a href="#/landing" hx-get="/hx/landing" hx-target="#main-view" class="btn justify-start text-[#c4d7f2]" data-variant="ghost" data-size="sm"
@@ -1142,7 +1156,7 @@ endstream
           </div>
           ${e.rightPanel?`
             <div data-right-panel-backdrop class="workspace-right-backdrop fixed inset-0 z-30 bg-[#030a18]/55 backdrop-blur-[2px]" aria-hidden="true"></div>
-            <aside id="workspace-right-panel" aria-label="海报实时预览" class="workspace-right-panel zb-stage min-h-0 w-[430px] shrink-0 flex-col border-l border-border">
+            <aside id="workspace-right-panel" aria-label="${escapeHtml(e.rightPanelLabel??`海报实时预览`)}" class="workspace-right-panel zb-stage min-h-0 w-[430px] shrink-0 flex-col border-l border-border">
               ${e.rightPanel}
             </aside>`:``}
         </div>
@@ -1298,7 +1312,7 @@ endstream
       <div class="zb-sc-head">
         <span class="zb-kicker zb-sc-kicker">${icon(`sparkles`,`size-3.5`)}短剧出海放映厅</span>
         <h2 class="zb-sc-title">同一句台词，<span>直译</span>与<span class="ok">本地化</span>是两种命运</h2>
-        <p class="zb-sc-sub">《豪门真千金归来》第 1 集 · 出海北美 TikTok。AI 通读全集 34 句，找出 ${t} 处直译会翻车的台词，每一处都附知乎原帖依据。</p>
+        <p class="zb-sc-sub">《豪门真千金归来》第 1 集 · 出海北美 TikTok。AI 通读全集 34 句，找出 ${t} 处逐字直译会翻车的台词，每一处都附知乎原帖依据。其中 6 处文化与投放风险，通用大模型直接翻译漏掉了 5 处。</p>
       </div>
 
       <div class="zb-sc-grid">
@@ -1356,7 +1370,36 @@ endstream
       </div>
     </div>
     <script type="application/json" id="drama-showcase-data">${JSON.stringify(e).replace(/</g,`\\u003c`)}<\/script>
-  </section>`}var LINE_MS=5600,FLIP_MS=2400,timer=0;function installDramaShowcase(){let e=()=>{let e=document.getElementById(`drama-showcase`);if(!e||e.dataset.bound)return;window.clearTimeout(timer),e.dataset.bound=`1`;let t=JSON.parse(document.getElementById(`drama-showcase-data`)?.textContent||`[]`),r=e.querySelector(`.zb-sc-phone`),i=window.matchMedia(`(prefers-reduced-motion: reduce)`).matches,a=0,o=`auto`,s=0,c=(t,r)=>{let i=e.querySelector(t);i&&(i.textContent=r)},l=i=>{a=(i+t.length)%t.length;let l=t[a];e.querySelectorAll(`.zb-sc-scenes img`).forEach(e=>e.classList.toggle(`on`,Number(e.dataset.i)===a)),e.querySelectorAll(`[data-sc-pick]`).forEach(e=>e.classList.toggle(`on`,Number(e.dataset.scPick)===a)),c(`.zb-sc-en.lit`,l.literal),c(`.zb-sc-en.loc`,l.localized),c(`.zb-sc-zh`,l.zh),c(`.zb-sc-misread span`,l.misread),r.dataset.mode=o===`localized`?`localized`:`literal`;let u=r.querySelector(`.zb-sc-progress i`);u&&(u.style.animation=`none`,u.offsetWidth,u.style.animation=``),s=performance.now()+FLIP_MS},u=()=>{e.isConnected&&(o===`auto`&&r.dataset.mode===`literal`&&performance.now()>=s&&(r.dataset.mode=`localized`),timer=window.setTimeout(u,200))},d=0,f=()=>{window.clearInterval(d),i||o!==`auto`||(d=window.setInterval(()=>{e.isConnected?l(a+1):window.clearInterval(d)},LINE_MS))};e.addEventListener(`click`,t=>{let i=t.target,a=i.closest(`[data-sc-pick]`),s=i.closest(`[data-sc-mode]`);a?(l(Number(a.dataset.scPick)),f()):s&&(o=s.dataset.scMode,e.querySelectorAll(`[data-sc-mode]`).forEach(e=>e.setAttribute(`aria-checked`,String(e===s))),r.dataset.mode=o===`localized`?`localized`:o===`literal`?`literal`:r.dataset.mode,r.classList.toggle(`paused`,o!==`auto`),f())}),i&&(o=`literal`,e.querySelectorAll(`[data-sc-mode]`).forEach(e=>e.setAttribute(`aria-checked`,String(e.dataset.scMode===`literal`)))),l(0),u(),f()};document.addEventListener(`htmx:afterSettle`,e),e()}function wrapDialog(e,t,r,i=`max-w-lg`){return`
+  </section>`}var LINE_MS=5600,FLIP_MS=2400,timer=0;function installDramaShowcase(){let e=()=>{let e=document.getElementById(`drama-showcase`);if(!e||e.dataset.bound)return;window.clearTimeout(timer),e.dataset.bound=`1`;let t=JSON.parse(document.getElementById(`drama-showcase-data`)?.textContent||`[]`),r=e.querySelector(`.zb-sc-phone`),i=window.matchMedia(`(prefers-reduced-motion: reduce)`).matches,a=0,o=`auto`,s=0,c=(t,r)=>{let i=e.querySelector(t);i&&(i.textContent=r)},l=i=>{a=(i+t.length)%t.length;let l=t[a];e.querySelectorAll(`.zb-sc-scenes img`).forEach(e=>e.classList.toggle(`on`,Number(e.dataset.i)===a)),e.querySelectorAll(`[data-sc-pick]`).forEach(e=>e.classList.toggle(`on`,Number(e.dataset.scPick)===a)),c(`.zb-sc-en.lit`,l.literal),c(`.zb-sc-en.loc`,l.localized),c(`.zb-sc-zh`,l.zh),c(`.zb-sc-misread span`,l.misread),r.dataset.mode=o===`localized`?`localized`:`literal`;let u=r.querySelector(`.zb-sc-progress i`);u&&(u.style.animation=`none`,u.offsetWidth,u.style.animation=``),s=performance.now()+FLIP_MS},u=()=>{e.isConnected&&(o===`auto`&&r.dataset.mode===`literal`&&performance.now()>=s&&(r.dataset.mode=`localized`),timer=window.setTimeout(u,200))},d=0,f=()=>{window.clearInterval(d),i||o!==`auto`||(d=window.setInterval(()=>{e.isConnected?l(a+1):window.clearInterval(d)},LINE_MS))};e.addEventListener(`click`,t=>{let i=t.target,a=i.closest(`[data-sc-pick]`),s=i.closest(`[data-sc-mode]`);a?(l(Number(a.dataset.scPick)),f()):s&&(o=s.dataset.scMode,e.querySelectorAll(`[data-sc-mode]`).forEach(e=>e.setAttribute(`aria-checked`,String(e===s))),r.dataset.mode=o===`localized`?`localized`:o===`literal`?`literal`:r.dataset.mode,r.classList.toggle(`paused`,o!==`auto`),f())}),i&&(o=`literal`,e.querySelectorAll(`[data-sc-mode]`).forEach(e=>e.setAttribute(`aria-checked`,String(e.dataset.scMode===`literal`)))),l(0),u(),f()};document.addEventListener(`htmx:afterSettle`,e),e()}function renderHeroDuo(){return`
+    <div class="zb-duo" aria-label="两条出海业务：AI 短剧字幕与产品广告海报">
+      <figure class="zb-duo-poster">
+        <img src="/assets/landing-poster-dingtalk.webp" alt="钉钉 DingTalk A1 AI 商业海报：Every Meeting, Captured. With Everyone's Consent." width="880" height="1100" loading="eager" decoding="async" />
+        <figcaption><span class="zb-duo-tag">产品广告与海报</span><span class="zb-duo-note">「无感记录」→ With Everyone's Consent</span></figcaption>
+      </figure>
+      <figure class="zb-duo-phone">
+        <div class="zb-duo-screen">
+          <img src="/assets/drama/heir-ep01/scene-02.webp" alt="示例短剧《豪门真千金归来》剧照：继母在台阶上拦住女主" width="720" height="1280" loading="eager" decoding="async" />
+          <div class="zb-duo-island" aria-hidden="true"></div>
+          <div class="zb-duo-subs" aria-hidden="true">
+            <p class="lit">Your ghost is still lingering?</p>
+            <p class="loc">Why do you keep coming back?</p>
+            <p class="zh">你怎么阴魂不散？</p>
+          </div>
+        </div>
+        <figcaption><span class="zb-duo-tag">AI 短剧字幕</span><span class="zb-duo-note">「阴魂不散」直译像灵异片</span></figcaption>
+      </figure>
+    </div>`}function renderJudgePath(){return`
+  <section id="judge-path" class="zb-jp scroll-mt-28 px-3 pt-10 sm:px-5" aria-label="评委 3 分钟体验路径">
+    <div class="mx-auto max-w-6xl">
+      <div class="zb-jp-head"><span class="zb-kicker text-primary">3 分钟看懂</span><h2>免登录，五步走完两条业务和知乎闭环</h2></div>
+      <ol class="zb-jp-list">
+        ${[{time:`30 秒`,title:`放映厅里看一句台词怎么翻车`,detail:`按播放，00:08 第 3 句出现红点；点开证据卡：原句 → 逐字直译 → 海外理解 → 本地化 → 知乎原帖。`,attrs:`hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view" hx-swap="innerHTML"`},{time:`30 秒`,title:`直译对照与一剧四市场`,detail:`切到「直译对照」，风险句字幕闪红；打开「四市场对照」，英、阿、日、西四块屏同步播放。`,attrs:`hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view" hx-swap="innerHTML"`},{time:`60 秒`,title:`上传你自己的字幕`,detail:`新建短剧项目，上传任意 .srt；约 30 秒后 AI 标出直译会翻车的台词，建议由你一键采用或逐条决定。`,attrs:`hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML"`},{time:`45 秒`,title:`科技产品：推广初稿 × 官方原件逐句对账`,detail:`钉钉 AI 录音卡首屏：「无感记录」照搬官方中文宣传语，在美国十余州违法；点「按此试改」看风险分实时下降。`,attrs:`hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML"`},{time:`15 秒`,title:`回知乎去`,detail:`任一项目点「写回知乎」：匹配知乎上适合回答的问题，用本项目真实改写记录生成回答草稿，由你确认后发布。`,attrs:`hx-get="/hx/workbench/heir-ep01/insights" hx-target="#main-view" hx-swap="innerHTML"`}].map((e,t)=>`<li><button type="button" class="zb-jp-step" ${e.attrs}>
+          <span class="zb-jp-num">${t+1}</span>
+          <span class="zb-jp-body"><span class="zb-jp-title">${e.title}<em>${e.time}</em></span><span class="zb-jp-detail">${e.detail}</span></span>
+        </button></li>`).join(``)}
+      </ol>
+    </div>
+  </section>`}function wrapDialog(e,t,r,i=`max-w-lg`){return`
     <div data-modal-backdrop class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
       <div class="w-full ${i} max-h-[90vh] flex flex-col rounded-xl border border-border bg-card shadow-lg overflow-hidden">
         <div class="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4">
@@ -1584,7 +1627,23 @@ endstream
           >知道了</button>
         </div>
       </div>
-    `)}var CRC_TABLE=new Uint32Array(256);for(let e=0;e<256;e++){let t=e;for(let e=0;e<8;e++)t=t&1?3988292384^t>>>1:t>>>1;CRC_TABLE[e]=t>>>0}function crc32(e){let t=4294967295;for(let r=0;r<e.length;r++)t=CRC_TABLE[(t^e[r])&255]^t>>>8;return(t^4294967295)>>>0}function buildZipBlob(e){let t=new TextEncoder,r=[],i=[],a=0;for(let o of e){let e=t.encode(o.name),s=o.data,c=crc32(s),l=s.length,u=new ArrayBuffer(30+e.length),d=new DataView(u);d.setUint32(0,67324752,!0),d.setUint16(4,20,!0),d.setUint16(6,2048,!0),d.setUint16(8,0,!0),d.setUint16(10,0,!0),d.setUint16(12,0,!0),d.setUint32(14,c,!0),d.setUint32(18,l,!0),d.setUint32(22,l,!0),d.setUint16(26,e.length,!0),d.setUint16(28,0,!0),new Uint8Array(u,30).set(e),r.push(new Uint8Array(u),s);let f=new ArrayBuffer(46+e.length),p=new DataView(f);p.setUint32(0,33639248,!0),p.setUint16(4,20,!0),p.setUint16(6,20,!0),p.setUint16(8,2048,!0),p.setUint16(10,0,!0),p.setUint16(12,0,!0),p.setUint16(14,0,!0),p.setUint32(16,c,!0),p.setUint32(20,l,!0),p.setUint32(24,l,!0),p.setUint16(28,e.length,!0),p.setUint16(30,0,!0),p.setUint16(32,0,!0),p.setUint16(34,0,!0),p.setUint16(36,0,!0),p.setUint32(38,0,!0),p.setUint32(42,a,!0),new Uint8Array(f,46).set(e),i.push(new Uint8Array(f)),a+=30+e.length+l}let o=i.reduce((e,t)=>e+t.length,0),s=new ArrayBuffer(22),c=new DataView(s);c.setUint32(0,101010256,!0),c.setUint16(4,0,!0),c.setUint16(6,0,!0),c.setUint16(8,e.length,!0),c.setUint16(10,e.length,!0),c.setUint32(12,o,!0),c.setUint32(16,a,!0),c.setUint16(20,0,!0);let l=[...r.map(e=>new Uint8Array(e)),...i.map(e=>new Uint8Array(e)),new Uint8Array(s)];return new Blob(l,{type:`application/zip`})}var tabs=[[`primary`,`英文广告与落地页文案`],[`posters`,`多尺寸高清海报`],[`compliance`,`合规与礼节体检报告`],[`knowledge`,`中英口径与知乎草稿`]],creatorUrl=`https://zhuanlan.zhihu.com/write`,privacyNote=`发帖前请自行确认企业敏感信息脱敏与授权`,previewId=`export-preview`,draftId=`product-zhihu-draft`,fullId=`product-full-delivery`,sourceLabels$1={live:`知乎实检`,cache:`知乎缓存`,seed:`知乎站内检索`,ai_inferred:`AI 语境推断`,custom:`自定义规则`};function zhihuLink(e,t){return(t&&/^https:\/\/(?:[\w-]+\.)*zhihu\.com\/[^\s<>"\\]*$/i.test(t)?t:zhihuSearchUrl(e+` 出海 英文`)).replaceAll(`|`,`%7C`)}function terminologyLink(e){let t=e.sourceMode===`live`||e.sourceMode===`cache`||e.sourceMode===`custom`&&e.zhihuUrl&&!/^https:\/\/www\.zhihu\.com\/search\?/i.test(e.zhihuUrl),r=zhihuLink(e.term,e.zhihuUrl).replaceAll(`(`,`%28`).replaceAll(`)`,`%29`);return`[`+(t?`查看来源`:`站内检索`)+`](`+r+`)`}function primaryDocument(e,t){let r=e.productCopy,i=confirmedProductFacts(e),a=e=>e?.trim()?markdownLine(e):`—`;return[`# `+markdownLine(e.name),``,`- **Market** · `+markdownLine(MARKET_META[e.market].label),`- **Channel** · `+markdownLine(e.channel),`- **Tone** · `+markdownLine(e.tone),...productRiskLines(e,t.blockers),``,`**Brand** · `+a(r?.brand),``,`**Eyebrow** · `+a(r?.eyebrow),``,`## Headline`,a(r?.headline),``,`## Subheadline`,a(r?.subheadline),``,`## Key selling points`,...[0,1,2].flatMap(e=>{let t=r?.bullets[e],i=r?.bulletTraces?.[e],o=r?.userEditedFields?.includes(`bullet:`+e);return[e+1+`. `+a(t),!o&&i?.factSource?`   - 事实来源 · `+markdownLine([i.factLabel,i.factSource,i.factQuote].filter(Boolean).join(` · `)):`   - 事实来源 · `+(o?`此条已手改，请复核事实出处`:`暂无对应的事实来源记录`),!o&&i?.insightTerm?`   - 知乎转译 · `+markdownLine(i.insightTerm)+` → `+markdownLine(i.insightLocalized||t||``)+` · [知乎](<`+zhihuLink(i.insightTerm,i.zhihuUrl)+`>)`:`   - 知乎转译 · 暂无对应记录`]}),``,`## Technical specifications`,`| 规格 | 核验结果 | 事实来源 |`,`| --- | --- | --- |`,...[...i,...t.pendingFacts].map(e=>markdownRow(e.label,factDecision(e),e.source)),...!i.length&&!t.pendingFacts.length?[markdownRow(`暂无规格记录`,`—`,`—`)]:[],``,`## CTA`,a(r?.cta),``,`## Disclaimer`,a(r?.disclaimer)].join(`
+    `)}var esc=e=>e.replace(/[&<>"']/g,e=>`&#${e.charCodeAt(0)};`),isPost$1=e=>/zhihu\.com\/question\/\d+/.test(e);function collect(e){return{insights:e.insights.filter(e=>e.enabled).slice(0,8).map(e=>`「${e.term}」直译 ${e.literal||`（无）`} → 改为 ${e.localized.replace(/\n/g,` `)}${e.reason?`（${e.reason}）`:``}`),complianceFixes:[...e.culturalFindings,...e.adLawFindings].slice(0,8).map(e=>{let t=e.options.find(t=>t.id===e.selectedOption);return`${e.title}：${t?`采用「${t.preview}」`:`待决定`}${e.reason?`（${e.reason}）`:``}`}),decisions:e.facts.filter(e=>e.status===`confirmed`).slice(0,6).map(e=>`${e.label}：${e.value}`)}}function open(e){let t=document.getElementById(`modal-root`);t&&(t.innerHTML=e,window.htmx?.process(t))}function body(e,t,r){let i=currentZhihuUser(),a=i?`<p class="text-xs text-muted-foreground">已用知乎账号「${esc(i.name)}」登录：草稿按你的身份整理，仍需你确认后在知乎发布。</p>`:`<p class="text-xs text-muted-foreground">草稿只基于本项目真实的改写与排查记录生成，不会自动发布，由你确认后在知乎发布。</p>`;if(t===`loading`)return`${a}<div class="zb-gb-loading"><span class="zb-gb-spin" aria-hidden="true"></span>正在匹配知乎上的相关问题，并整理复盘草稿…</div>`;let o=r?.questions??[];return`
+    ${a}
+    <section class="mt-3 space-y-2">
+      <h3 class="text-sm font-semibold text-foreground">适合回答的知乎问题 <span class="ml-1 text-[11px] font-normal text-muted-foreground">${o.some(e=>e.source!==`zhihu_search_link`)?`知乎问题推荐实时匹配`:`暂未匹配到问题，先给出知乎检索入口`}</span></h3>
+      <ul class="space-y-1.5">
+        ${o.map(e=>`<li><a class="zb-gb-q" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">
+          <span class="zb-gb-q-mark">${isPost$1(e.url)?`问`:`搜`}</span><span class="min-w-0 truncate">${esc(e.title)}</span></a></li>`).join(``)}
+      </ul>
+    </section>
+    <section class="mt-4 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-semibold text-foreground">复盘回答草稿（可直接修改）</h3>
+        <button type="button" class="btn" data-variant="primary" data-size="xs" onclick="window.zbZhihuCopyDraft()">复制草稿</button>
+      </div>
+      <textarea id="zb-gb-draft" class="textarea w-full font-mono text-xs leading-relaxed" rows="14">${esc(r?.draft??``)}</textarea>
+      <p class="text-[11px] text-muted-foreground">${esc(e.name)} · 草稿已保存到项目，可在导出交付包中再次找到。</p>
+    </section>`}window.zbZhihuGiveBack=async e=>{let t=store.list().find(t=>t.id===e);if(!t)return;let r=`写回知乎`,i=`从知乎来，回知乎去：把这次的改写经验整理成回答，留给下一个出海团队`;if(t.zhihuFeedback?.draft){open(wrapDialog(r,i,body(t,`ready`,t.zhihuFeedback),`max-w-2xl`));return}open(wrapDialog(r,i,body(t,`loading`),`max-w-2xl`));let{insights:a,complianceFixes:o,decisions:s}=collect(t),c=await generateZhihuFeedback({projectId:t.id,productName:t.name.replace(/\s*·\s*短剧字幕\s*$/,``),market:t.market,decisions:s,insights:a,complianceFixes:o,redteamFindings:[],scenario:t.scenario});!c.ok||!c.draft?open(wrapDialog(r,i,`<p class="text-sm text-muted-foreground">暂时没能生成草稿，请稍后再试。</p>`,`max-w-2xl`)):(t.zhihuFeedback={mode:c.mode??`seed`,questions:c.questions??[],draft:c.draft},store.save(t.id),document.getElementById(`modal-root`)?.childElementCount&&open(wrapDialog(r,i,body(t,`ready`,t.zhihuFeedback),`max-w-2xl`)))},window.zbZhihuCopyDraft=()=>{let e=document.getElementById(`zb-gb-draft`)?.value??``;navigator.clipboard?.writeText(e).then(()=>window.zbToast?.(`草稿已复制，去知乎问题下粘贴发布即可`),()=>window.zbToast?.(`复制失败，请手动全选复制`))};var CRC_TABLE=new Uint32Array(256);for(let e=0;e<256;e++){let t=e;for(let e=0;e<8;e++)t=t&1?3988292384^t>>>1:t>>>1;CRC_TABLE[e]=t>>>0}function crc32(e){let t=4294967295;for(let r=0;r<e.length;r++)t=CRC_TABLE[(t^e[r])&255]^t>>>8;return(t^4294967295)>>>0}function buildZipBlob(e){let t=new TextEncoder,r=[],i=[],a=0;for(let o of e){let e=t.encode(o.name),s=o.data,c=crc32(s),l=s.length,u=new ArrayBuffer(30+e.length),d=new DataView(u);d.setUint32(0,67324752,!0),d.setUint16(4,20,!0),d.setUint16(6,2048,!0),d.setUint16(8,0,!0),d.setUint16(10,0,!0),d.setUint16(12,0,!0),d.setUint32(14,c,!0),d.setUint32(18,l,!0),d.setUint32(22,l,!0),d.setUint16(26,e.length,!0),d.setUint16(28,0,!0),new Uint8Array(u,30).set(e),r.push(new Uint8Array(u),s);let f=new ArrayBuffer(46+e.length),p=new DataView(f);p.setUint32(0,33639248,!0),p.setUint16(4,20,!0),p.setUint16(6,20,!0),p.setUint16(8,2048,!0),p.setUint16(10,0,!0),p.setUint16(12,0,!0),p.setUint16(14,0,!0),p.setUint32(16,c,!0),p.setUint32(20,l,!0),p.setUint32(24,l,!0),p.setUint16(28,e.length,!0),p.setUint16(30,0,!0),p.setUint16(32,0,!0),p.setUint16(34,0,!0),p.setUint16(36,0,!0),p.setUint32(38,0,!0),p.setUint32(42,a,!0),new Uint8Array(f,46).set(e),i.push(new Uint8Array(f)),a+=30+e.length+l}let o=i.reduce((e,t)=>e+t.length,0),s=new ArrayBuffer(22),c=new DataView(s);c.setUint32(0,101010256,!0),c.setUint16(4,0,!0),c.setUint16(6,0,!0),c.setUint16(8,e.length,!0),c.setUint16(10,e.length,!0),c.setUint32(12,o,!0),c.setUint32(16,a,!0),c.setUint16(20,0,!0);let l=[...r.map(e=>new Uint8Array(e)),...i.map(e=>new Uint8Array(e)),new Uint8Array(s)];return new Blob(l,{type:`application/zip`})}var tabs=[[`primary`,`英文广告与落地页文案`],[`posters`,`多尺寸高清海报`],[`compliance`,`合规与礼节体检报告`],[`knowledge`,`中英口径与知乎草稿`]],creatorUrl=`https://zhuanlan.zhihu.com/write`,privacyNote=`发帖前请自行确认企业敏感信息脱敏与授权`,previewId=`export-preview`,draftId=`product-zhihu-draft`,fullId=`product-full-delivery`,sourceLabels$1={live:`知乎实检`,cache:`知乎缓存`,seed:`知乎站内检索`,ai_inferred:`AI 语境推断`,custom:`自定义规则`};function zhihuLink(e,t){return(t&&/^https:\/\/(?:[\w-]+\.)*zhihu\.com\/[^\s<>"\\]*$/i.test(t)?t:zhihuSearchUrl(e+` 出海 英文`)).replaceAll(`|`,`%7C`)}function terminologyLink(e){let t=e.sourceMode===`live`||e.sourceMode===`cache`||e.sourceMode===`custom`&&e.zhihuUrl&&!/^https:\/\/www\.zhihu\.com\/search\?/i.test(e.zhihuUrl),r=zhihuLink(e.term,e.zhihuUrl).replaceAll(`(`,`%28`).replaceAll(`)`,`%29`);return`[`+(t?`查看来源`:`站内检索`)+`](`+r+`)`}function primaryDocument(e,t){let r=e.productCopy,i=confirmedProductFacts(e),a=e=>e?.trim()?markdownLine(e):`—`;return[`# `+markdownLine(e.name),``,`- **Market** · `+markdownLine(MARKET_META[e.market].label),`- **Channel** · `+markdownLine(e.channel),`- **Tone** · `+markdownLine(e.tone),...productRiskLines(e,t.blockers),``,`**Brand** · `+a(r?.brand),``,`**Eyebrow** · `+a(r?.eyebrow),``,`## Headline`,a(r?.headline),``,`## Subheadline`,a(r?.subheadline),``,`## Key selling points`,...[0,1,2].flatMap(e=>{let t=r?.bullets[e],i=r?.bulletTraces?.[e],o=r?.userEditedFields?.includes(`bullet:`+e);return[e+1+`. `+a(t),!o&&i?.factSource?`   - 事实来源 · `+markdownLine([i.factLabel,i.factSource,i.factQuote].filter(Boolean).join(` · `)):`   - 事实来源 · `+(o?`此条已手改，请复核事实出处`:`暂无对应的事实来源记录`),!o&&i?.insightTerm?`   - 知乎转译 · `+markdownLine(i.insightTerm)+` → `+markdownLine(i.insightLocalized||t||``)+` · [知乎](<`+zhihuLink(i.insightTerm,i.zhihuUrl)+`>)`:`   - 知乎转译 · 暂无对应记录`]}),``,`## Technical specifications`,`| 规格 | 核验结果 | 事实来源 |`,`| --- | --- | --- |`,...[...i,...t.pendingFacts].map(e=>markdownRow(e.label,factDecision(e),e.source)),...!i.length&&!t.pendingFacts.length?[markdownRow(`暂无规格记录`,`—`,`—`)]:[],``,`## CTA`,a(r?.cta),``,`## Disclaimer`,a(r?.disclaimer)].join(`
 `)}function zhihuDraft(e,t,r){let i=e.facts.filter(e=>e.kind===`conflict`&&e.selectedOption),a=e.productCopy,o=(a?.bulletTraces??[]).slice(0,3).flatMap((e,t)=>a?.bullets[t]&&!a.userEditedFields?.includes(`bullet:`+t)?[{trace:e,value:a.bullets[t]}]:[]),s=r.map(e=>{let t=o.find(({trace:t})=>t.insightTerm===e.term&&t.insightLocalized===e.localized);return`- 「`+markdownLine(e.term)+`」的直译是 “`+markdownLine(e.literal)+`”。本次启用的口径为 “`+markdownLine(e.localized)+`”。`+(e.reason?markdownLine(e.reason)+`。`:``)+(t?`当前成稿采用 “`+markdownLine(t.value)+`”。`:``)+` `+terminologyLink(e)}),c=[...[...t.adLaw,...t.cultural].filter(chosenTreatment),...t.blockers].slice(0,6),l=a?(a.userEditedFields??[]).map(e=>{let t=readProductField(a,e);return`- `+markdownLine(e)+(t?` 调整为 “`+markdownLine(t)+`”。`:` 已清空。`)}):[];return[`# 从中文初稿到海外广告 · `+markdownLine(e.name)+` 的改稿记录`,``,`这次面向 `+markdownLine(MARKET_META[e.market].label)+` 整理广告稿，投放渠道是 `+markdownLine(e.channel)+`。`,``,`## 先拍板事实，再写卖点`,...i.length?i.map(e=>`- `+markdownLine(e.label)+` · 本次拍板为「`+markdownLine(factDecision(e))+`」，依据为「`+markdownLine(e.source)+`」。`):[`当前项目暂无冲突拍板记录。`],...t.pendingFacts.length?[`还有 `+t.pendingFacts.length+` 项事实待确认，交付文档保留了待确认标记。`]:[],``,`## 把工程术语转成读者能理解的英文`,...s.length?s:[`当前项目暂无启用的转译口径。`],``,`## 记录被拦下的说法与处理方式`,...c.length?c.map(e=>{let t=chosenTreatment(e);return`- 「`+markdownLine(e.title)+`」命中 “`+markdownLine(e.copyMatch||e.excerpt)+`”。`+markdownLine(e.reason)+`。`+(t?`本次选择「`+markdownLine(t.label)+`」`+(t.preview?`，改写建议为 “`+markdownLine(t.preview)+`”。`:`。`):`这项风险仍未解除。`)}):[`当前项目暂无已选改写或未解除的阻断项。`],...e.productGuardHistory?.length?[``,`### 成稿守门记录`,...e.productGuardHistory.slice(-5).map(e=>`- `+markdownLine(e.field)+` 命中 “`+markdownLine(e.excerpt)+`”。`+(e.replacement===void 0?`润色候选已被拦下。`:e.replacement?`已换成 “`+markdownLine(e.replacement)+`”。`:`已清空命中字段。`))]:[],...l.length?[``,`### 当前人工改稿`,...l]:[],...t.warnings.length?[``,`当前成稿终检仍有 `+t.warnings.length+` 条告警，原文和原因见体检报告。`]:[],``,privacyNote+`。`].join(`
 `)}function knowledgeDocuments(e,t){let r=normalizeProductInsights(e.insights).filter(e=>e.enabled),i=e.zhihuFeedback?.draft?.trim()||zhihuDraft(e,t,r);return{full:[`# 中英术语口径表 · `+markdownLine(e.name),``,`| 中文原词 | 常见踩坑直译 | 推荐英文表达 | 来源标注 | 知乎链接 |`,`| --- | --- | --- | --- | --- |`,...r.map(e=>markdownRow(e.term,e.literal,e.localized,sourceLabels$1[e.sourceMode??`seed`],terminologyLink(e))),...r.length?[]:[markdownRow(`暂无启用规则`,`—`,`—`,`—`,`—`)],``,`---`,``,`## 知乎出海避坑草稿`,``,i].join(`
 `),draft:i}}function reviewBanner(e,t){let r=[[t.pendingFacts.length,`待确认`,`materials`,!1],[t.blockers.length,`未解除阻断`,`review`,!0],[t.warnings.length,`终检告警`,`content`,!0]];if(e.productCopy&&r.every(([e])=>!e))return`<p class="rounded-lg bg-secondary px-3 py-2 text-sm font-medium text-secondary-foreground">可安全交付 · 当前规则检查通过</p>`;let i=t=>[t,...t===`content`?[`review`]:[],`insights`,`materials`].find(t=>store.isStepUnlocked(e,t))??`materials`;return`<aside class="space-y-1 rounded-lg bg-muted px-3 py-2 text-sm">
@@ -1723,10 +1782,7 @@ endstream
         `)}
       </g>
     </svg>
-  `}function renderPosterWall(){return[{src:`/assets/landing-poster-dji.webp`,alt:`大疆 Osmo Action 5 Pro AI 商业海报：Dive to 65 ft. Dual Wireless Audio Built In.`,cls:`-rotate-2`},{src:`/assets/landing-poster-dingtalk.webp`,alt:`钉钉 DingTalk A1 AI 商业海报：Every Meeting, Captured. With Everyone's Consent.`,cls:`mt-10 rotate-2`}].map(e=>`
-      <figure class="${e.cls} overflow-hidden rounded-2xl shadow-[0_24px_48px_-16px_rgba(0,0,0,0.6)] ring-1 ring-white/15 transition-transform duration-500 hover:rotate-0 hover:-translate-y-1">
-        <img src="${e.src}" alt="${e.alt}" width="880" height="1100" loading="eager" decoding="async" class="block aspect-[4/5] h-auto w-full object-cover" />
-      </figure>`).join(``)}function renderKanshanStage(){return`
+  `}function renderKanshanStage(){return`
     <div
       id="hero-story-stage"
       data-hero-act="left"
@@ -1784,6 +1840,7 @@ endstream
             <button type="button" data-landing-section="landing-compliance" class="pill-nav-link cursor-pointer">合规引擎</button>
           </nav>
           <div class="col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-2 md:col-start-3">
+            ${renderZhihuAuthChip(`header`)}
             <button type="button" data-theme-toggle class="btn" data-variant="ghost" data-size="icon-sm"
               aria-label="切换深浅色模式" title="切换深浅色模式">${themeIcon()}</button>
             <button type="button" hx-get="/hx/projects" hx-target="#main-view" class="btn zb-btn-glow" data-variant="primary" data-size="sm">
@@ -1807,23 +1864,29 @@ endstream
                 中文内容出海的<br />认知转译工作台
               </h1>
               <p class="max-w-xl text-[15px] leading-relaxed text-[#dbe8ff]">
-                不止于字面翻译：把中文工程实据、知乎社区避坑共识与科技感产品海报引擎合为一体，把产品资料与短剧剧本变成能过审、能转化的海外成品。
+                短剧台词和产品文案，直译出海最容易翻车。AI 逐句找出会被海外观众误读、会触犯当地法规的说法，每处判断附知乎原帖依据，交付双语字幕与英文海报。
               </p>
-              <div class="flex flex-wrap items-center gap-3">
-                <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML"
-                  class="zb-banner-btn" style="min-height:2.75rem;padding:0 1.5rem;font-size:0.875rem">
-                  <span>开始使用</span>${icon(`arrowRight`,`size-4`)}
+              <div class="grid max-w-xl gap-2.5 sm:grid-cols-2">
+                <button type="button" hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view" hx-swap="innerHTML" class="zb-hero-case">
+                  <span class="zb-hero-case-tag">AI 短剧字幕</span>
+                  <span class="zb-hero-case-title">《豪门真千金归来》出海北美</span>
+                  <span class="zb-hero-case-sub">竖屏放映厅 · 34 句 · 4 种语言</span>
                 </button>
-                <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML"
-                  class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[0.65rem] bg-white/10 px-5 text-sm font-semibold text-white ring-1 ring-white/30 transition-colors hover:bg-white/18">
-                  体验案例：钉钉 AI 录音卡首次出海北美
+                <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML" class="zb-hero-case">
+                  <span class="zb-hero-case-tag">产品广告与海报</span>
+                  <span class="zb-hero-case-title">钉钉 AI 录音卡首次出海北美</span>
+                  <span class="zb-hero-case-sub">逐句对账 · 合规英文海报</span>
                 </button>
               </div>
+              <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML"
+                class="zb-banner-btn" style="min-height:2.6rem;padding:0 1.4rem;font-size:0.875rem">
+                <span>用我自己的素材开始</span>${icon(`arrowRight`,`size-4`)}
+              </button>
               <p class="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#03112a]/55 px-3 py-2 text-[12px] font-semibold text-[#cfe1ff] ring-1 ring-white/10">
                 ${icon(`sparkles`,`size-3.5 text-[#9cc6ff]`)}<span class="min-w-0">从知乎来，回知乎去 · 知乎社区生态闭环</span>
               </p>
               <dl class="grid max-w-md grid-cols-3 gap-2">
-                ${[[`4`,`步确定性流程`],[`4`,`大目标市场`],[`8`,`套科技海报配色`]].map(([e,t])=>`<div class="rounded-xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-white/10">
+                ${[[`2`,`条出海业务线`],[`4`,`大目标市场`],[`4`,`种字幕语言`]].map(([e,t])=>`<div class="rounded-xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-white/10">
                   <dt class="sr-only">${t}</dt>
                   <dd><span class="zb-num block text-2xl text-white">${e}</span><span class="mt-1 block text-[11px] text-[#bcd3f5]">${t}</span></dd>
                 </div>`).join(``)}
@@ -1831,8 +1894,7 @@ endstream
             </div>
 
             <div class="relative min-w-0">
-              <div class="zb-hero-wall mx-auto grid max-w-[30rem] grid-cols-2 gap-4 sm:gap-5">${renderPosterWall()}</div>
-              <span class="zb-kicker absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#03112a]/80 px-3 py-1 text-[10px] text-[#9cc6ff] ring-1 ring-white/15 backdrop-blur-sm">Seedream AI poster · DJI × DingTalk · 4:5</span>
+              ${renderHeroDuo()}
             </div>
           </div>
 
@@ -1853,6 +1915,8 @@ endstream
           </div>
         </div>
       </section>
+
+      ${renderJudgePath()}
 
       ${renderDramaShowcase()}
 
@@ -2029,176 +2093,254 @@ endstream
         </div>
       </footer>
     </div>
-  `}function zhihuLinkHref(e,t){return e&&/^https?:\/\//.test(e)?e:`https://www.zhihu.com/search?type=content&q=${encodeURIComponent(t)}`}function renderMaterialsStep(e){let t=e.facts.filter(e=>e.status===`confirmed`).length;return`
-    <div class="grid gap-6 lg:grid-cols-12">
-      <aside class="lg:col-span-4 space-y-3">
-        <div class="flex items-center justify-between px-0.5">
-          <div class="flex items-center gap-2">
-            <h2 class="text-sm font-semibold text-foreground">原始素材</h2>
-            <span class="text-xs text-muted-foreground">${e.sources.length} 份</span>
-          </div>
-          <label class="btn cursor-pointer" data-variant="ghost" data-size="xs">
-            ${icon(`plus`,`size-3`)}
-            <span class="text-primary">追加文件</span>
-            <input
-              type="file"
-              multiple
-              accept=".srt,.md,.txt,.csv"
-              class="sr-only"
-              onchange="window.zbAppendProjectFiles?.('${e.id}', this)"
-            />
-          </label>
+  `}var hx$2=`hx-target="#main-view" hx-swap="innerHTML"`;function changeSection$1(e,t,r){return`<section class="surface-card overflow-hidden rounded-xl">
+    <h3 class="flex items-center gap-2 border-b border-border bg-[color-mix(in_srgb,var(--muted)_60%,var(--card))] px-3 py-2.5 text-sm font-bold"><span aria-hidden="true" class="h-3.5 w-1 rounded-full bg-primary"></span>${e}</h3>
+    ${t.length?`<ul class="divide-y divide-border px-3">${t.map(e=>`<li class="space-y-1 py-2.5">${e}</li>`).join(``)}</ul>`:`<p class="px-3 py-2.5 text-muted-foreground">${r}</p>`}
+  </section>`}function renderDramaChangeLog(e){let t=(t,r,i)=>store.isStepUnlocked(e,t)?`<a data-right-panel-jump class="font-medium text-primary underline-offset-4 hover:underline"
+      href="#/workbench/${escapeHtml(e.id)}/${t}" hx-get="/hx/workbench/${escapeHtml(e.id)}/${t}${i?`?tab=`+i:``}" ${hx$2}>${r}</a>`:`<span class="text-muted-foreground">完成前序步骤后可处理</span>`,r=e.facts.filter(e=>e.status===`confirmed`),i=e.facts.filter(e=>e.status!==`confirmed`),a=e.insights.filter(e=>e.enabled),o=store.getAdLawFindings(e),s=store.getCulturalFindings(e),c=[...o,...s],l=c.filter(e=>!!e.selectedOption),u=c.filter(e=>!e.selectedOption);return`
+    ${changeSection$1(`01 设定与事实核验`,[...r.map(e=>`<p class="font-medium">${escapeHtml(e.label)}</p>
+        <p class="text-muted-foreground">${escapeHtml(e.value)}</p>`),...i.map(e=>`<p class="font-medium text-[var(--warn-ink)]">${escapeHtml(e.label)} · 待确认</p>
+        <p class="text-muted-foreground">${escapeHtml(e.value)}</p>${t(`materials`,`去确认`)}`)],`暂无设定核验记录`)}
+    ${changeSection$1(`02 知乎语境改写`,a.map(e=>{let t=e.zhihuUrl&&/^https?:\/\//i.test(e.zhihuUrl)?e.zhihuUrl:``;return`<p class="font-medium">${escapeHtml(e.term)}</p>
+        <p class="text-foreground/90">${escapeHtml(e.literal||e.term)} → ${escapeHtml(e.localized)}</p>
+        <p class="text-muted-foreground">${escapeHtml(e.reason)}</p>
+        ${t?`<a href="${escapeHtml(t)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-primary hover:underline">查看知乎依据 ↗</a>`:``}`}),`暂无已启用的知乎转译规则`)}
+    ${changeSection$1(`03 法规与礼节拦截`,[...l.map(e=>{let t=e.options.find(t=>t.id===e.selectedOption);return`<p class="font-medium">${escapeHtml(e.title)}${t?` · ${escapeHtml(t.label)}`:``}</p>
+          ${t?.preview?`<p class="text-foreground/90">${escapeHtml(t.preview)}</p>`:``}
+          <p class="text-muted-foreground">${escapeHtml(e.location)}</p>`}),...u.map(e=>`<p class="font-medium text-destructive">${escapeHtml(e.title)} · 待处理</p>
+        <p class="text-muted-foreground">${escapeHtml(e.location)} · ${escapeHtml(e.reason)}</p>
+        ${t(`review`,`去处理`,`dimension`in e?`customs`:`adlaw`)}`)],`当前市场未检出待处理法规或礼节项`)}
+  `}function renderDramaLivePanel(e,t){let r=escapeHtml(e.id),i=LANG_META[store.getTargetLang(e)],a=e.facts.filter(e=>e.status!==`confirmed`).length,o=e.culturalFindings.filter(t=>t.market===e.market&&!t.selectedOption).length+e.adLawFindings.filter(t=>t.market===e.market&&!t.selectedOption).length,s=store.isStepUnlocked(e,`content`),c=(e.dramaCues??[]).length;return`
+    <div class="zb-header flex shrink-0 items-center gap-2 px-3 py-2.5 sm:px-4">
+      <div role="tablist" aria-label="实时预览" class="zb-seg-group grid min-w-0 flex-1 grid-cols-2">
+        ${[[`poster`,`实时放映厅`],[`changes`,`改动留痕`]].map(([e,t])=>`<button type="button"
+          id="live-tab-${e}" data-live-tab="${e}" role="tab" aria-controls="live-panel-${e}"
+          aria-selected="${e===`poster`}" tabindex="${e===`poster`?0:-1}"
+          class="zb-seg-tab min-h-8 w-full px-2 text-xs sm:text-sm">${t}</button>`).join(``)}
+      </div>
+      <button type="button" id="workspace-right-dismiss" data-right-panel-close
+        class="btn xl:hidden" data-variant="ghost" data-size="icon-sm" aria-label="关闭实时预览">${icon(`x`)}</button>
+    </div>
+    <div id="workspace-right-scroll" role="region" aria-label="放映厅与改动记录" tabindex="0" class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div id="live-panel-poster" role="tabpanel" aria-labelledby="live-tab-poster" class="space-y-3 p-3 sm:p-4">
+        <div class="flex flex-wrap items-center gap-1.5 text-xs" aria-live="polite">
+          <span class="zb-chip zb-tone-info"><span class="zb-live-dot" style="--dot:var(--tone)" aria-hidden="true"></span>实时预览 · ${escapeHtml(MARKET_META[e.market].short)} / ${escapeHtml(i.short)}</span>
+          ${a?`<span class="zb-chip zb-tone-warn">含 ${a} 项待确认设定</span>`:``}
+          ${o?`<span class="zb-chip zb-tone-danger">含 ${o} 处待处理风险</span>`:``}
         </div>
-        <div class="surface-card divide-y divide-border rounded-xl">
-          ${e.sources.map(e=>`
-            <div class="flex items-center gap-3 p-3.5">
-              <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
-                ${icon(`file`,`size-4`)}
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="truncate text-sm font-medium text-foreground">${escapeHtml(e.name)}</div>
-                <div class="text-xs text-muted-foreground">${escapeHtml(e.type)} · ${escapeHtml(e.size)}</div>
-              </div>
-              <span class="text-xs text-muted-foreground shrink-0">已解析</span>
-            </div>`).join(``)}
-        </div>
-      </aside>
 
-      <section class="lg:col-span-8 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
-          <div>
-            <h2 class="text-sm font-semibold text-foreground">核心事实与设定核验</h2>
-            <p class="text-[11px] text-muted-foreground mt-0.5">可用 AI 提取素材中的事实与设定，并逐条确认或编辑。</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onclick="window.zbAiExtractFacts?.('${e.id}')"
-              class="btn"
-              data-variant="outline"
-              data-size="xs"
-            >
-              ${icon(`sparkles`,`size-3`)}
-              <span>AI 重新提取</span>
+        ${c>0?renderDramaTheater(e,{compact:!0}):`<div class="surface-card rounded-2xl p-5 text-center text-xs text-muted-foreground space-y-2">
+              <p class="font-semibold text-foreground">导入短剧字幕后即刻试播</p>
+              <p>上传 .srt 或剧本台词，这里会实时亮出 9:16 竖屏放映厅与风险时间轴。</p>
+            </div>`}
+
+        <div class="surface-card rounded-xl p-3 space-y-2.5 text-xs">
+          <p class="text-[11px] leading-relaxed text-muted-foreground">
+            点击上方时间轴上的发光风险点，可直接在侧栏查看「原句 → 误读 → 知乎依据 → 改法」证据卡；进入第 04 步可展开完整大屏放映厅与四市场对照。
+          </p>
+          <div class="grid grid-cols-2 gap-1.5">
+            ${s?`<button type="button" hx-get="/hx/workbench/${r}/content" ${hx$2} class="btn zb-btn-glow h-8 px-2 text-xs whitespace-nowrap" data-variant="primary" data-size="sm">
+                  ${icon(`expand`,`size-3.5`)}<span>进入大屏放映厅</span>
+                </button>`:`<button type="button" onclick="window.zbAdvanceStep?.('${r}', 'content')" class="btn zb-btn-glow h-8 px-2 text-xs whitespace-nowrap" data-variant="primary" data-size="sm">
+                  ${icon(`sparkles`,`size-3.5`)}<span>生成双语字幕</span>
+                </button>`}
+            <button type="button" onclick="window.zbExportDrama?.('${r}', 'srt-bi')" class="btn h-8 bg-card px-2 text-xs whitespace-nowrap" data-variant="outline" data-size="sm">
+              ${icon(`download`,`size-3.5`)}<span>下载双语 SRT</span>
             </button>
-            <span class="text-xs text-muted-foreground">已确认 ${t}/${e.facts.length}</span>
-            ${t<e.facts.length?`<button
-                    type="button"
-                    hx-post="/hx/workbench/${e.id}/facts/confirm-all"
-                    hx-target="#main-view"
-                    hx-swap="innerHTML show:none"
-                    class="btn"
-                    data-variant="secondary"
-                    data-size="xs"
-                  >
-                    ${icon(`check`,`size-3`)}
-                    <span>一键全部确认</span>
-                  </button>`:`<span class="text-xs font-medium text-primary">已全部确认</span>`}
           </div>
         </div>
+      </div>
+      <div id="live-panel-changes" role="tabpanel" aria-labelledby="live-tab-changes" hidden
+        class="space-y-3 p-3 text-xs [overflow-wrap:anywhere] sm:p-4">
+        ${renderDramaChangeLog(e)}
+      </div>
+    </div>`}function zhihuLinkHref(e,t){return e&&/^https?:\/\//.test(e)?e:`https://www.zhihu.com/search?type=content&q=${encodeURIComponent(t)}`}function statTile$1(e,t,r,i){return`<div class="zb-stat ${e} min-w-0">
+    <div class="truncate text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${t}</div>
+    <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+      <span class="zb-num text-[1.6rem] sm:text-[1.85rem]">${r}</span>
+      <span class="whitespace-nowrap text-[11px] font-medium text-[var(--tone-ink)]">${i}</span>
+    </div>
+  </div>`}function highlightTerm(e,t){if(!t)return escapeHtml(e);let r=e.indexOf(t);return r<0?escapeHtml(e):`${escapeHtml(e.slice(0,r))}<mark class="zb-term-mark">${escapeHtml(t)}</mark>${escapeHtml(e.slice(r+t.length))}`}function isRealZhihuPost(e){return!!(e&&/zhihu\.com\/(question|p\/|answer|zvideo)|zhuanlan\.zhihu\.com/.test(e)&&!/\/search\?/.test(e))}function renderMaterialsStep(e){let t=e.facts.filter(e=>e.status===`confirmed`).length,r=e.facts.length-t,i=(e.dramaCues??[]).length,a=e.culturalFindings.filter(t=>t.market===e.market),o=e.adLawFindings.filter(t=>t.market===e.market),s=e.insights.filter(e=>e.id.startsWith(`rs-`)),c=a.length+o.length+s.length,l=a.filter(e=>!e.selectedOption).length+o.filter(e=>!e.selectedOption).length+s.filter(e=>!e.enabled).length,u=[statTile$1(`zb-tone-info`,`已解析素材`,String(e.sources.length),i?`${i} 句字幕台词`:`等待导入台词`),statTile$1(r?`zb-tone-warn`:`zb-tone-ok`,`待确认设定`,String(r),r?`已确认 ${t}/${e.facts.length}`:`已全部确认`),statTile$1(l?`zb-tone-danger`:c?`zb-tone-info`:`zb-tone-ok`,`AI 发现风险`,String(c),l?`${l} 处待处理`:c?`已全部处理`:`暂未检出`)],d=r?`<div class="zb-guide zb-tone-warn">${icon(`arrowRight`,`mt-0.5 size-4 shrink-0`)}<span><strong>先确认 ${r} 条剧情与角色设定</strong>：确认后进入知乎转译，全集人名、称谓与口吻将自动保持一致。</span></div>`:`<div class="zb-guide zb-tone-ok">${icon(`check`,`mt-0.5 size-4 shrink-0`)}<span><strong>剧情与核心设定已全部确认</strong>：点击底部「下一步」，进入知乎语境转译与时间轴体检。</span></div>`;return`
+    <div class="space-y-5">
+      <div class="space-y-2.5">
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-3">${u.join(``)}</div>
+        ${d}
+      </div>
 
-
-
-        <div class="surface-card divide-y divide-border rounded-xl">
-          ${e.facts.map(t=>{let r=t.status===`confirmed`;return`
-              <div class="p-4 space-y-2.5" data-fact-row="${t.id}">
-                <div id="fact-view-${t.id}" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div class="space-y-1 min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="text-sm font-medium text-foreground">${escapeHtml(t.label)}</span>
-                      <span class="badge" data-variant="${t.source.includes(`AI`)?`secondary`:`outline`}">${escapeHtml(t.source)}</span>
-                    </div>
-                    <p class="text-sm text-muted-foreground break-words">${escapeHtml(t.value)}</p>
-                  </div>
-                  <div class="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
-                    <button
-                      type="button"
-                      onclick="document.getElementById('fact-view-${t.id}')?.classList.add('hidden'); document.getElementById('fact-edit-${t.id}')?.classList.remove('hidden');"
-                      class="btn"
-                      data-variant="ghost"
-                      data-size="sm"
-                      title="矫正这条核心事实"
-                    >编辑</button>
-                    <button
-                      type="button"
-                      hx-post="/hx/workbench/${e.id}/facts/${t.id}/toggle"
-                      hx-target="#main-view"
-                      hx-swap="innerHTML show:none"
-                      class="btn"
-                      data-variant="${r?`secondary`:`outline`}"
-                      data-size="sm"
-                    >
-                      ${r?`${icon(`check`,`size-3.5`)}<span>已确认</span>`:`<span class="text-primary">确认</span>`}
-                    </button>
-                    <button
-                      type="button"
-                      hx-post="/hx/workbench/${e.id}/facts/${t.id}/delete"
-                      hx-target="#main-view"
-                      hx-swap="innerHTML show:none"
-                      class="btn text-muted-foreground hover:text-destructive"
-                      data-variant="ghost"
-                      data-size="icon-sm"
-                      title="删除"
-                      aria-label="删除事实"
-                    >${icon(`trash`,`size-3.5`)}</button>
+      <div class="grid gap-5 lg:grid-cols-12">
+        <aside class="lg:col-span-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 px-0.5">
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-bold text-foreground whitespace-nowrap">原始素材</h2>
+              <span class="zb-chip zb-tone-info">${e.sources.length} 份</span>
+            </div>
+            <label class="btn cursor-pointer whitespace-nowrap" data-variant="outline" data-size="xs">
+              ${icon(`plus`,`size-3`)}
+              <span class="text-primary">追加文件</span>
+              <input
+                type="file"
+                multiple
+                accept=".srt,.md,.txt,.csv"
+                class="sr-only"
+                onchange="window.zbAppendProjectFiles?.('${e.id}', this)"
+              />
+            </label>
+          </div>
+          <div class="surface-card divide-y divide-border/70 rounded-2xl overflow-hidden">
+            ${e.sources.map(e=>`
+              <div class="flex items-center gap-3 p-3.5">
+                <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--navy)] font-mono text-[10px] font-bold text-white dark:bg-secondary dark:text-secondary-foreground">
+                  ${escapeHtml(e.type)}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="truncate text-[13px] font-semibold text-foreground" title="${escapeHtml(e.name)}">${escapeHtml(e.name)}</div>
+                  <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span class="font-mono">${escapeHtml(e.size)}</span>
+                    <span class="zb-chip zb-tone-ok">已解析</span>
                   </div>
                 </div>
+              </div>`).join(``)}
+          </div>
+        </aside>
 
-                <!-- Inline Fact Correction Form -->
-                <form
-                  id="fact-edit-${t.id}"
-                  hx-post="/hx/workbench/${e.id}/facts/${t.id}/update"
-                  hx-target="#main-view"
-                  hx-swap="innerHTML show:none"
-                  class="hidden space-y-2.5 rounded-lg border border-primary/30 bg-secondary/20 p-3"
-                >
-                  <div class="grid gap-2 sm:grid-cols-12">
-                    <input
-                      name="label"
-                      type="text"
-                      required
-                      value="${escapeHtml(t.label)}"
-                      placeholder="项名称"
-                      class="input sm:col-span-4 text-sm"
-                    />
-                    <input
-                      name="value"
-                      type="text"
-                      required
-                      value="${escapeHtml(t.value)}"
-                      placeholder="矫正后的事实或设定内容"
-                      class="input sm:col-span-8 text-sm"
-                    />
-                  </div>
-                  <div class="flex items-center justify-end gap-2">
-                    <button
+        <section class="lg:col-span-8 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-sm font-bold text-foreground whitespace-nowrap">核心事实与设定核验</h2>
+                <span class="zb-chip ${t===e.facts.length?`zb-tone-ok`:`zb-tone-info`}">已确认 <span class="zb-num">${t}/${e.facts.length}</span></span>
+              </div>
+              <p class="text-[11px] text-muted-foreground mt-0.5">AI 自动提取剧集人设、爽点与关键道具，逐条确认或直接编辑矫正。</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onclick="window.zbAiExtractFacts?.('${e.id}')"
+                class="btn whitespace-nowrap"
+                data-variant="outline"
+                data-size="xs"
+              >
+                ${icon(`sparkles`,`size-3`)}
+                <span>AI 重新提取</span>
+              </button>
+              ${t<e.facts.length?`<button
                       type="button"
-                      onclick="document.getElementById('fact-edit-${t.id}')?.classList.add('hidden'); document.getElementById('fact-view-${t.id}')?.classList.remove('hidden');"
-                      class="btn"
-                      data-variant="ghost"
+                      hx-post="/hx/workbench/${e.id}/facts/confirm-all"
+                      hx-target="#main-view"
+                      hx-swap="innerHTML show:none"
+                      class="btn zb-btn-glow whitespace-nowrap"
+                      data-variant="primary"
                       data-size="xs"
-                    >取消</button>
-                    <button type="submit" class="btn" data-variant="primary" data-size="xs">保存矫正并确认</button>
-                  </div>
-                </form>
-              </div>`}).join(``)}
-        </div>
+                    >
+                      ${icon(`check`,`size-3`)}
+                      <span>一键全部确认</span>
+                    </button>`:`<span class="zb-chip zb-tone-ok">${icon(`check`,`size-3`)}已全部确认</span>`}
+            </div>
+          </div>
 
-        <!-- Add New Fact Form -->
-        <form
-          hx-post="/hx/workbench/${e.id}/facts/add"
-          hx-target="#main-view"
-          hx-swap="innerHTML show:none"
-          class="surface-card rounded-xl p-4 grid gap-2.5 sm:grid-cols-12 sm:items-center"
-        >
-          <input name="label" type="text" required placeholder="新增项名称（如：保修期 / 主角人设）" class="input sm:col-span-3 text-sm" />
-          <input name="value" type="text" required placeholder="输入可核验的事实或剧情设定" class="input sm:col-span-7 text-sm" />
-          <button type="submit" class="btn sm:col-span-2 justify-center" data-variant="outline" data-size="sm">
-            ${icon(`plus`,`size-3.5`)}
-            <span>添加</span>
-          </button>
-        </form>
-      </section>
+
+
+          <div class="surface-card divide-y divide-border/70 rounded-2xl overflow-hidden">
+            ${e.facts.map(t=>{let r=t.status===`confirmed`;return`
+                <div class="p-4 space-y-2.5 transition-colors hover:bg-muted/20" data-fact-row="${t.id}">
+                  <div id="fact-view-${t.id}" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="space-y-1 min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-bold text-foreground">${escapeHtml(t.label)}</span>
+                        <span class="zb-chip ${t.source.includes(`AI`)?`zb-tone-info`:`zb-tone-neutral`}">${escapeHtml(t.source)}</span>
+                      </div>
+                      <p class="text-[13px] leading-relaxed text-muted-foreground break-words">${escapeHtml(t.value)}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
+                      <button
+                        type="button"
+                        onclick="document.getElementById('fact-view-${t.id}')?.classList.add('hidden'); document.getElementById('fact-edit-${t.id}')?.classList.remove('hidden');"
+                        class="btn whitespace-nowrap"
+                        data-variant="ghost"
+                        data-size="xs"
+                        title="矫正这条核心事实"
+                      >编辑</button>
+                      <button
+                        type="button"
+                        hx-post="/hx/workbench/${e.id}/facts/${t.id}/toggle"
+                        hx-target="#main-view"
+                        hx-swap="innerHTML show:none"
+                        class="btn whitespace-nowrap"
+                        data-variant="${r?`secondary`:`outline`}"
+                        data-size="xs"
+                      >
+                        ${r?`${icon(`check`,`size-3.5`)}<span>已确认</span>`:`<span class="text-primary">确认</span>`}
+                      </button>
+                      <button
+                        type="button"
+                        hx-post="/hx/workbench/${e.id}/facts/${t.id}/delete"
+                        hx-target="#main-view"
+                        hx-swap="innerHTML show:none"
+                        class="btn text-muted-foreground hover:text-destructive"
+                        data-variant="ghost"
+                        data-size="icon-xs"
+                        title="删除"
+                        aria-label="删除事实"
+                      >${icon(`trash`,`size-3.5`)}</button>
+                    </div>
+                  </div>
+
+                  <!-- Inline Fact Correction Form -->
+                  <form
+                    id="fact-edit-${t.id}"
+                    hx-post="/hx/workbench/${e.id}/facts/${t.id}/update"
+                    hx-target="#main-view"
+                    hx-swap="innerHTML show:none"
+                    class="hidden space-y-2.5 rounded-xl border border-primary/35 bg-[var(--info-soft)]/45 p-3"
+                  >
+                    <div class="grid gap-2 sm:grid-cols-12">
+                      <input
+                        name="label"
+                        type="text"
+                        required
+                        value="${escapeHtml(t.label)}"
+                        placeholder="项名称"
+                        class="input sm:col-span-4 text-sm"
+                      />
+                      <input
+                        name="value"
+                        type="text"
+                        required
+                        value="${escapeHtml(t.value)}"
+                        placeholder="矫正后的事实或设定内容"
+                        class="input sm:col-span-8 text-sm"
+                      />
+                    </div>
+                    <div class="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onclick="document.getElementById('fact-edit-${t.id}')?.classList.add('hidden'); document.getElementById('fact-view-${t.id}')?.classList.remove('hidden');"
+                        class="btn whitespace-nowrap"
+                        data-variant="ghost"
+                        data-size="xs"
+                      >取消</button>
+                      <button type="submit" class="btn zb-btn-glow whitespace-nowrap" data-variant="primary" data-size="xs">保存矫正并确认</button>
+                    </div>
+                  </form>
+                </div>`}).join(``)}
+          </div>
+
+          <!-- Add New Fact Form -->
+          <form
+            hx-post="/hx/workbench/${e.id}/facts/add"
+            hx-target="#main-view"
+            hx-swap="innerHTML show:none"
+            class="surface-card rounded-2xl border-dashed p-3.5 grid gap-2.5 sm:grid-cols-12 sm:items-center"
+          >
+            <input name="label" type="text" required placeholder="新增设定项（如：主角人设 / 称谓）" class="input h-8 sm:col-span-3 text-xs" />
+            <input name="value" type="text" required placeholder="输入可核验的剧情设定或固定译名规则" class="input h-8 sm:col-span-7 text-xs" />
+            <button type="submit" class="btn h-8 sm:col-span-2 justify-center whitespace-nowrap" data-variant="outline" data-size="sm">
+              ${icon(`plus`,`size-3.5`)}
+              <span>添加设定</span>
+            </button>
+          </form>
+        </section>
+      </div>
     </div>
   `}function renderTimelineVisualizer(e,t,r,i,a,o,s){let c=e?`多集拼接时间码归零撞车`:`相邻两条字幕时间轴重叠`,l=e?`为什么会冲突？一次上传多集 SRT 时，第 2 集时间码重新从 00:00:00 归零，与第 1 集重叠在同一时间段；播放器会在同一秒硬塞两句字幕导致叠字与错位。`:`为什么会冲突？上一条字幕（${r.label}）尚未消失，下一条（${i.label}）就提前弹出，重叠区间内两句字幕同时撞在屏幕上造成叠字/闪烁。`;return`
     <div
@@ -2383,14 +2525,24 @@ endstream
               <span class="text-primary">→</span>
               <span class="text-primary font-semibold">${escapeHtml(e.afterTimecode)} (${e.newDurationSec}s)</span>
             </div>
-          </div>`).join(``)+(e.length>6?`<div class="px-3 py-1.5 text-[10px] font-sans text-muted-foreground bg-muted/20">其余 ${e.length-6} 条按相同规则一并校准…</div>`:``);return`
-    <div class="space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <div>
-          <h2 class="text-sm font-semibold text-foreground">知乎语境转译 · 语义吻合与一致性校验（地区：${MARKET_META[e.market].short} · 语种：${r.label}）</h2>
-          <p class="text-xs text-muted-foreground mt-0.5">本步专注确保核心含义准确、人物称谓统一及真实时间戳体检；地区民俗禁忌、法规与平台防限流统一放在「03 法规与礼节排查」。</p>
+          </div>`).join(``)+(e.length>6?`<div class="px-3 py-1.5 text-[10px] font-sans text-muted-foreground bg-muted/20">其余 ${e.length-6} 条按相同规则一并校准…</div>`:``),w=new Set(e.insights.map(e=>e.zhihuUrl).filter(isRealZhihuPost)).size,T=[[String(s.length),`句中文台词`,`已扫描`],[String(e.insights.length),`处直译陷阱`,`识别`],[String(w),`篇知乎原帖`,w?`实检依据`:`待实检`],[String(i),`条生效规则`,`已启用`]];return`
+    <div class="space-y-4">
+      <div class="zb-banner px-5 py-4 sm:px-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0 flex-1 basis-72 space-y-1.5">
+            <span class="zb-kicker zb-banner-muted inline-flex items-center gap-1.5"><span class="zb-live-dot" style="--dot:#4ade80" aria-hidden="true"></span>Zhihu Consensus · ${escapeHtml(MARKET_META[e.market].short)} · ${escapeHtml(r.short)}</span>
+            <p class="text-lg font-extrabold tracking-[-0.02em] text-white sm:text-xl">知乎社区跨文化共识</p>
+            <p class="zb-banner-muted max-w-2xl text-[12.5px] leading-relaxed">把短剧台词里的成语、热梗与人物称谓交给知乎出海实操经验校准：先看直译会让海外观众怎么误读，再换成符合当地节奏的口语表达。</p>
+          </div>
+          <span class="zb-chip shrink-0 border-white/20 bg-white/12 text-white">已启用 <span class="zb-num">${i}/${e.insights.length}</span> 条</span>
         </div>
-        <span class="badge" data-variant="secondary">已启用 ${i}/${e.insights.length} 条规则</span>
+        <ol class="mt-3.5 grid grid-cols-2 gap-2 @2xl:grid-cols-4" aria-label="短剧转译工作量">
+          ${T.map(([e,t,r],i)=>`<li class="relative rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/12">
+            <span class="block text-[10.5px] font-semibold text-[#9cc6ff] whitespace-nowrap">${i+1} · ${r}</span>
+            <span class="mt-0.5 flex items-baseline gap-1 text-white"><span class="zb-num text-xl">${e}</span><span class="text-xs font-semibold whitespace-nowrap">${t}</span></span>
+            ${i<3?`<span aria-hidden="true" class="absolute -right-2 top-1/2 z-10 hidden -translate-y-1/2 text-[#9cc6ff] @2xl:block">${icon(`arrowRight`,`size-3.5`)}</span>`:``}
+          </li>`).join(``)}
+        </ol>
       </div>
 
       ${o?`
@@ -2545,25 +2697,33 @@ endstream
 
       ${renderRiskScanBar(e)}
 
-      <!-- Active Translation & Idiom Rules (Preserves AI-retrieved insights strictly; dynamically renders active targetLang for corpus cards!) -->
-      <div class="grid gap-4">
-        ${e.insights.map(i=>{let a=i.origin!==`ai`&&i.origin!==`manual`?IDIOM_PROVERB_CORPUS.find(e=>e.term===i.term||e.pattern.test(i.term)):void 0,o=a&&a.literalByLang[t]||i.literal,s=a&&a.localizedByLang[t]||i.localized,c=i.origin===`ai`?`<span class="badge" data-variant="primary">AI 检索生成</span>`:i.origin===`corpus`?`<span class="badge" data-variant="outline">语料库选用</span>`:i.origin===`manual`?`<span class="badge" data-variant="outline">手动添加</span>`:`<span class="badge" data-variant="secondary">原文自动命中</span>`,l=i.origin===`ai`&&i.lang&&i.lang!==t?`<span class="badge" data-variant="outline">原语种：${LANG_META[i.lang].short}</span>`:``;return`
-          <article class="surface-card rounded-xl p-5 space-y-4 ${i.enabled?``:`opacity-60`}">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-sm font-semibold text-foreground">${escapeHtml(i.term)}</span>
-                ${c}
-                ${l}
-                <span class="badge" data-variant="${i.enabled?`secondary`:`outline`}">${i.enabled?`已启用`:`已停用`}</span>
+      <header class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-base font-bold tracking-[-0.01em] whitespace-nowrap">知乎语境转译规则</h2>
+          <span class="zb-chip ${i===e.insights.length?`zb-tone-ok`:`zb-tone-info`}">已启用 <span class="zb-num">${i}/${e.insights.length}</span></span>
+        </div>
+        <p class="text-xs text-muted-foreground">统一四段证据：原句 → 问题/误读 → 知乎依据 → 本地化改法</p>
+      </header>
+
+      <!-- Active Translation & Idiom Rules (Unified 4-Part Evidence Card) -->
+      <div class="grid gap-3.5">
+        ${e.insights.map(i=>{let a=i.origin!==`ai`&&i.origin!==`manual`?IDIOM_PROVERB_CORPUS.find(e=>e.term===i.term||e.pattern.test(i.term)):void 0,o=a&&a.literalByLang[t]||i.literal,c=a&&a.localizedByLang[t]||i.localized,l=i.sourceQuote?s.find(e=>e.zh===i.sourceQuote):s.find(e=>e.zh.includes(i.term)),u=i.sourceQuote||l?.zh||``,d=l?`字幕 #${String(l.index).padStart(2,`0`)} · ${l.speaker}`:i.sourceFile||`剧集台词`,f=i.origin===`ai`?`<span class="zb-chip zb-tone-info">AI 检索生成</span>`:i.origin===`corpus`?`<span class="zb-chip zb-tone-neutral">语料库选用</span>`:i.origin===`manual`?`<span class="zb-chip zb-tone-neutral">手动添加</span>`:`<span class="zb-chip zb-tone-ok">知乎实检</span>`,p=i.origin===`ai`&&i.lang&&i.lang!==t?`<span class="zb-chip zb-tone-warn">原语种：${LANG_META[i.lang].short}</span>`:``,m=zhihuLinkHref(i.zhihuUrl,`${i.term} ${r.short} 本地化 翻译`),h=i.zhihuTitle||i.zhihuCite.split(`·`)[0].trim()||`在知乎检索「${i.term}」`,g=isRealZhihuPost(i.zhihuUrl),_=t===`ar`;return`
+          <article class="zb-ev-card ${i.enabled?`zb-tone-info`:`zb-tone-neutral opacity-65`}">
+            <div class="zb-ev-card-head">
+              <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <h3 class="text-base font-bold text-foreground">${escapeHtml(i.term)}</h3>
+                <span class="zb-chip ${i.enabled?`zb-tone-ok`:`zb-tone-neutral`}">${i.enabled?icon(`check`,`size-3`):``}${i.enabled?`已启用`:`已停用`}</span>
+                ${f}
+                ${p}
               </div>
-              <div class="flex items-center gap-1">
+              <div class="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   hx-post="/hx/workbench/${e.id}/insights/${i.id}/toggle"
                   hx-target="#main-view"
                   hx-swap="innerHTML show:none"
-                  class="btn"
-                  data-variant="ghost"
+                  class="btn whitespace-nowrap"
+                  data-variant="outline"
                   data-size="xs"
                 >${i.enabled?`停用`:`启用`}</button>
                 <button
@@ -2579,30 +2739,42 @@ endstream
               </div>
             </div>
 
-            <div class="grid gap-3 sm:grid-cols-2">
-              <div class="rounded-lg bg-muted/70 px-4 py-3">
-                <div class="text-[11px] text-muted-foreground mb-1">常见直译（${r.short}易失真）</div>
-                <div class="text-[13px] text-muted-foreground line-through decoration-muted-foreground/60">${escapeHtml(o)}</div>
-              </div>
-              <div class="rounded-lg border border-primary/25 bg-secondary/50 px-4 py-3">
-                <div class="text-[11px] font-medium text-primary mb-1">推荐本地化表达（${r.short}）</div>
-                <div class="text-sm font-medium text-foreground">${escapeHtml(s)}</div>
-              </div>
-            </div>
+            <div class="zb-ev-flow">
+              ${u?`
+                <div class="zb-ev-step is-source">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 中文台词</span></span>
+                    <span class="text-[11px] font-mono text-muted-foreground">${escapeHtml(d)}</span>
+                  </div>
+                  <p class="text-[13.5px] font-medium leading-relaxed text-foreground">${highlightTerm(u,i.term)}</p>
+                </div>`:``}
 
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground">
-              <span>${escapeHtml(i.reason)}</span>
-              <a
-                href="${escapeHtml(zhihuLinkHref(i.zhihuUrl,`${i.term} ${r.short} 本地化 翻译`))}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="shrink-0 inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                title="${escapeHtml(i.zhihuCite)}"
-              >
-                ${icon(`book`,`size-3.5`)}
-                <span>${escapeHtml(i.zhihuCite.split(`·`)[0].trim())}</span>
-                ${icon(`external`,`size-3`)}
-              </a>
+              <div class="zb-ev-step is-issue">
+                <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读 · 常见直译（${r.short}易失真）</span></div>
+                <p class="zb-ev-literal-strike">${escapeHtml(o||`—`)}</p>
+                ${i.misread?`<p class="mt-1.5 text-xs font-semibold leading-relaxed text-[var(--warn-ink)]">海外观众会误读成：${escapeHtml(i.misread)}</p>`:``}
+                ${i.reason?`<p class="mt-1 text-xs leading-relaxed text-muted-foreground">${escapeHtml(i.reason)}</p>`:``}
+              </div>
+
+              <div class="zb-ev-step is-evidence">
+                <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · ${g?`知乎原帖`:`知乎检索`}</span></div>
+                <a
+                  href="${escapeHtml(m)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="zb-ev-cite-row"
+                  title="${escapeHtml(i.zhihuCite)}"
+                >
+                  <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+                  <span class="min-w-0 flex-1 truncate">${escapeHtml(h)}</span>
+                  ${icon(`external`,`size-3.5 shrink-0 opacity-75`)}
+                </a>
+              </div>
+
+              <div class="zb-ev-step is-fix">
+                <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 推荐本地化表达（${r.short}）</span></div>
+                <p class="text-sm font-bold leading-snug text-foreground" ${_?`dir="rtl"`:``}>${escapeHtml(c)}</p>
+              </div>
             </div>
           </article>`}).join(``)}
       </div>
@@ -2669,17 +2841,17 @@ endstream
   `}function renderDramaContent(e){let t=store.getTargetLang(e),r=LANG_META[t],i=t===`ar`,a=e.dramaCues??[],o,s=a.map(e=>{let r=analyzeDramaCue(e,o,t);return o=r.endSec,{cue:e,metrics:r}}),c=s.filter(e=>!e.metrics.needsFix).length,l=s.length-c,u=e.insights.filter(e=>e.enabled).length;return`
     <div class="space-y-3.5">
       <!-- Top Studio Header: Diagnostics + AI Glossary Translate + Multi-Format Export -->
-      <div class="surface-card rounded-xl px-4 py-2.5 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+      <div class="surface-card rounded-2xl px-4 py-3 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         <div class="space-y-0.5 min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-sm font-semibold text-foreground">AI 短剧双语字幕（中文 + ${r.label}）</h2>
-            <span class="badge" data-variant="secondary">已关联 ${u} 条术语</span>
-            <span class="badge" data-variant="${l===0?`outline`:`destructive`}">
+            <h2 class="text-sm font-bold text-foreground whitespace-nowrap">AI 短剧双语字幕（中文 + ${r.label}）</h2>
+            <span class="zb-chip zb-tone-info">已关联 <span class="zb-num">${u}</span> 条术语</span>
+            <span class="zb-chip ${l===0?`zb-tone-ok`:`zb-tone-danger`}">
               ${l===0?`全部 ${a.length} 条达标`:`${l} 条偏长或过短`}
             </span>
           </div>
           <p class="text-xs text-muted-foreground">
-            已按 ${r.short} 放宽舒适阈值（CPS ≤ ${r.maxCps} · 单条 ≤ ${r.maxCpl} 字符）；在下方放映厅实时试播、核验直译差异与四市场同步表现。
+            按 ${r.short} 舒适阅读节奏校验（CPS ≤ ${r.maxCps} · 单条 ≤ ${r.maxCpl} 字符）；下方放映厅实时试播、核验直译差异与四市场同步表现。
           </p>
         </div>
 
@@ -2687,7 +2859,7 @@ endstream
           <button
             type="button"
             onclick="window.zbAiTranslateDrama?.('${e.id}')"
-            class="btn"
+            class="btn zb-btn-glow whitespace-nowrap"
             data-variant="primary"
             data-size="sm"
           >
@@ -2695,29 +2867,29 @@ endstream
             <span>AI 分批精译为${r.short}</span>
           </button>
 
-          <div class="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
+          <div class="zb-seg-group text-xs">
             <button
               type="button"
               onclick="window.zbExportDrama?.('${e.id}', 'srt-bi')"
-              class="px-2.5 py-1 rounded-md font-medium text-foreground hover:bg-card transition-colors cursor-pointer"
+              class="px-2.5 py-1 rounded-md font-semibold text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
               title="下载双语 SRT"
             >双语 SRT</button>
             <button
               type="button"
               onclick="window.zbExportDrama?.('${e.id}', 'srt-en')"
-              class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer"
+              class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
               title="下载纯${r.short}上架 SRT"
             >纯${r.short} SRT</button>
             <button
               type="button"
               onclick="window.zbExportDrama?.('${e.id}', 'vtt')"
-              class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer"
+              class="px-2.5 py-1 rounded-md font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
               title="下载 WebVTT 字幕"
             >VTT</button>
             <button
               type="button"
               onclick="window.zbExportDrama?.('${e.id}', 'ass')"
-              class="px-2.5 py-1 rounded-md font-medium text-primary hover:bg-card transition-colors cursor-pointer"
+              class="px-2.5 py-1 rounded-md font-semibold text-primary hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
               title="下载 9:16 竖屏 ASS（可直接进剪映/FFmpeg 压制）"
             >9:16 ASS</button>
           </div>
@@ -2833,39 +3005,92 @@ endstream
         </form>
       </div>
     </div>
-  `}function renderReviewStep(e,t=`adlaw`){let r=store.getAdLawFindings(e),i=store.getCulturalFindings(e),a=r.filter(e=>!e.selectedOption).length,o=i.filter(e=>!e.selectedOption).length,s=[...r,...i].filter(e=>e.severity===`blocker`&&!e.selectedOption).length,c=MARKET_META[e.market],l=PLATFORM_META[e.platform??`general`],u=new Set(i.map(e=>e.dimension));return`
-    <div class="space-y-6">
-      <div class="surface-card rounded-xl grid grid-cols-3 divide-x divide-border">
-        <div class="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-          <span class="text-xs text-muted-foreground">法规与平台限流待处理</span>
-          <span class="text-lg font-semibold tabular-nums ${a>0?`text-primary`:`text-foreground`}">${a}<span class="text-xs font-normal text-muted-foreground">/${r.length}</span></span>
+  `}function renderReviewStep(e,t=`adlaw`){let r=store.getAdLawFindings(e),i=store.getCulturalFindings(e),a=[...r,...i],o=r.filter(e=>!e.selectedOption).length,s=i.filter(e=>!e.selectedOption).length,c=a.filter(e=>e.severity===`blocker`&&!e.selectedOption).length,l=o+s,u=Math.max(0,l-c),d=a.length-l,f=a.length,p=e=>f?(e/f*100).toFixed(2)+`%`:`0%`,m=MARKET_META[e.market],h=PLATFORM_META[e.platform??`general`],g=t===`adlaw`?r:i,_=`<div class="zb-guide zb-tone-ok">${icon(`check`,`mt-0.5 size-4 shrink-0`)}<span><strong>合规与礼节排查已全部通过</strong>：点击底部「下一步」，进入双语字幕与大屏放映厅。</span></div>`;c?_=`<div class="zb-guide zb-tone-danger">${icon(`alert`,`mt-0.5 size-4 shrink-0`)}<span><strong>先解除 ${c} 项阻断红线</strong>：在红色卡片底部点选推荐方案，右侧放映厅字幕将同步更新为安全表达。</span></div>`:u&&(_=`<div class="zb-guide zb-tone-warn">${icon(`arrowRight`,`mt-0.5 size-4 shrink-0`)}<span><strong>还有 ${u} 项建议处理</strong>：点选改写方案后海外投流更稳；${t===`adlaw`?`可同时切到「当地礼节习俗排查」复核`:`可切回「法规与平台限流」复核`}。</span></div>`);let v=[statTile$1(c?`zb-tone-danger`:`zb-tone-ok`,`未解除阻断项`,String(c),c?`必须先处理`:`红线已清零`),statTile$1(o?`zb-tone-warn`:`zb-tone-ok`,`法规与平台限流待处理`,`${o}/${r.length}`,`条款与限流词`),statTile$1(s?`zb-tone-warn`:`zb-tone-ok`,`礼节风俗待处理`,`${s}/${i.length}`,`五维礼节`),statTile$1(`zb-tone-ok`,`已通过`,`${d}/${f}`,`已选定方案`)],y=(t,r)=>{let i=!!t.selectedOption,a=t.severity===`blocker`&&!i,o=a?`zb-tone-danger`:i?`zb-tone-ok`:`zb-tone-warn`,s=a?r===`adlaw`?`阻断发布`:`礼节红线`:i?`已应用至正文`:r===`adlaw`?`高危拒审`:`习俗建议`,c=`clause`in t?t.clause:t.dimension,l=zhihuLinkHref(t.zhihuUrl,`${m.short} ${c} ${t.excerpt}`),u=t.zhihuCite?t.zhihuCite.trim():r===`adlaw`?`查看知乎合规讨论`:`查看知乎礼节踩坑回答`,d=isRealZhihuPost(t.zhihuUrl);return`
+      <article class="zb-ev-card ${o}">
+        <div class="zb-ev-card-head">
+          <div class="flex min-w-0 flex-wrap items-center gap-2">
+            <span class="zb-chip"${a?` style="background:var(--danger);color:#fff"`:``}>${icon(a?`alert`:i?`check`:`shield`,`size-3`)}<span>${s}</span></span>
+            <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${escapeHtml(c)}"><span>${escapeHtml(c)}</span></span>
+            <span class="min-w-0 truncate text-xs text-muted-foreground">${escapeHtml(t.location)}</span>
+          </div>
         </div>
-        <div class="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-          <span class="text-xs text-muted-foreground">礼节风俗待处理</span>
-          <span class="text-lg font-semibold tabular-nums ${o>0?`text-primary`:`text-foreground`}">${o}<span class="text-xs font-normal text-muted-foreground">/${i.length}</span></span>
+
+        <div class="zb-ev-flow">
+          <div class="zb-ev-step is-source">
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 命中台词</span></div>
+            <p class="text-[13.5px] leading-relaxed text-foreground"><mark class="zb-hit ${i?`zb-tone-ok`:o}">${escapeHtml(t.excerpt)}</mark></p>
+          </div>
+
+          <div class="zb-ev-step is-issue ${a?``:`is-warn`}">
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读</span></div>
+            <h3 class="text-sm font-bold text-foreground">${escapeHtml(t.title)}</h3>
+            <p class="mt-1 text-xs leading-relaxed text-muted-foreground">${escapeHtml(t.reason)}</p>
+          </div>
+
+          <div class="zb-ev-step is-evidence">
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · ${d?`知乎原帖`:`知乎检索`}</span></div>
+            <a
+              href="${escapeHtml(l)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="zb-ev-cite-row"
+              title="${escapeHtml(u)}"
+            >
+              <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+              <span class="min-w-0 flex-1 truncate">${escapeHtml(u)}</span>
+              ${icon(`external`,`size-3.5 shrink-0 opacity-75`)}
+            </a>
+          </div>
+
+          <div class="zb-ev-step is-fix">
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 选择合规处理方案</span></div>
+            <div class="mt-1.5 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
+              ${t.options.map(i=>`
+                  <button
+                    type="button"
+                    aria-pressed="${t.selectedOption===i.id}"
+                    hx-post="/hx/workbench/${e.id}/review/${r}/${t.id}?option=${encodeURIComponent(i.id)}"
+                    hx-target="#main-view"
+                    hx-swap="innerHTML show:none"
+                    class="zb-option"
+                  >
+                    <span aria-hidden="true" class="zb-radio"></span>
+                    <span class="min-w-0 break-words">
+                      <span class="block text-sm font-semibold text-foreground">${escapeHtml(i.label)}</span>
+                      ${i.preview?`<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">${escapeHtml(i.preview)}</span>`:``}
+                    </span>
+                  </button>`).join(``)}
+            </div>
+          </div>
         </div>
-        <div class="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-          <span class="text-xs text-muted-foreground">未解除阻断项</span>
-          <span class="text-lg font-semibold tabular-nums ${s>0?`text-destructive`:`text-foreground`}">${s}</span>
+      </article>`};return`
+    <section class="space-y-4">
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-2.5 @2xl:grid-cols-4">${v.join(``)}</div>
+        <div class="zb-meter" role="img" aria-label="风险雷达：阻断 ${c}，待处理 ${u}，已通过 ${d}">
+          <span style="width:${p(c)};background:var(--danger)"></span>
+          <span style="width:${p(u)};background:var(--warn)"></span>
+          <span style="width:${p(d)};background:var(--ok)"></span>
         </div>
+        ${_}
       </div>
 
       <!-- Active Platform Anti-Shadowban Lexicon Banner + Collapsible Reference Drawer -->
-      <details data-drawer-id="platform-lexicon" class="rounded-lg border border-primary/20 bg-secondary/35 overflow-hidden">
-        <summary class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs cursor-pointer select-none list-none hover:bg-secondary/50 transition-colors">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="badge" data-variant="secondary">${escapeHtml(l.label)}</span>
-            <span class="text-foreground">${escapeHtml(l.policyHint)}</span>
+      <details data-drawer-id="platform-lexicon" class="surface-card rounded-2xl overflow-hidden">
+        <summary class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs cursor-pointer select-none list-none hover:bg-muted/25 transition-colors">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="zb-chip zb-tone-info">${escapeHtml(h.label)}</span>
+            <span class="text-foreground/90">${escapeHtml(h.policyHint)}</span>
           </div>
-          <span class="text-[11px] font-medium text-primary shrink-0">展开查看本平台限流敏感词与热词对照 / 收起</span>
+          <span class="text-[11px] font-semibold text-primary shrink-0 whitespace-nowrap">展开平台防限流词库 / 收起</span>
         </summary>
-        <div class="border-t border-primary/15 bg-card/85 px-4 py-3 space-y-2">
+        <div class="border-t border-border/70 px-4 py-3 space-y-2">
           ${PLATFORM_ALGORITHMIC_RULES.filter(t=>(e.platform??`general`)===`general`||t.platforms.includes(e.platform??`general`)).slice(0,6).map(e=>`
-            <div class="rounded-md border border-border bg-muted/25 px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="rounded-xl border border-border/80 bg-muted/25 px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div class="space-y-0.5">
                 <div class="flex items-center gap-1.5">
-                  <span class="badge" data-variant="outline">${escapeHtml(e.badge)}</span>
-                  <span class="font-medium text-foreground">${escapeHtml(e.title)}</span>
+                  <span class="zb-chip zb-tone-neutral">${escapeHtml(e.badge)}</span>
+                  <span class="font-semibold text-foreground">${escapeHtml(e.title)}</span>
                 </div>
                 <div class="text-[11px] text-muted-foreground">推荐安全热词：${escapeHtml(e.options[0]?.preview??``)}</div>
               </div>
@@ -2873,148 +3098,55 @@ endstream
                 href="${escapeHtml(zhihuLinkHref(void 0,e.zhihuQuery))}"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="shrink-0 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                class="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline whitespace-nowrap"
               >知乎讨论 ${icon(`external`,`size-3`)}</a>
             </div>`).join(``)}
         </div>
       </details>
 
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="inline-flex items-center rounded-lg bg-muted p-1 self-start" role="tablist">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div role="group" aria-label="排查类别" class="zb-seg-group">
           <button
             type="button"
             hx-get="/hx/workbench/${e.id}/review?tab=adlaw"
             hx-target="#main-view"
             hx-swap="innerHTML"
-            class="px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${t===`adlaw`?`bg-card text-foreground shadow-xs`:`text-muted-foreground hover:text-foreground`}"
-          >法规与平台限流 (${r.length})</button>
+            aria-pressed="${t===`adlaw`}"
+            class="zb-seg-tab"
+          >法规与平台限流 (${r.length})${o?`<span aria-hidden="true" class="size-1.5 rounded-full bg-[var(--warn)]"></span>`:``}</button>
           <button
             type="button"
             hx-get="/hx/workbench/${e.id}/review?tab=customs"
             hx-target="#main-view"
             hx-swap="innerHTML"
-            class="px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${t===`customs`?`bg-card text-foreground shadow-xs`:`text-muted-foreground hover:text-foreground`}"
-          >当地礼节习俗排查 (${i.length})</button>
+            aria-pressed="${t===`customs`}"
+            class="zb-seg-tab"
+          >当地礼节习俗排查 (${i.length})${s?`<span aria-hidden="true" class="size-1.5 rounded-full bg-[var(--warn)]"></span>`:``}</button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-          <span class="text-xs text-muted-foreground">适用：<span class="font-medium text-foreground">${escapeHtml(c.lawFramework)}</span></span>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${escapeHtml(m.lawFramework)}"><span>适用 · ${escapeHtml(m.lawFramework)}</span></span>
           <button
             type="button"
             onclick="window.zbRescanWithAi?.('${e.id}', '${t}')"
-            class="btn"
+            class="btn whitespace-nowrap"
             data-variant="outline"
-            data-size="xs"
+            data-size="sm"
           >
-            ${icon(`refresh`,`size-3`)}
+            ${icon(`refresh`,`size-3.5`)}
             <span>重新扫描当前内容</span>
           </button>
         </div>
       </div>
 
-      ${t===`adlaw`?`
-        <div class="grid gap-4">
-          ${r.map(t=>{let r=!!t.selectedOption,i=t.severity===`blocker`&&!r;return`
-              <article class="surface-card rounded-xl p-5 space-y-3.5 ${i?`border-destructive/40`:``}">
-                <div class="flex flex-wrap items-center gap-2">
-                  ${i?`<span class="badge" data-variant="destructive">阻断发布</span>`:r?`<span class="badge" data-variant="secondary">已应用至正文</span>`:`<span class="badge" data-variant="outline">高危拒审</span>`}
-                  <span class="font-mono text-xs font-medium text-primary bg-secondary px-2 py-0.5 rounded">${escapeHtml(t.clause)}</span>
-                  <span class="text-xs text-muted-foreground">${escapeHtml(t.location)}</span>
-                </div>
+      <div class="space-y-3.5">
+        ${g.map(e=>y(e,t===`adlaw`?`adlaw`:`customs`)).join(``)||`<p class="surface-card flex items-center gap-2 rounded-2xl p-5 text-sm text-muted-foreground">${icon(`check`,`size-4 text-[var(--ok)]`)}当前剧集内容未命中此类排查规则。</p>`}
+      </div>
 
-                <div class="space-y-1">
-                  <h3 class="text-sm font-semibold text-foreground">${escapeHtml(t.title)}</h3>
-                  <p class="text-xs text-muted-foreground leading-relaxed">${escapeHtml(t.reason)}</p>
-                </div>
-
-                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg bg-muted/60 px-3.5 py-2 text-xs text-muted-foreground">
-                  <span>命中高风险原文：<span class="text-foreground font-medium">${escapeHtml(t.excerpt)}</span></span>
-                  <a
-                    href="${escapeHtml(zhihuLinkHref(t.zhihuUrl,`${MARKET_META[e.market].short} ${t.clause} ${t.excerpt}`))}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="shrink-0 inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                  >
-                    ${icon(`book`,`size-3.5`)}
-                    <span>${escapeHtml(t.zhihuCite?t.zhihuCite.slice(0,18):`查看知乎合规讨论`)}</span>
-                    ${icon(`external`,`size-3`)}
-                  </a>
-                </div>
-
-                <div class="grid gap-3 sm:grid-cols-2 pt-0.5">
-                  ${t.options.map(r=>{let i=t.selectedOption===r.id;return`
-                      <button
-                        type="button"
-                        hx-post="/hx/workbench/${e.id}/review/adlaw/${t.id}?option=${r.id}"
-                        hx-target="#main-view"
-                        hx-swap="innerHTML show:none"
-                        class="flex flex-col items-start gap-1.5 rounded-lg border p-3.5 text-left transition-colors cursor-pointer ${i?`border-primary bg-secondary/50`:`border-border hover:border-primary/45 hover:bg-muted/40`}"
-                      >
-                        <div class="flex w-full items-center justify-between gap-2 text-xs font-medium ${i?`text-primary`:`text-foreground`}">
-                          <span>${escapeHtml(r.label)}</span>
-                          ${i?icon(`check`,`size-3.5`):``}
-                        </div>
-                        <div class="text-[13px] text-foreground/85 leading-snug">${escapeHtml(r.preview)}</div>
-                      </button>`}).join(``)}
-                </div>
-              </article>`}).join(``)}
-        </div>
-      `:`
-        <div class="space-y-4">
-          <div class="flex flex-wrap items-center gap-2">
-            ${CULTURAL_DIMS.map(e=>{let t=u.has(e);return`<span class="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${t?`border-primary/40 bg-secondary/60 text-primary font-medium`:`border-border bg-card text-muted-foreground`}">${icon(t?`alert`:`check`,`size-3`)}<span>${e}</span></span>`}).join(``)}
-          </div>
-
-          <div class="grid gap-4">
-            ${i.map(t=>{let r=!!t.selectedOption,i=t.severity===`blocker`&&!r;return`
-                <article class="surface-card rounded-xl p-5 space-y-3.5 ${i?`border-destructive/40`:``}">
-                  <div class="flex flex-wrap items-center gap-2">
-                    ${i?`<span class="badge" data-variant="destructive">礼节红线</span>`:r?`<span class="badge" data-variant="secondary">已应用至正文</span>`:`<span class="badge" data-variant="outline">习俗建议</span>`}
-                    <span class="text-xs font-medium text-primary bg-secondary px-2 py-0.5 rounded">${escapeHtml(t.dimension)}</span>
-                    <span class="text-xs text-muted-foreground">${escapeHtml(t.location)}</span>
-                  </div>
-
-                  <div class="space-y-1">
-                    <h3 class="text-sm font-semibold text-foreground">${escapeHtml(t.title)}</h3>
-                    <p class="text-xs text-muted-foreground leading-relaxed">${escapeHtml(t.reason)}</p>
-                  </div>
-
-                  <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg bg-muted/60 px-3.5 py-2 text-xs text-muted-foreground">
-                    <span>命中高风险片段：<span class="text-foreground font-medium">${escapeHtml(t.excerpt)}</span></span>
-                    <a
-                      href="${escapeHtml(zhihuLinkHref(t.zhihuUrl,`${MARKET_META[e.market].short} ${t.dimension} ${t.excerpt}`))}"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="shrink-0 inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                      title="${escapeHtml(t.zhihuCite)}"
-                    >
-                      ${icon(`book`,`size-3.5`)}
-                      <span>知乎踩坑回答</span>
-                      ${icon(`external`,`size-3`)}
-                    </a>
-                  </div>
-
-                  <div class="grid gap-3 sm:grid-cols-2 pt-0.5">
-                    ${t.options.map(r=>{let i=t.selectedOption===r.id;return`
-                        <button
-                          type="button"
-                          hx-post="/hx/workbench/${e.id}/review/customs/${t.id}?option=${r.id}"
-                          hx-target="#main-view"
-                          hx-swap="innerHTML show:none"
-                          class="flex flex-col items-start gap-1.5 rounded-lg border p-3.5 text-left transition-colors cursor-pointer ${i?`border-primary bg-secondary/50`:`border-border hover:border-primary/45 hover:bg-muted/40`}"
-                        >
-                          <div class="flex w-full items-center justify-between gap-2 text-xs font-medium ${i?`text-primary`:`text-foreground`}">
-                            <span>${escapeHtml(r.label)}</span>
-                            ${i?icon(`check`,`size-3.5`):``}
-                          </div>
-                          <div class="text-[13px] text-foreground/85 leading-snug">${escapeHtml(r.preview)}</div>
-                        </button>`}).join(``)}
-                  </div>
-                </article>`}).join(``)}
-          </div>
-        </div>
-      `}
-    </div>
+      <ul aria-label="五维礼节状态" class="zb-header bottom-3 z-10 grid grid-cols-2 gap-1.5 rounded-2xl border border-border p-1.5 text-xs @2xl:grid-cols-5 lg:sticky">
+        ${CULTURAL_DIMS.map(e=>{let t=i.filter(t=>t.dimension===e),r=t.filter(e=>!e.selectedOption).length;return`<li class="${r?`zb-tone-warn`:t.length?`zb-tone-ok`:`zb-tone-neutral`} flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--tone-soft)] px-2 py-1.5 text-center font-medium text-foreground"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span class="min-w-0 truncate">${e}<span class="text-[var(--tone-ink)]">${r?` · `+r+` 待处理`:t.length?` · 已处理`:``}</span></span></li>`}).join(``)}
+      </ul>
+    </section>
   `}var button$1=`class="btn h-8 whitespace-nowrap" data-variant="outline" data-size="sm"`,hx$1=`hx-target="#main-view" hx-swap="innerHTML"`,badge=(e,t=!1)=>`<span ${t?`data-trace-badge`:``} class="zb-chip zb-chip-mono zb-tone-ok shrink-0" title="${escapeHtml(e)}"><span>${escapeHtml(e)}</span></span>`;function traceBody(e,t=!1){let r=e.zhihuUrl&&/^https:\/\/(?:[a-z-]+\.)*zhihu\.com\//i.test(e.zhihuUrl)?e.zhihuUrl:``;return`<dl class="mt-2.5 grid gap-2 break-words @xl:grid-cols-3">
     <div class="zb-tone-neutral rounded-lg border border-border bg-card px-2.5 py-2"><dt class="zb-kicker text-[10px] text-muted-foreground">事实出处</dt><dd class="mt-1 text-foreground">${escapeHtml([e.factLabel,e.factSource,e.factQuote].filter(Boolean).join(` · `)||`未关联 Step 1 已确认事实`)}</dd></div>
     <div class="rounded-lg border border-[color-mix(in_srgb,var(--primary)_28%,transparent)] bg-[var(--info-soft)] px-2.5 py-2"><dt class="zb-kicker text-[10px] text-[var(--info-ink)]">知乎转译</dt><dd class="mt-1 text-foreground">${e.insightTerm?`
@@ -3248,11 +3380,11 @@ endstream
     </div>
   </div>`}function renderProductLivePanel(e,t,r){let i=t!==`content`||!e.productCopy,a=i?assembleProductCopy(e,{preserveUserEdits:!0}):e.productCopy,o=readProductExportReview(e),s=escapeHtml(e.id),c=`/hx/workbench/${s}/product`,l=`?step=${t}&tab=${r}`,u=c+`/poster`+l,d=productPosterRatios.find(([e])=>e===a.posterRatio)?.[1]??`4:5 竖版`,f=productPosterThemes.find(([e])=>e===a.posterTheme)?.[1]??``,p=productPosterLayouts.find(([e])=>e===(a.posterLayout??`editorial`))?.[1]??``,m=a.aiPosters?.[a.posterRatio],h=aiPosterFor(a),g=a.posterSource??(m?`ai`:`vector`),_=e=>aiPosterTemplates.find(([t])=>t===e)?.[1]??e,v=a.aiPosterTemplate??`spotlight`,y=g===`ai`?h?h.template===v?``:`「${_(v)}」还没有生成 · 当前画面是「${_(h.template)}」· 点下方「生成商业海报」`:`${d}还没有 AI 海报 · 在下方选模板后生成`:``,b=h?`AI · ${_(h.template)} · ${d}`:g===`ai`?`AI 海报待生成 · 当前为矢量预览 · ${d}`:`${p} · ${f} · ${d}`;return`
     <div class="zb-header flex shrink-0 items-center gap-2 px-3 py-2.5 sm:px-4">
-      <div role="tablist" aria-label="实时预览" class="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-border bg-[color-mix(in_srgb,var(--muted)_70%,var(--card))] p-1">
+      <div role="tablist" aria-label="实时预览" class="zb-seg-group grid min-w-0 flex-1 grid-cols-2">
         ${[[`poster`,`实时海报`],[`changes`,`改动留痕`]].map(([e,t])=>`<button type="button"
           id="live-tab-${e}" data-live-tab="${e}" role="tab" aria-controls="live-panel-${e}"
           aria-selected="${e===`poster`}" tabindex="${e===`poster`?0:-1}"
-          class="min-h-8 cursor-pointer rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground aria-selected:bg-[var(--navy)] aria-selected:font-bold aria-selected:text-white aria-selected:shadow-sm dark:aria-selected:bg-primary dark:aria-selected:text-primary-foreground">${t}</button>`).join(``)}
+          class="zb-seg-tab min-h-8 w-full px-2 text-xs sm:text-sm">${t}</button>`).join(``)}
       </div>
       <button type="button" id="workspace-right-dismiss" data-right-panel-close
         class="btn xl:hidden" data-variant="ghost" data-size="icon-sm" aria-label="关闭实时预览">${icon(`x`)}</button>
@@ -3283,10 +3415,10 @@ endstream
         </figure>
         <section class="surface-card space-y-3 rounded-xl p-3 text-xs" aria-label="海报设置">
           ${control(u,`ratio`,`画幅`,productPosterRatios,a.posterRatio)}
-          <div class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-[color-mix(in_srgb,var(--muted)_70%,var(--card))] p-1" role="group" aria-label="海报来源">
+          <div class="zb-seg-group grid w-full grid-cols-2" role="group" aria-label="海报来源">
             ${[[`vector`,`矢量版式`],[`ai`,`AI 商业海报`]].map(([e,t])=>`<button type="button" aria-pressed="${g===e}"
               hx-post="${u}&source=${e}" ${hx}
-              class="min-h-8 cursor-pointer rounded-lg px-2 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-[var(--navy)] aria-pressed:font-bold aria-pressed:text-white dark:aria-pressed:bg-primary">${t}</button>`).join(``)}
+              class="zb-seg-tab min-h-8 w-full px-2 text-xs">${t}</button>`).join(``)}
           </div>
           ${g===`ai`?renderAiPosterControls(e,a,u,t,r):`${control(u,`theme`,`配色`,productPosterThemes,a.posterTheme)}
                ${control(u,`layout`,`版式`,productPosterLayouts,a.posterLayout??`editorial`)}
@@ -3302,11 +3434,20 @@ endstream
         class="space-y-3 p-3 text-xs [overflow-wrap:anywhere] sm:p-4">
         ${renderChangeLog(e,a,o)}
       </div>
+    </div>`}var isPost=e=>!!e&&/zhihu\.com\/(question|p\/|answer|zvideo)|zhuanlan\.zhihu\.com/.test(e)&&!/\/search\?/.test(e);function zhihuLoopStats(e){let t=[...e.insights.filter(e=>e.enabled||e.origin===`ai`),...e.culturalFindings,...e.adLawFindings];return{posts:new Set(t.map(e=>e.zhihuUrl).filter(isPost)).size,backed:t.filter(e=>isPost(e.zhihuUrl)).length,total:t.length}}function renderZhihuLoopBar(e){let t=zhihuLoopStats(e);return`
+    <div class="zb-zloop" role="group" aria-label="知乎闭环">
+      <span class="zb-zloop-mark" aria-hidden="true">知</span>
+      <ol class="zb-zloop-steps">
+        <li><b>从知乎来</b><span>${t.posts?`引用 ${t.posts} 篇知乎原帖`:`实时检索知乎同行经验`}</span></li>
+        <li><b>用在判断里</b><span>${t.backed?`${t.backed}/${t.total} 处判断附知乎原帖`:`每处判断可一键查知乎同行经验`}</span></li>
+        <li><b>回知乎去</b><span>生成复盘回答草稿，由你确认后发布</span></li>
+      </ol>
+      <button type="button" class="zb-zloop-btn" onclick="window.zbZhihuGiveBack?.('${(e=>e.replace(/[&<>"']/g,e=>`&#${e.charCodeAt(0)};`))(e.id)}')">写回知乎</button>
     </div>`}var PRODUCT_FILE_ACCEPT=`.srt,.md,.txt,.csv,.docx,.pdf`,MAX_BYTES=20971520,MAX_TEXT_CHARS=2e5;function describe(e){return{name:e.name,size:e.size>=1024?(e.size/1024).toFixed(1)+` KB`:e.size+` B`,type:e.name.includes(`.`)?e.name.split(`.`).at(-1).toUpperCase():`文件`,content:``,bytes:e.size}}function offline(e){let t=e.type===`PDF`?`扫描件或离线模式无法直接读取 PDF，请粘贴文字补录`:`文档解析服务暂不可用，请粘贴 Word 正文补录`;return{...e,status:`unsupported`,note:t}}async function readText(e,t){try{let r=new TextDecoder(`utf-8`,{fatal:!0}).decode(await e.arrayBuffer());if(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]/.test(r))throw Error(`binary`);if(!r.trim())return{...t,status:`unsupported`,note:`文件里没有读到文字，请粘贴补录`};let i=r.length>MAX_TEXT_CHARS?`已读取前 20 万字符，可补录剩余内容`:void 0;return{...t,content:r.slice(0,MAX_TEXT_CHARS),status:`parsed`,note:i}}catch{return{...t,status:`failed`,note:`文件无法以 UTF-8 读取，请另存为 UTF-8 或粘贴补录`}}}function readBase64(e){return new Promise((t,r)=>{let i=new FileReader;i.onload=()=>t(String(i.result).split(`,`,2)[1]??``),i.onerror=()=>r(i.error),i.readAsDataURL(e)})}async function parseProductFiles(e,t=[]){let r=e.reduce((e,t)=>e+t.size,0)+t.reduce((e,t)=>e+(t.bytes??0),0);if(e.length+t.length>10||r>MAX_BYTES)throw Error(`一次最多上传 10 份文件，总大小不能超过 20 MiB`);let i=e.map(describe),a=[];if(await Promise.all(e.map(async(e,t)=>{let r=i[t];if([`MD`,`TXT`,`CSV`,`SRT`].includes(r.type))i[t]=await readText(e,r);else if([`PDF`,`DOCX`].includes(r.type))try{a.push({index:t,name:e.name,content_b64:await readBase64(e)})}catch{i[t]={...r,status:`failed`,note:`无法读取文件，请重新选择或粘贴补录`}}else i[t]={...r,status:`unsupported`,note:`暂不支持此文件格式，请粘贴补录`}})),!a.length)return i;try{let e=await fetch(`/api/product/parse-files`,{method:`POST`,headers:{"Content-Type":`application/json`},body:JSON.stringify({files:a.map(({name:e,content_b64:t})=>({name:e,content_b64:t}))}),signal:AbortSignal.timeout(18e3)});if(!e.ok)throw Error(`parse service unavailable`);let t=await e.json();if(!t.ok||t.files?.length!==a.length)throw Error(`invalid parse response`);a.forEach(({index:e},r)=>{let a=t.files[r];i[e]={...i[e],status:a.status,note:a.note,content:a.status===`parsed`?a.content.slice(0,MAX_TEXT_CHARS):``}})}catch{for(let{index:e}of a)i[e]=offline(i[e])}return i}var target$2=`hx-target="#main-view" hx-swap="innerHTML"`,outline=`class="btn" data-variant="outline" data-size="xs"`,numericLead=/^\s*[-+]?\d/;function statTile(e,t,r,i){return`<div class="zb-stat ${e} min-w-0">
-    <div class="text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${t}</div>
+    <div class="truncate text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${t}</div>
     <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
       <span class="zb-num text-[1.6rem] sm:text-[1.85rem]">${r}</span>
-      <span class="text-[11px] font-medium text-[var(--tone-ink)]">${i}</span>
+      <span class="whitespace-nowrap text-[11px] font-medium text-[var(--tone-ink)]">${i}</span>
     </div>
   </div>`}function renderGuide(e,t,r,i){let a=e.facts.filter(e=>isSpecification(e)&&e.status!==`confirmed`).length,o=e.sources.length-r,s=getProductWorkflowMode(e),c=e.sources.filter(isDraftSource).length,l=e.sources.length-c,u=[statTile(r?`zb-tone-warn`:`zb-tone-info`,`已解析资料`,`${o}/${e.sources.length}`,r?`${r} 份待补录`:`${l} 原始 · ${c} 文案`),statTile(t?`zb-tone-warn`:`zb-tone-ok`,`待拍板冲突`,String(t),t?`推荐项已标出`:`已全部拍板`),statTile(i?`zb-tone-danger`:`zb-tone-ok`,`已隔离未证实宣称`,String(i),i?`03 步拦截`:`未发现`)],d=s===`audit`?`<div class="zb-guide zb-tone-info" data-workflow-mode="audit">${icon(`shield`,`mt-0.5 size-4`)}<span><strong>当前模式：文案审核与修改模式</strong>（已上传 ${c} 份宣传推广文案）· 系统将对照原始产品素材逐条审核冲突与违规词，并为您改写为合规海外文案。</span></div>`:`<div class="zb-guide zb-tone-ok" data-workflow-mode="generate">${icon(`sparkles`,`mt-0.5 size-4`)}<span><strong>当前模式：无文案 · 从原始素材生成推广文案模式</strong> · 未检测到宣传推广文案，系统将完全依据已核验的原始产品素材，在后续步骤从零生成合规海外推广文案（也可随时补传推广文案切换为审核模式）。</span></div>`,f=`<span class="zb-guide zb-tone-ok">${icon(`check`,`mt-0.5 size-4`)}<span><strong>资料已核验</strong>：点击底部「下一步」，进入知乎语境转译。</span></span>`;return t?f=`<span class="zb-guide zb-tone-warn">${icon(`arrowRight`,`mt-0.5 size-4`)}<span><strong>先拍板 ${t} 处冲突</strong>：系统已按资料可信度标出「推荐」项，点选后右侧海报立即更新。</span></span>`:r?f=`<span class="zb-guide zb-tone-warn">${icon(`arrowRight`,`mt-0.5 size-4`)}<span><strong>${r} 份资料读不出文字</strong>：展开「粘贴补录」贴入正文，系统会自动提取事实。</span></span>`:a&&(f=`<span class="zb-guide zb-tone-info">${icon(`arrowRight`,`mt-0.5 size-4`)}<span><strong>还有 ${a} 条规格未核对</strong>：可逐条确认，也可在规格矩阵里一次确认全部。</span></span>`),`<div class="space-y-2.5">
     <div class="grid grid-cols-3 gap-2.5 sm:gap-3">${u.join(``)}</div>
@@ -3561,60 +3702,80 @@ endstream
       </button>
     </div>
     ${renderFunnel(t,r)}
-  </div>`}function renderZhihu(e,t){let r=e.sourceMode??`seed`,i=r===`live`||r===`cache`,a=e.zhihuTitle||(i?e.zhihuCite:``);return e.zhihuExcerpt?`<figure class="zb-zhihu-quote">
-      <figcaption class="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--info-ink)]">${zhihuMark()}知乎怎么说</figcaption>
+  </div>`}function renderZhihu(e,t){let r=e.sourceMode??`seed`,i=r===`live`||r===`cache`,a=e.zhihuTitle||(i?e.zhihuCite:``);return e.zhihuExcerpt?`<div class="zb-ev-step is-evidence">
+      <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · 知乎原帖</span></div>
       <blockquote class="text-[13px] leading-relaxed text-foreground">「${escapeHtml(e.zhihuExcerpt)}」</blockquote>
-      <a class="mt-1.5 inline-flex max-w-full items-center gap-1 text-[11.5px] font-medium text-primary hover:underline" href="${escapeHtml(t)}" target="_blank" rel="noopener noreferrer">
-        <span class="truncate">— ${escapeHtml(a||`知乎讨论`)}</span><span aria-hidden="true">↗</span></a>
-    </figure>`:i&&a?`<a class="zb-zhihu-quote flex items-center gap-2 text-[13px] hover:border-primary" href="${escapeHtml(t)}" target="_blank" rel="noopener noreferrer">
-      ${zhihuMark()}<span class="min-w-0 flex-1"><span class="block text-[11px] font-semibold text-[var(--info-ink)]">知乎讨论</span><span class="block truncate font-medium text-foreground">${escapeHtml(a)}</span></span><span aria-hidden="true" class="text-primary">↗</span></a>`:`<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-    <span class="flex items-center gap-1.5">${zhihuMark()}知乎依据待实检${r===`ai_inferred`?` · 当前为 AI 语境推断`:``}</span>
-    <a class="font-semibold text-primary hover:underline" href="${escapeHtml(t)}" target="_blank" rel="noopener noreferrer">在知乎搜「${escapeHtml(e.term)}」↗</a>
-  </div>`}var zhihuMark=()=>`<span aria-hidden="true" class="grid size-4 shrink-0 place-items-center rounded bg-primary text-[9px] font-bold text-white">知</span>`;function renderRule(e,t,r,i){let a=t+`/`+encodeURIComponent(r.id),o=r.zhihuUrl&&/^https:\/\/(?:[\w-]+\.)*zhihu\.com\//i.test(r.zhihuUrl)?r.zhihuUrl:zhihuSearchUrl(r.term+` 出海 英文`),s=r.sourceMode??`seed`,c=isJargonRule(r),l=r.misread??termDefinition(r.term)?.misread,u=locateRule(e,r),d=landingFor(r,i);return`<article class="surface-card zb-lift space-y-3 rounded-2xl p-4 ${r.enabled?``:`opacity-70`}" data-source-mode="${s}"
+      <a class="zb-ev-cite-row mt-1.5" href="${escapeHtml(t)}" target="_blank" rel="noopener noreferrer">
+        <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+        <span class="min-w-0 flex-1 truncate">${escapeHtml(a||`查看知乎讨论`)}</span>
+        ${icon(`external`,`size-3.5 shrink-0 opacity-75`)}
+      </a>
+    </div>`:i&&a?`<div class="zb-ev-step is-evidence">
+      <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · 知乎原帖</span></div>
+      <a class="zb-ev-cite-row" href="${escapeHtml(t)}" target="_blank" rel="noopener noreferrer">
+        <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+        <span class="min-w-0 flex-1 truncate">${escapeHtml(a)}</span>
+        ${icon(`external`,`size-3.5 shrink-0 opacity-75`)}
+      </a>
+    </div>`:`<div class="zb-ev-step is-evidence">
+    <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · 知乎检索${r===`ai_inferred`?`（AI 语境推断）`:``}</span></div>
+    <a class="zb-ev-cite-row" href="${escapeHtml(t)}" target="_blank" rel="noopener noreferrer">
+      <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+      <span class="min-w-0 flex-1 truncate">在知乎搜「${escapeHtml(e.term)}」查看同行出海经验</span>
+      ${icon(`external`,`size-3.5 shrink-0 opacity-75`)}
+    </a>
+  </div>`}function renderRule(e,t,r,i){let a=t+`/`+encodeURIComponent(r.id),o=r.zhihuUrl&&/^https:\/\/(?:[\w-]+\.)*zhihu\.com\//i.test(r.zhihuUrl)?r.zhihuUrl:zhihuSearchUrl(r.term+` 出海 英文`),s=r.sourceMode??`seed`,c=isJargonRule(r),l=r.misread??termDefinition(r.term)?.misread,u=locateRule(e,r),d=landingFor(r,i);return`<article class="zb-ev-card zb-lift ${r.enabled?`zb-tone-info`:`zb-tone-neutral opacity-65`}" data-source-mode="${s}"
       data-rule-id="${escapeHtml(r.id)}" data-poster-target="${d.field}">
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="zb-ev-card-head">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
         <h3 class="break-words text-base font-bold">${escapeHtml(r.term)}</h3>
         <span class="zb-chip ${r.enabled?`zb-tone-ok`:`zb-tone-neutral`}">${r.enabled?icon(`check`,`size-3`):``}${r.enabled?`已启用`:`已停用`}</span>
         ${c?`<span class="zb-chip zb-tone-warn">营销黑话</span>`:``}
         <span class="zb-chip ${tones[s]}">${labels[s]}</span>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 shrink-0">
         <span class="zb-chip ${d.tone}" title="${d.field?`鼠标停在这张卡片上，右侧海报会高亮对应位置`:``}">${icon(`arrowRight`,`size-3`)}<span>${d.label}</span></span>
-        <button type="button" hx-post="${a}/toggle" ${target$1} class="btn" data-variant="outline" data-size="xs" data-rule-toggle>${r.enabled?`停用`:`启用`}</button>
+        <button type="button" hx-post="${a}/toggle" ${target$1} class="btn whitespace-nowrap" data-variant="outline" data-size="xs" data-rule-toggle>${r.enabled?`停用`:`启用`}</button>
         <button type="button" hx-post="${a}/delete" ${target$1} class="btn text-muted-foreground hover:text-destructive" data-variant="ghost" data-size="icon-xs"
           aria-label="删除 ${escapeHtml(r.term)}">${icon(`trash`,`size-4`)}</button>
       </div>
     </div>
-    ${u?`<figure class="rounded-xl bg-[color-mix(in_srgb,var(--muted)_55%,var(--card))] px-3 py-2">
-      <figcaption class="mb-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground"><span class="font-semibold">中文原句</span>${u.file?`<span class="inline-flex min-w-0 items-center gap-1">${icon(`file`,`size-3 shrink-0`)}${fileLabel(e,u.file)}</span>`:``}</figcaption>
-      <blockquote class="break-words text-[13px] leading-relaxed text-foreground">${highlight(u.quote,r)}</blockquote>
-    </figure>`:``}
-    <div class="grid items-stretch gap-2 @lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.15fr)]">
-      <div class="zb-diff-del min-w-0 px-3 py-2.5">
-        <span class="zb-chip zb-tone-danger">${icon(`x`,`size-3`)}踩坑直译</span>
-        <p class="mt-1.5 break-words text-sm font-medium">${escapeHtml(r.literal||`—`)}</p>
-        ${l?`<p class="mt-1.5 text-xs leading-relaxed text-[var(--danger-ink)]"><span class="font-semibold">海外读者会读成：</span>${escapeHtml(l)}</p>`:``}
+    <div class="zb-ev-flow">
+      ${u?`<div class="zb-ev-step is-source">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 中文原句</span></span>
+          ${u.file?`<span class="inline-flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">${icon(`file`,`size-3 shrink-0`)}${fileLabel(e,u.file)}</span>`:``}
+        </div>
+        <blockquote class="break-words text-[13.5px] font-medium leading-relaxed text-foreground">${highlight(u.quote,r)}</blockquote>
+      </div>`:``}
+
+      <div class="zb-ev-step is-issue">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读 · 踩坑直译</span></div>
+        <p class="zb-ev-literal-strike">${escapeHtml(r.literal||`—`)}</p>
+        ${l?`<p class="mt-1.5 text-xs font-semibold leading-relaxed text-[var(--warn-ink)]">海外读者会读成：${escapeHtml(l)}</p>`:``}
       </div>
-      <span aria-hidden="true" class="grid place-items-center text-primary @max-lg:rotate-90">${icon(`arrowRight`,`size-4`)}</span>
-      <div class="zb-diff-add min-w-0 px-3 py-2.5">
-        <span class="zb-chip zb-tone-info">${icon(`sparkles`,`size-3`)}${c?`推荐措辞`:`海外高转化表达`}</span>
-        <p class="mt-1.5 break-words text-[15px] font-bold leading-snug text-foreground">${escapeHtml(r.localized)}</p>
-        <p class="mt-1.5 text-xs leading-relaxed text-muted-foreground" title="${escapeHtml(r.reason)}">${escapeHtml(r.reason)}${!c&&r.factRef&&e.facts.some(e=>e.label===r.factRef)?` · 依据：`+escapeHtml(r.factRef):``}</p>
+
+      ${renderZhihu(r,o)}
+
+      <div class="zb-ev-step is-fix">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · ${c?`推荐措辞`:`海外高转化表达`}</span></div>
+        <p class="break-words text-[15px] font-bold leading-snug text-foreground">${escapeHtml(r.localized)}</p>
+        <p class="mt-1 text-xs leading-relaxed text-muted-foreground" title="${escapeHtml(r.reason)}">${escapeHtml(r.reason)}${!c&&r.factRef&&e.facts.some(e=>e.label===r.factRef)?` · 依据：`+escapeHtml(r.factRef):``}</p>
       </div>
     </div>
-    ${renderZhihu(r,o)}
   </article>`}function renderProductInsightsStep(e){let t=`/hx/workbench/`+escapeHtml(e.id)+`/insights`,r=normalizeProductInsights(e.insights),i=r.filter(e=>e.enabled).length,a=scanProductInsights(e),o=assembleProductCopy(e,{preserveUserEdits:!0});return`
     <section class="space-y-4">
       ${renderBanner(e,a,r)}
       <header class="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="text-lg font-bold tracking-[-0.01em]">知乎语境转译规则</h2>
+          <h2 class="text-base font-bold tracking-[-0.01em] whitespace-nowrap">知乎语境转译规则</h2>
           <span class="zb-chip ${i===r.length?`zb-tone-ok`:`zb-tone-info`}">已启用 <span class="zb-num">${i}/${r.length}</span></span>
         </div>
-        <p class="text-xs text-muted-foreground">每条规则：中文原句 → 直译踩坑 → 推荐表达 → 知乎依据 · 鼠标停在卡片上可在右侧海报看到落点</p>
+        <p class="text-xs text-muted-foreground">统一四段证据：原句 → 问题/误读 → 知乎依据 → 海外表达 · 悬停卡片可在右侧海报定位</p>
       </header>
-      ${r.map(r=>renderRule(e,t,r,o)).join(``)||`<p class="surface-card rounded-2xl p-5 text-sm text-muted-foreground">补充产品资料后可提取术语，也可以手动添加规则。</p>`}
+      <div class="grid gap-3.5">
+        ${r.map(r=>renderRule(e,t,r,o)).join(``)||`<p class="surface-card rounded-2xl p-5 text-sm text-muted-foreground">补充产品资料后可提取术语，也可以手动添加规则。</p>`}
+      </div>
       <form class="surface-card space-y-3 rounded-2xl border-dashed p-4" hx-post="${t}/add" ${target$1}>
         <h3 class="flex items-center gap-2 text-sm font-bold">${icon(`plus`,`size-4 text-primary`)}新增自定义转译规则</h3>
         <div class="grid items-end gap-3 sm:grid-cols-[1fr_1.1fr_1.35fr_auto]">
@@ -3624,45 +3785,64 @@ endstream
           <label class="min-w-0 space-y-1 text-xs font-semibold text-[var(--danger-ink)]">常见直译
             <input name="literal" maxlength="300" class="input h-8 w-full" placeholder="例如：High refresh rate screen" />
           </label>
-          <label class="min-w-0 space-y-1 text-xs font-semibold text-[var(--info-ink)]">本地化表达
+          <label class="min-w-0 space-y-1 text-xs font-semibold text-[var(--ok-ink)]">本地化表达
             <input name="localized" required maxlength="400" class="input h-8 w-full" placeholder="例如：High-refresh display" />
           </label>
-          <button class="btn zb-btn-glow" data-variant="primary" data-size="sm" type="submit">添加规则</button>
+          <button class="btn zb-btn-glow whitespace-nowrap" data-variant="primary" data-size="sm" type="submit">添加规则</button>
         </div>
       </form>
     </section>`}var target=`hx-target="#main-view" hx-swap="innerHTML"`;function reconcileCarryOver(e){let t=reconcileProject(e)?.base;if(!t?.findings.length)return``;let r=Object.keys(KIND_LABEL).map(e=>[KIND_LABEL[e],t.findings.filter(t=>t.kind===e).length]).filter(([,e])=>e).map(([e,t])=>`${e} ${t}`).join(` · `);return`<p class="zb-guide zb-tone-warn" data-reconcile-carry>${icon(`layers`,`mt-0.5 size-4`)}<span>
     <strong>第 1 步已拦下初稿中 ${t.findings.length} 处问题</strong>（${escapeHtml(r)}）。最终英文文案只采用官方核实过的事实，不会沿用这些说法；这里继续排查成稿的措辞与当地礼节。
     <a class="font-semibold underline underline-offset-2" hx-get="/hx/workbench/${escapeHtml(e.id)}/materials" ${target} href="#/workbench/${escapeHtml(e.id)}/materials">回看对账明细</a>
-  </span></p>`}function findingCard(e,t,r){let i=`/hx/workbench/`+escapeHtml(e.id)+`/review/`+r+`/`+encodeURIComponent(t.id),a=`category`in t&&t.category===`numeric_guard`,o=t.severity===`blocker`&&!t.selectedOption,s=!!t.selectedOption,c=`clause`in t?t.clause:t.dimension,l=o?`zb-tone-danger`:s?`zb-tone-ok`:`zb-tone-warn`,u=a?`数值守门 · `+(s?`已应用`:`待处理`):o?`阻断发布`:s?`已应用`:`待处理`;return`<article class="surface-card ${l} relative overflow-hidden rounded-2xl p-4 pl-5 ${o?`border-[color-mix(in_srgb,var(--danger)_40%,transparent)]`:``}">
-    <span aria-hidden="true" class="absolute inset-y-0 left-0 w-1 bg-[var(--tone)]"></span>
-    <div class="flex flex-wrap items-center gap-2">
-      <span class="zb-chip"${o?` style="background:var(--danger);color:#fff"`:``}>${icon(o?`alert`:s?`check`:`shield`,`size-3`)}${u}</span>
-      <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${escapeHtml(c)}"><span>${escapeHtml(c)}</span></span>
-      <span class="min-w-0 truncate text-xs text-muted-foreground">${escapeHtml(t.location)}</span>
+  </span></p>`}function findingCard(e,t,r){let i=`/hx/workbench/`+escapeHtml(e.id)+`/review/`+r+`/`+encodeURIComponent(t.id),a=`category`in t&&t.category===`numeric_guard`,o=t.severity===`blocker`&&!t.selectedOption,s=!!t.selectedOption,c=`clause`in t?t.clause:t.dimension,l=o?`zb-tone-danger`:s?`zb-tone-ok`:`zb-tone-warn`,u=a?`数值守门 · `+(s?`已应用`:`待处理`):o?`阻断发布`:s?`已应用`:`待处理`,d=productFindingLink(e,t),f=t.zhihuCite?.trim()||(r===`adlaw`?`查看知乎合规检索`:`查看知乎礼节检索`),p=!!(t.zhihuUrl&&/zhihu\.com\/(question|p\/|answer|zvideo)|zhuanlan\.zhihu\.com/.test(t.zhihuUrl)&&!/\/search\?/.test(t.zhihuUrl));return`<article class="zb-ev-card ${l}">
+    <div class="zb-ev-card-head">
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <span class="zb-chip"${o?` style="background:var(--danger);color:#fff"`:``}>${icon(o?`alert`:s?`check`:`shield`,`size-3`)}<span>${u}</span></span>
+        <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${escapeHtml(c)}"><span>${escapeHtml(c)}</span></span>
+        <span class="min-w-0 truncate text-xs text-muted-foreground">${escapeHtml(t.location)}</span>
+      </div>
     </div>
-    <h3 class="mt-3 break-words text-base font-bold">${escapeHtml(t.title)}</h3>
-    <p class="mt-2 break-words text-sm leading-relaxed text-muted-foreground"><span class="mr-1.5 text-xs font-semibold">命中原文</span><mark class="zb-hit ${s?`zb-tone-ok`:l}">${escapeHtml(t.excerpt)}</mark></p>
-    <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs">
-      <p class="min-w-0 flex-1 basis-60 break-words text-muted-foreground">${escapeHtml(t.reason)}</p>
-      <a class="zb-chip zb-tone-info shrink-0 hover:border-primary" href="${escapeHtml(productFindingLink(e,t))}" target="_blank" rel="noopener noreferrer">
-        ${r===`adlaw`?`查看知乎合规检索`:`查看知乎礼节检索`} ↗
-      </a>
+
+    <div class="zb-ev-flow">
+      <div class="zb-ev-step is-source">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 命中原文</span></div>
+        <p class="break-words text-[13.5px] leading-relaxed text-foreground"><mark class="zb-hit ${s?`zb-tone-ok`:l}">${escapeHtml(t.excerpt)}</mark></p>
+      </div>
+
+      <div class="zb-ev-step is-issue ${o?``:`is-warn`}">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读</span></div>
+        <h3 class="break-words text-sm font-bold text-foreground">${escapeHtml(t.title)}</h3>
+        <p class="mt-1 break-words text-xs leading-relaxed text-muted-foreground">${escapeHtml(t.reason)}</p>
+      </div>
+
+      <div class="zb-ev-step is-evidence">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · ${p?`知乎原帖`:`知乎检索`}</span></div>
+        <a class="zb-ev-cite-row" href="${escapeHtml(d)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(f)}">
+          <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+          <span class="min-w-0 flex-1 truncate">${escapeHtml(f)}</span>
+          ${icon(`external`,`size-3.5 shrink-0 opacity-75`)}
+        </a>
+      </div>
+
+      <div class="zb-ev-step is-fix">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 选择合规处理方案</span></div>
+        <div class="mt-1.5 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
+          ${t.options.map(e=>`<button type="button" aria-pressed="${t.selectedOption===e.id}" hx-post="${i}?option=${encodeURIComponent(e.id)}" ${target}
+              class="zb-option">
+              <span aria-hidden="true" class="zb-radio"></span>
+              <span class="min-w-0 break-words">
+                <span class="block text-sm font-semibold text-foreground">${escapeHtml(e.label)}</span>
+                ${e.preview?`<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">`+escapeHtml(e.preview)+`</span>`:``}
+              </span>
+            </button>`).join(``)}
+        </div>
+      </div>
     </div>
-    <div class="mt-3 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
-      ${t.options.map(e=>`<button type="button" aria-pressed="${t.selectedOption===e.id}" hx-post="${i}?option=${encodeURIComponent(e.id)}" ${target}
-          class="zb-option">
-          <span aria-hidden="true" class="zb-radio"></span>
-          <span class="min-w-0 break-words">
-            <span class="block text-sm font-semibold">${escapeHtml(e.label)}</span>
-            ${e.preview?`<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">`+escapeHtml(e.preview)+`</span>`:``}
-          </span>
-        </button>`).join(``)}
-    </div>
-  </article>`}function renderRadar(e,t,r,i,a,o){let s=e.length+t.length,c=e=>e.filter(e=>!e.selectedOption).length,l=e=>s?(e/s*100).toFixed(2)+`%`:`0%`,u=[[`zb-tone-danger`,`未解除阻断项`,String(r),r?`必须先处理`:`红线已清零`],[`zb-tone-warn`,`广告法与数值待处理`,c(e)+`/`+e.length,`条款与数值`],[`zb-tone-warn`,`礼节风俗待处理`,c(t)+`/`+t.length,`五维礼节`],[`zb-tone-ok`,`已通过`,a+`/`+s,`已选定方案`]],d=`<p class="zb-guide zb-tone-ok">${icon(`check`,`mt-0.5 size-4`)}<span><strong>红线已全部排除</strong>：点击底部「下一步」，生成英文文案与海报。</span></p>`;return r?d=`<p class="zb-guide zb-tone-danger">${icon(`alert`,`mt-0.5 size-4`)}<span><strong>先解除 ${r} 项阻断</strong>：在红色卡片里点选一个处理方案，右侧海报会立刻换成安全表达。</span></p>`:i&&(d=`<p class="zb-guide zb-tone-warn">${icon(`arrowRight`,`mt-0.5 size-4`)}<span><strong>还有 ${i} 项建议处理</strong>：不阻断发布，但处理后海外投放更稳；${o===`adlaw`?`也别忘了切到「当地礼节习俗排查」`:`可切回「当地广告法排查」复核`}。</span></p>`),`<div class="space-y-3">
+  </article>`}function renderRadar(e,t,r,i,a,o){let s=e.length+t.length,c=e=>e.filter(e=>!e.selectedOption).length,l=e=>s?(e/s*100).toFixed(2)+`%`:`0%`,u=[[`zb-tone-danger`,`未解除阻断项`,String(r),r?`必须先处理`:`红线已清零`],[`zb-tone-warn`,`广告法与数值待处理`,c(e)+`/`+e.length,`条款与数值`],[`zb-tone-warn`,`礼节风俗待处理`,c(t)+`/`+t.length,`五维礼节`],[`zb-tone-ok`,`已通过`,a+`/`+s,`已选定方案`]],d=`<p class="zb-guide zb-tone-ok">${icon(`check`,`mt-0.5 size-4 shrink-0`)}<span><strong>红线已全部排除</strong>：点击底部「下一步」，生成英文文案与海报。</span></p>`;return r?d=`<p class="zb-guide zb-tone-danger">${icon(`alert`,`mt-0.5 size-4 shrink-0`)}<span><strong>先解除 ${r} 项阻断</strong>：在红色卡片里点选一个处理方案，右侧海报会立刻换成安全表达。</span></p>`:i&&(d=`<p class="zb-guide zb-tone-warn">${icon(`arrowRight`,`mt-0.5 size-4 shrink-0`)}<span><strong>还有 ${i} 项建议处理</strong>：不阻断发布，但处理后海外投放更稳；${o===`adlaw`?`也别忘了切到「当地礼节习俗排查」`:`可切回「当地广告法排查」复核`}。</span></p>`),`<div class="space-y-3">
     <div class="grid grid-cols-2 gap-2.5 @2xl:grid-cols-4">
       ${u.map(([e,t,r,i])=>`<div class="zb-stat ${e} min-w-0">
-        <div class="text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${t}</div>
-        <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5"><span class="zb-num text-[1.6rem]">${r}</span><span class="text-[11px] font-medium text-[var(--tone-ink)]">${i}</span></div>
+        <div class="truncate text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${t}</div>
+        <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5"><span class="zb-num text-[1.6rem]">${r}</span><span class="whitespace-nowrap text-[11px] font-medium text-[var(--tone-ink)]">${i}</span></div>
       </div>`).join(``)}
     </div>
     <div class="zb-meter" role="img" aria-label="风险雷达：阻断 ${r}，待处理 ${i}，已通过 ${a}">
@@ -3677,18 +3857,17 @@ endstream
       ${m===`audit`?reconcileCarryOver(e):``}
       ${renderRadar(r,i,s,c,l,t)}
       <div class="flex flex-wrap items-center justify-between gap-2.5">
-        <div role="group" aria-label="排查类别" class="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-xs">
+        <div role="group" aria-label="排查类别" class="zb-seg-group">
           ${f.map(([e,r,i])=>{let o=a(i);return`
             <button type="button" hx-get="${u}?tab=${e}" ${target} aria-pressed="${t===e}"
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-primary
-              ${t===e?`bg-[var(--navy)] font-semibold text-white shadow-sm dark:bg-primary dark:text-primary-foreground`:`text-muted-foreground hover:bg-muted hover:text-foreground`}">
+              class="zb-seg-tab focus-visible:outline-2 focus-visible:outline-primary">
               ${r} (${i.length})${o?`<span aria-hidden="true" class="size-1.5 rounded-full bg-[var(--warn)]"></span>`:``}
             </button>`}).join(``)}
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
           <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${escapeHtml(PRODUCT_MARKET_FRAMEWORK[e.market])}"><span>适用 · ${escapeHtml(PRODUCT_MARKET_FRAMEWORK[e.market])}</span></span>
           <button type="button" hx-post="${u}/rescan?tab=${t}" ${target}
-            class="btn" data-variant="outline" data-size="sm">${icon(`refresh`,`size-3.5`)}重新扫描当前内容</button>
+            class="btn whitespace-nowrap" data-variant="outline" data-size="sm">${icon(`refresh`,`size-3.5`)}重新扫描当前内容</button>
         </div>
       </div>
 
@@ -3705,39 +3884,74 @@ endstream
     <form method="dialog" class="mt-5 flex flex-wrap justify-end gap-2">
       <button class="btn" data-variant="outline" data-size="sm" value="stay" autofocus>留在这里处理</button>
       <button class="btn" data-variant="primary" data-size="sm" value="proceed">带风险继续</button>
-    </form>`,document.body.append(r),new Promise(e=>{r.addEventListener(`close`,()=>{e(r.returnValue===`proceed`),r.remove()},{once:!0}),r.showModal()})}var STEPS=[{key:`materials`,num:`01`,label:`资料与设定`},{key:`insights`,num:`02`,label:`知乎转译`},{key:`review`,num:`03`,label:`法规与礼节排查`},{key:`content`,num:`04`,label:`成品工作台`}],MARKETS=[`US`,`GCC`,`JP`,`EU`],TONES=[`克制专业`,`强冲突快节奏`,`高转化口播`,`自然生活化`];function renderWorkbench(e,t,r){let i=store.get(e),a=i.scenario===`product`&&t===`materials`,o=a?i.facts.filter(isFactPending).length:store.openCount(i),s=o?`待处理 ${o}`:`可导出`;a&&!o&&(s=`资料已核验`,!i.sources.length&&i.facts.every(e=>e.source===`项目配置`)?s=`待添加资料`:i.sources.some(e=>e.status&&e.status!==`parsed`)&&(s=`待补录素材`));let c=STEPS[STEPS.findIndex(e=>e.key===t)+1],l=SCENARIO_META[i.scenario],u=c?.key===`content`?i.scenario===`drama`?`双语字幕`:`文案与海报`:c?.label,d=``;if(t===`materials`)d=i.scenario===`product`?renderProductMaterialsStep(i):renderMaterialsStep(i);else if(t===`insights`)d=i.scenario===`product`?renderProductInsightsStep(i):renderInsightsStep(i);else if(t===`content`)d=i.scenario===`drama`?renderDramaContent(i):renderProductContentStep(i);else{let e=r?.reviewTab??`adlaw`;d=i.scenario===`product`?renderProductReviewStep(i,e):renderReviewStep(i,e)}let f=o?`zb-tone-warn`:`zb-tone-ok`,p=o?`${s} · 也可带风险继续`:s===`可导出`?`本步已完成`:s,m=c?`
+    </form>`,document.body.append(r),new Promise(e=>{r.addEventListener(`close`,()=>{e(r.returnValue===`proceed`),r.remove()},{once:!0}),r.showModal()})}var STEPS=[{key:`materials`,num:`01`,label:`资料与设定`},{key:`insights`,num:`02`,label:`知乎转译`},{key:`review`,num:`03`,label:`法规与礼节排查`},{key:`content`,num:`04`,label:`成品工作台`}],MARKETS=[`US`,`GCC`,`JP`,`EU`],TONES=[`克制专业`,`强冲突快节奏`,`高转化口播`,`自然生活化`];function renderWorkbench(e,t,r){let i=store.get(e),a=i.scenario===`product`&&t===`materials`,o=a?i.facts.filter(isFactPending).length:store.openCount(i),s=o?`待处理 ${o}`:`可导出`;a&&!o&&(s=`资料已核验`,!i.sources.length&&i.facts.every(e=>e.source===`项目配置`)?s=`待添加资料`:i.sources.some(e=>e.status&&e.status!==`parsed`)&&(s=`待补录素材`));let c=STEPS[STEPS.findIndex(e=>e.key===t)+1],l=SCENARIO_META[i.scenario],u=c?.key===`content`?i.scenario===`drama`?`双语字幕`:`文案与海报`:c?.label,d=``;if(t===`materials`)d=i.scenario===`product`?renderProductMaterialsStep(i):renderMaterialsStep(i);else if(t===`insights`)d=i.scenario===`product`?renderProductInsightsStep(i):renderInsightsStep(i);else if(t===`content`)d=i.scenario===`drama`?renderDramaContent(i):renderProductContentStep(i);else{let e=r?.reviewTab??`adlaw`;d=i.scenario===`product`?renderProductReviewStep(i,e):renderReviewStep(i,e)}let f=i.scenario===`product`||t!==`content`,p=i.scenario===`product`?renderProductLivePanel(i,t,r?.reviewTab??`adlaw`):t===`content`?void 0:renderDramaLivePanel(i,t),m=o?`zb-tone-warn`:`zb-tone-ok`,h=o?`${s} · 也可带风险继续`:s===`可导出`?`本步已完成`:s,g=c?`
     <div data-step-footer class="sticky bottom-0 z-10 border-t border-border bg-[color-mix(in_srgb,var(--background)_88%,transparent)] px-4 py-3 backdrop-blur-md sm:px-6">
       <div class="flex items-center justify-between gap-3">
-        <p class="zb-chip ${f} min-w-0 max-sm:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span>${p}</span></p>
+        <p class="zb-chip ${m} min-w-0 max-sm:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span>${h}</span></p>
         <button
           type="button"
           onclick="window.zbAdvanceStep?.('${i.id}', '${c.key}')"
-          class="btn zb-btn-glow max-sm:w-full"
+          class="btn zb-btn-glow max-sm:w-full whitespace-nowrap"
           data-variant="primary"
         >
           <span>下一步：${u}</span>
           ${icon(`arrowRight`,`size-4`)}
         </button>
       </div>
-    </div>`:``,h=`
+    </div>`:``,_=`
+    <form
+      hx-post="/hx/workbench/${i.id}/settings?step=${t}&reviewTab=${r?.reviewTab??`adlaw`}"
+      hx-trigger="change"
+      hx-target="#main-view"
+      hx-swap="innerHTML"
+      aria-label="出海策略配置"
+      class="zb-strategy-bar shrink-0"
+    >
+      <label class="zb-strategy-field">
+        <span class="zb-strategy-label max-xl:sr-only">市场</span>
+        <select name="market" aria-label="目标市场" class="select zb-strategy-select w-[5.6rem]">
+          ${MARKETS.map(e=>`<option value="${e}" ${i.market===e?`selected`:``}>${MARKET_META[e].short}</option>`).join(``)}
+        </select>
+      </label>
+      ${i.scenario===`drama`?`
+        <label class="zb-strategy-field">
+          <span class="zb-strategy-label max-xl:sr-only">语种</span>
+          <select name="targetLang" aria-label="目标语种" class="select zb-strategy-select w-[5.8rem]">
+            ${Object.entries(LANG_META).map(([e,t])=>`<option value="${e}" ${e===store.getTargetLang(i)?`selected`:``}>${t.label}</option>`).join(``)}
+          </select>
+        </label>
+        <label class="zb-strategy-field">
+          <span class="zb-strategy-label max-xl:sr-only">平台</span>
+          <select name="platform" aria-label="发布平台" class="select zb-strategy-select w-[5.4rem]">
+            ${Object.entries(PLATFORM_META).map(([e,t])=>`<option value="${e}" ${e===(i.platform??`general`)?`selected`:``}>${t.short}</option>`).join(``)}
+          </select>
+        </label>`:``}
+      <label class="zb-strategy-field">
+        <span class="zb-strategy-label max-xl:sr-only">语气</span>
+        <select name="tone" aria-label="语气风格" class="select zb-strategy-select w-[6.5rem]">
+          ${TONES.map(e=>`<option value="${e}" ${i.tone===e?`selected`:``}>${e}</option>`).join(``)}
+        </select>
+      </label>
+    </form>`,v=`
     <div class="px-4 sm:px-6">
-      <div class="flex h-16 items-center justify-between gap-2">
+      <!-- Row 1: Unified Title & Primary Actions -->
+      <div class="flex h-14 items-center justify-between gap-2">
         <div class="flex min-w-0 items-center gap-2">
           ${workspaceMenuButton()}
-          <div class="flex min-w-0 items-center gap-2.5">
-            <h1 class="min-w-0 truncate text-base font-extrabold tracking-[-0.02em] text-foreground sm:text-xl" title="${escapeHtml(i.name)}">${escapeHtml(i.name)}</h1>
+          <div class="flex min-w-0 items-center gap-2">
+            <h1 class="min-w-0 truncate text-base font-extrabold tracking-[-0.02em] text-foreground sm:text-lg" title="${escapeHtml(i.name)}">${escapeHtml(i.name)}</h1>
             <span class="zb-chip zb-tone-info shrink-0 max-lg:hidden">${l.short}</span>
-            <span class="zb-chip ${f} shrink-0 max-lg:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span>${s}</span>
+            <span class="zb-chip ${m} shrink-0 max-lg:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span>${s}</span></span>
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          ${i.scenario===`product`?productPreviewToggle():``}
+          ${f?productPreviewToggle():``}
           <button
             type="button"
             hx-get="/hx/modal/export/${i.id}"
             hx-target="#modal-root"
             hx-swap="innerHTML"
-            class="btn ${c?``:`zb-btn-glow`}"
+            class="btn whitespace-nowrap ${c?``:`zb-btn-glow`}"
             data-variant="${c?`outline`:`primary`}"
             data-size="sm"
           >
@@ -3746,9 +3960,11 @@ endstream
           </button>
         </div>
       </div>
-      <div class="flex h-12 items-center justify-between gap-2">
-        <div class="flex min-w-0 items-center gap-1 overflow-x-auto py-1 [scrollbar-width:none]" role="tablist" aria-label="工作台四步流程">
-          ${STEPS.map((e,r)=>{let a=e.key===t,o=store.isStepUnlocked(i,e.key),s=STEPS[r+1],c=o&&!a&&!!(s&&store.isStepUnlocked(i,s.key)),l=e.key===`content`?i.scenario===`drama`?`双语字幕`:`文案与海报`:e.label,u=r?`<span class="zb-step-link" aria-hidden="true"></span>`:``;if(!o)return`${u}
+
+      <!-- Row 2: Unified Step Rail + Same-Position Strategy Controls -->
+      <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-border/60 py-1.5 lg:flex-nowrap">
+        <div class="flex min-w-0 items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none]" role="tablist" aria-label="工作台四步流程">
+          ${STEPS.map((e,r)=>{let a=e.key===t,o=store.isStepUnlocked(i,e.key),s=STEPS[r+1],c=o&&!a&&!!(s&&store.isStepUnlocked(i,s.key)),l=e.key===`content`?i.scenario===`drama`?`双语字幕`:`文案与海报`:e.label,u=r?STEPS[r-1]:void 0,d=!!(u&&store.isStepUnlocked(i,u.key)&&store.isStepUnlocked(i,e.key)),f=r?`<span class="zb-step-link ${d?`is-done`:``}" aria-hidden="true"></span>`:``;if(!o)return`${f}
                 <button
                   type="button"
                   role="tab"
@@ -3761,76 +3977,27 @@ endstream
                   <span class="zb-step-num">${e.num}</span>
                   <span>${l}</span>
                   ${icon(`lock`,`size-3 opacity-70`)}
-                </button>`;let d=a?`active`:c?`done`:`open`;return`${u}
+                </button>`;let p=a?`active`:c?`done`:`open`;return`${f}
               <button
                 type="button"
                 role="tab"
                 aria-selected="${a}"
-                data-state="${d}"
+                data-state="${p}"
                 hx-get="/hx/workbench/${i.id}/${e.key}"
                 hx-target="#main-view"
                 hx-swap="innerHTML"
                 class="zb-step cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <span class="zb-step-num">${d===`done`?`${icon(`check`,`size-3`)}<span class="sr-only">${e.num}</span>`:e.num}</span>
+                <span class="zb-step-num">${p===`done`?`${icon(`check`,`size-3`)}<span class="sr-only">${e.num}</span>`:e.num}</span>
                 <span>${l}</span>
               </button>`}).join(``)}
         </div>
-        ${i.scenario===`product`?`<form
-          hx-post="/hx/workbench/${i.id}/settings?step=${t}&reviewTab=${r?.reviewTab??`adlaw`}"
-          hx-trigger="change"
-          hx-target="#main-view"
-          hx-swap="innerHTML"
-          class="flex shrink-0 items-center gap-1.5 text-xs md:gap-3"
-        >
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only md:not-sr-only">目标市场</span>
-            <select name="market" class="select h-8 w-[5.3rem] truncate pr-6 text-xs sm:w-28">
-              ${MARKETS.map(e=>`<option value="${e}" ${i.market===e?`selected`:``}>${MARKET_META[e].label}</option>`).join(``)}
-            </select>
-          </label>
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only md:not-sr-only">语气</span>
-            <select name="tone" class="select h-8 w-[5.3rem] truncate pr-6 text-xs sm:w-28">
-              ${TONES.map(e=>`<option value="${e}" ${i.tone===e?`selected`:``}>${e}</option>`).join(``)}
-            </select>
-          </label>
-        </form>`:``}
+        ${_}
       </div>
-      ${i.scenario===`drama`?`<form
-          hx-post="/hx/workbench/${i.id}/settings?step=${t}&reviewTab=${r?.reviewTab??`adlaw`}"
-          hx-trigger="change"
-          hx-target="#main-view"
-          hx-swap="innerHTML"
-          class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border py-2 text-xs"
-        >
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only md:not-sr-only">目标市场</span>
-            <select name="market" class="select h-8 w-[5.3rem] truncate pr-6 text-xs sm:w-28">
-              ${MARKETS.map(e=>`<option value="${e}" ${i.market===e?`selected`:``}>${MARKET_META[e].label}</option>`).join(``)}
-            </select>
-          </label>
 
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only sm:not-sr-only">目标语种</span>
-            <select name="targetLang" class="select h-8 min-w-24 text-xs">
-              ${Object.entries(LANG_META).map(([e,t])=>`<option value="${e}" ${e===store.getTargetLang(i)?`selected`:``}>${t.label}</option>`).join(``)}
-            </select>
-          </label>
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only sm:not-sr-only">发布平台</span>
-            <select name="platform" class="select h-8 min-w-24 text-xs">
-              ${Object.entries(PLATFORM_META).map(([e,t])=>`<option value="${e}" ${e===(i.platform??`general`)?`selected`:``}>${t.short}</option>`).join(``)}
-            </select>
-          </label>
-          <label class="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span class="sr-only md:not-sr-only">语气</span>
-            <select name="tone" class="select h-8 w-[5.3rem] truncate pr-6 text-xs sm:w-28">
-              ${TONES.map(e=>`<option value="${e}" ${i.tone===e?`selected`:``}>${e}</option>`).join(``)}
-            </select>
-          </label>
-        </form>`:``}
-    </div>`;return renderWorkspaceShell({activeProjectId:i.id,step:t,header:h,body:`<section ${i.scenario===`drama`&&t===`materials`&&i.needsAiFactExtraction?`data-auto-extract-facts="${i.id}"`:``} ${r?.autoTranslate?`data-auto-translate-drama="${i.id}"`:``} ${i.scenario===`drama`&&!i.isDemo&&(i.dramaCues?.length??0)>0&&i.riskScanKey!==riskScanKey(i)?`data-auto-risk-scan="${i.id}"`:``} role="tabpanel" class="@container flex-[1_0_auto] px-4 py-5 sm:px-6 sm:py-6">${d}</section>`,footer:m||void 0,rightPanel:i.scenario===`product`?renderProductLivePanel(i,t,r?.reviewTab??`adlaw`):void 0})}var VALID_STEPS=[`materials`,`insights`,`content`,`review`];function dispatchHx(e,t,r){let i=new URL(t,`http://localhost`),a=i.pathname,o=i.searchParams;if(e===`GET`&&(a===`/hx/landing`||a===`/hx/home`))return{html:renderLanding()};if(e===`GET`&&(a===`/hx/projects`||a===`/hx/home/projects`)){let e=o.get(`filter`);return{html:renderProjectsPage(e===`product`||e===`drama`?e:`all`)}}if(e===`GET`&&a===`/hx/modal/close`)return{html:``};if(e===`GET`&&a===`/hx/modal/new-project`)return{html:renderNewProjectModal(o.get(`scenario`)===`drama`?`drama`:`product`)};if(e===`GET`&&a===`/hx/modal/architecture`)return{html:renderArchitectureModal()};let s=a.match(/^\/hx\/modal\/export\/([^/]+)$/);if(e===`GET`&&s){let e=o.get(`tab`);if(store.get(s[1]).scenario===`product`)return{html:renderProductExportModal(s[1],e)};let t=e===`compliance`||e===`glossary`?e:`primary`;return{html:renderExportModal(s[1],t)}}if(e===`POST`&&a===`/hx/projects/reset`)return store.resetDefaults(),{html:renderProjectsPage(`all`),toast:`已重置为默认示例项目`};if(e===`POST`&&a===`/hx/projects/create`){let e=r.get(`scenario`)===`drama`?`drama`:`product`,t=r.get(`market`),i=t===`GCC`||t===`JP`||t===`EU`?t:`US`,a=[],o=[];try{a=JSON.parse(r.get(`filesJson`)??`[]`)}catch{a=[]}try{o=JSON.parse(r.get(`draftFilesJson`)??`[]`)}catch{o=[]}let s=r.get(`draftText`)??``,c=store.createProject(r.get(`name`)??``,e,i,r.get(`rawText`)??``,Array.isArray(a)?a:[],s,Array.isArray(o)?o:[],e===`drama`?{lang:Object.keys(LANG_META).find(e=>e===r.get(`targetLang`)),platform:Object.keys(PLATFORM_META).find(e=>e===r.get(`platform`)),tone:r.get(`tone`)??void 0}:void 0),l=Array.isArray(o)&&o.length>0||!!s.trim();return{html:renderWorkbench(c.id,`materials`),toast:e===`product`?`已创建「${c.name}」（${l?`文案审核修改模式`:`从原始素材生成文案模式`} · 共 ${c.sources.length} 份文件）`:`已创建项目「${c.name}」（共 ${c.sources.length} 份素材，请先核验事实）`,closeModal:!0}}let c=a.match(/^\/hx\/projects\/([^/]+)\/delete$/);if(e===`POST`&&c)return store.deleteProject(c[1]),{html:renderProjectsPage(`all`),toast:`已删除项目`};let l=a.match(/^\/hx\/workbench\/([^/]+)\/([^/]+)$/);if(e===`GET`&&l){let[,e,t]=l,r=VALID_STEPS.includes(t)?t:`materials`,i=store.list().find(t=>t.id===e);if(!i)return{html:renderProjectsPage(),toast:`找不到项目`};let a=store.isStepUnlocked(i,r)?r:`materials`;return{html:renderWorkbench(e,a,{reviewTab:o.get(`tab`)===`customs`?`customs`:`adlaw`}),...a===r?{}:{toast:`请先点击底部「下一步」由 AI 生成本步骤内容`}}}let u=a.match(/^\/hx\/workbench\/([^/]+)\/sources\/paste-new$/);if(e===`POST`&&u){let e=u[1],t=r.get(`role`)===`draft`?`draft`:`evidence`,i=store.addPastedProductSource(e,r.get(`title`)??``,r.get(`text`)??``,t,r.get(`category`)??void 0);return{html:renderWorkbench(e,`materials`),toast:i?t===`draft`?`已添加宣传推广文案，已切换为「审核修改模式」并提取冲突`:`已添加原始产品素材并重新提取事实`:`请输入有效正文内容后再保存`}}let d=a.match(/^\/hx\/workbench\/([^/]+)\/(sources|facts)\/([^/]+)\/(paste|decide|delete|role)$/);if(e===`POST`&&d){let[,e,t,i,a]=d;if(!store.list(`product`).find(t=>t.id===e))return{html:renderProjectsPage(`all`),toast:`找不到产品项目`};let o=(t===`sources`&&a===`paste`?store.pasteProductSource(e,i,r.get(`text`)??``):t===`sources`&&a===`delete`?store.deleteProductSource(e,i):t===`sources`&&a===`role`?store.toggleProductSourceRole(e,i):t===`facts`&&a===`decide`&&store.decideProductFact(e,i,r.get(`optionId`)??``,r.get(`customValue`)??``))?a===`paste`?`已补录正文并重新提取事实`:a===`delete`?`已移除该文件并重新计算工作模式`:a===`role`?`已切换文件归属（原始素材 ⇄ 宣传推广文案）`:`已保存拍板`:`提交未保存，请检查内容后重试`;return{html:renderWorkbench(e,`materials`),toast:o}}let f=a.match(/^\/hx\/workbench\/([^/]+)\/facts\/confirm-all$/);if(e===`POST`&&f)return store.confirmAllFacts(f[1]),{html:renderWorkbench(f[1],`materials`),toast:store.get(f[1]).scenario===`product`?`已确认全部明确规格`:`已一键确认全部事实与设定`};let p=a.match(/^\/hx\/workbench\/([^/]+)\/facts\/add$/);if(e===`POST`&&p)return store.addFact(p[1],r.get(`label`)??``,r.get(`value`)??``),{html:renderWorkbench(p[1],`materials`),toast:`已新增核验项`};let m=a.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/toggle$/);if(e===`POST`&&m)return store.toggleFact(m[1],m[2]),{html:renderWorkbench(m[1],`materials`),toast:`已更新核验状态`};let h=a.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/update$/);if(e===`POST`&&h)return store.updateFact(h[1],h[2],r.get(`label`)??``,r.get(`value`)??``),{html:renderWorkbench(h[1],`materials`),toast:`已保存核心事实矫正并确认`};let g=a.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/delete$/);if(e===`POST`&&g)return store.deleteFact(g[1],g[2]),{html:renderWorkbench(g[1],`materials`),toast:`已删除该项`};let _=a.match(/^\/hx\/workbench\/([^/]+)\/insights\/entry$/);if(e===`POST`&&_){let e=o.get(`entry`)??``,t=store.toggleCorpusEntry(_[1],e);return{html:renderWorkbench(_[1],`insights`),toast:t.term?t.added?`已选用语料「${t.term}」（不影响已有 AI 检索结果）`:`已取消选用「${t.term}」`:`语料未变更`}}let v=a.match(/^\/hx\/workbench\/([^/]+)\/characters\/save$/);if(e===`POST`&&v)return store.updateCharacter(v[1],r.get(`speaker`)??``,r.get(`targetName`)??``,r.get(`voiceStyle`)??``),{html:renderWorkbench(v[1],`insights`),toast:`已锁定该角色全集译名与口吻`};let y=a.match(/^\/hx\/workbench\/([^/]+)\/timeline\/undo$/);if(e===`POST`&&y){let e=store.undoTimelineFix(y[1]);return{html:renderWorkbench(y[1],`insights`),toast:e>0?`已撤销本次修改，恢复 ${e} 条原始时间轴`:`暂无可撤销的时间轴记录`}}let b=a.match(/^\/hx\/workbench\/([^/]+)\/timeline\/fix$/);if(e===`POST`&&b){let e=o.get(`mode`)===`all`?`all`:`overlaps`,t=store.fixTimelineOverlaps(b[1],e);return{html:renderWorkbench(b[1],`insights`),toast:t.count>0?t.summary:`当前时间轴无需调整`}}let x=a.match(/^\/hx\/workbench\/([^/]+)\/insights\/pack$/);if(e===`POST`&&x){let e=o.get(`pack`),t=[`idioms`,`drama_tropes`,`platform_redlines`,`pr_customs`].includes(e)?e:`idioms`,r=store.applyCorpusPack(x[1],t);return{html:renderWorkbench(x[1],`insights`),toast:r>0?`已挂载 ${r} 条预置语料规则（可在下方自由停用或编辑）`:`该语料包中的规则已全部挂载`}}let S=a.match(/^\/hx\/workbench\/([^/]+)\/insights\/add$/);if(e===`POST`&&S)return store.addInsight(S[1],r.get(`term`)??``,r.get(`literal`)??``,r.get(`localized`)??``,r.get(`reason`)??``),{html:renderWorkbench(S[1],`insights`),toast:`已添加自定义转译规则`};let C=a.match(/^\/hx\/workbench\/([^/]+)\/insights\/([^/]+)\/toggle$/);if(e===`POST`&&C)return store.toggleInsight(C[1],decodeURIComponent(C[2])),{html:renderWorkbench(C[1],`insights`),toast:`已更新规则状态`};let w=a.match(/^\/hx\/workbench\/([^/]+)\/insights\/([^/]+)\/delete$/);if(e===`POST`&&w)return store.deleteInsight(w[1],decodeURIComponent(w[2])),{html:renderWorkbench(w[1],`insights`),toast:`已删除规则`};let T=a.match(/^\/hx\/workbench\/([^/]+)\/product\/(save|poster|sync|guard\/fix|image\/clear)$/);if(e===`POST`&&T){let[,e,t]=T,i=store.list(`product`).find(t=>t.id===e);if(!i)return{html:renderProjectsPage(),toast:`找不到产品项目`};let a=t===`poster`||t===`image/clear`,s=o.get(`step`)??`content`,c=VALID_STEPS.includes(s)&&store.isStepUnlocked(i,s)?s:`materials`,l=o.get(`tab`)===`customs`?`customs`:`adlaw`;if(!i.productCopy||!a&&!store.isStepUnlocked(i,`content`))return{html:renderWorkbench(e,c,{reviewTab:l}),toast:`请先进入产品成品工作台`};let u;if(t===`save`){let t=Object.fromEntries(productTextFields.flatMap(e=>{let t=r.get(e.replace(`:`,``));return t===null?[]:[[e,t]]}));store.updateProductCopy(e,editProductFields(i.productCopy,t)),u=`已保存文案并重绘海报`}else if(t===`poster`){let t=productPosterRatios.find(([e])=>e===o.get(`ratio`))?.[0],r=productPosterThemes.find(([e])=>e===o.get(`theme`))?.[0],a=productPosterLayouts.find(([e])=>e===o.get(`layout`))?.[0],s=aiPosterTemplates.find(([e])=>e===o.get(`template`))?.[0],c=o.get(`source`)===`ai`||o.get(`source`)===`vector`?o.get(`source`):void 0;store.updateProductCopy(e,{...t?{posterRatio:t}:{},...r?{posterTheme:r}:{},...a?{posterLayout:a,posterSource:`vector`}:{},...s?{aiPosterTemplate:s}:{},...c?{posterSource:c}:{}});let l=store.get(e)?.productCopy??i.productCopy,d=productPosterRatios.find(([e])=>e===l.posterRatio)?.[1]??`当前画幅`,f=l.aiPosters?.[l.posterRatio],p=e=>aiPosterTemplates.find(([t])=>t===e)?.[1]??e??``,m=l.aiPosterTemplate??`spotlight`;c===`vector`?u=`已切换到矢量版式 · 文字与核验文案实时同步`:c===`ai`?u=f?f.template===m?`已切换到 AI 商业海报 · 显示已生成的「${p(f.template)}」`:`已切换到 AI 商业海报 · 画面仍是「${p(f.template)}」，「${p(m)}」还没有生成`:`已切换到 AI 商业海报 · ${d}还没有生成，选好模板后点「生成商业海报」`:s&&(u=f?f.template===s?`已切回「${p(s)}」· 显示已生成的海报`:`已选「${p(s)}」· 画面仍是「${p(f.template)}」，点「生成商业海报」生成新风格`:`已选「${p(s)}」· 点「生成商业海报」生成`)}else if(t===`sync`)store.updateProductCopy(e,assembleProductCopy(i,{preserveUserEdits:o.get(`regenerate`)!==`1`})),u=`已按最新上游规则同步文案`;else if(t===`guard/fix`){let t=fixProductCopy(i,o.get(`id`)??r.get(`id`)??``);if(t){let{copy:r,warning:a}=t;store.updateProductCopy(e,r),store.recordProductGuard(i,[{field:a.fieldKey,excerpt:a.excerpt,replacement:readProductField(r,a.fieldKey)}])}u=t?`已换回安全表达`:`这条告警已更新`}else u=store.setProductImage(e)?`已移除产品图`:`浏览器存储空间不足`;return{html:renderWorkbench(e,a?c:`content`,{reviewTab:l}),toast:u}}let E=a.match(/^\/hx\/workbench\/([^/]+)\/drama\/add$/);if(e===`POST`&&E){let e=r.get(`zh`)??``,t=(r.get(`en`)??``).trim()||localTranslateLine(e);return store.addDramaCue(E[1],r.get(`speaker`)??``,e,t),{html:renderWorkbench(E[1],`content`),toast:`已新增字幕条`}}let D=a.match(/^\/hx\/workbench\/([^/]+)\/drama\/([^/]+)\/delete$/);if(e===`POST`&&D)return store.deleteDramaCue(D[1],D[2]),{html:renderWorkbench(D[1],`content`),toast:`已删除字幕条`};let O=a.match(/^\/hx\/workbench\/([^/]+)\/drama\/([^/]+)$/);if(e===`POST`&&O)return store.updateDramaCue(O[1],O[2],{timecode:r.get(`timecode`)??void 0,speaker:r.get(`speaker`)??void 0,zh:r.get(`zh`)??void 0,en:r.get(`en`)??void 0}),{html:renderWorkbench(O[1],`content`),toast:`已保存字幕并重算语速`};let k=a.match(/^\/hx\/workbench\/([^/]+)\/review\/rescan$/);if(e===`POST`&&k){let e=o.get(`tab`)===`customs`?`customs`:`adlaw`;return store.rescanProject(k[1]),{html:renderWorkbench(k[1],`review`,{reviewTab:e}),toast:`已基于最新内容重新扫描合规与礼节`}}let A=a.match(/^\/hx\/workbench\/([^/]+)\/review\/adlaw\/([^/]+)$/);if(e===`POST`&&A){let e=store.resolveAdLaw(A[1],A[2],o.get(`option`)??``);return{html:renderWorkbench(A[1],`review`,{reviewTab:`adlaw`}),toast:e.scenario===`product`?`已保存合规处理方案`:`已应用合规方案并同步更新正文`}}let j=a.match(/^\/hx\/workbench\/([^/]+)\/review\/customs\/([^/]+)$/);if(e===`POST`&&j){let e=store.resolveCultural(j[1],j[2],o.get(`option`)??``);return{html:renderWorkbench(j[1],`review`,{reviewTab:`customs`}),toast:e.scenario===`product`?`已保存礼节处理方案`:`已应用礼节改写并同步更新正文`}}let M=a.match(/^\/hx\/workbench\/([^/]+)\/settings$/);if(e===`POST`&&M){let e=o.get(`step`)??`materials`,t=VALID_STEPS.includes(e)?e:`materials`,i=o.get(`reviewTab`)===`customs`?`customs`:`adlaw`,a=store.get(M[1]),s=a.market,c=a.platform??`general`,l=store.getTargetLang(a),u=r.get(`market`),d=u===`US`||u===`GCC`||u===`JP`||u===`EU`?u:void 0;if(a.scenario===`product`)return store.updateSettings(M[1],d,r.get(`tone`)??void 0),{html:renderWorkbench(M[1],t,{reviewTab:i}),toast:d?`已切换目标市场为 ${d}，规则已同步`:`已更新语气配置`};let f=r.get(`targetLang`),p=f===`en`||f===`ja`||f===`ar`||f===`es`?f:void 0,m=r.get(`platform`),h=m===`general`||m===`tiktok`||m===`youtube`||m===`bilibili`||m===`meta`?m:void 0,g=p&&p!==l?p:void 0;store.updateSettings(M[1],d,r.get(`tone`)??void 0,h,g);let _=store.getTargetLang(store.get(M[1])),v=store.get(M[1]),y=_!==l&&t===`content`&&v.scenario===`drama`&&!!v.dramaCues?.some(e=>e.translations?.[_]===void 0),b=g?y?`已切换为「${LANG_META[g].label}」，正在并发精译全集字幕…`:`已切换目标语种为「${LANG_META[g].label}」（已保留你原有的 AI 检索结果）`:h&&h!==c?`已切换发布平台为「${PLATFORM_META[h].label}」，已按专属防限流词库重扫`:d&&d!==s?`已切换目标市场为 ${d}（语种同步为 ${LANG_META[_].short}，AI 检索结果已保留）`:`已更新语气配置（点击 AI 精译即可按新语气重译）`;return{html:renderWorkbench(M[1],t,{reviewTab:i,autoTranslate:y}),toast:b}}return{html:renderLanding()}}function installHtmxMockAdapter(e){let t=window.XMLHttpRequest;class r extends t{_mockMethod=`GET`;_mockUrl=``;_isMock=!1;open(e,t,r=!0,i,a){let o=typeof t==`string`?t:t.toString();o.startsWith(`/hx/`)||o.includes(`/hx/`)?(this._isMock=!0,this._mockMethod=e.toUpperCase(),this._mockUrl=o):(this._isMock=!1,super.open(e,o,r,i??null,a??null))}setRequestHeader(e,t){this._isMock||super.setRequestHeader(e,t)}overrideMimeType(e){this._isMock||super.overrideMimeType(e)}getAllResponseHeaders(){return this._isMock?`content-type: text/html; charset=utf-8\r
+      <!-- Row 3: Unified Zhihu Loop Bar (从知乎来 → 用在判断里 → 回知乎去) -->
+      ${renderZhihuLoopBar(i)}
+    </div>`;return renderWorkspaceShell({activeProjectId:i.id,step:t,header:v,body:`<section ${i.scenario===`drama`&&t===`materials`&&i.needsAiFactExtraction?`data-auto-extract-facts="${i.id}"`:``} ${r?.autoTranslate?`data-auto-translate-drama="${i.id}"`:``} ${i.scenario===`drama`&&!i.isDemo&&(i.dramaCues?.length??0)>0&&i.riskScanKey!==riskScanKey(i)?`data-auto-risk-scan="${i.id}"`:``} role="tabpanel" class="@container flex-[1_0_auto] px-4 py-5 sm:px-6 sm:py-6">${d}</section>`,footer:g||void 0,rightPanel:p,rightPanelLabel:i.scenario===`product`?`海报实时预览`:`放映厅实时预览`})}var VALID_STEPS=[`materials`,`insights`,`content`,`review`];function dispatchHx(e,t,r){let i=new URL(t,`http://localhost`),a=i.pathname,o=i.searchParams;if(e===`GET`&&(a===`/hx/landing`||a===`/hx/home`))return{html:renderLanding()};if(e===`GET`&&(a===`/hx/projects`||a===`/hx/home/projects`)){let e=o.get(`filter`);return{html:renderProjectsPage(e===`product`||e===`drama`?e:`all`)}}if(e===`GET`&&a===`/hx/modal/close`)return{html:``};if(e===`GET`&&a===`/hx/modal/new-project`)return{html:renderNewProjectModal(o.get(`scenario`)===`drama`?`drama`:`product`)};if(e===`GET`&&a===`/hx/modal/architecture`)return{html:renderArchitectureModal()};let s=a.match(/^\/hx\/modal\/export\/([^/]+)$/);if(e===`GET`&&s){let e=o.get(`tab`);if(store.get(s[1]).scenario===`product`)return{html:renderProductExportModal(s[1],e)};let t=e===`compliance`||e===`glossary`?e:`primary`;return{html:renderExportModal(s[1],t)}}if(e===`POST`&&a===`/hx/projects/reset`)return store.resetDefaults(),{html:renderProjectsPage(`all`),toast:`已重置为默认示例项目`};if(e===`POST`&&a===`/hx/projects/create`){let e=r.get(`scenario`)===`drama`?`drama`:`product`,t=r.get(`market`),i=t===`GCC`||t===`JP`||t===`EU`?t:`US`,a=[],o=[];try{a=JSON.parse(r.get(`filesJson`)??`[]`)}catch{a=[]}try{o=JSON.parse(r.get(`draftFilesJson`)??`[]`)}catch{o=[]}let s=r.get(`draftText`)??``,c=store.createProject(r.get(`name`)??``,e,i,r.get(`rawText`)??``,Array.isArray(a)?a:[],s,Array.isArray(o)?o:[],e===`drama`?{lang:Object.keys(LANG_META).find(e=>e===r.get(`targetLang`)),platform:Object.keys(PLATFORM_META).find(e=>e===r.get(`platform`)),tone:r.get(`tone`)??void 0}:void 0),l=Array.isArray(o)&&o.length>0||!!s.trim();return{html:renderWorkbench(c.id,`materials`),toast:e===`product`?`已创建「${c.name}」（${l?`文案审核修改模式`:`从原始素材生成文案模式`} · 共 ${c.sources.length} 份文件）`:`已创建项目「${c.name}」（共 ${c.sources.length} 份素材，请先核验事实）`,closeModal:!0}}let c=a.match(/^\/hx\/projects\/([^/]+)\/delete$/);if(e===`POST`&&c)return store.deleteProject(c[1]),{html:renderProjectsPage(`all`),toast:`已删除项目`};let l=a.match(/^\/hx\/workbench\/([^/]+)\/([^/]+)$/);if(e===`GET`&&l){let[,e,t]=l,r=VALID_STEPS.includes(t)?t:`materials`,i=store.list().find(t=>t.id===e);if(!i)return{html:renderProjectsPage(),toast:`找不到项目`};let a=store.isStepUnlocked(i,r)?r:`materials`;return{html:renderWorkbench(e,a,{reviewTab:o.get(`tab`)===`customs`?`customs`:`adlaw`}),...a===r?{}:{toast:`请先点击底部「下一步」由 AI 生成本步骤内容`}}}let u=a.match(/^\/hx\/workbench\/([^/]+)\/sources\/paste-new$/);if(e===`POST`&&u){let e=u[1],t=r.get(`role`)===`draft`?`draft`:`evidence`,i=store.addPastedProductSource(e,r.get(`title`)??``,r.get(`text`)??``,t,r.get(`category`)??void 0);return{html:renderWorkbench(e,`materials`),toast:i?t===`draft`?`已添加宣传推广文案，已切换为「审核修改模式」并提取冲突`:`已添加原始产品素材并重新提取事实`:`请输入有效正文内容后再保存`}}let d=a.match(/^\/hx\/workbench\/([^/]+)\/(sources|facts)\/([^/]+)\/(paste|decide|delete|role)$/);if(e===`POST`&&d){let[,e,t,i,a]=d;if(!store.list(`product`).find(t=>t.id===e))return{html:renderProjectsPage(`all`),toast:`找不到产品项目`};let o=(t===`sources`&&a===`paste`?store.pasteProductSource(e,i,r.get(`text`)??``):t===`sources`&&a===`delete`?store.deleteProductSource(e,i):t===`sources`&&a===`role`?store.toggleProductSourceRole(e,i):t===`facts`&&a===`decide`&&store.decideProductFact(e,i,r.get(`optionId`)??``,r.get(`customValue`)??``))?a===`paste`?`已补录正文并重新提取事实`:a===`delete`?`已移除该文件并重新计算工作模式`:a===`role`?`已切换文件归属（原始素材 ⇄ 宣传推广文案）`:`已保存拍板`:`提交未保存，请检查内容后重试`;return{html:renderWorkbench(e,`materials`),toast:o}}let f=a.match(/^\/hx\/workbench\/([^/]+)\/facts\/confirm-all$/);if(e===`POST`&&f)return store.confirmAllFacts(f[1]),{html:renderWorkbench(f[1],`materials`),toast:store.get(f[1]).scenario===`product`?`已确认全部明确规格`:`已一键确认全部事实与设定`};let p=a.match(/^\/hx\/workbench\/([^/]+)\/facts\/add$/);if(e===`POST`&&p)return store.addFact(p[1],r.get(`label`)??``,r.get(`value`)??``),{html:renderWorkbench(p[1],`materials`),toast:`已新增核验项`};let m=a.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/toggle$/);if(e===`POST`&&m)return store.toggleFact(m[1],m[2]),{html:renderWorkbench(m[1],`materials`),toast:`已更新核验状态`};let h=a.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/update$/);if(e===`POST`&&h)return store.updateFact(h[1],h[2],r.get(`label`)??``,r.get(`value`)??``),{html:renderWorkbench(h[1],`materials`),toast:`已保存核心事实矫正并确认`};let g=a.match(/^\/hx\/workbench\/([^/]+)\/facts\/([^/]+)\/delete$/);if(e===`POST`&&g)return store.deleteFact(g[1],g[2]),{html:renderWorkbench(g[1],`materials`),toast:`已删除该项`};let _=a.match(/^\/hx\/workbench\/([^/]+)\/insights\/entry$/);if(e===`POST`&&_){let e=o.get(`entry`)??``,t=store.toggleCorpusEntry(_[1],e);return{html:renderWorkbench(_[1],`insights`),toast:t.term?t.added?`已选用语料「${t.term}」（不影响已有 AI 检索结果）`:`已取消选用「${t.term}」`:`语料未变更`}}let v=a.match(/^\/hx\/workbench\/([^/]+)\/characters\/save$/);if(e===`POST`&&v)return store.updateCharacter(v[1],r.get(`speaker`)??``,r.get(`targetName`)??``,r.get(`voiceStyle`)??``),{html:renderWorkbench(v[1],`insights`),toast:`已锁定该角色全集译名与口吻`};let y=a.match(/^\/hx\/workbench\/([^/]+)\/timeline\/undo$/);if(e===`POST`&&y){let e=store.undoTimelineFix(y[1]);return{html:renderWorkbench(y[1],`insights`),toast:e>0?`已撤销本次修改，恢复 ${e} 条原始时间轴`:`暂无可撤销的时间轴记录`}}let b=a.match(/^\/hx\/workbench\/([^/]+)\/timeline\/fix$/);if(e===`POST`&&b){let e=o.get(`mode`)===`all`?`all`:`overlaps`,t=store.fixTimelineOverlaps(b[1],e);return{html:renderWorkbench(b[1],`insights`),toast:t.count>0?t.summary:`当前时间轴无需调整`}}let x=a.match(/^\/hx\/workbench\/([^/]+)\/insights\/pack$/);if(e===`POST`&&x){let e=o.get(`pack`),t=[`idioms`,`drama_tropes`,`platform_redlines`,`pr_customs`].includes(e)?e:`idioms`,r=store.applyCorpusPack(x[1],t);return{html:renderWorkbench(x[1],`insights`),toast:r>0?`已挂载 ${r} 条预置语料规则（可在下方自由停用或编辑）`:`该语料包中的规则已全部挂载`}}let S=a.match(/^\/hx\/workbench\/([^/]+)\/insights\/add$/);if(e===`POST`&&S)return store.addInsight(S[1],r.get(`term`)??``,r.get(`literal`)??``,r.get(`localized`)??``,r.get(`reason`)??``),{html:renderWorkbench(S[1],`insights`),toast:`已添加自定义转译规则`};let C=a.match(/^\/hx\/workbench\/([^/]+)\/insights\/([^/]+)\/toggle$/);if(e===`POST`&&C)return store.toggleInsight(C[1],decodeURIComponent(C[2])),{html:renderWorkbench(C[1],`insights`),toast:`已更新规则状态`};let w=a.match(/^\/hx\/workbench\/([^/]+)\/insights\/([^/]+)\/delete$/);if(e===`POST`&&w)return store.deleteInsight(w[1],decodeURIComponent(w[2])),{html:renderWorkbench(w[1],`insights`),toast:`已删除规则`};let T=a.match(/^\/hx\/workbench\/([^/]+)\/product\/(save|poster|sync|guard\/fix|image\/clear)$/);if(e===`POST`&&T){let[,e,t]=T,i=store.list(`product`).find(t=>t.id===e);if(!i)return{html:renderProjectsPage(),toast:`找不到产品项目`};let a=t===`poster`||t===`image/clear`,s=o.get(`step`)??`content`,c=VALID_STEPS.includes(s)&&store.isStepUnlocked(i,s)?s:`materials`,l=o.get(`tab`)===`customs`?`customs`:`adlaw`;if(!i.productCopy||!a&&!store.isStepUnlocked(i,`content`))return{html:renderWorkbench(e,c,{reviewTab:l}),toast:`请先进入产品成品工作台`};let u;if(t===`save`){let t=Object.fromEntries(productTextFields.flatMap(e=>{let t=r.get(e.replace(`:`,``));return t===null?[]:[[e,t]]}));store.updateProductCopy(e,editProductFields(i.productCopy,t)),u=`已保存文案并重绘海报`}else if(t===`poster`){let t=productPosterRatios.find(([e])=>e===o.get(`ratio`))?.[0],r=productPosterThemes.find(([e])=>e===o.get(`theme`))?.[0],a=productPosterLayouts.find(([e])=>e===o.get(`layout`))?.[0],s=aiPosterTemplates.find(([e])=>e===o.get(`template`))?.[0],c=o.get(`source`)===`ai`||o.get(`source`)===`vector`?o.get(`source`):void 0;store.updateProductCopy(e,{...t?{posterRatio:t}:{},...r?{posterTheme:r}:{},...a?{posterLayout:a,posterSource:`vector`}:{},...s?{aiPosterTemplate:s}:{},...c?{posterSource:c}:{}});let l=store.get(e)?.productCopy??i.productCopy,d=productPosterRatios.find(([e])=>e===l.posterRatio)?.[1]??`当前画幅`,f=l.aiPosters?.[l.posterRatio],p=e=>aiPosterTemplates.find(([t])=>t===e)?.[1]??e??``,m=l.aiPosterTemplate??`spotlight`;c===`vector`?u=`已切换到矢量版式 · 文字与核验文案实时同步`:c===`ai`?u=f?f.template===m?`已切换到 AI 商业海报 · 显示已生成的「${p(f.template)}」`:`已切换到 AI 商业海报 · 画面仍是「${p(f.template)}」，「${p(m)}」还没有生成`:`已切换到 AI 商业海报 · ${d}还没有生成，选好模板后点「生成商业海报」`:s&&(u=f?f.template===s?`已切回「${p(s)}」· 显示已生成的海报`:`已选「${p(s)}」· 画面仍是「${p(f.template)}」，点「生成商业海报」生成新风格`:`已选「${p(s)}」· 点「生成商业海报」生成`)}else if(t===`sync`)store.updateProductCopy(e,assembleProductCopy(i,{preserveUserEdits:o.get(`regenerate`)!==`1`})),u=`已按最新上游规则同步文案`;else if(t===`guard/fix`){let t=fixProductCopy(i,o.get(`id`)??r.get(`id`)??``);if(t){let{copy:r,warning:a}=t;store.updateProductCopy(e,r),store.recordProductGuard(i,[{field:a.fieldKey,excerpt:a.excerpt,replacement:readProductField(r,a.fieldKey)}])}u=t?`已换回安全表达`:`这条告警已更新`}else u=store.setProductImage(e)?`已移除产品图`:`浏览器存储空间不足`;return{html:renderWorkbench(e,a?c:`content`,{reviewTab:l}),toast:u}}let E=a.match(/^\/hx\/workbench\/([^/]+)\/drama\/add$/);if(e===`POST`&&E){let e=r.get(`zh`)??``,t=(r.get(`en`)??``).trim()||localTranslateLine(e);return store.addDramaCue(E[1],r.get(`speaker`)??``,e,t),{html:renderWorkbench(E[1],`content`),toast:`已新增字幕条`}}let D=a.match(/^\/hx\/workbench\/([^/]+)\/drama\/([^/]+)\/delete$/);if(e===`POST`&&D)return store.deleteDramaCue(D[1],D[2]),{html:renderWorkbench(D[1],`content`),toast:`已删除字幕条`};let O=a.match(/^\/hx\/workbench\/([^/]+)\/drama\/([^/]+)$/);if(e===`POST`&&O)return store.updateDramaCue(O[1],O[2],{timecode:r.get(`timecode`)??void 0,speaker:r.get(`speaker`)??void 0,zh:r.get(`zh`)??void 0,en:r.get(`en`)??void 0}),{html:renderWorkbench(O[1],`content`),toast:`已保存字幕并重算语速`};let k=a.match(/^\/hx\/workbench\/([^/]+)\/review\/rescan$/);if(e===`POST`&&k){let e=o.get(`tab`)===`customs`?`customs`:`adlaw`;return store.rescanProject(k[1]),{html:renderWorkbench(k[1],`review`,{reviewTab:e}),toast:`已基于最新内容重新扫描合规与礼节`}}let A=a.match(/^\/hx\/workbench\/([^/]+)\/review\/adlaw\/([^/]+)$/);if(e===`POST`&&A){let e=store.resolveAdLaw(A[1],A[2],o.get(`option`)??``);return{html:renderWorkbench(A[1],`review`,{reviewTab:`adlaw`}),toast:e.scenario===`product`?`已保存合规处理方案`:`已应用合规方案并同步更新正文`}}let j=a.match(/^\/hx\/workbench\/([^/]+)\/review\/customs\/([^/]+)$/);if(e===`POST`&&j){let e=store.resolveCultural(j[1],j[2],o.get(`option`)??``);return{html:renderWorkbench(j[1],`review`,{reviewTab:`customs`}),toast:e.scenario===`product`?`已保存礼节处理方案`:`已应用礼节改写并同步更新正文`}}let M=a.match(/^\/hx\/workbench\/([^/]+)\/settings$/);if(e===`POST`&&M){let e=o.get(`step`)??`materials`,t=VALID_STEPS.includes(e)?e:`materials`,i=o.get(`reviewTab`)===`customs`?`customs`:`adlaw`,a=store.get(M[1]),s=a.market,c=a.platform??`general`,l=store.getTargetLang(a),u=r.get(`market`),d=u===`US`||u===`GCC`||u===`JP`||u===`EU`?u:void 0;if(a.scenario===`product`)return store.updateSettings(M[1],d,r.get(`tone`)??void 0),{html:renderWorkbench(M[1],t,{reviewTab:i}),toast:d?`已切换目标市场为 ${d}，规则已同步`:`已更新语气配置`};let f=r.get(`targetLang`),p=f===`en`||f===`ja`||f===`ar`||f===`es`?f:void 0,m=r.get(`platform`),h=m===`general`||m===`tiktok`||m===`youtube`||m===`bilibili`||m===`meta`?m:void 0,g=p&&p!==l?p:void 0;store.updateSettings(M[1],d,r.get(`tone`)??void 0,h,g);let _=store.getTargetLang(store.get(M[1])),v=store.get(M[1]),y=_!==l&&t===`content`&&v.scenario===`drama`&&!!v.dramaCues?.some(e=>e.translations?.[_]===void 0),b=g?y?`已切换为「${LANG_META[g].label}」，正在并发精译全集字幕…`:`已切换目标语种为「${LANG_META[g].label}」（已保留你原有的 AI 检索结果）`:h&&h!==c?`已切换发布平台为「${PLATFORM_META[h].label}」，已按专属防限流词库重扫`:d&&d!==s?`已切换目标市场为 ${d}（语种同步为 ${LANG_META[_].short}，AI 检索结果已保留）`:`已更新语气配置（点击 AI 精译即可按新语气重译）`;return{html:renderWorkbench(M[1],t,{reviewTab:i,autoTranslate:y}),toast:b}}return{html:renderLanding()}}function installHtmxMockAdapter(e){let t=window.XMLHttpRequest;class r extends t{_mockMethod=`GET`;_mockUrl=``;_isMock=!1;open(e,t,r=!0,i,a){let o=typeof t==`string`?t:t.toString();o.startsWith(`/hx/`)||o.includes(`/hx/`)?(this._isMock=!0,this._mockMethod=e.toUpperCase(),this._mockUrl=o):(this._isMock=!1,super.open(e,o,r,i??null,a??null))}setRequestHeader(e,t){this._isMock||super.setRequestHeader(e,t)}overrideMimeType(e){this._isMock||super.overrideMimeType(e)}getAllResponseHeaders(){return this._isMock?`content-type: text/html; charset=utf-8\r
 `:super.getAllResponseHeaders()}getResponseHeader(e){return this._isMock?e.toLowerCase()===`content-type`?`text/html; charset=utf-8`:null:super.getResponseHeader(e)}send(t){if(!this._isMock){super.send(t);return}let r=new URLSearchParams;if(typeof t==`string`)for(let[e,i]of new URLSearchParams(t).entries())r.append(e,i);else t instanceof FormData&&t.forEach((e,t)=>{typeof e==`string`&&r.append(t,e)});let i=dispatchHx(this._mockMethod,this._mockUrl,r);queueMicrotask(()=>{Object.defineProperty(this,"readyState",{value:4,configurable:!0}),Object.defineProperty(this,"status",{value:200,configurable:!0}),Object.defineProperty(this,"statusText",{value:`OK`,configurable:!0}),Object.defineProperty(this,"responseText",{value:i.html,configurable:!0}),Object.defineProperty(this,"response",{value:i.html,configurable:!0}),Object.defineProperty(this,"responseURL",{value:new URL(this._mockUrl,window.location.origin).href,configurable:!0}),this.dispatchEvent(new Event(`readystatechange`)),this.dispatchEvent(new ProgressEvent(`load`)),this.dispatchEvent(new ProgressEvent(`loadend`)),i.closeModal&&e.onCloseModal(),i.toast&&e.onToast(i.toast)})}}window.XMLHttpRequest=r}function refreshStudio(e){document.querySelector(`[data-product-studio]`)?.getAttribute(`data-product-studio`)===e&&htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`})}function handleProductEdit(e){let t=e.target;if(!(t instanceof HTMLInputElement||t instanceof HTMLTextAreaElement))return;let r=productTextFields.find(e=>e===t.dataset.productField),i=t.closest(`[data-product-studio]`);if(!r||!i?.dataset.productStudio)return;let a=store.get(i.dataset.productStudio);if(a.scenario!==`product`||!a.productCopy)return;let o=editProductFields(a.productCopy,{[r]:t.value});store.updateProductCopy(a.id,o);let s=document.getElementById(`live-poster-canvas`);s&&(s.innerHTML=buildPosterSvg(o,`live-poster`,a));let c=document.querySelector(`[data-live-guard-record]`);c&&(c.innerHTML=renderLiveGuardRecord(a,o));let l=i.querySelector(`[data-product-guard]`);if(l){let e=renderProductGuard(a);l.dataset.rendered!==e&&(l.dataset.rendered=e,l.innerHTML=e,htmx.process(l))}let u=t.closest(`[data-trace-group]`);if(o.userEditedFields?.includes(r)){u?.querySelector(`[data-trace-badge]`)?.remove();let e=u?.querySelector(`[data-trace-status]`);e&&(e.textContent=`卖点已手改，请查阅实时守门结果`)}}var rewriteFields=[`headline`,`subheadline`,`cta`],imageJobs=new WeakMap;async function uploadProductImage(e,t,r){let i=store.get(e),a=t.files?.[0];if(i.id!==e||i.scenario!==`product`||!i.productCopy||!a)return;let o=i.productCopy.productImageDataUrl,s=Symbol();imageJobs.set(i,s),t.value=``;try{let c=await encodeProductImage(a);if(imageJobs.get(i)!==s||!t.isConnected||i.productCopy.productImageDataUrl!==o)return;if(!store.setProductImage(e,c)){r(`浏览器存储空间不足，产品图未保存`);return}let l=t.dataset.refreshUrl;l&&htmx.ajax(`get`,l,{target:`#main-view`,swap:`innerHTML`}),r(`已保存产品图并重绘海报`)}catch(e){imageJobs.get(i)===s&&t.isConnected&&r(e instanceof Error&&/[\p{Script=Han}]/u.test(e.message)?e.message:`无法读取产品图，请检查文件格式`)}}async function rewriteProductCopy(e,t){let r=store.get(e);if(r.id!==e||r.scenario!==`product`||!r.productCopy)return;let i=r.productCopy,a=`已检查文案。连接实时 AI 引擎后可润色英文表达`;await runWithAiTransition(`正在润色英文广告与海报文案…`,[`读取已核验产品事实`,`优化英文表达`,`重新执行实时风控守门`],async()=>{if(hasLiveLlm())try{let t=r.market,o=await callLlmChat(`Polish only the headline, subheadline and CTA for ${MARKET_META[t].label}. Tone: ${r.tone}. Preserve every verified fact, qualification and planned-vs-current distinction. Do not add claims or facts. Return JSON with keys headline, subheadline, cta.`,JSON.stringify({headline:i.headline,subheadline:i.subheadline,cta:i.cta}),400),s=JSON.parse(o?.match(/\{[\s\S]*\}/)?.[0]??`{}`);if(r.market!==t||r.productCopy!==i){a=`文案已更新，请重新发起润色`;return}let c=r.culturalFindings.filter(e=>e.market===t&&e.selectedOption),l={...i},u=[];for(let e of rewriteFields){let t=s?.[e];if(typeof t!=`string`||!t.trim()||/\p{Script=Han}/u.test(t)||i.userEditedFields?.includes(e)||e===`subheadline`&&i.supplementalTraces?.length||e===`headline`&&c.some(e=>e.dimension===`符号数字色彩`)||e===`cta`&&c.some(e=>e.dimension===`幽默与语境`))continue;let o={...l,[e]:t.trim()},d=scanProductCopyGuard({...r,productCopy:o}).find(t=>t.fieldKey===e);d?(u.push({field:e,excerpt:d.excerpt}),a=`守门器拦截了含高风险宣称或不一致参数的润色`):l[e]=o[e]}rewriteFields.some(e=>l[e]!==i[e])&&(store.updateProductCopy(e,l),a.startsWith(`守门器`)||(a=`实时 AI 润色完成并已刷新海报`)),store.recordProductGuard(r,u)}catch{a=`AI 润色未完成，已重新检查文案`}}),refreshStudio(e),t(a)}async function generateOrAuditProductCopy(e,t){let r=store.get(e);if(r.id!==e||r.scenario!==`product`)return;let i=getProductWorkflowMode(r),a=getDraftSourcesText(r),o=r.market,s=confirmedProductFacts(r).filter(e=>!isDraftEvidence(r,e)).map(e=>`- ${e.label}: ${e.value}（来源：${e.source}）`).slice(0,12).join(`
 `),c=r.insights.filter(e=>e.enabled).map(e=>`- ${e.term} → ${e.localized}（${e.reason}）`).slice(0,8).join(`
 `),l=i===`audit`?`已按原始素材与合规规则完成推广文案审核改写`:`已根据原始素材与知乎转译从零生成海外推广文案`;await runWithAiTransition(i===`audit`?`正在对照原始素材审核并修改您的宣传推广文案…`:`正在根据原始产品素材从零生成海外宣传推广文案…`,i===`audit`?[`读取已核验原始素材事实`,`逐句比对用户上传的宣传推广文案与法规红线`,`输出合规改写版英文海报文案并执行风控守门`]:[`读取已核验原始素材事实与知乎语境策略`,`从零撰写高转化海外英文推广文案`,`执行实时风控守门并刷新实时海报`],async()=>{let t=assembleProductCopy(r,{preserveUserEdits:!1});if(!hasLiveLlm())store.updateProductCopy(e,t);else try{let u=await callLlmChat(i===`audit`?`You are a senior cross-border product copy compliance auditor for ${MARKET_META[o].label} (${MARKET_META[o].lawFramework}).
@@ -3845,7 +4012,7 @@ No promotional draft was provided. Generate a compelling, compliant overseas ad 
 3. Tone: ${r.tone}. Output natural, idiomatic English (no Chinese characters) in strict JSON:
 {"headline":"...","subheadline":"...","bullets":["...","...","..."],"cta":"...","disclaimer":"..."}`,[`Product: ${r.name}`,`Verified Ground-Truth Facts:\n${s||`(No confirmed facts yet; keep copy conservative)`}`,c?`Zhihu Localization Rules:\n${c}`:``,i===`audit`?`User's Promotional Draft to Audit & Revise:\n${a.slice(0,3500)}`:``].filter(Boolean).join(`
 
-`),700),d=JSON.parse(u?.match(/\{[\s\S]*\}/)?.[0]??`{}`),f={...t,bullets:[...t.bullets],userEditedFields:[]},p=[],m=e=>typeof e==`string`&&e.trim()&&!/\p{Script=Han}/u.test(e)?e.trim():``;for(let e of[`headline`,`subheadline`,`cta`,`disclaimer`]){let t=m(d[e]);if(!t)continue;let i={...f,[e]:t},a=scanProductCopyGuard({...r,productCopy:i}).find(t=>t.fieldKey===e);a?p.push({field:e,excerpt:a.excerpt}):f[e]=t}Array.isArray(d.bullets)&&d.bullets.slice(0,3).forEach((e,t)=>{let i=m(e);if(!i)return;let a=[...f.bullets];a[t]=i;let o={...f,bullets:a},s=scanProductCopyGuard({...r,productCopy:o}).find(e=>e.fieldKey===`bullet:${t}`);s?p.push({field:`bullet:${t}`,excerpt:s.excerpt}):f.bullets[t]=i}),store.updateProductCopy(e,f),p.length?(store.recordProductGuard(r,p),l=i===`audit`?`AI 审核修改完成（风控守门器额外拦截了高风险词）`:`AI 已按原始素材生成文案（风控守门器额外拦截了高风险词）`):l=i===`audit`?`AI 已对照原始素材完成推广文案审核与合规改写`:`AI 已基于原始素材从零生成海外推广文案并刷新海报`}catch{store.updateProductCopy(e,t),l=i===`audit`?`已由确定性规则引擎完成推广文案合规改写`:`已由确定性规则引擎依据原始素材生成推广文案`}}),refreshStudio(e),t(l)}async function generateHeroImageForProject(e,t,r,i){let a=store.get(e);if(a.id!==e||a.scenario!==`product`)return;let o=document.getElementById(`hero-gen-prompt`),s=document.getElementById(`hero-gen-model`),c=o?.value.trim()||``,l=s?.value.trim()||``,u=a.facts.filter(e=>e.kind!==`unverified_claim`&&e.value).map(e=>`${e.label}: ${e.value}`).slice(0,8),d=`产品主视觉生成失败，请确认后端已配置模型 Key`,f=!1;await runWithAiTransition(`正在生成产品透明主视觉…`,[`读取已核验材质与规格`,`调用文生图模型棚拍渲染`,`自动去除棚拍背景并合成产品海报`],async()=>{let t=await generateProductHeroImage({projectId:a.id,productName:a.name,facts:u,customPrompt:c,imageModel:l});t.ok&&t.dataUrl?store.setProductImage(e,t.dataUrl)?(f=!0,d=t.mode===`cache`?`已命中缓存并合成透明主视觉`:`AI 透明主视觉已生成并合成海报`):d=`生成成功，但浏览器本地空间不足（已保留在后端资产目录）`:d=t.detail||d}),f&&htmx.ajax(`get`,`/hx/workbench/${e}/${t}?tab=${r}`,{target:`#main-view`,swap:`innerHTML`}),i(d)}async function cutoutCurrentProductImage(e,t,r,i){let a=store.get(e),o=a.productCopy?.productImageDataUrl;if(a.id!==e||a.scenario!==`product`||!o)return;let s=`智能去背失败，请确认图片为清晰白底/纯色背景`,c=!1;await runWithAiTransition(`正在执行棚拍产品图智能去背…`,[`分析边缘背景色`,`剥离纯色背景并抗锯齿羽化`,`重绘实时海报`],async()=>{let t=await cutoutProductImage(o);t.ok&&t.dataUrl?(c=store.setProductImage(e,t.dataUrl),s=c?`已完成自动去背并刷新海报`:`去背成功，但浏览器存储空间不足`):t.detail&&(s=t.detail)}),c&&htmx.ajax(`get`,`/hx/workbench/${e}/${t}?tab=${r}`,{target:`#main-view`,swap:`innerHTML`}),i(s)}async function runZhihuConsensusForProject(e,t){let r=store.get(e);if(r.id!==e||r.scenario!==`product`)return;let i=normalizeProductInsights(r.insights);if(!i.length){t(`请先在 01 资料与设定中提取或添加术语`);return}let a=`知乎社区共识深析失败，已保留当前规则`;await runWithAiTransition(`正在结合知乎讨论提炼跨文化共识…`,[`检索知乎相关工程与出海讨论`,`提炼目标市场语境共识`,`校准每条术语的本地化表达`],async()=>{let t=await fetchZhihuConsensus({projectId:r.id,productName:r.name,market:r.market,terms:i.map(e=>({id:e.id,term:e.term,literal:e.literal,localized:e.localized,reason:e.reason}))});if(t.ok&&Array.isArray(t.items)){r.zhihuConsensusSummary=t.consensusSummary||r.zhihuConsensusSummary;let o=new Map(t.items.map(e=>[e.id,e]));r.insights=i.map(e=>{let t=o.get(e.id);return t?{...e,localized:t.localized||e.localized,reason:t.reason||e.reason,zhihuCite:t.zhihuCite||e.zhihuCite,zhihuUrl:t.zhihuUrl||e.zhihuUrl,sourceMode:t.sourceMode||e.sourceMode,zhihuTitle:stripVotes(t.zhihuTitle)||e.zhihuTitle,zhihuExcerpt:stripVotes(t.zhihuExcerpt)||e.zhihuExcerpt}:e}),store.save(e),a=t.mode===`live`?`已完成知乎语境深析并更新转译口径`:t.mode===`cache`?`已命中知乎语境共识缓存并更新口径`:`已刷新知乎社区检索线索`}else t.detail&&(a=t.detail)}),htmx.ajax(`get`,`/hx/workbench/${e}/insights`,{target:`#main-view`,swap:`innerHTML`}),t(a)}async function runRedTeamForProject(e,t){let r=store.get(e);if(r.id!==e||r.scenario!==`product`||!r.productCopy)return;let i=r.facts.filter(e=>e.kind!==`unverified_claim`&&e.value).map(e=>`${e.label}: ${factDecision(e)}`),a=`海外受众压力测试未完成`;await runWithAiTransition(`正在启动海外受众 Red-Team 压力测试…`,[`召集 Kickstarter 极客 / 当地广告法审核员 / 原生消费者`,`比对已核验工程事实与英文成稿`,`定位隐性误解并生成合规改写建议`],async()=>{let t=await runProductRedTeam({projectId:r.id,productName:r.name,market:r.market,tone:r.tone,copy:r.productCopy,facts:i});t.ok&&Array.isArray(t.reviews)&&t.reviews.length?(r.redteamReport={mode:t.mode||`live`,overallScore:t.overallScore??84,summary:t.summary||`已完成三角色海外受众挑刺评审。`,reviews:t.reviews},store.save(e),a=t.mode===`heuristic`?`已完成规则预检（后端配置模型 Key 后启用三角色深度挑刺）`:`海外受众压力测试完成 · 综合可信度 ${r.redteamReport.overallScore}/100`):t.detail&&(a=t.detail)}),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),t(a)}function applyRedTeamFixForProject(e,t,r){let i=store.get(e);if(i.id!==e||!i.productCopy||!i.redteamReport)return;let a=i.redteamReport.reviews.find(e=>e.id===t);if(!a||!a.suggestedFix.trim())return;let o=editProductFields(i.productCopy,{[a.targetField]:a.suggestedFix.trim()}),s=scanProductCopyGuard({...i,productCopy:o}).find(e=>e.fieldKey===a.targetField);s?(store.recordProductGuard(i,[{field:a.targetField,excerpt:s.excerpt}]),r(`实时守门拦截了该候选建议（含高风险词或参数不一致）`),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`})):(store.updateProductCopy(e,o),a.applied=!0,store.save(e),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),r(`已采纳「${a.persona}」的改写建议并实时刷新海报`))}function queueZhihuTopicForProject(e,t,r){let i=store.get(e);if(i.id!==e||!i.redteamReport)return;let a=i.redteamReport.reviews.find(e=>e.id===t);if(!a?.zhihuTopic)return;let o=new Set(i.zhihuFeedbackTopics??[]);o.add(`${a.persona} 指出：${a.misreading}（话题：${a.zhihuTopic}）`),i.zhihuFeedbackTopics=Array.from(o),store.save(e),r(`已将该海外误解点加入「回流知乎复盘素材」`)}async function generateZhihuFeedbackForProject(e,t){let r=store.get(e);if(r.id!==e||r.scenario!==`product`)return;let i=readProductExportReview(r),a=r.facts.filter(e=>e.kind===`conflict`&&e.selectedOption).map(e=>`${e.label}：拍板为「${factDecision(e)}」（来源：${e.source}）`),o=normalizeProductInsights(r.insights).filter(e=>e.enabled).map(e=>`「${e.term}」直译 "${e.literal}" → 改写 "${e.localized}"（${e.reason}）`),s=[...i.adLaw,...i.cultural].flatMap(e=>{let t=chosenTreatment(e);return t?[`${e.title}：采用「${t.label}」${t.preview?`（${t.preview}）`:``}`]:[]}).slice(0,8),c=[...r.zhihuFeedbackTopics??[],...(r.redteamReport?.reviews??[]).map(e=>`${e.persona}：${e.misreading}`)].slice(0,6),l=`生成知乎复盘失败`;await runWithAiTransition(`正在匹配知乎相关热议问题并生成实战复盘…`,[`检索知乎最匹配出海讨论问题`,`汇总本次事实拍板与海外受众挑刺记录`,`生成可直接发布的知乎高赞体复盘草稿`],async()=>{let t=await generateZhihuFeedback({projectId:r.id,productName:r.name,market:r.market,decisions:a,insights:o,complianceFixes:s,redteamFindings:c});t.ok&&t.draft?(r.zhihuFeedback={mode:t.mode||`live`,questions:t.questions||[],draft:t.draft},store.save(e),l=t.mode===`live`?`已匹配知乎相关问题并生成 AI 深度复盘草稿`:`已生成知乎实战复盘草稿并匹配知乎讨论入口`):t.detail&&(l=t.detail)}),htmx.ajax(`get`,`/hx/modal/export/${e}?tab=knowledge`,{target:`#modal-root`,swap:`innerHTML`}),t(l)}var ratioLabels={portrait:`4:5 竖版`,square:`1:1 方图`,landscape:`16:9 横版`,story:`9:16 竖屏`};function saveAiPosterText(e){let t=document.getElementById(`ai-poster-panel`),r=store.get(e);if(!t||r.scenario!==`product`||!r.productCopy)return;let i=e=>t.querySelector(`[name="${e}"]`)?.value.trim()??``,a={name:i(`ai-name`),headline:i(`ai-headline`),badges:[i(`ai-badge-0`),i(`ai-badge-1`),i(`ai-badge-2`)].filter(Boolean),cta:i(`ai-cta`)};store.updateProductCopy(e,{aiPosterText:a})}async function generateAiPoster(e,t,r,i){let a=store.get(e);if(a.scenario!==`product`)return;document.getElementById(`ai-poster-panel`)&&saveAiPosterText(e);let o=a.productCopy??assembleProductCopy(a,{preserveUserEdits:!0}),s=o.aiPosterText??defaultAiPosterText(o);if(!s.name.trim()){i(`请先填写海报上的产品名`);return}let c=o.aiPosterTemplate??`spotlight`,l=aiPosterTemplates.find(([e])=>e===c)?.[1]??c,u=o.posterRatio,d=productReferenceImage(o,a),f=o.aiPosters?.[u]?.template===c,p=`AI 海报生成失败，请稍后重试`,m=!1;await runWithAiTransition(`正在生成「${l}」商业海报…`,[d?`读取产品参考图与已核验文案`:`读取已核验文案（未找到产品图，将按描述生成）`,`调用火山引擎 Seedream 渲染主视觉与排版`,`保存高清海报并更新预览`],async()=>{try{let t=await fetch(`/api/product/ai-poster`,{method:`POST`,headers:{"Content-Type":`application/json`},signal:AbortSignal.timeout(3e5),body:JSON.stringify({projectId:a.id,template:c,ratio:u,subject:posterSubject(o,a),productName:s.name,headline:s.headline,badges:s.badges.slice(0,3),cta:s.cta,disclaimer:o.disclaimer??``,referenceImages:d?[d]:[],regenerate:f})}),r=await t.json().catch(()=>({}));if(!t.ok||!r.ok||!r.assetUrl){let e=r.detail;p=typeof e==`string`?e:Array.isArray(e)?`海报文字有误（${String(e[0]?.loc?.at?.(-1)??`字段`)}），请修改后重试`:t.status===404?`后端未启动或版本过旧：请用 start.py 启动服务后重试`:p;return}let i=store.get(e);i.productCopy||=o,store.updateProductCopy(e,{aiPosters:{...i.productCopy.aiPosters,[u]:{assetUrl:r.assetUrl,template:r.template??c,model:r.model??``,size:r.size??``,texts:r.texts??[],createdAt:new Date().toISOString()}},posterSource:`ai`}),m=!0,p=r.mode===`cache`?`已复用上次生成的「${l}」${ratioLabels[u]}海报`:`「${l}」${ratioLabels[u]}海报已生成，请核对图中文字`}catch(e){p=e instanceof DOMException&&e.name===`TimeoutError`?`生成超时，请稍后重试`:`无法连接后端服务，请确认已用 start.py 启动`}}),m&&htmx.ajax(`get`,`/hx/workbench/${e}/${t}?tab=${r}`,{target:`#main-view`,swap:`innerHTML`}),i(p)}window.htmx=htmx;var toastTimer;function showToast(e){let t=document.getElementById(`toast-root`);if(!t)return;toastTimer&&window.clearTimeout(toastTimer),t.innerHTML=``;let r=document.createElement(`div`);r.className=`pointer-events-auto inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs font-medium text-foreground shadow-md transition-opacity duration-200`,r.innerHTML=`<span class="size-1.5 rounded-full bg-primary shrink-0"></span><span></span>`;let i=r.querySelector(`span:last-child`);i&&(i.textContent=e),t.appendChild(r),toastTimer=window.setTimeout(()=>{r.style.opacity=`0`,window.setTimeout(()=>{t.contains(r)&&r.remove()},200)},2200)}window.zbToast=showToast,installAutoRiskScan(),installDramaShowcase();function redrawReconcileCard(e){let t=document.getElementById(`zb-reconcile`);if(!t)return;let r=t.querySelector(`details.zb-rc-more`)?.hasAttribute(`open`);t.outerHTML=renderReconcileCard(store.get(e)),r&&document.querySelector(`#zb-reconcile details.zb-rc-more`)?.setAttribute(`open`,``)}window.zbReconcileTry=(e,t)=>{let r=decodeURIComponent(e);toggleReconcileTry(store.get(r),t),redrawReconcileCard(r)},window.zbReconcileGuideDismiss=()=>{dismissReconcileGuide(),document.querySelector(`#zb-reconcile .zb-rc-guide`)?.remove()},window.zbReconcileLaw=(e,t)=>{let r=decodeURIComponent(e);loadLawForFinding(store.get(r),t,()=>redrawReconcileCard(r))},window.zbReconcileZhihu=(e,t)=>{let r=decodeURIComponent(e);loadZhihuForFinding(store.get(r),t,()=>redrawReconcileCard(r))},window.zbDownloadText=(e,t)=>{let r=new Blob([t],{type:`text/plain;charset=utf-8`}),i=URL.createObjectURL(r),a=document.createElement(`a`);a.href=i,a.download=e,a.click(),URL.revokeObjectURL(i),showToast(`已下载 ${e}`)},window.zbDownloadPosterSvg=async(e,t)=>{try{downloadBlob(e,new Blob([await inlinePosterAssets(t)],{type:`image/svg+xml;charset=utf-8`})),showToast(`已下载 ${e}`)}catch{showToast(`SVG 导出失败，请确认后端服务在运行`)}},window.zbDownloadPosterPng=async(e,t)=>{try{downloadBlob(e,await posterPng(t)),showToast(`已导出高清海报 ${e}`)}catch{showToast(`PNG 渲染失败，请改用 SVG 下载`)}},window.zbDownloadPosterPdf=async(e,t,r)=>{try{downloadBlob(e,await posterPdf(t,r)),showToast(`已导出高清海报 ${e}`)}catch{showToast(`PDF 导出失败，请重试`)}};async function readFilesAsPayloads(e){let t=Array.from(e);return Promise.all(t.map(e=>new Promise(t=>{let r=new FileReader,i=(e.name.split(`.`).pop()??`TXT`).toUpperCase(),a=e.size>=1024?`${(e.size/1024).toFixed(1)} KB`:`${e.size} B`;r.onload=()=>{t({name:e.name,size:a,type:i,content:typeof r.result==`string`?r.result.slice(0,12e3):``})},r.onerror=()=>t({name:e.name,size:a,type:i,content:``}),r.readAsText(e,`utf-8`)})))}function renderModalFileChips(e,t){let r=document.getElementById(e===`draft`?`proj-draft-file-list`:`proj-file-list`);r&&(r.innerHTML=t.map((t,r)=>`<span class="inline-flex items-center gap-1 rounded-md ${e===`draft`?`bg-primary/15 text-primary`:`bg-secondary text-secondary-foreground`} px-2 py-0.5 text-[11px] font-medium">${t.category?`<span class="opacity-70">[${escapeHtml(t.category)}]</span> `:``}${escapeHtml(t.name)} (${escapeHtml(t.size)})${t.status&&t.status!==`parsed`?` <span title="${escapeHtml(t.note??``)}" class="text-destructive">无法读出文字</span>`:``}<button type="button" class="ml-0.5 cursor-pointer opacity-70 hover:opacity-100" aria-label="移除 ${escapeHtml(t.name)}" onclick="window.zbRemoveModalFile?.('${e}',${r})">×</button></span>`).join(``))}window.zbSyncModalModeBadge=()=>{let e=document.getElementById(`proj-mode-badge`);if(!e)return;let t=document.getElementById(`proj-draft-files-json`),r=document.getElementById(`proj-draft-text`),i=0;try{let e=JSON.parse(t?.value||`[]`);Array.isArray(e)&&(i=e.length)}catch{i=0}let a=i>0||!!r?.value.trim();e.className=`zb-chip ${a?`zb-tone-info`:`zb-tone-ok`} text-[10px]`,e.textContent=a?`审核修改模式 · 将审改您的推广文案`:`留空 = 根据原始素材生成文案`},window.zbPickModalFiles=(e,t,r)=>{let i=document.getElementById(e===`draft`?`proj-draft-file-input`:`proj-file-input`);i&&(i.dataset.uploadCategory=r,i.dataset.uploadRole=e,i.accept=t||`.srt,.md,.txt,.csv,.docx,.pdf`,i.click())},window.zbRemoveModalFile=(e,t)=>{let r=document.getElementById(e===`draft`?`proj-draft-files-json`:`proj-files-json`);if(!r)return;let i=[];try{i=JSON.parse(r.value||`[]`)}catch{i=[]}if(i.splice(t,1),r.value=JSON.stringify(i),renderModalFileChips(e,i),e===`evidence`){let e=document.getElementById(`proj-file-label`);e&&(e.textContent=i.length?`已选择 ${i.length} 份文件（可继续点击追加）`:`点击选择一份或多份 .pdf / .csv / .md / .txt / .docx 原始素材`)}window.zbSyncModalModeBadge?.()},window.zbChangeUploadScenario=e=>{let t=e.form?.querySelector(`#proj-drama-settings`);t&&(t.disabled=e.value!==`drama`,t.classList.toggle(`hidden`,t.disabled));let r=e.form?.querySelector(`#proj-file-input`);r&&(r.accept=e.value===`drama`?`.srt,.md,.txt,.csv`:PRODUCT_FILE_ACCEPT);let i=e.form?.querySelector(`#proj-file-label`),a=e.form?.querySelector(`#proj-files-json`);i&&a?.value===`[]`&&(i.textContent=`点击选择文件（`+r?.accept+`）`)},window.zbReadUploadFiles=async e=>{if(!e.files||e.files.length===0)return;let t=Array.from(e.files),r=e.form,i=r?.querySelector(`#proj-scenario`),a=i?.value===`product`,o=document.getElementById(`proj-files-json`),s=document.getElementById(`proj-file-label`),c=document.getElementById(`proj-text`),l=e.dataset.uploadCategory||``,u=e.dataset.uploadRole===`evidence`?`evidence`:void 0;delete e.dataset.uploadCategory,delete e.dataset.uploadRole,a&&(e.accept=PRODUCT_FILE_ACCEPT);let d=r?.querySelector(`#proj-name`);d&&!d.value.trim()&&(d.value=t[0].name.replace(/\.[^.]+$/,``).replace(/[_-]+/g,` `).trim());let f=[];try{f=JSON.parse(o?.value||`[]`)}catch{f=[]}let p;if(a){let a=r?.querySelector(`button[type="submit"]`);e.disabled=!0,a&&(a.disabled=!0),i&&(i.disabled=!0),s&&(s.textContent=`正在读取素材…`);try{p=(await parseProductFiles(t,f)).map(e=>({...e,...u?{role:u}:{},...l?{category:l}:{}}))}catch(e){s&&(s.textContent=`点击选择文件（可继续追加）`),showToast(e instanceof Error?e.message:`无法读取文件`);return}finally{e.disabled=!1,a&&(a.disabled=!1),i&&(i.disabled=!1),e.value=``}if(!e.isConnected)return}else p=await readFilesAsPayloads(e.files);let m=[...f,...p];if(o&&(o.value=JSON.stringify(m)),s&&(s.textContent=`已选择 ${m.length} 份文件（可继续点击追加）`),renderModalFileChips(`evidence`,m),c&&!a){let e=m.map(e=>e.content).filter(Boolean).join(`
+`),700),d=JSON.parse(u?.match(/\{[\s\S]*\}/)?.[0]??`{}`),f={...t,bullets:[...t.bullets],userEditedFields:[]},p=[],m=e=>typeof e==`string`&&e.trim()&&!/\p{Script=Han}/u.test(e)?e.trim():``;for(let e of[`headline`,`subheadline`,`cta`,`disclaimer`]){let t=m(d[e]);if(!t)continue;let i={...f,[e]:t},a=scanProductCopyGuard({...r,productCopy:i}).find(t=>t.fieldKey===e);a?p.push({field:e,excerpt:a.excerpt}):f[e]=t}Array.isArray(d.bullets)&&d.bullets.slice(0,3).forEach((e,t)=>{let i=m(e);if(!i)return;let a=[...f.bullets];a[t]=i;let o={...f,bullets:a},s=scanProductCopyGuard({...r,productCopy:o}).find(e=>e.fieldKey===`bullet:${t}`);s?p.push({field:`bullet:${t}`,excerpt:s.excerpt}):f.bullets[t]=i}),store.updateProductCopy(e,f),p.length?(store.recordProductGuard(r,p),l=i===`audit`?`AI 审核修改完成（风控守门器额外拦截了高风险词）`:`AI 已按原始素材生成文案（风控守门器额外拦截了高风险词）`):l=i===`audit`?`AI 已对照原始素材完成推广文案审核与合规改写`:`AI 已基于原始素材从零生成海外推广文案并刷新海报`}catch{store.updateProductCopy(e,t),l=i===`audit`?`已由确定性规则引擎完成推广文案合规改写`:`已由确定性规则引擎依据原始素材生成推广文案`}}),refreshStudio(e),t(l)}async function generateHeroImageForProject(e,t,r,i){let a=store.get(e);if(a.id!==e||a.scenario!==`product`)return;let o=document.getElementById(`hero-gen-prompt`),s=document.getElementById(`hero-gen-model`),c=o?.value.trim()||``,l=s?.value.trim()||``,u=a.facts.filter(e=>e.kind!==`unverified_claim`&&e.value).map(e=>`${e.label}: ${e.value}`).slice(0,8),d=`产品主视觉生成失败，请确认后端已配置模型 Key`,f=!1;await runWithAiTransition(`正在生成产品透明主视觉…`,[`读取已核验材质与规格`,`调用文生图模型棚拍渲染`,`自动去除棚拍背景并合成产品海报`],async()=>{let t=await generateProductHeroImage({projectId:a.id,productName:a.name,facts:u,customPrompt:c,imageModel:l});t.ok&&t.dataUrl?store.setProductImage(e,t.dataUrl)?(f=!0,d=t.mode===`cache`?`已命中缓存并合成透明主视觉`:`AI 透明主视觉已生成并合成海报`):d=`生成成功，但浏览器本地空间不足（已保留在后端资产目录）`:d=t.detail||d}),f&&htmx.ajax(`get`,`/hx/workbench/${e}/${t}?tab=${r}`,{target:`#main-view`,swap:`innerHTML`}),i(d)}async function cutoutCurrentProductImage(e,t,r,i){let a=store.get(e),o=a.productCopy?.productImageDataUrl;if(a.id!==e||a.scenario!==`product`||!o)return;let s=`智能去背失败，请确认图片为清晰白底/纯色背景`,c=!1;await runWithAiTransition(`正在执行棚拍产品图智能去背…`,[`分析边缘背景色`,`剥离纯色背景并抗锯齿羽化`,`重绘实时海报`],async()=>{let t=await cutoutProductImage(o);t.ok&&t.dataUrl?(c=store.setProductImage(e,t.dataUrl),s=c?`已完成自动去背并刷新海报`:`去背成功，但浏览器存储空间不足`):t.detail&&(s=t.detail)}),c&&htmx.ajax(`get`,`/hx/workbench/${e}/${t}?tab=${r}`,{target:`#main-view`,swap:`innerHTML`}),i(s)}async function runZhihuConsensusForProject(e,t){let r=store.get(e);if(r.id!==e||r.scenario!==`product`)return;let i=normalizeProductInsights(r.insights);if(!i.length){t(`请先在 01 资料与设定中提取或添加术语`);return}let a=`知乎社区共识深析失败，已保留当前规则`;await runWithAiTransition(`正在结合知乎讨论提炼跨文化共识…`,[`检索知乎相关工程与出海讨论`,`提炼目标市场语境共识`,`校准每条术语的本地化表达`],async()=>{let t=await fetchZhihuConsensus({projectId:r.id,productName:r.name,market:r.market,terms:i.map(e=>({id:e.id,term:e.term,literal:e.literal,localized:e.localized,reason:e.reason}))});if(t.ok&&Array.isArray(t.items)){r.zhihuConsensusSummary=t.consensusSummary||r.zhihuConsensusSummary;let o=new Map(t.items.map(e=>[e.id,e]));r.insights=i.map(e=>{let t=o.get(e.id);return t?{...e,localized:t.localized||e.localized,reason:t.reason||e.reason,zhihuCite:t.zhihuCite||e.zhihuCite,zhihuUrl:t.zhihuUrl||e.zhihuUrl,sourceMode:t.sourceMode||e.sourceMode,zhihuTitle:stripVotes(t.zhihuTitle)||e.zhihuTitle,zhihuExcerpt:stripVotes(t.zhihuExcerpt)||e.zhihuExcerpt}:e}),store.save(e),a=t.mode===`live`?`已完成知乎语境深析并更新转译口径`:t.mode===`cache`?`已命中知乎语境共识缓存并更新口径`:`已刷新知乎社区检索线索`}else t.detail&&(a=t.detail)}),htmx.ajax(`get`,`/hx/workbench/${e}/insights`,{target:`#main-view`,swap:`innerHTML`}),t(a)}async function runRedTeamForProject(e,t){let r=store.get(e);if(r.id!==e||r.scenario!==`product`||!r.productCopy)return;let i=r.facts.filter(e=>e.kind!==`unverified_claim`&&e.value).map(e=>`${e.label}: ${factDecision(e)}`),a=`海外受众压力测试未完成`;await runWithAiTransition(`正在启动海外受众 Red-Team 压力测试…`,[`召集 Kickstarter 极客 / 当地广告法审核员 / 原生消费者`,`比对已核验工程事实与英文成稿`,`定位隐性误解并生成合规改写建议`],async()=>{let t=await runProductRedTeam({projectId:r.id,productName:r.name,market:r.market,tone:r.tone,copy:r.productCopy,facts:i});t.ok&&Array.isArray(t.reviews)&&t.reviews.length?(r.redteamReport={mode:t.mode||`live`,overallScore:t.overallScore??84,summary:t.summary||`已完成三角色海外受众挑刺评审。`,reviews:t.reviews},store.save(e),a=t.mode===`heuristic`?`已完成规则预检（后端配置模型 Key 后启用三角色深度挑刺）`:`海外受众压力测试完成 · 综合可信度 ${r.redteamReport.overallScore}/100`):t.detail&&(a=t.detail)}),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),t(a)}function applyRedTeamFixForProject(e,t,r){let i=store.get(e);if(i.id!==e||!i.productCopy||!i.redteamReport)return;let a=i.redteamReport.reviews.find(e=>e.id===t);if(!a||!a.suggestedFix.trim())return;let o=editProductFields(i.productCopy,{[a.targetField]:a.suggestedFix.trim()}),s=scanProductCopyGuard({...i,productCopy:o}).find(e=>e.fieldKey===a.targetField);s?(store.recordProductGuard(i,[{field:a.targetField,excerpt:s.excerpt}]),r(`实时守门拦截了该候选建议（含高风险词或参数不一致）`),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`})):(store.updateProductCopy(e,o),a.applied=!0,store.save(e),htmx.ajax(`get`,`/hx/workbench/${e}/content`,{target:`#main-view`,swap:`innerHTML`}),r(`已采纳「${a.persona}」的改写建议并实时刷新海报`))}function queueZhihuTopicForProject(e,t,r){let i=store.get(e);if(i.id!==e||!i.redteamReport)return;let a=i.redteamReport.reviews.find(e=>e.id===t);if(!a?.zhihuTopic)return;let o=new Set(i.zhihuFeedbackTopics??[]);o.add(`${a.persona} 指出：${a.misreading}（话题：${a.zhihuTopic}）`),i.zhihuFeedbackTopics=Array.from(o),store.save(e),r(`已将该海外误解点加入「回流知乎复盘素材」`)}async function generateZhihuFeedbackForProject(e,t){let r=store.get(e);if(r.id!==e||r.scenario!==`product`)return;let i=readProductExportReview(r),a=r.facts.filter(e=>e.kind===`conflict`&&e.selectedOption).map(e=>`${e.label}：拍板为「${factDecision(e)}」（来源：${e.source}）`),o=normalizeProductInsights(r.insights).filter(e=>e.enabled).map(e=>`「${e.term}」直译 "${e.literal}" → 改写 "${e.localized}"（${e.reason}）`),s=[...i.adLaw,...i.cultural].flatMap(e=>{let t=chosenTreatment(e);return t?[`${e.title}：采用「${t.label}」${t.preview?`（${t.preview}）`:``}`]:[]}).slice(0,8),c=[...r.zhihuFeedbackTopics??[],...(r.redteamReport?.reviews??[]).map(e=>`${e.persona}：${e.misreading}`)].slice(0,6),l=`生成知乎复盘失败`;await runWithAiTransition(`正在匹配知乎相关热议问题并生成实战复盘…`,[`检索知乎最匹配出海讨论问题`,`汇总本次事实拍板与海外受众挑刺记录`,`生成可直接发布的知乎高赞体复盘草稿`],async()=>{let t=await generateZhihuFeedback({projectId:r.id,productName:r.name,market:r.market,decisions:a,insights:o,complianceFixes:s,redteamFindings:c});t.ok&&t.draft?(r.zhihuFeedback={mode:t.mode||`live`,questions:t.questions||[],draft:t.draft},store.save(e),l=t.mode===`live`?`已匹配知乎相关问题并生成 AI 深度复盘草稿`:`已生成知乎实战复盘草稿并匹配知乎讨论入口`):t.detail&&(l=t.detail)}),htmx.ajax(`get`,`/hx/modal/export/${e}?tab=knowledge`,{target:`#modal-root`,swap:`innerHTML`}),t(l)}var ratioLabels={portrait:`4:5 竖版`,square:`1:1 方图`,landscape:`16:9 横版`,story:`9:16 竖屏`};function saveAiPosterText(e){let t=document.getElementById(`ai-poster-panel`),r=store.get(e);if(!t||r.scenario!==`product`||!r.productCopy)return;let i=e=>t.querySelector(`[name="${e}"]`)?.value.trim()??``,a={name:i(`ai-name`),headline:i(`ai-headline`),badges:[i(`ai-badge-0`),i(`ai-badge-1`),i(`ai-badge-2`)].filter(Boolean),cta:i(`ai-cta`)};store.updateProductCopy(e,{aiPosterText:a})}async function generateAiPoster(e,t,r,i){let a=store.get(e);if(a.scenario!==`product`)return;document.getElementById(`ai-poster-panel`)&&saveAiPosterText(e);let o=a.productCopy??assembleProductCopy(a,{preserveUserEdits:!0}),s=o.aiPosterText??defaultAiPosterText(o);if(!s.name.trim()){i(`请先填写海报上的产品名`);return}let c=o.aiPosterTemplate??`spotlight`,l=aiPosterTemplates.find(([e])=>e===c)?.[1]??c,u=o.posterRatio,d=productReferenceImage(o,a),f=o.aiPosters?.[u]?.template===c,p=`AI 海报生成失败，请稍后重试`,m=!1;await runWithAiTransition(`正在生成「${l}」商业海报…`,[d?`读取产品参考图与已核验文案`:`读取已核验文案（未找到产品图，将按描述生成）`,`调用火山引擎 Seedream 渲染主视觉与排版`,`保存高清海报并更新预览`],async()=>{try{let t=await fetch(`/api/product/ai-poster`,{method:`POST`,headers:{"Content-Type":`application/json`},signal:AbortSignal.timeout(3e5),body:JSON.stringify({projectId:a.id,template:c,ratio:u,subject:posterSubject(o,a),productName:s.name,headline:s.headline,badges:s.badges.slice(0,3),cta:s.cta,disclaimer:o.disclaimer??``,referenceImages:d?[d]:[],regenerate:f})}),r=await t.json().catch(()=>({}));if(!t.ok||!r.ok||!r.assetUrl){let e=r.detail;p=typeof e==`string`?e:Array.isArray(e)?`海报文字有误（${String(e[0]?.loc?.at?.(-1)??`字段`)}），请修改后重试`:t.status===404?`后端未启动或版本过旧：请用 start.py 启动服务后重试`:p;return}let i=store.get(e);i.productCopy||=o,store.updateProductCopy(e,{aiPosters:{...i.productCopy.aiPosters,[u]:{assetUrl:r.assetUrl,template:r.template??c,model:r.model??``,size:r.size??``,texts:r.texts??[],createdAt:new Date().toISOString()}},posterSource:`ai`}),m=!0,p=r.mode===`cache`?`已复用上次生成的「${l}」${ratioLabels[u]}海报`:`「${l}」${ratioLabels[u]}海报已生成，请核对图中文字`}catch(e){p=e instanceof DOMException&&e.name===`TimeoutError`?`生成超时，请稍后重试`:`无法连接后端服务，请确认已用 start.py 启动`}}),m&&htmx.ajax(`get`,`/hx/workbench/${e}/${t}?tab=${r}`,{target:`#main-view`,swap:`innerHTML`}),i(p)}window.htmx=htmx;var toastTimer;function showToast(e){let t=document.getElementById(`toast-root`);if(!t)return;toastTimer&&window.clearTimeout(toastTimer),t.innerHTML=``;let r=document.createElement(`div`);r.className=`pointer-events-auto inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs font-medium text-foreground shadow-md transition-opacity duration-200`,r.innerHTML=`<span class="size-1.5 rounded-full bg-primary shrink-0"></span><span></span>`;let i=r.querySelector(`span:last-child`);i&&(i.textContent=e),t.appendChild(r),toastTimer=window.setTimeout(()=>{r.style.opacity=`0`,window.setTimeout(()=>{t.contains(r)&&r.remove()},200)},2200)}window.zbToast=showToast,installAutoRiskScan(),installDramaShowcase(),installZhihuAuth();function redrawReconcileCard(e){let t=document.getElementById(`zb-reconcile`);if(!t)return;let r=t.querySelector(`details.zb-rc-more`)?.hasAttribute(`open`);t.outerHTML=renderReconcileCard(store.get(e)),r&&document.querySelector(`#zb-reconcile details.zb-rc-more`)?.setAttribute(`open`,``)}window.zbReconcileTry=(e,t)=>{let r=decodeURIComponent(e);toggleReconcileTry(store.get(r),t),redrawReconcileCard(r)},window.zbReconcileGuideDismiss=()=>{dismissReconcileGuide(),document.querySelector(`#zb-reconcile .zb-rc-guide`)?.remove()},window.zbReconcileLaw=(e,t)=>{let r=decodeURIComponent(e);loadLawForFinding(store.get(r),t,()=>redrawReconcileCard(r))},window.zbReconcileZhihu=(e,t)=>{let r=decodeURIComponent(e);loadZhihuForFinding(store.get(r),t,()=>redrawReconcileCard(r))},window.zbDownloadText=(e,t)=>{let r=new Blob([t],{type:`text/plain;charset=utf-8`}),i=URL.createObjectURL(r),a=document.createElement(`a`);a.href=i,a.download=e,a.click(),URL.revokeObjectURL(i),showToast(`已下载 ${e}`)},window.zbDownloadPosterSvg=async(e,t)=>{try{downloadBlob(e,new Blob([await inlinePosterAssets(t)],{type:`image/svg+xml;charset=utf-8`})),showToast(`已下载 ${e}`)}catch{showToast(`SVG 导出失败，请确认后端服务在运行`)}},window.zbDownloadPosterPng=async(e,t)=>{try{downloadBlob(e,await posterPng(t)),showToast(`已导出高清海报 ${e}`)}catch{showToast(`PNG 渲染失败，请改用 SVG 下载`)}},window.zbDownloadPosterPdf=async(e,t,r)=>{try{downloadBlob(e,await posterPdf(t,r)),showToast(`已导出高清海报 ${e}`)}catch{showToast(`PDF 导出失败，请重试`)}};async function readFilesAsPayloads(e){let t=Array.from(e);return Promise.all(t.map(e=>new Promise(t=>{let r=new FileReader,i=(e.name.split(`.`).pop()??`TXT`).toUpperCase(),a=e.size>=1024?`${(e.size/1024).toFixed(1)} KB`:`${e.size} B`;r.onload=()=>{t({name:e.name,size:a,type:i,content:typeof r.result==`string`?r.result.slice(0,12e3):``})},r.onerror=()=>t({name:e.name,size:a,type:i,content:``}),r.readAsText(e,`utf-8`)})))}function renderModalFileChips(e,t){let r=document.getElementById(e===`draft`?`proj-draft-file-list`:`proj-file-list`);r&&(r.innerHTML=t.map((t,r)=>`<span class="inline-flex items-center gap-1 rounded-md ${e===`draft`?`bg-primary/15 text-primary`:`bg-secondary text-secondary-foreground`} px-2 py-0.5 text-[11px] font-medium">${t.category?`<span class="opacity-70">[${escapeHtml(t.category)}]</span> `:``}${escapeHtml(t.name)} (${escapeHtml(t.size)})${t.status&&t.status!==`parsed`?` <span title="${escapeHtml(t.note??``)}" class="text-destructive">无法读出文字</span>`:``}<button type="button" class="ml-0.5 cursor-pointer opacity-70 hover:opacity-100" aria-label="移除 ${escapeHtml(t.name)}" onclick="window.zbRemoveModalFile?.('${e}',${r})">×</button></span>`).join(``))}window.zbSyncModalModeBadge=()=>{let e=document.getElementById(`proj-mode-badge`);if(!e)return;let t=document.getElementById(`proj-draft-files-json`),r=document.getElementById(`proj-draft-text`),i=0;try{let e=JSON.parse(t?.value||`[]`);Array.isArray(e)&&(i=e.length)}catch{i=0}let a=i>0||!!r?.value.trim();e.className=`zb-chip ${a?`zb-tone-info`:`zb-tone-ok`} text-[10px]`,e.textContent=a?`审核修改模式 · 将审改您的推广文案`:`留空 = 根据原始素材生成文案`},window.zbPickModalFiles=(e,t,r)=>{let i=document.getElementById(e===`draft`?`proj-draft-file-input`:`proj-file-input`);i&&(i.dataset.uploadCategory=r,i.dataset.uploadRole=e,i.accept=t||`.srt,.md,.txt,.csv,.docx,.pdf`,i.click())},window.zbRemoveModalFile=(e,t)=>{let r=document.getElementById(e===`draft`?`proj-draft-files-json`:`proj-files-json`);if(!r)return;let i=[];try{i=JSON.parse(r.value||`[]`)}catch{i=[]}if(i.splice(t,1),r.value=JSON.stringify(i),renderModalFileChips(e,i),e===`evidence`){let e=document.getElementById(`proj-file-label`);e&&(e.textContent=i.length?`已选择 ${i.length} 份文件（可继续点击追加）`:`点击选择一份或多份 .pdf / .csv / .md / .txt / .docx 原始素材`)}window.zbSyncModalModeBadge?.()},window.zbChangeUploadScenario=e=>{let t=e.form?.querySelector(`#proj-drama-settings`);t&&(t.disabled=e.value!==`drama`,t.classList.toggle(`hidden`,t.disabled));let r=e.form?.querySelector(`#proj-file-input`);r&&(r.accept=e.value===`drama`?`.srt,.md,.txt,.csv`:PRODUCT_FILE_ACCEPT);let i=e.form?.querySelector(`#proj-file-label`),a=e.form?.querySelector(`#proj-files-json`);i&&a?.value===`[]`&&(i.textContent=`点击选择文件（`+r?.accept+`）`)},window.zbReadUploadFiles=async e=>{if(!e.files||e.files.length===0)return;let t=Array.from(e.files),r=e.form,i=r?.querySelector(`#proj-scenario`),a=i?.value===`product`,o=document.getElementById(`proj-files-json`),s=document.getElementById(`proj-file-label`),c=document.getElementById(`proj-text`),l=e.dataset.uploadCategory||``,u=e.dataset.uploadRole===`evidence`?`evidence`:void 0;delete e.dataset.uploadCategory,delete e.dataset.uploadRole,a&&(e.accept=PRODUCT_FILE_ACCEPT);let d=r?.querySelector(`#proj-name`);d&&!d.value.trim()&&(d.value=t[0].name.replace(/\.[^.]+$/,``).replace(/[_-]+/g,` `).trim());let f=[];try{f=JSON.parse(o?.value||`[]`)}catch{f=[]}let p;if(a){let a=r?.querySelector(`button[type="submit"]`);e.disabled=!0,a&&(a.disabled=!0),i&&(i.disabled=!0),s&&(s.textContent=`正在读取素材…`);try{p=(await parseProductFiles(t,f)).map(e=>({...e,...u?{role:u}:{},...l?{category:l}:{}}))}catch(e){s&&(s.textContent=`点击选择文件（可继续追加）`),showToast(e instanceof Error?e.message:`无法读取文件`);return}finally{e.disabled=!1,a&&(a.disabled=!1),i&&(i.disabled=!1),e.value=``}if(!e.isConnected)return}else p=await readFilesAsPayloads(e.files);let m=[...f,...p];if(o&&(o.value=JSON.stringify(m)),s&&(s.textContent=`已选择 ${m.length} 份文件（可继续点击追加）`),renderModalFileChips(`evidence`,m),c&&!a){let e=m.map(e=>e.content).filter(Boolean).join(`
 
 `);e&&(c.value=e.slice(0,1e4))}e.value=``,showToast(`已读取 ${p.length} 份原始素材（共 ${m.length} 份）`)},window.zbReadDraftFiles=async e=>{if(!e.files||e.files.length===0)return;let t=Array.from(e.files),r=e.form,i=document.getElementById(`proj-draft-files-json`),a=e.dataset.uploadCategory||`待审宣传文案`;delete e.dataset.uploadCategory,delete e.dataset.uploadRole,e.accept=PRODUCT_FILE_ACCEPT;let o=[];try{o=JSON.parse(i?.value||`[]`)}catch{o=[]}let s=r?.querySelector(`button[type="submit"]`);e.disabled=!0,s&&(s.disabled=!0),showToast(`正在解析宣传推广文案…`);let c;try{c=(await parseProductFiles(t,o)).map(e=>({...e,role:`draft`,category:a}))}catch(e){showToast(e instanceof Error?e.message:`无法读取推广文案文件`);return}finally{e.disabled=!1,s&&(s.disabled=!1),e.value=``}if(!e.isConnected)return;let l=[...o,...c];i&&(i.value=JSON.stringify(l)),renderModalFileChips(`draft`,l),window.zbSyncModalModeBadge?.(),showToast(`已读取 ${c.length} 份宣传推广文案（将进入审核修改模式）`)},window.zbTriggerWorkbenchUpload=(e,t,r,i)=>{let a=document.getElementById(`wb-upload-input`);a&&(a.dataset.uploadRole=t,a.dataset.uploadCategory=i,a.accept=r||`.srt,.md,.txt,.csv,.docx,.pdf`,a.click())},window.zbAppendProjectFiles=async(e,t)=>{if(!t.files||t.files.length===0)return;let r=store.get(e).scenario===`product`,i=t.dataset.uploadRole===`draft`?`draft`:`evidence`,a=t.dataset.uploadCategory||(i===`draft`?`待审宣传文案`:``);t.dataset.uploadRole=`evidence`,t.dataset.uploadCategory=``,r&&(t.accept=PRODUCT_FILE_ACCEPT);let o;if(r){t.disabled=!0,showToast(i===`draft`?`正在解析宣传推广文案…`:`正在解析原始素材…`);try{o=(await parseProductFiles(Array.from(t.files))).map(e=>({...e,role:i,...a?{category:a}:{}}))}catch(e){showToast(e instanceof Error?e.message:`无法读取文件`);return}finally{t.disabled=!1,t.value=``}if(!store.list(`product`).some(t=>t.id===e))return}else o=await readFilesAsPayloads(t.files);if(store.appendSources(e,o),t.value=``,(!r||t.isConnected)&&htmx.ajax(`get`,`/hx/workbench/${e}/materials`,{target:`#main-view`,swap:`innerHTML`}),!r){showToast(`已追加短剧素材`);return}let s=o.filter(e=>e.status&&e.status!==`parsed`).length;showToast(s?`已追加 ${o.length} 份文件，${s} 份需要补录`:i===`draft`?`已上传 ${o.length} 份宣传推广文案，进入「审核修改模式」`:`已上传 ${o.length} 份原始素材并提取新事实`)},window.zbAdvanceStep=async(e,t)=>{let r=store.get(e);if(r.scenario===`product`&&t===`content`){let e=productBlockers(r).length;if(e&&!await confirmProductRisk(e))return}let i={materials:{title:`正在整理项目素材与事实…`,stages:[`读取已上传文件`,`提取结构化核心设定`,`准备核验清单`]},insights:{title:`正在分析知乎跨文化语境…`,stages:[`汇总已核验事实与原始素材`,r.scenario===`product`?`按术语检索知乎讨论`:`匹配知乎高赞海外踩坑经验`,`生成本地化转译策略`]},content:{title:r.scenario===`drama`?`正在生成海外双语 SRT 字幕…`:`正在生成英文广告文案与海报…`,stages:r.scenario===`drama`?[`应用启用中的知乎语境规则`,`优化海外台词节奏与 CPS 语速`,`装配双语时间轴字幕`]:[`融合已确认事实与转译规则`,`撰写目标市场英文广告文案`,`实时渲染高清宣传海报`]},review:{title:`正在执行 ${MARKET_META[r.market].short} 双引擎合规排查…`,stages:[`加载 ${MARKET_META[r.market].short} 当地广告法条款`,`执行 5 维礼节与风俗禁忌扫描`,`生成可一键应用的改写方案`]}}[t],a=``;await runWithAiTransition(i.title,i.stages,async()=>{if(t===`insights`&&r.scenario===`product`)await refreshProductInsights(r),store.save();else if(t===`insights`){store.syncCorpusInsights(e);let t=(await searchZhihuInternal(`${r.name} ${MARKET_META[r.market].short} 出海 翻译 避坑`))[0];if(hasLiveLlm())try{let i=await callLlmChat(`Give 1 concise cultural localization tip in JSON {"term":"...","localized":"...","reason":"..."} (Chinese reason <= 25 chars) for ${MARKET_META[r.market].label}.`,`Project: ${r.name}, Facts: ${r.facts.map(e=>e.value).filter(Boolean).join(`; `).slice(0,240)}`,160);if(i){let r=JSON.parse(i.match(/\{[\s\S]*\}/)?.[0]??i);r.term&&r.localized&&(store.addInsight(e,r.term,r.term,r.localized,r.reason??`实时 AI 语境洞察`,t?.title??`知乎跨文化转译讨论`,t?.url,`ai`),a=`（已生成 AI 转译建议）`)}}catch{}if(t){for(let e of r.insights)e.zhihuUrl||=t.url;store.save()}}else if(t===`review`){if(store.rescanProject(e),r.scenario===`drama`){let t=await searchZhihuInternal(`${r.name} ${MARKET_META[r.market].short} 广告法 合规 风俗 避坑`);t[0]&&(store.attachZhihuToFindings(e,t[0].title,t[0].url),a=`（已配合知乎站内检索标注高风险依据）`)}}else t===`content`&&r.scenario===`product`&&!store.isStepUnlocked(r,`content`)&&store.updateProductCopy(e,assembleProductCopy(r,{preserveUserEdits:!0}));t===`content`&&r.scenario===`drama`&&!store.isStepUnlocked(r,`content`)&&await runDramaAiTranslation(r)&&(a=`（已精译短剧字幕）`),store.unlockStep(e,t)}),htmx.ajax(`get`,`/hx/workbench/${e}/${t}`,{target:`#main-view`,swap:`innerHTML`}),showToast(`已进入下一步${a}`)},window.zbRescanWithAi=async(e,t)=>{await runWithAiTransition(`正在按 ${MARKET_META[store.get(e).market].short} 规则重新扫描…`,[`读取当前最新文案与字幕`,`校验当地广告法条款红线`,`更新 5 维礼节习俗排查清单`],async()=>{store.rescanProject(e)}),htmx.ajax(`get`,`/hx/workbench/${e}/review?tab=${t}`,{target:`#main-view`,swap:`innerHTML`}),showToast(`已完成最新内容合规与礼节扫描`)},document.addEventListener(`input`,handleProductEdit),window.zbUploadProductImage=(e,t)=>uploadProductImage(e,t,showToast),window.zbAiRewriteProduct=e=>rewriteProductCopy(e,showToast),window.zbGenerateAiPoster=(e,t,r)=>generateAiPoster(e,t,r,showToast),window.zbSaveAiPosterText=e=>saveAiPosterText(e),window.zbGenerateHeroImage=(e,t,r)=>generateHeroImageForProject(e,t,r,showToast),window.zbCutoutProductImage=(e,t,r)=>cutoutCurrentProductImage(e,t,r,showToast),window.zbRunZhihuConsensus=e=>runZhihuConsensusForProject(e,showToast),window.zbRunProductRedTeam=e=>runRedTeamForProject(e,showToast),window.zbAiGenerateOrAuditProduct=e=>generateOrAuditProductCopy(e,showToast),window.zbApplyRedTeamFix=(e,t)=>applyRedTeamFixForProject(e,t,showToast),window.zbQueueZhihuTopic=(e,t)=>queueZhihuTopicForProject(e,t,showToast),window.zbGenerateZhihuFeedback=e=>generateZhihuFeedbackForProject(e,showToast);var posterZoomResize;function openPosterZoom(e){let t=e.querySelector(`svg`);if(!t||document.getElementById(`poster-zoom-dialog`))return;let r=Number(t.getAttribute(`width`))||720,i=Number(t.getAttribute(`height`))||900,a=t.outerHTML;for(let e of new Set([...a.matchAll(/\bid="([^"]+)"/g)].map(e=>e[1])))a=a.split(`"${e}"`).join(`"zoom-${e}"`).split(`#${e}"`).join(`#zoom-${e}"`).split(`#${e})`).join(`#zoom-${e})`);let o=document.createElement(`dialog`);o.id=`poster-zoom-dialog`,o.setAttribute(`aria-label`,`海报放大预览`),o.className=`m-0 h-dvh max-h-none w-screen max-w-none bg-transparent p-0 text-white backdrop:bg-[#04070d]/88 backdrop:backdrop-blur-sm`,o.innerHTML=`
     <div data-zoom-stage class="flex h-full w-full cursor-zoom-out flex-col items-center justify-center gap-3 p-4">

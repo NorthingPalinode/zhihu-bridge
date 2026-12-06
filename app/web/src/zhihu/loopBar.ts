@@ -31,7 +31,7 @@ export function renderZhihuLoopBar(p: ProjectData): string {
       <span class="zb-zloop-mark" aria-hidden="true">知</span>
       <ol class="zb-zloop-steps">
         <li><b>从知乎来</b><span>${s.posts ? `引用 ${s.posts} 篇知乎原帖` : "实时检索知乎同行经验"}</span></li>
-        <li><b>用在判断里</b><span>${s.total ? `${s.backed}/${s.total} 处判断附知乎依据` : "每处判断附出处"}</span></li>
+        <li><b>用在判断里</b><span>${s.backed ? `${s.backed}/${s.total} 处判断附知乎原帖` : "每处判断可一键查知乎同行经验"}</span></li>
         <li><b>回知乎去</b><span>生成复盘回答草稿，由你确认后发布</span></li>
       </ol>
       <button type="button" class="zb-zloop-btn" onclick="window.zbZhihuGiveBack?.('${esc(p.id)}')">写回知乎</button>

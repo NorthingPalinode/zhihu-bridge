@@ -434,13 +434,13 @@ function renderEvidenceHtml(cue: TheaterCuePayload, data: TheaterPayload, marked
     : `<p class="text-xs text-muted-foreground">当前台词未检出文化误读或法规风险，可直接沿用本地化字幕。</p>`;
 
   const reasonHtml = ev.reason
-    ? `<p class="text-xs leading-relaxed text-foreground/90">${escapeHtml(ev.reason)}</p>`
-    : `<p class="text-xs text-muted-foreground">已按目标市场节奏与角色口吻完成自然本地化。</p>`;
+    ? `<p class="mt-1 text-[11.5px] leading-relaxed text-foreground/85">${escapeHtml(ev.reason)}</p>`
+    : "";
 
   const zhihuHtml = ev.zhihuUrl
     ? `
-      <div class="zb-ev-block">
-        <div class="zb-ev-label">知乎依据</div>
+      <div class="zb-ev-step is-evidence">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · 知乎原帖</span></div>
         <a
           href="${escapeHtml(ev.zhihuUrl)}"
           target="_blank"
@@ -452,7 +452,11 @@ function renderEvidenceHtml(cue: TheaterCuePayload, data: TheaterPayload, marked
           ${icon("external", "size-3.5 shrink-0 opacity-75")}
         </a>
       </div>`
-    : "";
+    : `
+      <div class="zb-ev-step is-evidence">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据</span></div>
+        <p class="text-xs text-muted-foreground">已按目标市场节奏与角色口吻完成自然本地化。</p>
+      </div>`;
 
   return `
     <div class="zb-ev-header">
@@ -471,32 +475,27 @@ function renderEvidenceHtml(cue: TheaterCuePayload, data: TheaterPayload, marked
     </div>
 
     <div class="zb-ev-body">
-      <div class="zb-ev-block zb-ev-block-zh">
-        <div class="zb-ev-label">中文原台词</div>
+      <div class="zb-ev-step is-source">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 中文原台词</span></div>
         <p class="text-sm font-medium leading-relaxed text-foreground">${escapeHtml(ev.zh)}</p>
       </div>
 
-      <div class="zb-ev-block zb-ev-block-literal">
-        <div class="zb-ev-label zb-ev-label-danger">直译会被读成</div>
+      <div class="zb-ev-step is-issue ${ev.markerLevel === "danger" ? "" : "is-warn"}">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读 · 直译会被读成</span></div>
         ${literalHtml}
-      </div>
-
-      <div class="zb-ev-block zb-ev-block-misread">
-        <div class="zb-ev-label zb-ev-label-warn">海外观众可能这样理解</div>
-        ${misreadHtml}
-      </div>
-
-      <div class="zb-ev-block zb-ev-block-localized">
-        <div class="zb-ev-label zb-ev-label-info">本地化后的台词</div>
-        <p class="text-sm font-semibold leading-relaxed text-foreground" ${data.isRtl ? 'dir="rtl"' : ""}>${escapeHtml(ev.localized)}</p>
-      </div>
-
-      <div class="zb-ev-block">
-        <div class="zb-ev-label">原因</div>
-        ${reasonHtml}
+        <div class="mt-1.5 pt-1.5 border-t border-border/50">
+          <div class="text-[11px] font-semibold text-[var(--warn-ink)] mb-0.5">海外观众可能这样理解</div>
+          ${misreadHtml}
+          ${reasonHtml}
+        </div>
       </div>
 
       ${zhihuHtml}
+
+      <div class="zb-ev-step is-fix">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 本地化后的台词</span></div>
+        <p class="text-sm font-semibold leading-relaxed text-foreground" ${data.isRtl ? 'dir="rtl"' : ""}>${escapeHtml(ev.localized)}</p>
+      </div>
     </div>
 
     <div class="zb-ev-footer">
@@ -517,7 +516,8 @@ function renderEvidenceHtml(cue: TheaterCuePayload, data: TheaterPayload, marked
   `;
 }
 
-export function renderDramaTheater(p: ProjectData): string {
+export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean }): string {
+  const compact = Boolean(opts?.compact);
   const data = buildTheaterPayload(p);
   const firstCue = data.cues[0];
   const initialSec = firstCue ? firstCue.startSec + 0.05 : 0;
@@ -630,20 +630,21 @@ export function renderDramaTheater(p: ProjectData): string {
   return `
     <section
       id="zb-drama-theater"
-      class="zb-theater @container rounded-2xl"
+      class="zb-theater ${compact ? "is-compact" : ""} @container rounded-2xl"
       data-project-id="${escapeHtml(p.id)}"
       data-compare="localized"
       data-playing="0"
       data-evidence-open="0"
       data-four-market="0"
-      aria-label="短剧放映厅"
+      ${compact ? 'data-compact="1"' : ""}
+      aria-label="${compact ? "短剧放映厅实时预览" : "短剧放映厅"}"
     >
       <!-- Top Cinema Header & Mode Switch -->
       <div class="zb-th-topbar">
-        <div class="flex min-w-0 items-center gap-2.5">
+        <div class="flex min-w-0 items-center gap-2">
           <span class="zb-th-live-pill">
             <span class="zb-th-live-dot" aria-hidden="true"></span>
-            <span>短剧放映厅</span>
+            <span>${compact ? "放映厅预览" : "短剧放映厅"}</span>
           </span>
           <span id="zb-th-scene-pill" class="zb-th-scene-pill truncate">
             ${escapeHtml(initialScene?.label ?? data.marketLabel)}
@@ -668,7 +669,7 @@ export function renderDramaTheater(p: ProjectData): string {
           >直译对照</button>
         </div>
 
-        <!-- Secondary Utility Toggles -->
+        ${compact ? "" : `<!-- Secondary Utility Toggles -->
         <div class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -736,10 +737,10 @@ export function renderDramaTheater(p: ProjectData): string {
             ${icon("expand", "size-3.5")}
             <span>全屏</span>
           </button>
-        </div>
+        </div>`}
       </div>
 
-      <!-- Optional Collapsible Typography & Spacing Drawer (Hidden by default) -->
+      ${compact ? "" : `<!-- Optional Collapsible Typography & Spacing Drawer (Hidden by default) -->
       <div id="zb-th-style-drawer" class="zb-th-style-drawer hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border/60">
           <div class="inline-flex items-center rounded-lg bg-muted/70 p-0.5 text-xs">
@@ -784,7 +785,7 @@ export function renderDramaTheater(p: ProjectData): string {
             <input id="zb-th-ctl-bg" type="range" min="0" max="85" step="5" value="42" oninput="window.zbTheaterApplyStyle?.()" class="w-full accent-primary cursor-pointer" />
           </label>
         </div>
-      </div>
+      </div>`}
 
       <!-- Main Stage Area: 9:16 Nebula Phone + Right Glass Evidence Card -->
       <div class="zb-th-stage-grid">
@@ -929,7 +930,7 @@ export function renderDramaTheater(p: ProjectData): string {
         </div>
       </div>
 
-      <!-- Expandable 4-Market Synchronized Comparison Panel -->
+      ${compact ? "" : `<!-- Expandable 4-Market Synchronized Comparison Panel -->
       <div id="zb-th-four-market" class="zb-th-four-market hidden" aria-label="一剧四市场实时对照">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2">
@@ -945,7 +946,7 @@ export function renderDramaTheater(p: ProjectData): string {
         <div class="zb-th-four-grid">
           ${fourMarketHtml}
         </div>
-      </div>
+      </div>`}
 
       <!-- Timeline, Dynamic Stats & Transport Controls -->
       <div class="zb-th-deck">
@@ -1025,7 +1026,7 @@ export function renderDramaTheater(p: ProjectData): string {
           </div>
 
           <div class="flex items-center gap-2">
-            <span class="hidden xl:inline text-[11px] text-muted-foreground">空格 播放 · ←/→ 切句</span>
+            ${compact ? "" : '<span class="hidden xl:inline text-[11px] text-muted-foreground">空格 播放 · ←/→ 切句</span>'}
             <div class="inline-flex items-center rounded-lg bg-muted/70 p-0.5 text-[11px]" role="group" aria-label="播放倍速">
               <button
                 type="button"
@@ -1044,7 +1045,7 @@ export function renderDramaTheater(p: ProjectData): string {
         </div>
       </div>
 
-      <!-- Fullscreen Cinema Lightbox -->
+      ${compact ? "" : `<!-- Fullscreen Cinema Lightbox -->
       <div id="zb-th-fs-modal" role="dialog" aria-modal="true" aria-label="全屏影院预览" class="zb-th-fs-modal hidden">
         <div class="zb-th-fs-header">
           <div class="flex min-w-0 items-center gap-2.5">
@@ -1114,7 +1115,7 @@ export function renderDramaTheater(p: ProjectData): string {
           <button type="button" onclick="window.zbTheaterStepCue?.(1)" class="rounded-lg border border-white/20 bg-white/10 px-3.5 py-1.5 text-white hover:bg-white/20 cursor-pointer">下一句 →</button>
           <button type="button" id="zb-th-fs-speed-btn" onclick="window.zbTheaterToggleSpeed?.()" class="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 font-mono text-white hover:bg-white/20 cursor-pointer">1×</button>
         </div>
-      </div>
+      </div>`}
 
       <script type="application/json" id="zb-theater-data">${safeJson}</script>
     </section>
@@ -1514,6 +1515,9 @@ function openEvidenceForCue(cueIdx: number): void {
     card.classList.remove("hidden", "zb-ev-enter");
     void card.offsetWidth;
     card.classList.add("zb-ev-enter");
+    if (root?.dataset.compact === "1") {
+      card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
   }
 }
 

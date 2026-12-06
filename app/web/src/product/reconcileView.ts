@@ -154,36 +154,57 @@ function shortSource(name?: string): string {
 }
 
 /**
- * One finding: left column is the draft and what to write instead (both short), right column is the official
- * evidence (longer), so the two sides carry similar weight. Actions sit together in one row underneath.
+ * One finding in the unified 4-part evidence sequence:
+ * ① 原句（推广初稿）→ ② 问题 / 误读 → ③ 依据（官方原件 / 监管与知乎）→ ④ 改法（合规改法 + 试改）
  */
 function row(projectId: string, f: ReconcileFinding, fixed: boolean): string {
   const panels = [lawPanel(projectId, f), zhihuPanel(projectId, f)].filter(Boolean);
+  const issueWarn = f.kind === "comparative" || f.kind === "absolute";
+  const evidenceTitle = f.officialEcho
+    ? "依据 · 官方中文也这样写（海外照搬违法）"
+    : f.officialQuote
+      ? "依据 · 官方原件原文"
+      : f.kind === "market"
+        ? "依据 · 目标市场法规"
+        : "依据 · 官方核验";
   return `<li class="zb-rc-row ${fixed ? "is-fixed" : ""}" data-finding="${esc(f.id)}">
-    <div class="zb-rc-main">
-      <div class="zb-rc-cell">
-        <div class="zb-rc-label"><span class="zb-chip ${KIND_TONE[f.kind]}">${KIND_LABEL[f.kind]}</span><span>推广初稿</span></div>
-        <p class="zb-rc-draft">${highlight(f.sentence, f.hit)}</p>
-        <div class="zb-rc-fixbox">
-          <div class="zb-rc-label">${icon("check", "size-3.5")}<span>合规改法</span></div>
-          <p class="zb-rc-fix">${esc(f.fix)}</p>
+    <div class="zb-rc-quad">
+      <div class="zb-ev-step is-source">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">1</span><span>原句 · 推广初稿</span></span>
+          <span class="zb-chip ${KIND_TONE[f.kind]}">${KIND_LABEL[f.kind]}</span>
         </div>
+        <p class="zb-rc-draft">${highlight(f.sentence, f.hit)}</p>
       </div>
-      <div class="zb-rc-cell">
-        <div class="zb-rc-label">${icon("file", "size-3.5")}<span>${f.officialEcho ? "官方中文原文也这样写 · 国内可用，海外照搬违法" : f.officialQuote ? "官方原件原文" : f.kind === "market" ? "目标市场法规" : "官方依据"}</span></div>
+
+      <div class="zb-ev-step is-issue ${issueWarn ? "is-warn" : ""}">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">2</span><span>问题 / 误读</span></div>
+        <p class="text-[12.5px] leading-relaxed text-foreground/90">${esc(f.why)}</p>
+      </div>
+
+      <div class="zb-ev-step is-evidence">
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>${evidenceTitle}</span></div>
         ${f.officialQuote
           ? `<blockquote class="zb-rc-quote ${f.officialEcho ? "is-echo" : ""}">${esc(f.officialQuote.replace(/^[•·#\s-]+/, ""))}</blockquote>
              <p class="zb-rc-src" title="${esc(f.officialSource ?? "")}">${esc(shortSource(f.officialSource))}</p>`
-          : f.kind === "market" ? "" : `<p class="zb-rc-why">原始资料中没有任何依据。</p>`}
-        <p class="zb-rc-why">${esc(f.why)}</p>
+          : f.kind === "market"
+            ? `<p class="text-xs text-muted-foreground">按目标市场监管条款判定，可点击下方检索官方监管原文或知乎同行经验。</p>`
+            : `<p class="text-xs text-muted-foreground">原始资料中未检出对应支撑依据。</p>`}
+        <div class="mt-2 flex flex-wrap items-center gap-1.5">${lawButton(projectId, f)}${zhihuButton(projectId, f)}</div>
       </div>
-    </div>
-    <div class="zb-rc-actions">
-      <button type="button" class="zb-rc-try" aria-pressed="${fixed}"
-        onclick="window.zbReconcileTry?.('${encodeURIComponent(projectId)}','${esc(f.id)}')">
-        ${fixed ? `${icon("refresh", "size-3")}撤回试改` : `${icon("sparkles", "size-3")}按此试改`}
-      </button>
-      ${lawButton(projectId, f)}${zhihuButton(projectId, f)}
+
+      <div class="zb-ev-step is-fix flex flex-col justify-between gap-2">
+        <div>
+          <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 合规改法</span></div>
+          <p class="zb-rc-fix">${esc(f.fix)}</p>
+        </div>
+        <div class="zb-rc-actions">
+          <button type="button" class="zb-rc-try" aria-pressed="${fixed}"
+            onclick="window.zbReconcileTry?.('${encodeURIComponent(projectId)}','${esc(f.id)}')">
+            ${fixed ? `${icon("refresh", "size-3")}撤回试改` : `${icon("sparkles", "size-3")}按此试改`}
+          </button>
+        </div>
+      </div>
     </div>
     ${panels.length ? `<div class="zb-rc-evidence ${panels.length > 1 ? "is-pair" : ""}">${panels.join("")}</div>` : ""}
   </li>`;
