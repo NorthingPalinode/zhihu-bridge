@@ -58,7 +58,7 @@ export function renderDramaShowcase(): string {
       <div class="zb-sc-head">
         <span class="zb-kicker zb-sc-kicker">${icon("sparkles", "size-3.5")}短剧出海放映厅</span>
         <h2 class="zb-sc-title">同一句台词，<span>直译</span>与<span class="ok">本地化</span>是两种命运</h2>
-        <p class="zb-sc-sub">《豪门真千金归来》第 1 集 · 出海北美 TikTok。AI 通读全集 34 句，找出 ${risks} 处直译会翻车的台词，每一处都附知乎原帖依据。</p>
+        <p class="zb-sc-sub">《豪门真千金归来》第 1 集 · 出海北美 TikTok。AI 通读全集 34 句，找出 ${risks} 处逐字直译会翻车的台词，每一处都附知乎原帖依据。其中 6 处文化与投放风险，通用大模型直接翻译漏掉了 5 处。</p>
       </div>
 
       <div class="zb-sc-grid">
