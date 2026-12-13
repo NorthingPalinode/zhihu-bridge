@@ -1,6 +1,6 @@
 import { gateProfile } from "../conflict"
 import type { ProjectData, StepKey } from "../../mock/store"
-import { demo, gateLeads, filmPath, framePath, lineCount, shots } from "./story"
+import { demo, gateLeads, filmPath, framePath, hasPersonToken, lineCount, shots } from "./story"
 import film from "./films.json"
 import { key } from "./storage"
 
@@ -64,6 +64,20 @@ export function upgradeGate(p:ProjectData) {
   if(p.id===GATE && p.isDemo){
     p.productionStage??="overseas_remake"
     p.conflictProfile={...gateProfile,...p.conflictProfile}
+    // Legacy translations can contain unresolved names. Only recover an
+    // English line when the original cue ID and Chinese dialogue still match.
+    for(const cue of p.dramaCues??[]){
+      const i=cue.index-1
+      if(cue.id!=="gate-film-"+cue.index || !film.lines[i] || film.lines[i].cn.zh!==cue.zh)continue
+      if(cue.approvedText && hasPersonToken(cue.approvedText.en))delete cue.approvedText.en
+      const saved=cue.translations?.en
+      const english=(p.targetLang??"en")==="en"
+      const clean=cue.approvedText?.en || (english&&!hasPersonToken(cue.en)&&cue.en) ||
+        (!hasPersonToken(saved)&&saved) || demo[i].literal
+      if(english&&hasPersonToken(cue.en))cue.en=clean
+      if(cue.translations && hasPersonToken(saved))cue.translations.en=clean
+      if(hasPersonToken(cue.literal))cue.literal=demo[i].literal
+    }
   }
   if(p.id===GATE && p.isDemo && (p.name==="《真千金归来·正门》" || p.name==="《赶我妈走后门？正门刻她名》")) p = {...p, name: GATE_NAME}
   if(p.id!==GATE || !p.isDemo || p.dramaCues?.length!==6 ||

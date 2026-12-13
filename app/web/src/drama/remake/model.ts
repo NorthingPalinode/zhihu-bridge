@@ -2,7 +2,7 @@ import { GATE, GATE_NAME } from "./project"
 import { key } from "./storage"
 import { defaultLangForMarket, type ProjectData } from "../../mock/store"
 import type { Tier } from "../conflict"
-import { demo, gateEditorial, gateAnchors, lineCount, type Beat } from "./story"
+import { demo, gateEditorial, gateAnchors, hasPersonToken, lineCount, type Beat } from "./story"
 
 export type SourceNote = { url:string; quote:string; stance:string; reason:string; beat:number; checked:string }
 export const ratings=["理解","含糊","误解"] as const
@@ -85,12 +85,34 @@ export function complete(b:Beat) {
   return !!(b?.target.trim() && b.shot.trim() && b.keep.trim() && b.function.trim())
 }
 export const isCurrent=(n:SourceNote,d:Draft)=>n.checked===JSON.stringify(d.beats[n.beat])
+
+// A saved remake has its own copy of the translated track. Restore only the
+// broken references, keeping edits, the undo group and unrelated source changes.
+function repairReferences(d:Draft,base:Draft){
+  function fix(b:Pick<Beat,"source"|"literal">,i:number){
+    const ref=base.beats[i]
+    if(i<lineCount && ref && b.source===ref.source && ref.source===demo[i].source && hasPersonToken(b.literal)){
+      b.literal=ref.literal||demo[i].literal
+    }
+  }
+  d.beats.forEach(fix)
+  const indices=d.repair?.indices??doorIndices
+  d.repair?.before?.forEach((b,j)=>fix(b,indices[j]))
+  if(hasPersonToken(d.snapshot)){
+    try{
+      const lines=JSON.parse(d.snapshot)
+      lines.forEach(fix)
+      d.snapshot=JSON.stringify(lines)
+    }catch{ /* Leave unrecognized snapshots stale for manual reconciliation. */ }
+  }
+}
 export function loadDraft(p:ProjectData) {
   const base=initialDraft(p)
   try {
     const v=JSON.parse(localStorage.getItem(key(p.id))||"null") as Draft|null
     if(v && Array.isArray(v.beats)&&v.beats[v.focus]&&v.beats.every((b,i)=>typeof b.source==="string" && b.links.every(j=>Number.isInteger(j)&&i!==j&&v.beats[j]))) {
       if(v.demo && (!base.demo || v.beats.length!==demo.length))return {draft:base,stale:false}
+      if(v.demo)repairReferences(v,base)
       if(v.demo && (v.title==="《真千金归来·正门》" || v.title==="《赶我妈走后门？正门刻她名》"))v.title=GATE_NAME
       return {draft:v,stale:!!v.snapshot && v.snapshot!==base.snapshot}
     }
@@ -114,7 +136,7 @@ export function parseSuggestion(raw:string,d:Draft,i:number):Beat {
   const b={...d.beats[i]}
   for(const k of ["role","function","keep","target","gloss","shot"] as const) {
     const v=o?.[k]
-    if(typeof v!=="string"||!v.trim()||v.length>800) throw Error("模型缺少有效字段 "+k+"，未写入。")
+    if(typeof v!=="string"||!v.trim()||v.length>800||hasPersonToken(v)) throw Error("模型缺少有效字段 "+k+"，未写入。")
     b[k]=v.trim()
   }
   b.links=parseLinks(o.links,i,d.beats.length)
@@ -170,7 +192,9 @@ function invalidateGroup(d:Draft,indices:number[]){
   invalidate(d,new Set(indices.flatMap(i=>[i,...impact(d,i).keys()])))
 }
 export function applyPlan(d:Draft,mode:Tier,focus=d.focus){
-  const plan=proposals(d,mode,focus)
+  return applyGroup(d,proposals(d,mode,focus),mode)
+}
+export function applyGroup(d:Draft,plan:{i:number;after:Beat}[],mode?:Tier){
   if(plan.some(x=>!x.after.target.trim()))return false
   const indices=plan.map(x=>x.i),before=indices.map(i=>d.beats[i])
   if(plan.every(({after},j)=>JSON.stringify(after)===JSON.stringify(before[j])))return false
@@ -187,11 +211,18 @@ export function undoPlan(d:Draft){
 }
 
 const normalize=(s:string)=>s.normalize("NFKC").toLowerCase().replace(/[-\s]+/g," ").trim()
-function contains(text:string,word:string){
+export function contains(text:string,word:string){
   const phrase=normalize(word),line=normalize(text)
   if(!phrase)return false
   if(!/[a-z0-9]/.test(phrase))return line.includes(phrase)
   return (" "+line.replace(/[^a-z0-9' ]/g," ")+" ").includes(" "+phrase+" ")
+}
+// The photographic metaphor is intentional only when setup, echo and payoff
+// all change. Never let one word silently disable the original door check.
+export function photoRewrite(d:Draft,trial?:string){
+  return d.demo && contains(trial||d.beats[22].target,"out of the shot") &&
+    contains(d.beats[36].target,"out of the picture") &&
+    contains(d.beats[37].target,"cropping") && /\bname\b/i.test(d.beats[37].target)
 }
 export function brokenChains(d:Draft,trial?:string){
   const line=(i:number)=>i===22&&trial?trial:d.beats[i].target
@@ -199,8 +230,9 @@ export function brokenChains(d:Draft,trial?:string){
   if(d.demo){
     for(const chain of gateAnchors){
       const entrance=chain[0].i===22
+      if(entrance&&photoRewrite(d,trial))continue
       const service=entrance&&[22,36,37].filter(i=>contains(line(i),i===37?"main entrance":"service entrance")).length>=2
-      const keys=chain.map(({words},j)=>service?[j===2?"main entrance":"service entrance"]:words)
+      const keys=chain.map(({words,i},j)=>service?[j===2?"main entrance":"service entrance"]:i===25?[...words,"your father","choose me"]:words)
       const found=chain.map(({i},j)=>keys[j].some(w=>contains(line(i),w)))
       chain.forEach(({i},j)=>{
         if(found[j])return

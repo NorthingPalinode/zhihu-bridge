@@ -240,6 +240,32 @@ try {
   await page.waitForURL("**/heir-gate/remake")
   console.log("PASS · 同步最新译制参考不覆盖手改翻拍台词，旧链接仍可用")
   await page.evaluate(()=>{
+    const entry=Object.entries(localStorage).find(([,v])=>v.startsWith("[")&&JSON.parse(v).some(p=>p.id==="heir-gate"))
+    const projects=JSON.parse(entry[1])
+    const cue=projects.find(p=>p.id==="heir-gate").dramaCues[1]
+    const masked="A hospital cleaner named {{PERSON_legacy1}} took me in."
+    cue.en=cue.translations.en=masked
+    localStorage.setItem(entry[0],JSON.stringify(projects))
+    const key="zb-remake-1:heir-gate",saved=JSON.parse(localStorage.getItem(key))
+    const snapshot=JSON.parse(saved.snapshot)
+    snapshot[1].literal=saved.beats[1].literal=masked
+    saved.snapshot=JSON.stringify(snapshot)
+    saved.repair={indices:[1],revision:saved.revision,before:[{...saved.beats[1]}]}
+    saved.beats[1].target="Keep my remake."
+    localStorage.setItem(key,JSON.stringify(saved))
+  })
+  await page.reload();await click("go-1");await click("literal")
+  const expectedName=["Chen","Xiulan"].join(" ")
+  assert.ok((await at(".rm-compare .chosen").innerText()).includes(expectedName))
+  assert.match(await at(".rm-compare").innerText(),/Keep my remake/)
+  assert.equal(await page.locator('[data-rm="sync"]').count(),0)
+  await click("remake");await click("undo-fix")
+  assert.doesNotMatch(await stored(),/PERSON_legacy1/)
+  await page.reload();await click("go-1");await click("literal")
+  assert.ok((await at(".rm-compare .chosen").innerText()).includes(expectedName))
+  assert.match(await at(".rm-compare").innerText(),/a hospital cleaner, took me in/)
+  console.log("PASS · 旧译文与翻拍副本恢复姓名，保留手改，撤销及刷新不带回占位符")
+  await page.evaluate(()=>{
     const entry=Object.entries(localStorage).find(([,v])=>v.startsWith("[") && JSON.parse(v).some(p=>p.id==="heir-gate"))
     const projects=JSON.parse(entry[1])
     const old=projects.find(p=>p.id==="heir-gate")

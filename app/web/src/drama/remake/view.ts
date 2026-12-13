@@ -1,7 +1,7 @@
 import { escapeHtml as e } from "../../ui/html"
 import { icon } from "../../ui/icons"
-import { brokenChains, drillLine, doorIndices, adjacent, complete, impact, isCurrent, questions, type Draft } from "./model"
-import { cueSeconds, referenceFor, framing, isDoorScene, doorLine, checkDoors, omitted, compact, elapsedText, loopStats } from "./review"
+import { brokenChains, drillLine, doorIndices, adjacent, complete, impact, isCurrent, photoRewrite, questions, type Draft } from "./model"
+import { cueSeconds, referenceFor, framing, familyFraming, isDoorScene, doorLine, checkDoors, omitted, compact, elapsedText, loopStats } from "./review"
 import { hasLiveLlm, type DramaAdvice } from "../../engine/llm"
 import { cleanFilm, demo, filmPath, leadsAt, gateEditorial, lineCount } from "./story"
 import type { Source } from "../adaptation/model"
@@ -96,8 +96,9 @@ function doors(d:Draft,u:Ui){
     <strong lang="en">${e(text)}</strong>
     ${u.trial?`<div class="rm-now">第 ${d.focus+1} 句 · ${u.playing?"播放中":"已暂停"}　${e(d.beats[d.focus].source.split("　").at(-1)!)}</div>`:""}
     ${alerts(d,u)}
-    ${!u.trial?button("drill","演练：通用 AI 删掉『后门』会怎样？","blue"):""}
-    ${u.trial===drillLine?`<div class="rm-row">${button("chain-play","连播断裂效果 · 12 秒","blue")}${button("compare","对比方案 A / B / C ↓")}${button("cancel-trial","退出演练")}</div>`:`<div class="rm-row">${button("omit","试删后门","",`aria-pressed="${u.trial===omitted}"`)}${button("keep","试播精简稿","",`aria-pressed="${u.trial===compact}"`)}
+    ${photoRewrite(d,text)?`<p class="rm-break">${e(warning)}</p>`:""}
+    ${!u.trial?button("drill","试一试 · 台词变短，结尾还能接上吗？","blue"):""}
+    ${u.trial===drillLine?`<div class="rm-row">${button("chain-play","连播断裂效果 · 12 秒","blue")}${button("compare","对比方案 A / B / C ↓")}${button("cancel-trial","退出演练")}</div>`:`<div class="rm-row">${button("omit","只留逐客语气","",`aria-pressed="${u.trial===omitted}"`)}${button("keep","试播精简稿","",`aria-pressed="${u.trial===compact}"`)}
     ${u.trial?button("cancel-trial","退出试播","link"):""}${u.trial===compact?button("apply-trial","写入第 23 句","blue",u.stale?"disabled":""):""}</div>
     ${warning?"":"<p><b>用词检查</b>　后门与正门的对应词齐全，仍要核对演员动作。</p>"}`}
     ${u.trial===drillLine?"":button("compare","② 多方案改编与剧情联动 ↓","link")}
@@ -114,7 +115,7 @@ function detail(d:Draft,u:Ui) {
     <small class="rm-location" ${d.demo&&i<lineCount?"data-main":""}>${e(b.location)} · ${d.demo&&i>=lineCount?"跨集参考":"第 "+pad(i+1)+" 场"}</small>
     <div class="rm-row"><h2>${e(choice?.title??b.role)}</h2>${button("ai",icon("sparkles","size-4")+(hasLiveLlm()?" AI 拆戏":check?" AI 拆戏示例":" 拆戏思路"),"link",u.busy?"disabled":"")}</div>
     ${check?doors(d,u):alerts(d,u)+(!d.demo||i<lineCount?button("compare","② 多方案改编与剧情联动 ↓","link"):"")}
-    ${!d.demo?button("extract","AI 提取全剧因果链","blue",u.busy||u.stale?"disabled":""):d.focus!==doorLine&&!u.literal&&i===0?button("drill","演练：通用 AI 删掉『后门』会怎样？","link"):""}
+    ${!d.demo?button("extract","AI 提取全剧因果链","blue",u.busy||u.stale?"disabled":""):d.focus!==doorLine&&!u.literal&&i===0?button("drill","试一试 · 台词变短，结尾还能接上吗？","link"):""}
     ${check?`<details><summary>查看原剧、译制与镜头要求</summary>`:""}
     ${choice?`<p>${e(choice.remakeReason)}</p>`:`<p>${e(b.function)}</p>`}
     <div class="rm-compare">
@@ -170,8 +171,8 @@ function evidence(d:Draft,u:Ui) {
       <small>预置原帖 · 写作方法 · ${here.some(n=>n.url===reference.url)?"判断已记录":"待核对"}</small>
       <a class="rm-link" target="_blank" rel="noopener noreferrer" href="${reference.url}">${reference.title} ↗</a>
       <p>“${reference.quote}”</p>
-      <p>编辑提问　${isDoorScene(d)?"如果删掉后门，观众能从哪处镜头看出女儿为什么提正门？":reference===framing?"如果看不清谁接过手机，观众会以为谁也进了全家福？":"这句承接了哪个动作？删掉后，后文还能看懂吗？"}</p>
-      <div class="rm-row">${button("craft",here.some(n=>n.url===reference.url)?"重新核对判断":"核对并记下判断","link")}${i===doorLine&&!u.literal?button("keep","试播保留伏笔的改法","link"):reference===framing?jump(i===43?21:43,i===43?"回看 22 句谁掌镜":"看 44 句谁入镜","link"):""}</div>
+      <p>编辑提问　${isDoorScene(d)?"继母当时赶人走的动作，能解释女儿后来为何指着楼名反击吗？":reference===familyFraming?"只看父女的神情，你能说出父亲让她在谁和谁之间选吗？":reference===framing?"如果看不清谁接过手机，观众会以为谁也进了全家福？":"这句承接了哪个动作？删掉后，后文还能看懂吗？"}</p>
+      <div class="rm-row">${button("craft",here.some(n=>n.url===reference.url)?"重新核对判断":"核对并记下判断","link")}${i===doorLine&&!u.literal?button("keep","试播保留伏笔的改法","link"):reference===familyFraming?jump(i===25?27:25,i===25?"回看女儿怎样回答":"回看父亲的条件"):reference===framing?jump(i===43?21:43,i===43?"回看 22 句谁掌镜":"看 44 句谁入镜","link"):""}</div>
     </div>
     <a class="rm-link" href="https://www.33newsnz.com/static/content/xw/gjxww/2025-08-18/1406941424938783139.html" target="_blank" rel="noopener noreferrer">行业参考 · 上观新闻编剧采访转载 ↗</a>
     ${[5,12,37,45].includes(i)?'<small><a class="rm-link" target="_blank" rel="noopener noreferrer" href="https://sjofoundation.org/blog/sharing-a-mothers-love/">美国医院基金会的冠名案例 ↗</a> 可核对现实先例，具体许可仍需另查。</small>':""}`:""}
@@ -204,7 +205,8 @@ export function markup(d:Draft,u:Ui) {
     <div class="rm-top">
       <div class="rm-scene-title"><strong>${d.origin==="分集文本"?e(d.title):d.demo?"成片拆解":"短剧放映厅"}</strong>${n?`<span>${e(d.beats[d.focus].location)}</span>`:""}</div>
       ${n?`<div class="rm-switch">${button("literal",d.demo?"译制对照":"参考译文",u.literal?"on":"","aria-pressed="+u.literal)}${button("remake","翻拍对照",u.literal?"":"on","aria-pressed="+!u.literal)}</div>`:""}
-      <div class="rm-row">${n?button("project",icon("expand","size-4")+(u.project?"退出大屏":"大字审片"),"rm-expand"):""}
+      <div class="rm-row">${n&&(!d.demo||d.focus<lineCount)?button("director","改戏试映室","blue",u.stale||u.busy?"disabled":""):""}
+      ${n?button("project",icon("expand","size-4")+(u.project?"退出大屏":"大字审片"),"rm-expand"):""}
       ${d.demo?button("offer","片尾核对",u.card?.conflict?"rm-conflict":"rm-tool"):""}
       ${button("list",icon("book","size-4")+"全剧目录","rm-tool")}${button("import",icon("upload","size-4")+"导入分集","rm-tool")}${button("reset",icon("refresh","size-4")+(d.demo?"还原样例":"重载原稿"),"rm-tool")}</div>
     </div>

@@ -87,6 +87,10 @@ export function renderMaterialsStep(p: ProjectData): string {
         <div class="grid grid-cols-3 gap-2.5 sm:gap-3">${tiles.join("")}</div>
         ${!p.isDemo ? `<p class="text-xs text-muted-foreground" data-drama-privacy>${p.browserOnly ? "仅保存在此浏览器，请及时导出备份" : "已启用工作台后端同步"} · ${automaticDramaAnalysis(p.id) ? "已允许自动分析，刷新后关闭" : "自动分析已关闭，可手动调用 AI 或检索知乎"}</p>` : ""}
         ${guide}
+        ${!p.isDemo&&cuesCount&&store.getTargetLang(p)==="en"?`<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
+          <span class="text-sm"><strong>先试改一场戏</strong>　用自己的台词试读，比较英文稿，再做宣发海报。</span>
+          <button type="button" data-cut-upload="${escapeHtml(p.id)}" class="btn" data-variant="primary" data-size="sm">改戏试映室 ${icon("arrowRight","size-4")}</button>
+        </div>`:""}
       </div>
 
       ${conflictCard(p)}

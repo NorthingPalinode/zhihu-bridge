@@ -1,7 +1,7 @@
 import { dimensions, keys, localProfile, profileSource, scriptLines, stageFor, stages } from "../conflict"
 import type { ProjectData } from "../../mock/store"
 import { escapeHtml as e } from "../../ui/html"
-import { downloadBlob } from "../../product/export"
+import { downloadBlob } from "../../ui/download"
 import { adjacent, complete, isCurrent, type Draft } from "./model"
 
 import type {gateCard} from "../adaptation/delivery"

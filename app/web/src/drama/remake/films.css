@@ -20,7 +20,7 @@
 .film-dialogue header select { max-width:215px;font-size:13px;padding:6px 8px;cursor:pointer }
 .film-case {display:grid;gap:7px;padding:12px 16px;background:var(--info-soft);border-bottom:1px solid var(--border)}
 .film-case strong {font-size:16px;line-height:1.45}
-.film-case>div {display:flex;gap:8px}
+.film-case>div {display:flex;gap:6px;flex-wrap:wrap}
 .film-case .rm-btn {font-size:13px;min-height:32px;padding:5px 10px}
 .film-case small {font-size:12px;color:var(--info-ink)}
 .film-lines { height:0;flex:1 1 auto;position:relative;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain }

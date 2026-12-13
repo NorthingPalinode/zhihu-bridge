@@ -16,8 +16,9 @@ import { clock, timeline } from "./timeline"
 import { leadsAt, lineCount, type Beat } from "./story"
 import film from "./films.json"
 import { copyVisible } from "../../ui/copyVisible"
-import { drillCuts, referenceFor, framing, omitted, compact, doorLine, doorChain, checkDoors, loopStats, publicRecap, remakeSrt, topic } from "./review"
-import { downloadBlob } from "../../product/export"
+import { drillCuts, referenceFor, framing, familyFraming, omitted, compact, doorLine, doorChain, checkDoors, loopStats, publicRecap, remakeSrt, topic } from "./review"
+import { downloadBlob } from "../../ui/download"
+import { openDirector, takeEvidenceRequest } from "./director"
 
 const value=(f:FormData,k:string)=>String(f.get(k)??"").trim()
 const field=(id:string,label:string,v="",rows=0,optional=false,max=800)=> {
@@ -42,6 +43,7 @@ export function mountRemake(view:HTMLElement) {
   try{archived=p.id===GATE && !!localStorage.getItem(archiveKey)}catch{/* Storage unavailable */}
   const u:Ui={stage:stageFor(p),tier:stageFor(p).mode,immutable:(p.conflictProfile??localProfile(scriptLines(p))).immutable,maxCps:p.dramaMaxCps??LANG_META.en.maxCps,voice:"cn",archived,canSync:d.demo&&initialDraft(p).demo,tab:0,playing:false,speed:1,fraction:0,project:false,literal:false,query:"",hits:[],message:"",busy:false,stale:loaded.stale,storageError:false}
   const simKey="zb-simulation:"+p.id
+  if(takeEvidenceRequest(p.id))u.tab=2
   try{
     const saved=JSON.parse(sessionStorage.getItem(simKey)||"null")
     if(saved)u.simulation={input:saved.input,revision:saved.revision,viewers:parseViewers(JSON.stringify({viewers:saved.viewers}))}
@@ -322,7 +324,7 @@ export function mountRemake(view:HTMLElement) {
     const preset=d.demo&&url===source.url
     openForm(host,"核对知乎原帖",field("url","原帖链接",old?.url||url)+field("quote","原文短摘 · 确认 AI 拆戏时才发送",old?.quote||(preset?source.quote:""),2,false,120)+
       `<label>对这版的判断<select name="stance">${["支持","反对","限定条件"].map(s=>`<option ${(old?.stance||(preset?"限定条件":"支持"))===s?"selected":""}>${s}</option>`).join("")}</select></label>`+
-      field("reason","它影响了哪个动作或决定？",old?.reason||(preset&&(doorChain.includes(index)||source===framing)?source.reason:""),3)+
+      field("reason","它影响了哪个动作或决定？",old?.reason||(preset&&(doorChain.includes(index)||source===framing||source===familyFraming)?source.reason:""),3)+
       '<label><input required type="checkbox"> 我已打开原帖，核对上下文和摘录</label>',"保存依据",f=>{
         const url=postUrl(value(f,"url")),quote=value(f,"quote"),reason=value(f,"reason")
         if(!url||!quote||!reason)throw Error("请填写有效知乎原帖链接、摘录与判断。")
@@ -446,6 +448,23 @@ export function mountRemake(view:HTMLElement) {
   function handle(id:string) {
     const i=d.focus,b=d.beats[i],j=Number(id.split("-")[1]),wasPlaying=u.playing
     stop()
+    if(id==="director"&&!u.busy&&!u.stale){
+      u.trial=undefined
+      render()
+      const base=d
+      const revision=d.revision
+      openDirector(d,p,i,(next,at,showSource)=>{
+        if(!host.isConnected||base!==d||d.revision!==revision)throw Error("项目有变化，请重新试映。")
+        if(next)d=next
+        d.focus=at
+        u.tab=showSource?2:0
+        u.literal=false;u.fraction=0;u.voice="us"
+        refreshQuery()
+        render(next?"已写入选段。请复核镜头与关联判断，可整组撤销。":"",!!next)
+        setTime(currentMs())
+      })
+      return
+    }
     const tier=stages.find(s=>id==="tier-"+s.mode)
     if(tier){
       u.tier=tier.mode
@@ -616,7 +635,7 @@ export function mountRemake(view:HTMLElement) {
     }
     if(id.startsWith("forget-")){d.reads.splice(j,1);render("已删除试读记录。",true);return}
     if(id==="export"){
-      const conflict=()=>gateCard(p)?.conflict||d.beats.slice(0,lineCount).map(b=>promiseConflict(b.target,currentOffer(p))).find(Boolean)||brokenChains(d)[0]?.message||(u.stale?"原片变更待同步":"")
+      const conflict=()=>gateCard(p)?.conflict||d.beats.slice(0,lineCount).map(b=>promiseConflict(b.target,currentOffer(p))).find(Boolean)||brokenChains(d)[0]?.message||checkDoors(d)||(u.stale?"原片变更待同步":"")
       const block=d.demo?conflict():""
       const dialog=openForm(host,"导出翻拍制作稿",`<p>${d.beats.length} 场 · ${d.approved.length} 场已复核。未核完的版本会标记为草稿。包含原剧、翻拍台词、镜头、场次关联和编辑判断，不含原文短摘或读者回答。</p>
         ${u.card?`<section class="rm-advice"><b>片尾投流承诺 · 独立测试卡</b><p>${e(u.card.text)} · ${e(u.card.offer)}</p>

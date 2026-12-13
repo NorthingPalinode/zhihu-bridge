@@ -196,7 +196,8 @@ async function outage(){
 async function checkEntryPoints(){
   const {page,go,click}=await setup();
   await go("landing");
-  await page.locator(".zb-duo-phone img").waitFor();
+  await page.locator(".zb-duo-phone img").first().waitFor();
+  assert.equal(await page.locator(".zb-duo-phone img").count(),2);
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:900});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -205,7 +206,7 @@ async function checkEntryPoints(){
     }
   }
   await click('nav [data-landing-section="landing-scenarios"]');
-  await click('#landing-scenarios + section [hx-get*="scenario=product"]');
+  await click('#landing-scenarios ~ section [hx-get*="scenario=product"]');
   assert.equal(await page.locator("#proj-scenario").inputValue(),"product");
   await page.keyboard.press("Escape");
   await go("projects");

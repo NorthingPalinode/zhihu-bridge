@@ -1,6 +1,4 @@
 import { rememberStudio, stepRoute } from "./drama/remake/project";
-import { mountRemake } from "./drama/remake/controller";
-import { mountFilms } from "./drama/remake/films";
 import { matchDramaScenesWithAi, runDramaAiTranslation, syncDramaView } from "./drama/actions";
 import { automaticDramaAnalysis } from "./drama/permissions";
 import "./styles.css";
@@ -926,6 +924,11 @@ mainView.addEventListener("htmx:beforeSwap", (event) => {
   });
 });
 
+const workspaceTitle = document.title;
+const workspaceIcon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+const workspaceIconUrl = workspaceIcon?.href;
+const landingIconUrl = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23056DE8'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='18' font-family='sans-serif' font-weight='700'%3E知%3C/text%3E%3C/svg%3E";
+
 mainView.addEventListener("htmx:afterSwap", (event) => {
   const { target, xhr } = (event as CustomEvent<{ target: HTMLElement; xhr: XMLHttpRequest }>).detail;
   if (target !== mainView) return;
@@ -934,6 +937,13 @@ mainView.addEventListener("htmx:afterSwap", (event) => {
   const view = mainView.firstElementChild as HTMLElement | null;
   const route = view?.dataset.viewRoute;
   if (!view || !route) return;
+
+  const landing = route === "landing";
+  document.title = landing ? "Zhihu Bridge · 知乎跨文化认知转译舱" : workspaceTitle;
+  if (workspaceIcon && workspaceIconUrl) {
+    workspaceIcon.type = landing ? "image/svg+xml" : "image/png";
+    workspaceIcon.href = landing ? landingIconUrl : workspaceIconUrl;
+  }
 
   const hash = `#/${route}`;
   const sameRoute = route === previous?.route;
@@ -975,8 +985,12 @@ mainView.addEventListener("htmx:afterSwap", (event) => {
   const [,studioId,part]=route.split("/")
   const mode=part==="retell"?"remake":part
   if((mode==="content"||mode==="remake"||mode==="films") && view.querySelector(".zb-studio-flow")) rememberStudio(studioId,mode)
-  mountRemake(view);
-  mountFilms(view);
+  if (mode === "remake") {
+    void import("./drama/remake/controller").then(({ mountRemake }) => mountRemake(view));
+  }
+  if (mode === "films") {
+    void import("./drama/remake/films").then(({ mountFilms }) => mountFilms(view));
+  }
 });
 
 installHtmxMockAdapter({
@@ -1004,6 +1018,14 @@ mainView.addEventListener("click", (event) => {
   }
 
   const section = target.closest<HTMLElement>("[data-landing-section]")?.dataset.landingSection;
+  const uploaded=target.closest<HTMLElement>("[data-cut-upload]")?.dataset.cutUpload
+  if(uploaded){void import("./drama/remake/director").then(({openUploaded})=>openUploaded(uploaded));return}
+  const release=target.closest<HTMLElement>("[data-release]")
+  if(release){
+    const isProduct = release.dataset.release === "product" || release.dataset.release === "context";
+    void import("./views/release").then(({openRelease})=>openRelease(isProduct?"product":"drama",undefined,27,release.dataset.release==="context"))
+    return
+  }
   if (section) {
     document.getElementById(section)?.scrollIntoView({ block: "start" });
     return;

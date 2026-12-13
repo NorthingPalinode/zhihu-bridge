@@ -33,16 +33,23 @@ try {
     assert.match(resp.headers.get("content-type"),/video\/mp4/)
   }
   await page.goto(origin+"/#/landing")
+  await el("#drama-showcase[data-bound]").waitFor()
+  assert.equal(await el(".zb-duo-subs .zh").textContent(),film.lines[25].cn.zh)
+  assert.equal((await el(".zb-duo-subs .loc").innerText()).replace(/\s+/g," "),film.lines[25].us.en)
+  assert.match(await el(".zb-duo-screen img").getAttribute("src"),/landing-us-26\.webp$/)
   await click(".zb-films-open")
   await page.waitForURL("**/heir-gate/films")
   await el(".film-stage video").waitFor()
   await page.waitForFunction(()=>[...document.querySelectorAll(".film-stage video")].every(v=>v.readyState>=1))
+  assert.equal(await el("[data-line][aria-current]").getAttribute("data-line"),"25")
+  near((await both())[0].t,film.lines[25].cn.startMs/1000)
   assert.equal(await page.locator("[data-line]").count(),46)
   assert.equal(await page.locator(".film-dialogue option").count(),13)
   for(const v of await both()){
     assert.deepEqual([v.width,v.height],[720,1280])
     near(v.d,film.durationMs/1000,.05)
   }
+  await seekLine(0,"cn")
   await click("[data-play]")
   await page.waitForFunction(()=>[...document.querySelectorAll(".film-stage video")].every(v=>v.currentTime>.55&&!v.paused))
   let [cn,us]=await both()

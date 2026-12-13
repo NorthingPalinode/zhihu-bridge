@@ -1,4 +1,4 @@
-import { doorIndices, brokenChains, drillLine, adjacent, isCurrent, type Draft } from "./model"
+import { doorIndices, brokenChains, drillLine, adjacent, isCurrent, photoRewrite, type Draft } from "./model"
 import { demo, lineCount } from "./story"
 import film from "./films.json"
 
@@ -15,7 +15,9 @@ export const framing={
   quote:"台词是为镜头表达准备的，起到的是画龙点睛的作用",
   reason:"对照两次合影。只有看清手机递给谁、谁站到一起，台词才可以省去具体的入镜者。裁掉递手机的动作就要重新审句。"
 }
-export const referenceFor=(i:number)=>[10,16,21,25,41,42,43,44,45].includes(i)?framing:craft
+export const familyFraming={...framing,
+  reason:"父亲的表情能传达压力，母女牵手离开说明了选择。父亲要求女儿放弃谁，还得靠台词说清。"}
+export const referenceFor=(i:number)=>[25,26,27].includes(i)?familyFraming:[10,16,21,41,42,43,44,45].includes(i)?framing:craft
 export const topic="https://www.zhihu.com/question/656012732"
 export const omitted="Then go home."
 export const compact="Use the back door."
@@ -31,6 +33,7 @@ export const isDoorScene=(d:Draft)=>d.demo && doorChain.includes(d.focus)
 
 // Only surface a lexical check. Alternative metaphors and staging need a human.
 export function checkDoors(d:Draft,candidate=d.beats[doorLine]?.target){
+  if(photoRewrite(d,candidate))return "已改用合影呼应，原稿的两道门被替换。须确认改编授权与补拍。"
   return brokenChains(d,candidate).find(w=>doorChain.includes(w.at))?.message??""
 }
 
@@ -71,7 +74,7 @@ export function publicRecap(d:Draft,stale:boolean){
     "适用边界　原片译制沿用镜头，翻拍变更入口或道具要同步核对指向和铭牌。词面检查无法判断画面是否补足信息。",
     "本版试读 "+reads+" 份，按记录计数，不能推断独立读者人数。",
     hasDoor?"我会把一句逐客令和后来的反击放在一起看。先删去命令里的具体动作，再把后面的复述连起来读。如果角色提到了前文没说过的事，就要回看镜头有没有交代。":"我会把候选台词放回前后两场。圈出观众必须记住的动作或事实，试删一次，再看后文有没有突然出现的指代。",
-    hasDoor ? (checkDoors(d)?"这次复核后，仍有一处词面呼应需要结合画面判断。":"这次复核保留了两道门的对照，前面指定离场方式，结尾用同一处空间关系反击。") : "如果一句话同时交代关系和动作，可以先看镜头已经说清了哪一半，再决定删哪一半。",
+    hasDoor ? (photoRewrite(d)?"这次把空间上的排斥改为合影中的排斥。必须重新交代谁被排除，以及谁有权决定最后的取景。":checkDoors(d)?"这次复核后，仍有一处词面呼应需要结合画面判断。":"这次复核保留了两道门的对照，前面指定离场方式，结尾用同一处空间关系反击。") : "如果一句话同时交代关系和动作，可以先看镜头已经说清了哪一半，再决定删哪一半。",
     hasFamily?"还有一种难题是，家族资格改成亲情选择时，台词可能会多出阶层羞辱。我的检查办法是回看合影时谁掌镜、谁入镜，再判断人物的选择有没有变。":"",
     reviewed.length?`本版复核涉及 ${posts} 篇知乎内容。我的记录中，支持当前改法 ${count("支持")} 条，反对 ${count("反对")} 条，补充条件 ${count("限定条件")} 条。判断由编辑作出，不能当作观众投票。`:"还没有通过本版复核的知乎依据，以上是待验证的审片方法。",
     pending.length?`另有 ${pending.length} 条原帖判断待复核（支持 ${pending.filter(n=>n.stance==="支持").length}、反对 ${pending.filter(n=>n.stance==="反对").length}、限定 ${pending.filter(n=>n.stance==="限定条件").length}），不计入已采纳依据。`:"",

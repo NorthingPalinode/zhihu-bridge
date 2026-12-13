@@ -486,7 +486,11 @@ try {
       const header = fit.locator("[data-landing-header]");
       assert.ok(await header.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       assert.ok(await header.locator("button").evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().right<=innerWidth+1)));
-      assert.ok(await fit.locator(".zb-hero dd span:last-child").evaluateAll(labels=>labels.length===3 && labels.every(l=>l.clientHeight<22)));
+      for (const mode of ["product","drama"]) {
+        await fit.locator('[data-branch="'+mode+'"]').tap();
+        assert.equal(await fit.locator('[data-branch="'+mode+'"]').getAttribute("aria-pressed"),"true");
+        assert.ok(await fit.locator(".zb-hero dd:visible").evaluateAll(labels=>labels.length===3 && labels.every(l=>l.clientHeight<22 && l.scrollWidth<=l.clientWidth+1)));
+      }
       const trigger = fit.locator("[data-assistant-trigger]");
       assert.ok(await fit.locator("#zb-assistant-toggle").isHidden());
       await trigger.tap();

@@ -1,6 +1,6 @@
 import { GATE, position } from "../remake/project";
 import { productionPackage } from "./production";
-import { downloadBlob } from "../../product/export";
+import { downloadBlob } from "../../ui/download";
 import { hasUnsavedCues, mountCueEdits } from "./cueEdits";
 import { renderZhihuLoopBar } from "../../zhihu/loopBar";
 import { type ProjectData, type DramaScene, store, LANG_META } from "../../mock/store";

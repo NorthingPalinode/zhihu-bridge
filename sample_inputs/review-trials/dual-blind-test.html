@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>ZhihuBridge · 2-Minute Reader & Copy Blind Check</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;color:#0f223d;background:#f4f7fb;font:16px/1.55 system-ui,-apple-system,sans-serif}
+  main{width:min(680px,100% - 32px);margin:4vh auto 8vh}
+  .card{background:#fff;border:1px solid #d5e0ee;border-radius:16px;padding:24px;box-shadow:0 12px 32px -18px rgba(9,21,41,.2)}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid #e2eaf4;font-size:13px;font-weight:700;color:#3d5678}
+  h1{font-size:24px;line-height:1.25;margin:0 0 12px;letter-spacing:-.02em}
+  p{margin:10px 0;color:#3b516e}
+  .stage{background:#0b1a33;color:#fff;border-radius:12px;padding:20px;margin:16px 0;font-size:18px;line-height:1.5}
+  .stage small{display:block;font-size:12px;color:#8cc4ff;margin-bottom:8px;letter-spacing:.04em;text-transform:uppercase}
+  label{display:block;margin:14px 0 6px;font-weight:650;font-size:14px}
+  select,textarea{width:100%;padding:10px 12px;border:1px solid #9eb2cb;border-radius:10px;font:inherit;background:#fff;color:#0f223d}
+  textarea{min-height:92px;resize:vertical}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+  button{cursor:pointer;font:inherit;font-weight:650;padding:10px 18px;border-radius:10px;border:1px solid #c5d4e6;background:#fff;color:#122947}
+  button.primary{background:#056de8;border-color:#056de8;color:#fff}
+  button.primary:hover{background:#0457bc}
+  .notice{font-size:13px;color:#576f8e;margin-top:12px}
+  pre{background:#0b1a33;color:#d6e7ff;padding:12px;border-radius:10px;overflow:auto;font-size:12px;max-height:220px}
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <header><span>ZhihuBridge · Blind Comprehension Check</span><span id="step">Intro</span></header>
+    <div id="app"></div>
+  </div>
+</main>
+<script>
+"use strict";
+const app = document.getElementById("app");
+const stepEl = document.getElementById("step");
+const variant = crypto.getRandomValues(new Uint8Array(1))[0] % 2; // 0 = Control (A), 1 = Localized/Verified (B)
+const code = variant === 0 ? "V-A" : "V-B";
+
+const tasks = [
+  {
+    id: "drama-door",
+    tag: "Part 1 · Short Drama Subtitle Pair",
+    title: "Read this 2-line drama exchange",
+    stimulus: variant === 0
+      ? "Stepmother (Scene 23): “Take our family photo. Then go home.”\nDaughter (Scene 37): “You told my mom to use the back door. Now her name is on the front door!”"
+      : "Stepmother (Scene 23): “Take our family photo. Then use the back door.”\nDaughter (Scene 37): “You told my mom to use the back door. Now her name is on the front door!”",
+    q1: "In Scene 37, did the daughter's comeback feel earned and clear, or did anything feel missing?",
+    q2: "Briefly explain in 1 sentence what happened between the stepmother and the mom."
+  },
+  {
+    id: "drama-father",
+    tag: "Part 2 · Short Drama Character Motivation",
+    title: "Read this father-daughter exchange",
+    stimulus: variant === 0
+      ? "Father (Scene 26): “You're my daughter.”\nDaughter (Scene 27–28): “Dad, you're the one who lost me. She gave me a home.”"
+      : "Father (Scene 26): “Choose us or your mom.”\nDaughter (Scene 27–28): “Dad, you're the one who lost me. She gave me a home.”",
+    q1: "Why did the daughter suddenly push back against her father?",
+    q2: "Did you sense the father was forcing her to make a choice? (Yes / Somewhat / No)"
+  },
+  {
+    id: "product-ad",
+    tag: "Part 3 · Hardware Ad Copy Trust Check",
+    title: "Read this AI voice recorder ad card",
+    stimulus: variant === 0
+      ? "AI Voice Card — Effortless invisible recording anywhere, anytime. 100-hour battery life. Instant MBTI personality profiling for job candidates."
+      : "AI Voice Card — Every meeting captured, with everyone's consent. Up to 45 hours continuous recording (60-day standby). Structured meeting summaries for your team.",
+    q1: "Would this ad make you comfortable buying or using the device in the US/EU? Why or why not?",
+    q2: "Did any phrase raise privacy, legal, or accuracy concerns for you?"
+  }
+];
+
+let idx = -1;
+const data = {
+  format: "zhihubridge-dual-blind-v1",
+  blindCode: code,
+  createdAt: new Date().toISOString(),
+  englishBackground: "",
+  answers: []
+};
+
+function esc(s){ return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;"); }
+
+function renderIntro(){
+  stepEl.textContent = "Step 0 / 3";
+  app.innerHTML = `
+    <h1>2-Minute Blind Reader Check</h1>
+    <p>You will see two short-drama subtitle snippets and one hardware ad snippet. There are no right or wrong answers — honest first impressions help us measure real comprehension and trust.</p>
+    <p class="notice">100% offline. Nothing is uploaded automatically. At the end, you can copy or download your anonymous summary to send back.</p>
+    <label for="bg">Your primary language / short-video habit</label>
+    <select id="bg">
+      <option value="Native EN · daily viewer">Native English speaker · watches short videos often</option>
+      <option value="Native EN · occasional">Native English speaker · watches occasionally</option>
+      <option value="Fluent EN · bilingual">Fluent English / Bilingual user</option>
+      <option value="Prefer not to say">Prefer not to say</option>
+    </select>
+    <div class="actions"><button class="primary" id="start">Start (2 min)</button></div>
+  `;
+  document.getElementById("start").onclick = () => {
+    data.englishBackground = document.getElementById("bg").value;
+    idx = 0;
+    renderTask();
+  };
+}
+
+function renderTask(){
+  const t = tasks[idx];
+  stepEl.textContent = `Step ${idx + 1} / ${tasks.length}`;
+  app.innerHTML = `
+    <h1>${esc(t.title)}</h1>
+    <div class="stage"><small>${esc(t.tag)}</small>${esc(t.stimulus).replaceAll("\n","<br><br>")}</div>
+    <label for="a1">${esc(t.q1)}</label>
+    <textarea id="a1" placeholder="Type your honest reaction..."></textarea>
+    <label for="a2">${esc(t.q2)}</label>
+    <textarea id="a2" placeholder="1–2 short sentences..."></textarea>
+    <div class="actions">
+      <button class="primary" id="next">${idx === tasks.length - 1 ? "Finish" : "Next →"}</button>
+    </div>
+  `;
+  document.getElementById("next").onclick = () => {
+    data.answers.push({
+      taskId: t.id,
+      q1: document.getElementById("a1").value.trim() || "(skipped)",
+      q2: document.getElementById("a2").value.trim() || "(skipped)"
+    });
+    idx++;
+    if (idx < tasks.length) renderTask();
+    else renderDone();
+  };
+}
+
+function renderDone(){
+  stepEl.textContent = "Completed";
+  const summary = JSON.stringify(data, null, 2);
+  app.innerHTML = `
+    <h1>Thank you!</h1>
+    <p>Please click <strong>Copy Result</strong> and paste it back to the team, or download the JSON file.</p>
+    <pre id="out">${esc(summary)}</pre>
+    <div class="actions">
+      <button class="primary" id="copy">Copy Result (1-Click)</button>
+      <button id="dl">Download JSON</button>
+    </div>
+    <p class="notice" id="msg"></p>
+  `;
+  document.getElementById("copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(summary);
+      document.getElementById("msg").textContent = "Copied! You can now paste it directly into chat.";
+    } catch {
+      document.getElementById("msg").textContent = "Clipboard blocked — please select and copy the box above, or click Download JSON.";
+    }
+  };
+  document.getElementById("dl").onclick = () => {
+    const url = URL.createObjectURL(new Blob([summary], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `zhihubridge-blind-${code}-${Date.now().toString(36)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+}
+
+renderIntro();
+</script>
+</body>
+</html>

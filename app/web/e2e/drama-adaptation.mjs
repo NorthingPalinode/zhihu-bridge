@@ -22,6 +22,25 @@ try {
   const {demo}=await load("drama/remake/story")
   assert.equal(demo.length,50)
   const source=JSON.parse(await readFile("src/drama/remake/films.json","utf8"))
+  const {upgradeGate}=await load("drama/remake/project")
+  const masked="A hospital cleaner named {{PERSON_example42}} took me in."
+  const original=gate.dramaCues[1].en
+  assert.equal(original,"A hospital cleaner named "+["Chen","Xiulan"].join(" ")+" took me in.")
+  assert.ok(gate.dramaCues.every(c=>!isPlaceholder(c.en)))
+  const legacy=structuredClone(gate),cue2=legacy.dramaCues[1]
+  cue2.en=cue2.literal=cue2.translations.en=masked
+  cue2.approvedText={en:masked}
+  const independent=structuredClone(legacy)
+  independent.isDemo=false
+  assert.equal(upgradeGate(independent).dramaCues[1].en,masked)
+  independent.isDemo=true
+  independent.dramaCues[1].zh="改过的原文"
+  assert.equal(upgradeGate(independent).dramaCues[1].en,masked)
+  upgradeGate(legacy)
+  assert.deepEqual([cue2.en,cue2.literal,cue2.translations.en,cue2.approvedText.en],[original,original,original,undefined])
+  cue2.en=masked
+  cue2.translations.en="An editor's translation."
+  assert.equal(upgradeGate(legacy).dramaCues[1].en,"An editor's translation.")
   const {initialDraft,brokenChains,parseChain,pasted,change}=await load("drama/remake/model")
   assert.deepEqual(dramaLoopStats(gate),{posts:3,lines:8,reviewed:0})
   const draft=initialDraft(gate)

@@ -11,6 +11,8 @@
     "test:remake": "node e2e/drama-remake.mjs && node e2e/drama-puzzles.mjs",
     "test:loop": "node e2e/drama-loop.mjs",
     "test:films": "node e2e/drama-films.mjs",
+    "test:director": "node e2e/director.mjs",
+    "record:director": "node e2e/record-director.mjs",
     "test:finals": "node e2e/drama-finals.mjs",
     "test:adaptation": "node e2e/drama-adaptation.mjs && node e2e/drama-studio.mjs",
     "test:product": "node e2e/product-m1.mjs && node e2e/product-m2.mjs && node e2e/product-m3.mjs && node e2e/product-m4.mjs"

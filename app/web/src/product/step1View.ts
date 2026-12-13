@@ -331,6 +331,7 @@ export function renderProductMaterialsStep(project: ProjectData): string {
       <p class="font-semibold">连续录音 <strong class="text-xl text-primary">${verified}</strong> 小时</p>
       <p class="mt-1 break-all text-xs text-muted-foreground">${esc(spec!.name)}</p></div>
     <p class="col-span-2 text-sm leading-relaxed">${focus.selectedOption ? esc(focus.value) : "待机和连续录音是两项指标。选择下方口径，在矢量海报中核对英文。"}</p>
+    <button type="button" class="btn col-span-2" data-variant="outline" data-release="product">试算录音时长与短剧免费集数 · 看投放海报</button>
   </div>` : "";
   return `
     ${focus ? `<section data-runtime-focus class="mb-4 min-w-0">${renderConflict(base,focus,comparison)}</section>` : ""}

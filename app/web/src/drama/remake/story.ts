@@ -19,6 +19,7 @@ export const gateAnchors=[
   [{i:25,words:["be a Lin","choose us","be my daughter"]}]
 ]
 export const lineCount=film.lines.length
+export const hasPersonToken=(text?:string)=>!!text && /\{\{\s*PERSON_[\w-]+\s*\}\}/i.test(text)
 export const filmPath="/assets/drama/remake/films/"
 export const cleanFilm=(edition:"cn"|"us")=>filmPath+edition+"-clean.mp4"
 export const framePath=(art:number,foreign:boolean)=>filmPath+(foreign?"us":"cn")+"-"+art+".webp"
@@ -27,7 +28,7 @@ export const framePath=(art:number,foreign:boolean)=>filmPath+(foreign?"us":"cn"
 // speakers, currency, wording and cue boundaries.
 const translations=[
   "Twenty years ago, I got separated from my dad.",
-  "Chen Xiulan, a hospital cleaner, adopted me.",
+  "A hospital cleaner named Chen Xiulan took me in.",
   "I started a company on the computer she bought me.",
   "Last month, I sold it for 300 million yuan.",
   "Ms. Lin, we got your 50 million yuan donation.",
@@ -79,7 +80,7 @@ export const shots=[
   [0,"母女身世","用电脑串起养育与创业，交代捐款的来源。","养母在医院工作，女儿靠创业获得资金。","从童年回忆切到电脑与公司出售。"],
   [1,"冠名惊喜","观众先知道惊喜，家人还蒙在鼓里。","新楼以养母命名，揭牌前不让她知道。","接到院方消息后，女儿邀请母亲同行。"],
   [3,"全家福","父亲期待登上头条，家人期待新楼冠上自己的姓。","家人的猜测不能写成院方的承诺。","从请柬切到晚宴，父亲招呼女儿合影。"],
-  [4,"后门逐客","让母亲替人拍全家福，再让她从后门走。观众从两个动作看出谁被排除。","养母在镜头外掌镜，后门的说法要接得上揭牌时的反击。","先看继母把手机交给养母，再看她指向后门。"],
+  [4,"后门逐客","让母亲替人拍全家福，再让她从后门走。观众从两个动作看出谁被排除。","养母在镜头外掌镜，后门的说法要接得上揭牌时的反击。","先看手机交接，再核对台词有没有说清离场方式。"],
   [5,"父女决裂","父亲逼女儿在血缘与养育之间选择。","女儿先选择母亲，随后才被叫住。","女儿牵着母亲转身离开。"],
   [6,"捐赠揭晓","院方叫住女儿，家人才知道谁是捐赠人。","捐款金额和公司售价须与开头一致。","院方挽留母女，切到家人的反应。"],
   [7,"反问","院长叫住母女后，女儿让家人当众面对刚才的逐客令。","养母能不能留下与她的尊严是两件事。女儿要说出先前的「后门」。","反问后给继母一个反应镜头，再转向正门。"],
@@ -128,10 +129,10 @@ export const gateEditorial:Partial<Record<number,Editorial>>={
     question:"继母要她拍完后怎么离开？这件事后来是怎么被提起的？",
     local:"Then use the back door.",localReason:"Then 承接刚才的拍照指令。把拍完压进衔接词，给 back door 留出阅读时间。",
     localTradeoff:"离开方式决定第 37 句能否接上。泛化为 go home 会删掉这个信息。",
-    shot:"继母交出手机后指向后门。检查字幕里的 back door 是否对上指向和稍后的复述。",
+    shot:"继母交出手机。检查字幕里的 back door 是否对上稍后的复述。",
     remakeReason:"美式版同样保留 back door，英语对白更短，动作承担了逐客的语气。",
     remakeTradeoff:"两版有各自的指向镜头和时码。连看第 37、38 句后再决定要不要换掉这个词。",
-    remakeShot:"按美式版时码检查继母指向的出口，再回看揭牌前的复述。",
+    remakeShot:"核对美版近景能否单独交代离场方向，再回看揭牌前的复述。",
     gloss:"然后走后门。"
   },
   26:{

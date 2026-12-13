@@ -265,6 +265,22 @@ function localAgentPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [tailwindcss(), localAgentPlugin()],
+  build: {
+    chunkSizeWarningLimit: 650,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const norm = id.replace(/\\/g, "/");
+          if (norm.includes("node_modules")) return "vendor";
+          if (norm.includes("/src/product/posterPro") || norm.includes("/src/product/assets/")) return "product-poster";
+          if (norm.includes("/src/drama/remake/")) return "drama-remake";
+          if (norm.includes("/src/drama/adaptation/")) return "drama-adaptation";
+          if (norm.includes("/src/product/")) return "product-workbench";
+          if (norm.includes("/src/drama/")) return "drama-core";
+        },
+      },
+    },
+  },
   server: {
     host: "127.0.0.1",
     port: 5173,

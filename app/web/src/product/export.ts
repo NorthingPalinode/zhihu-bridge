@@ -1,4 +1,5 @@
 ﻿import { MARKET_META, store, type InsightItem, type ProductAdCopy, type ProjectData, type StepKey } from "../mock/store";
+import { downloadBlob } from "../ui/download";
 import { icon } from "../ui/icons";
 import { escapeHtml as esc } from "../views/home";
 import { wrapDialog } from "../views/modals";
@@ -298,14 +299,7 @@ export function renderProductExportModal(projectId: string, rawTab: string | nul
     </div>`, "max-w-2xl");
 }
 
-export function downloadBlob(filename: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+export { downloadBlob };
 
 function safeFilename(id: string) {
   // The letter prefix also avoids reserved Windows device names.

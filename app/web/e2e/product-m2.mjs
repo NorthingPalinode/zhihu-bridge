@@ -217,9 +217,11 @@ try {
   const project = (name) => sidebar.getByRole("link", { name });
   await landingHeader.waitFor();
   assert.equal(await sidebar.count(), 0);
-  await page.getByRole("heading", { name: /认知转译工作台/ }).waitFor();
+  await page.getByRole("heading", { name: /一个工作台，两种出海任务/ }).waitFor();
+  await page.getByRole("button", {name:"产品广告与海报",exact:true}).first().click();
+  await page.getByRole("button", {name:"上传产品资料",exact:true}).first().waitFor();
   await page.locator("footer").getByText("产品模块", { exact: true }).waitFor();
-  await landingHeader.getByRole("button", { name: "两大载体" }).click();
+  await landingHeader.getByRole("button", { name: "业务介绍" }).click();
   await page.waitForFunction(() => document.getElementById("landing-scenarios").getBoundingClientRect().top < 130);
   assert.equal(await landingHeader.evaluate((el) => el.getBoundingClientRect().top), 0);
   await landingHeader.locator("[data-theme-toggle]").click();

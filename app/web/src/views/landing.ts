@@ -1,5 +1,6 @@
 import { icon, themeIcon } from "../ui/icons";
-import { renderDramaShowcase, renderHeroDuo, renderJudgePath } from "./landingDrama";
+import { GATE_NAME } from "../drama/remake/project";
+import { featured, filmLink, renderDramaShowcase, renderHeroDuo, renderJudgePath } from "./landingDrama";
 import { renderZhihuAuthChip } from "../zhihu/auth";
 
 function renderCurvedSteppedArcSvg(): string {
@@ -220,8 +221,8 @@ function renderKanshanStage(): string {
 export function renderLanding(): string {
   const frameworkSteps = [
     { num: "01", title: "资料与设定核验", desc: "支持多份产品文档与 SRT 字幕一键上传，自动提取核心规格并支持一键全部确认。" },
-    { num: "02", title: "知乎语境转译", desc: "查找知乎讨论，对照原帖记录支持、反对和适用情境。" },
-    { num: "03", title: "当地法规与礼节排查", desc: "把表达疑点标到具体句子，检查片尾承诺和发行条件是否一致。" },
+    { num: "02", title: "知乎语境转译", desc: "结合知乎高赞海外实操回答，将中式黑话与文化梗重构为当地受众有共鸣的表达。" },
+    { num: "03", title: "当地法规与礼节排查", desc: "调用知乎站内检索与四国合规规则，在成品生成前拦截广告法违禁词与风俗红线。" },
     { num: "04", title: "英文海报与双语 SRT 交付", desc: "实时渲染多比例高清英文海报（PNG/SVG）或校验 CPS 语速的双语 SRT 字幕包。" },
   ];
 
@@ -229,23 +230,23 @@ export function renderLanding(): string {
     {
       code: "US · 北美市场",
       title: "FTC / FDA / Meta 合规引擎",
-      desc: "标出健康功效承诺、个人属性和可能引起误读的表达，供发行团队复核。",
+      desc: "自动拦截医疗级越界宣称、Personal Attributes 封户红线与欧美 DEI 文化冲突。",
     },
     {
       code: "GCC · 中东市场",
       title: "UAE 媒体准则与宗教风俗体检",
-      desc: "结合投放渠道与具体场景，核对庆祝方式、着装和承诺性表达。",
+      desc: "排查饮酒庆祝、暴露着装、绝对化承诺与当地社交礼节禁忌，一键替换得体表达。",
     },
     {
       code: "JP / EU · 日欧市场",
       title: "景品表示法与 Omnibus 指令",
-      desc: "对照资料核实排名、促销范围和计量单位，标注可能需要解释的文化细节。",
+      desc: "规避日本“行业第一”优良误认与数字 4 忌讳，自动对齐欧盟促销合规与公制单位。",
     },
   ];
 
   const stats = [
-    ["3", "种改编方式"],
-    ["2", "部短剧成片"],
+    ["2", "条出海业务线"],
+    ["4", "大目标市场"],
     ["4", "种字幕语言"],
   ];
 
@@ -253,10 +254,10 @@ export function renderLanding(): string {
   return `
     <div data-view-route="landing" class="w-full overflow-x-clip">
       <header data-landing-header class="zb-header sticky top-0 z-40">
-        <div class="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-1 px-3 sm:gap-x-3 sm:px-6 md:grid-cols-[1fr_auto_1fr]">
+        <div class="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr]">
           <a href="#/landing" hx-get="/hx/landing" hx-target="#main-view"
              class="col-start-1 row-start-1 flex min-h-14 items-center gap-2 whitespace-nowrap text-sm font-extrabold tracking-tight hover:text-primary md:min-h-16">
-            <img src="/assets/zhihu-bridge-mark.png" alt="" width="28" height="28" class="zb-brand-mark size-7" />
+            <span class="zb-brand-mark flex size-7 shrink-0 items-center justify-center rounded-lg text-white">知</span>
             <span>ZHIHU BRIDGE</span>
           </a>
           <nav class="col-span-2 col-start-1 row-start-2 mb-2 flex w-fit items-center gap-0.5 rounded-xl border border-border bg-muted/75 p-1 md:col-span-1 md:col-start-2 md:row-start-1 md:mb-0" aria-label="产品导航">
@@ -265,14 +266,12 @@ export function renderLanding(): string {
             <button type="button" data-landing-section="landing-scenarios" class="pill-nav-link cursor-pointer">两大载体</button>
             <button type="button" data-landing-section="landing-compliance" class="pill-nav-link cursor-pointer">合规引擎</button>
           </nav>
-          <div class="zb-home-controls col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-2 md:col-start-3">
+          <div class="col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-2 md:col-start-3">
             ${renderZhihuAuthChip("header")}
-            <button type="button" class="btn" data-assistant-trigger data-variant="ghost" data-size="icon-sm"
-              aria-controls="zb-assistant-panel" aria-expanded="false" aria-label="AI 小助手" title="AI 小助手">${icon("sparkles","size-4")}</button>
             <button type="button" data-theme-toggle class="btn" data-variant="ghost" data-size="icon-sm"
               aria-label="切换深浅色模式" title="切换深浅色模式">${themeIcon()}</button>
             <button type="button" hx-get="/hx/projects" hx-target="#main-view" class="btn zb-btn-glow" data-variant="primary" data-size="sm">
-              <span><span class="max-[370px]:sr-only">进入</span>工作台</span>${icon("arrowRight", "size-3.5")}
+              <span>进入工作台</span>${icon("arrowRight", "size-3.5")}
             </button>
           </div>
         </div>
@@ -286,28 +285,37 @@ export function renderLanding(): string {
           <div class="relative z-10 grid gap-10 px-6 pb-8 pt-9 sm:px-10 sm:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-8">
             <div class="min-w-0 space-y-6">
               <span class="zb-kicker inline-flex items-center gap-2 rounded-full bg-white/14 px-3 py-1.5 text-[#e6f0ff] ring-1 ring-white/15">
-                <span class="zb-live-dot" style="--dot:#4ade80" aria-hidden="true"></span>ZhihuBridge · 跨文化商业转译舱
+                <span class="zb-live-dot" style="--dot:#4ade80" aria-hidden="true"></span>短剧 · 科技产品出海
               </span>
-              <h1 class="text-[2rem] font-extrabold leading-[1.14] tracking-[-0.035em] text-white sm:text-[2.75rem]">
-                用知乎真实经验，<br />把出海翻车拦在发布前
+              <h1 class="text-[2rem] font-extrabold leading-[1.12] tracking-[-0.035em] text-white sm:text-[2.75rem]">
+                中文内容出海的<br />认知转译工作台
               </h1>
               <p class="max-w-xl text-[15px] leading-relaxed text-[#dbe8ff]">
-                面向 AI 短剧与科技产品出海的跨文化认知转译工作台。逐句核验伏笔因果、文化误读与目标市场法规红线，结合知乎直答与一线原帖依据，交付双语字幕、海外翻拍分镜与英文商业海报，并将审片判断回流知乎社区。
+                短剧台词和产品文案，直译出海最容易翻车。AI 逐句找出会被海外观众误读、会触犯当地法规的说法，每处判断附知乎原帖依据，交付双语字幕与英文海报。
               </p>
-              <div class="zb-entry-actions">
-                <button type="button" class="zb-banner-btn zb-films-open" hx-get="/hx/workbench/heir-gate/films" hx-target="#main-view"><span>看中美成片，试改第 23 句</span>${icon("arrowRight","size-4")}</button>
-                <button type="button" hx-get="/hx/workbench/heir-gate/content" hx-target="#main-view" hx-swap="innerHTML"
-                  class="zb-secondary-open-look zb-gate-original"><span>原片译制</span></button>
-                <button type="button" class="zb-secondary-open" hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML">
-                  ${icon("upload","size-4")} 上传我的剧本</button>
+              <div class="grid max-w-xl gap-2.5 sm:grid-cols-2">
+                <button type="button" ${filmLink} class="zb-hero-case zb-films-open">
+                  <span class="zb-hero-case-tag">AI 短剧字幕</span>
+                  <span class="zb-hero-case-title">${GATE_NAME}</span>
+                  <span class="zb-hero-case-sub">中美成片 · 第 26 句 · 父女逼选</span>
+                </button>
+                <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML" class="zb-hero-case">
+                  <span class="zb-hero-case-tag">产品广告与海报</span>
+                  <span class="zb-hero-case-title">钉钉 AI 录音卡首次出海北美</span>
+                  <span class="zb-hero-case-sub">逐句对账 · 合规英文海报</span>
+                </button>
               </div>
-              <button type="button" class="zb-product-open" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML">
-                <span>产品出海</span> 核对录音卡的续航文案 ${icon("arrowRight","size-3.5")}
+              <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML"
+                class="zb-banner-btn" style="min-height:2.6rem;padding:0 1.4rem;font-size:0.875rem">
+                <span>用我自己的素材开始</span>${icon("arrowRight", "size-4")}
               </button>
+              <p class="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#03112a]/55 px-3 py-2 text-[12px] font-semibold text-[#cfe1ff] ring-1 ring-white/10">
+                ${icon("sparkles", "size-3.5 text-[#9cc6ff]")}<span class="min-w-0">从知乎来，回知乎去 · 知乎社区生态闭环</span>
+              </p>
               <dl class="grid max-w-md grid-cols-3 gap-2">
-                ${stats.map(([n, label]) => `<div class="rounded-xl bg-white/[0.07] px-1.5 py-2.5 ring-1 ring-white/10 min-[360px]:px-3">
+                ${stats.map(([n, label]) => `<div class="rounded-xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-white/10">
                   <dt class="sr-only">${label}</dt>
-                  <dd><span class="zb-num block text-2xl text-white">${n}</span><span class="mt-1 block text-[11px] text-[#e6f0ff]">${label}</span></dd>
+                  <dd><span class="zb-num block text-2xl text-white">${n}</span><span class="mt-1 block text-[11px] text-[#bcd3f5]">${label}</span></dd>
                 </div>`).join("")}
               </dl>
             </div>
@@ -321,14 +329,14 @@ export function renderLanding(): string {
             ${renderKanshanStage()}
             <ol class="grid gap-3 pb-4 text-[13px] md:grid-cols-2 md:pb-0">
               <li class="rounded-xl bg-white/[0.06] p-3.5 ring-1 ring-white/10">
-                <span class="zb-kicker text-[10px] text-[#9cc6ff]">Act 1 · 翻拍</span>
-                <p class="mt-1 font-semibold text-white">换了场景，反击还痛快吗？</p>
-                <p class="mt-0.5 text-[12px] leading-relaxed text-[#bcd3f5]">同一句“走后门”，听听两版的继母怎么说。</p>
+                <span class="zb-kicker text-[10px] text-[#9cc6ff]">Act 1 · 字幕</span>
+                <p class="mt-1 font-semibold text-white">刘看山点亮左侧小屏</p>
+                <p class="mt-0.5 text-[12px] leading-relaxed text-[#bcd3f5]">短剧台词按 CPS 语速拆句，英文字幕一行行流入。</p>
               </li>
               <li class="rounded-xl bg-white/[0.06] p-3.5 ring-1 ring-white/10">
                 <span class="zb-kicker text-[10px] text-[#9cc6ff]">Act 2 · 海报</span>
-                <p class="mt-1 font-semibold text-white">广告里，数字从哪来？</p>
-                <p class="mt-0.5 text-[12px] leading-relaxed text-[#bcd3f5]">模拟稿写了 100 小时，规格写了 45 小时。回到资料核对。</p>
+                <p class="mt-1 font-semibold text-white">转身给产品盒贴上英文标签</p>
+                <p class="mt-0.5 text-[12px] leading-relaxed text-[#bcd3f5]">中文卖点经知乎共识校准，换成海外买账的表达。</p>
               </li>
             </ol>
           </div>
@@ -345,7 +353,7 @@ export function renderLanding(): string {
         <section id="landing-scenarios" class="scroll-mt-28 space-y-3 border-y border-border px-6 py-16 text-center sm:px-10 sm:py-20">
           <div class="zb-kicker text-primary">Core Capabilities</div>
           <h2 class="text-3xl font-extrabold tracking-[-0.03em] text-foreground sm:text-4xl">
-            短剧与产品共用的认知转译工作台
+            为两大出海核心载体而生
           </h2>
           <p class="mx-auto max-w-xl text-sm leading-relaxed text-muted-foreground">
             从产品资料或短剧剧本出发，完成事实核验、语境转译和合规排查，交付英文海报或双语字幕。
@@ -360,7 +368,7 @@ export function renderLanding(): string {
               中文产品资料<br />一键生成英文海报
             </h3>
             <p class="text-sm leading-relaxed text-muted-foreground">
-              多选上传产品说明书或投放初稿，自动核验参数事实、标出需要人工核对的市场与渠道要求，并在工作台内生成 4:5、1:1、16:9 高清英文海报：矢量版式即点即改，也可调用 Seedream 生成 AI 商业海报（支持 PNG / SVG / PDF 下载）。
+              多选上传产品说明书或投放初稿，自动核验参数事实、排查北美/中东/日欧广告法红线，并在工作台内生成 4:5、1:1、16:9 高清英文海报：矢量版式即点即改，也可调用 Seedream 生成 AI 商业海报（支持 PNG / SVG / PDF 下载）。
             </p>
             <div class="flex flex-wrap items-center gap-3 pt-1">
               <button type="button" hx-get="/hx/modal/new-project?scenario=product" hx-target="#modal-root" hx-swap="innerHTML"
@@ -382,32 +390,31 @@ export function renderLanding(): string {
         <section class="grid border-b border-border md:grid-cols-2">
           <div class="zb-stage order-2 flex items-center justify-center border-t border-border p-8 sm:p-10 md:order-1 md:border-t-0 md:border-r">
             <figure class="relative w-56 overflow-hidden rounded-2xl shadow-[0_24px_48px_-18px_rgba(3,17,42,0.55)] ring-1 ring-black/5 sm:w-64">
-              <img src="/assets/drama/remake/films/us.webp" width="720" height="1280" loading="lazy" decoding="async"
-                alt="《豪门认亲：别动我保洁养母》美式版母女合影"
+              <img src="${featured.scene}" width="720" height="1280" loading="lazy" decoding="async"
+                alt="${GATE_NAME}美版第 26 句，父亲在晚宴上逼女儿做选择"
                 class="aspect-[9/16] h-auto w-full object-cover" />
               <figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-4 pb-4 pt-10 text-left">
                 <span class="block text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9cc6ff]">EP08 · US · TikTok</span>
                 <span class="mt-1 block text-lg font-extrabold leading-tight text-white">The Front Door</span>
-                <span class="mt-0.5 block text-[11px] text-white/75">《豪门认亲：别动我保洁养母》· 46 句对照</span>
+                <span class="mt-0.5 block text-[11px] text-white/75">${GATE_NAME} · 46 句</span>
               </figcaption>
             </figure>
           </div>
           <div class="order-1 flex flex-col justify-center space-y-5 p-8 sm:p-12 md:order-2">
-            <span class="zb-chip zb-tone-info zb-chip-mono w-fit">SCENARIO 02 · AI短剧</span>
+            <span class="zb-chip zb-tone-info zb-chip-mono w-fit">SCENARIO 02 · AI 短剧字幕</span>
             <h3 class="text-2xl font-extrabold leading-snug tracking-[-0.02em] text-foreground sm:text-[28px]">
-              一场戏，两种做法。<br />原片译制与海外翻拍
+              短剧剧本与 SRT 字幕<br />文化爽点重构与礼节排雷
             </h3>
             <p class="text-sm leading-relaxed text-muted-foreground">
-              上传剧本或字幕，在同一项目里核对人物、知乎线索与市场风险。第四步可按原片时码精修译文，也能为海外翻拍重写冲突，检查改动影响了哪几集。
+              上传标准 .srt 字幕或中文剧本，AI 通读全剧找出直译会翻车的成语、网络黑话与文化禁忌，每处附知乎依据；在竖屏放映厅里按真实时间轴预览四个市场的字幕，导出双语 SRT、VTT 与 9:16 ASS。
             </p>
             <div class="flex flex-wrap items-center gap-3 pt-1">
               <button type="button" hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML"
                 class="btn zb-btn-glow" data-variant="primary" data-size="sm">
-                <span>新建 AI短剧项目</span>${icon("arrowRight", "size-3.5")}
+                <span>新建 AI 短剧项目</span>${icon("arrowRight", "size-3.5")}
               </button>
-              <button type="button" hx-get="/hx/workbench/heir-gate/remake" hx-target="#main-view" hx-swap="innerHTML"
-                class="btn zb-remake-open" data-variant="ghost" data-size="sm">拆解翻拍稿</button>
-              <button type="button" class="btn zb-demo-open" data-variant="ghost" data-size="sm" hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view">原版 34 句示例</button>
+              <button type="button" ${filmLink}
+                class="btn" data-variant="ghost" data-size="sm">体验示例</button>
             </div>
           </div>
         </section>
@@ -416,14 +423,14 @@ export function renderLanding(): string {
         <section class="border-b border-border">
           <div class="space-y-2 border-b border-border px-6 py-14 text-center sm:px-10">
             <h2 class="text-2xl font-extrabold tracking-[-0.025em] text-foreground sm:text-3xl">标准四步惯用流程</h2>
-            <p class="text-sm text-muted-foreground">确认剧情和产品事实，核对来源，最后由你决定哪些改动可以交付。</p>
+            <p class="text-sm text-muted-foreground">每一步均由 AI 引擎与知乎站内检索驱动，未生成阶段严格锁定，确保交付可追溯。</p>
           </div>
           <div class="grid md:grid-cols-12">
             <div class="flex flex-col justify-between border-b border-border bg-[var(--navy)] p-8 text-white sm:p-10 md:col-span-5 md:border-r md:border-b-0">
               <div class="space-y-3">
                 <div class="zb-kicker text-[#9cc6ff]">Workflow Protocol</div>
                 <h3 class="text-xl font-bold leading-snug">
-                  从原始中文素材到可复核的海外版本
+                  从原始中文素材到合规海外成品的确定性流水线
                 </h3>
                 <p class="text-xs leading-relaxed text-[#bcd3f5]">
                   新建项目后自动落入第一步，确认事实后点击底部「下一步」依次解锁知乎转译、法规礼节排查与最终成品工作台。
@@ -453,7 +460,7 @@ export function renderLanding(): string {
         <section id="landing-compliance" class="scroll-mt-28">
           <div class="space-y-2 border-b border-border px-6 py-14 text-center sm:px-10">
             <h2 class="text-2xl font-extrabold tracking-[-0.025em] text-foreground sm:text-3xl">四大目标市场双引擎排查</h2>
-            <p class="text-sm text-muted-foreground">按目标地区切换规则与文化提醒。平台政策和实际发行要求请另外核实。</p>
+            <p class="text-sm text-muted-foreground">按目标地区动态切换广告法条款与 5 维文化礼节清单，并关联知乎原回答链接。</p>
           </div>
           <div class="grid gap-4 p-4 sm:p-6 md:grid-cols-3">
             ${markets.map((m) => `
@@ -472,7 +479,7 @@ export function renderLanding(): string {
                 <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML" class="zb-banner-btn" style="min-height:2.75rem;padding:0 1.5rem;font-size:0.875rem">
                   <span>进入项目看板</span>${icon("arrowRight", "size-4")}
                 </button>
-                <button type="button" hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML"
+                <button type="button" hx-get="/hx/modal/new-project?scenario=product" hx-target="#modal-root" hx-swap="innerHTML"
                   class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[0.65rem] bg-white/10 px-5 text-sm font-semibold text-white ring-1 ring-white/30 transition-colors hover:bg-white/18">
                   ${icon("plus", "size-4")}<span>直接新建项目</span>
                 </button>
@@ -485,11 +492,11 @@ export function renderLanding(): string {
         <div class="mx-auto grid max-w-5xl gap-8 px-6 py-12 sm:grid-cols-12">
           <div class="space-y-3 sm:col-span-6">
             <div class="flex items-center gap-2.5 font-semibold text-white">
-              <img src="/assets/zhihu-bridge-mark.png" alt="" width="24" height="24" class="zb-brand-mark size-6" />
+              <span class="zb-brand-mark flex size-6 items-center justify-center rounded text-xs font-bold text-white">知</span>
               <span class="text-sm tracking-wide">ZHIHU BRIDGE</span>
             </div>
             <p class="max-w-sm text-xs leading-relaxed text-[#8a97ac]">
-              基于知乎社区真实语境的跨文化出海认知转译工作台。从AI短剧的原片译制与海外翻拍，到产品广告与海报的事实核验。
+              基于知乎社区真实语境的跨文化出海认知转译工作台。专注产品广告海报、AI 短剧双语字幕与目标市场法规礼节排查。
             </p>
             <p class="pt-2 text-[11px] text-[#64748b]">Zhihu Bridge © 2026 · Vite + HTMX + Basecoat (shadcn/ui)</p>
           </div>
@@ -500,7 +507,7 @@ export function renderLanding(): string {
               <button type="button" data-landing-section="hero-interactive-zone" class="cursor-pointer text-left transition-colors hover:text-white">产品功能概览</button>
               <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">项目进度看板</button>
               <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">产品海报示例</button>
-              <button type="button" hx-get="/hx/workbench/heir-gate/materials" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">AI短剧示例</button>
+              <button type="button" ${filmLink} class="cursor-pointer text-left transition-colors hover:text-white">AI 短剧示例</button>
             </div>
           </div>
 

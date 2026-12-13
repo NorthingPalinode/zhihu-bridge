@@ -4,6 +4,7 @@ import { GATE, position } from "./project"
 import { clock } from "./timeline"
 import film from "./films.json"
 import "./films.css"
+import { openSample } from "./director"
 
 const { lines, scenes, durationMs } = film
 const editions = ["cn", "us"] as const
@@ -18,7 +19,7 @@ const play = glyph("M3 1.5v13l11-6.5z")+"播放"
 const pause = glyph("M3 2h3.5v12H3z M9.5 2H13v12H9.5z")+"暂停"
 // The two soundtracks share the picture edit, not every speech boundary.
 const highlights = [
-  {from:21,through:22,label:"被赶去走后门"},
+  {from:21,through:22,label:"养母被排挤"},
   {from:36,through:39,label:"正门揭牌"},
   {from:41,through:45,label:"谁进全家福"}
 ].map(({from,through,label})=>({
@@ -45,10 +46,11 @@ const body = () => `<div class="rm-wrap film-box">
     <section class="film-dialogue" aria-label="中英台词对照">
       <header><strong>逐句对照</strong><select aria-label="定位片段">${scenes.map((s,i)=>`<option value="${i}">${num(i+1)}　${e(s.labelZh)}</option>`).join("")}</select></header>
       <div class="film-case">
-        <strong>删掉「后门」，反击还成立吗？</strong>
+        <strong>谁能站进这张全家福？</strong>
         <div><button class="rm-btn" data-highlights>连看三段</button>
-        <button class="rm-btn blue" data-try-line>试改第 23 句 →</button></div>
-        <small data-chapter role="status">后门逐客 → 正门揭牌 → 母女合影</small>
+        <button class="rm-btn" data-try-line>试改第 23 句 →</button>
+        <button class="rm-btn blue" data-film-desk>改戏试映室</button></div>
+        <small data-chapter role="status">养母被排挤 → 女儿揭牌 → 母女合影</small>
       </div>
       <div class="film-lines">${lines.map(({cn,us},i)=>`<button data-line="${i}">
         <span><b>${num(i+1)}</b>${e(cn.speaker)} · ${e(us.speaker)}<time></time></span>
@@ -82,6 +84,7 @@ const body = () => `<div class="rm-wrap film-box">
 
 let detach = () => {}
 export function mountFilms(view:HTMLElement) {
+  if(!view.isConnected)return
   detach()
   const host = view.querySelector<HTMLElement>("#gate-films")
   if (!host) return
@@ -106,7 +109,7 @@ export function mountFilms(view:HTMLElement) {
   function setChapter(i:number){
     chapter=i
     el("[data-highlights]").textContent=i<0?"连看三段":"退出连看"
-    el("[data-chapter]").textContent=i<0?"后门逐客 → 正门揭牌 → 母女合影":`第 ${i+1} / 3 段 · ${highlights[i].label}`
+    el("[data-chapter]").textContent=i<0?"养母被排挤 → 女儿揭牌 → 母女合影":`第 ${i+1} / 3 段 · ${highlights[i].label}`
   }
   let inCue=false
   function paint(ms:number,force=false) {
@@ -239,6 +242,10 @@ export function mountFilms(view:HTMLElement) {
     seek(highlights[0].start,true)
     start()
   }
+  el("[data-film-desk]").onclick=()=>{
+    stop();setChapter(-1)
+    openSample(current()===0?25:Math.max(0,active))
+  }
   el("[data-try-line]").onclick=()=>{
     stop()
     setChapter(-1)
@@ -298,4 +305,7 @@ export function mountFilms(view:HTMLElement) {
     URL.revokeObjectURL(timelineUrl)
     detach=()=>{}
   }
+  document.addEventListener("htmx:afterSwap",()=>{
+    if(!host.isConnected)detach()
+  },{signal})
 }
