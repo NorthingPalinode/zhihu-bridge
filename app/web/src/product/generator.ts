@@ -49,7 +49,11 @@ function factText(fact: FactItem, hasTitanium: boolean): string {
     return weight + (hasTitanium && /钛合金|titanium|重量冲突/i.test(scope) ? " titanium body" : " product weight") + (size ? " (size " + (size[1] || size[2]) + ")" : "");
   }
   if (metric("runtime") && !/待.{0,12}测试|实测中|计划|expected/i.test(value)) {
+    // Preserve the editor's chosen metric. Recording and standby describe different tests.
+    if (/\b(?:continuous recording|standby)\b/i.test(value) && english(value)) return english(value);
     const runtime = quantities.find((quantity) => quantity.metric === "runtime")!.display;
+    if (/连续录音|连续录制/.test(value)) return "Up to " + runtime + " of continuous recording";
+    if (/待机/.test(value)) return "Up to " + runtime + " of standby";
     return (/[实]测|lab.test/i.test(value) ? "Lab-tested for " : "Rated for ") + runtime + " of " + (/播放|playback/i.test(value) ? "playback" : "battery life");
   }
   const pump = value.match(/(\d+(?:\.\d+)?)\s*bar\b/i);

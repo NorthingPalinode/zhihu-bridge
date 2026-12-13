@@ -1,0 +1,1270 @@
+{
+  "durationMs": 118917,
+  "scenes": [
+    {
+      "startMs": 0,
+      "endMs": 14792,
+      "labelZh": "谁把我养大"
+    },
+    {
+      "startMs": 14792,
+      "endMs": 28708,
+      "labelZh": "给妈妈的惊喜"
+    },
+    {
+      "startMs": 28708,
+      "endMs": 30458,
+      "labelZh": "请柬转场"
+    },
+    {
+      "startMs": 30458,
+      "endMs": 44458,
+      "labelZh": "这楼，总该姓林了吧？"
+    },
+    {
+      "startMs": 44458,
+      "endMs": 57583,
+      "labelZh": "拍完走后门"
+    },
+    {
+      "startMs": 57583,
+      "endMs": 72083,
+      "labelZh": "想进林家，就跟她断了"
+    },
+    {
+      "startMs": 72083,
+      "endMs": 83708,
+      "labelZh": "林总，留步"
+    },
+    {
+      "startMs": 83708,
+      "endMs": 85917,
+      "labelZh": "女儿反问"
+    },
+    {
+      "startMs": 85917,
+      "endMs": 86625,
+      "labelZh": "继母反应"
+    },
+    {
+      "startMs": 86625,
+      "endMs": 88708,
+      "labelZh": "后门"
+    },
+    {
+      "startMs": 88708,
+      "endMs": 100917,
+      "labelZh": "正门揭牌"
+    },
+    {
+      "startMs": 100917,
+      "endMs": 114250,
+      "labelZh": "给我们娘俩拍一张"
+    },
+    {
+      "startMs": 114250,
+      "endMs": 118917,
+      "labelZh": "合影留念"
+    }
+  ],
+  "lines": [
+    {
+      "cn": {
+        "index": 1,
+        "startMs": 30,
+        "endMs": 3070,
+        "speaker": "林晚（旁白）",
+        "speechStartMs": 148,
+        "speechEndMs": 2881,
+        "zh": "二十年前，我和亲爸走散了。",
+        "cueIndices": [
+          1
+        ]
+      },
+      "us": {
+        "index": 1,
+        "startMs": 320,
+        "endMs": 2860,
+        "speaker": "Evelyn (V.O.)",
+        "speechStartMs": 445,
+        "speechEndMs": 2665,
+        "en": "I lost my birth family twenty years ago.",
+        "cueIndices": [
+          1
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 2,
+        "startMs": 3810,
+        "endMs": 6940,
+        "speaker": "林晚（旁白）",
+        "speechStartMs": 3934,
+        "speechEndMs": 6746,
+        "zh": "在医院做保洁的陈秀兰，收养了我。",
+        "cueIndices": [
+          2
+        ]
+      },
+      "us": {
+        "index": 2,
+        "startMs": 3660,
+        "endMs": 7320,
+        "speaker": "Evelyn (V.O.)",
+        "speechStartMs": 3775,
+        "speechEndMs": 7125,
+        "en": "Rosa Reyes, a hospital cleaner, took me in.",
+        "cueIndices": [
+          2
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 3,
+        "startMs": 8220,
+        "endMs": 11060,
+        "speaker": "林晚（旁白）",
+        "speechStartMs": 8339,
+        "speechEndMs": 10866,
+        "zh": "我用她买的电脑，开了家公司。",
+        "cueIndices": [
+          3
+        ]
+      },
+      "us": {
+        "index": 3,
+        "startMs": 8160,
+        "endMs": 10820,
+        "speaker": "Evelyn (V.O.)",
+        "speechStartMs": 8275,
+        "speechEndMs": 10615,
+        "en": "I built a company on the computer she bought me.",
+        "cueIndices": [
+          3
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 4,
+        "startMs": 11680,
+        "endMs": 14800,
+        "speaker": "林晚（旁白）",
+        "speechStartMs": 11801,
+        "speechEndMs": 14692,
+        "zh": "上个月，我把公司卖了三个亿。",
+        "cueIndices": [
+          4
+        ]
+      },
+      "us": {
+        "index": 4,
+        "startMs": 11480,
+        "endMs": 14720,
+        "speaker": "Evelyn (V.O.)",
+        "speechStartMs": 11595,
+        "speechEndMs": 14525,
+        "en": "I sold it for $300 million.",
+        "cueIndices": [
+          4
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 5,
+        "startMs": 14800,
+        "endMs": 17150,
+        "speaker": "周院长",
+        "speechStartMs": 14904,
+        "speechEndMs": 16959,
+        "zh": "林总，您捐的五千万到账了。",
+        "cueIndices": [
+          5
+        ]
+      },
+      "us": {
+        "index": 5,
+        "startMs": 14770,
+        "endMs": 17350,
+        "speaker": "James",
+        "speechStartMs": 14892,
+        "speechEndMs": 17152,
+        "en": "Mrs. Reyes, thank you for the $50 million.",
+        "cueIndices": [
+          5
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 6,
+        "startMs": 17380,
+        "endMs": 19260,
+        "speaker": "周院长",
+        "speechStartMs": 17503,
+        "speechEndMs": 18788,
+        "zh": "新楼就用您母亲的名字。",
+        "cueIndices": [
+          6
+        ]
+      },
+      "us": {
+        "index": 6,
+        "startMs": 17430,
+        "endMs": 19520,
+        "speaker": "James",
+        "speechStartMs": 17552,
+        "speechEndMs": 19012,
+        "en": "We're naming the new wing after your mother.",
+        "cueIndices": [
+          6
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 7,
+        "startMs": 19710,
+        "endMs": 21030,
+        "speaker": "林晚",
+        "speechStartMs": 19830,
+        "speechEndMs": 20871,
+        "zh": "先瞒着我妈。",
+        "cueIndices": [
+          7
+        ]
+      },
+      "us": {
+        "index": 7,
+        "startMs": 20030,
+        "endMs": 20910,
+        "speaker": "Evelyn",
+        "speechStartMs": 20152,
+        "speechEndMs": 20742,
+        "en": "Don't tell Mom.",
+        "cueIndices": [
+          7
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 8,
+        "startMs": 21040,
+        "endMs": 22120,
+        "speaker": "林晚",
+        "speechStartMs": 21162,
+        "speechEndMs": 21875,
+        "zh": "给她个惊喜。",
+        "cueIndices": [
+          8
+        ]
+      },
+      "us": {
+        "index": 8,
+        "startMs": 20910,
+        "endMs": 22060,
+        "speaker": "Evelyn",
+        "speechStartMs": 21032,
+        "speechEndMs": 21862,
+        "en": "It's a surprise.",
+        "cueIndices": [
+          8
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 9,
+        "startMs": 22790,
+        "endMs": 24670,
+        "speaker": "陈秀兰",
+        "speechStartMs": 22907,
+        "speechEndMs": 24389,
+        "zh": "你亲爸好不容易认回你。",
+        "cueIndices": [
+          9
+        ]
+      },
+      "us": {
+        "index": 9,
+        "startMs": 23930,
+        "endMs": 25980,
+        "speaker": "Rosa",
+        "speechStartMs": 24052,
+        "speechEndMs": 25812,
+        "en": "Your birth dad finally found you.",
+        "cueIndices": [
+          9
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 10,
+        "startMs": 24890,
+        "endMs": 25810,
+        "speaker": "陈秀兰",
+        "speechStartMs": 25009,
+        "speechEndMs": 25769,
+        "zh": "妈就不去了。",
+        "cueIndices": [
+          10
+        ]
+      },
+      "us": {
+        "index": 10,
+        "startMs": 25980,
+        "endMs": 26830,
+        "speaker": "Rosa",
+        "speechStartMs": 26102,
+        "speechEndMs": 26742,
+        "en": "I'll stay home.",
+        "cueIndices": [
+          10
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 11,
+        "startMs": 25810,
+        "endMs": 27400,
+        "speaker": "林晚",
+        "speechStartMs": 25844,
+        "speechEndMs": 27213,
+        "zh": "妈，咱俩一起去。",
+        "cueIndices": [
+          11
+        ]
+      },
+      "us": {
+        "index": 11,
+        "startMs": 26830,
+        "endMs": 28450,
+        "speaker": "Evelyn",
+        "speechStartMs": 26892,
+        "speechEndMs": 28252,
+        "en": "Mom, you're my family.",
+        "cueIndices": [
+          11
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 12,
+        "startMs": 30970,
+        "endMs": 33110,
+        "speaker": "方琴",
+        "speechStartMs": 31087,
+        "speechEndMs": 32917,
+        "zh": "咱林家捐了三十年。",
+        "cueIndices": [
+          12
+        ]
+      },
+      "us": {
+        "index": 12,
+        "startMs": 32130,
+        "endMs": 33920,
+        "speaker": "Victoria",
+        "speechStartMs": 32252,
+        "speechEndMs": 33902,
+        "en": "Thirty years of donations.",
+        "cueIndices": [
+          12
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 13,
+        "startMs": 33240,
+        "endMs": 35580,
+        "speaker": "方琴",
+        "speechStartMs": 33365,
+        "speechEndMs": 35391,
+        "zh": "这楼，总该姓林了吧？",
+        "cueIndices": [
+          13
+        ]
+      },
+      "us": {
+        "index": 13,
+        "startMs": 33920,
+        "endMs": 35980,
+        "speaker": "Victoria",
+        "speechStartMs": 33932,
+        "speechEndMs": 35912,
+        "en": "That building better have our name on it.",
+        "cueIndices": [
+          13
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 14,
+        "startMs": 36160,
+        "endMs": 37880,
+        "speaker": "林建成",
+        "speechStartMs": 36277,
+        "speechEndMs": 37690,
+        "zh": "我闺女也认回来了。",
+        "cueIndices": [
+          14
+        ]
+      },
+      "us": {
+        "index": 14,
+        "startMs": 35980,
+        "endMs": 37620,
+        "speaker": "Richard",
+        "speechStartMs": 36032,
+        "speechEndMs": 37562,
+        "en": "And my long-lost daughter's coming.",
+        "cueIndices": [
+          14
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 15,
+        "startMs": 38210,
+        "endMs": 39640,
+        "speaker": "林建成",
+        "speechStartMs": 38332,
+        "speechEndMs": 39452,
+        "zh": "明天准上头条。",
+        "cueIndices": [
+          15
+        ]
+      },
+      "us": {
+        "index": 15,
+        "startMs": 37620,
+        "endMs": 38940,
+        "speaker": "Richard",
+        "speechStartMs": 37662,
+        "speechEndMs": 38742,
+        "en": "We'll make the front page.",
+        "cueIndices": [
+          15
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 16,
+        "startMs": 39910,
+        "endMs": 40680,
+        "speaker": "林建成",
+        "speechStartMs": 40027,
+        "speechEndMs": 40495,
+        "zh": "小晚！",
+        "cueIndices": [
+          16
+        ]
+      },
+      "us": {
+        "index": 16,
+        "startMs": 39870,
+        "endMs": 40830,
+        "speaker": "Richard",
+        "speechStartMs": 39992,
+        "speechEndMs": 40642,
+        "en": "Evelyn!",
+        "cueIndices": [
+          16
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 17,
+        "startMs": 40780,
+        "endMs": 42220,
+        "speaker": "林建成",
+        "speechStartMs": 40904,
+        "speechEndMs": 42033,
+        "zh": "来，拍全家福！",
+        "cueIndices": [
+          17
+        ]
+      },
+      "us": {
+        "index": 17,
+        "startMs": 40850,
+        "endMs": 42190,
+        "speaker": "Richard",
+        "speechStartMs": 40972,
+        "speechEndMs": 41992,
+        "en": "Family photo!",
+        "cueIndices": [
+          17
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 18,
+        "startMs": 44540,
+        "endMs": 46260,
+        "speaker": "方琴",
+        "speechStartMs": 44655,
+        "speechEndMs": 45871,
+        "zh": "你在这儿刷马桶的吧？",
+        "cueIndices": [
+          18
+        ]
+      },
+      "us": {
+        "index": 18,
+        "startMs": 44840,
+        "endMs": 46420,
+        "speaker": "Victoria",
+        "speechStartMs": 44955,
+        "speechEndMs": 46225,
+        "en": "You scrub toilets here.",
+        "cueIndices": [
+          18
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 19,
+        "startMs": 46520,
+        "endMs": 48400,
+        "speaker": "方琴",
+        "speechStartMs": 46635,
+        "speechEndMs": 48125,
+        "zh": "记者问，就说你是保姆。",
+        "cueIndices": [
+          19
+        ]
+      },
+      "us": {
+        "index": 19,
+        "startMs": 46480,
+        "endMs": 48320,
+        "speaker": "Victoria",
+        "speechStartMs": 46605,
+        "speechEndMs": 48125,
+        "en": "Tell the press you were her nanny.",
+        "cueIndices": [
+          19
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 20,
+        "startMs": 48520,
+        "endMs": 50030,
+        "speaker": "陈秀兰",
+        "speechStartMs": 48635,
+        "speechEndMs": 49842,
+        "zh": "可我是她妈呀。",
+        "cueIndices": [
+          20
+        ]
+      },
+      "us": {
+        "index": 20,
+        "startMs": 49240,
+        "endMs": 50580,
+        "speaker": "Rosa",
+        "speechStartMs": 49355,
+        "speechEndMs": 50425,
+        "en": "But I'm her mother.",
+        "cueIndices": [
+          20
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 21,
+        "startMs": 50550,
+        "endMs": 52580,
+        "speaker": "方琴",
+        "speechStartMs": 50672,
+        "speechEndMs": 52388,
+        "zh": "疼她，就别给她丢人。",
+        "cueIndices": [
+          21
+        ]
+      },
+      "us": {
+        "index": 21,
+        "startMs": 50580,
+        "endMs": 52420,
+        "speaker": "Victoria",
+        "speechStartMs": 50695,
+        "speechEndMs": 52215,
+        "en": "Then spare her the embarrassment.",
+        "cueIndices": [
+          21
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 22,
+        "startMs": 53920,
+        "endMs": 55440,
+        "speaker": "方琴",
+        "speechStartMs": 54039,
+        "speechEndMs": 55227,
+        "zh": "给我们拍张全家福。",
+        "cueIndices": [
+          22
+        ]
+      },
+      "us": {
+        "index": 22,
+        "startMs": 53500,
+        "endMs": 54920,
+        "speaker": "Victoria",
+        "speechStartMs": 53615,
+        "speechEndMs": 54715,
+        "en": "Take our family picture.",
+        "cueIndices": [
+          22
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 23,
+        "startMs": 55500,
+        "endMs": 56590,
+        "speaker": "方琴",
+        "speechStartMs": 55623,
+        "speechEndMs": 56397,
+        "zh": "拍完走后门。",
+        "cueIndices": [
+          23
+        ]
+      },
+      "us": {
+        "index": 23,
+        "startMs": 55140,
+        "endMs": 56500,
+        "speaker": "Victoria",
+        "speechStartMs": 55265,
+        "speechEndMs": 56295,
+        "en": "Then use the back door.",
+        "cueIndices": [
+          23
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 24,
+        "startMs": 57670,
+        "endMs": 59320,
+        "speaker": "林晚",
+        "speechStartMs": 57791,
+        "speechEndMs": 59126,
+        "zh": "她养了我二十年！",
+        "cueIndices": [
+          24
+        ]
+      },
+      "us": {
+        "index": 24,
+        "startMs": 58100,
+        "endMs": 59280,
+        "speaker": "Evelyn",
+        "speechStartMs": 58223,
+        "speechEndMs": 59133,
+        "en": "She raised me.",
+        "cueIndices": [
+          24
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 25,
+        "startMs": 59470,
+        "endMs": 61670,
+        "speaker": "林晚",
+        "speechStartMs": 59590,
+        "speechEndMs": 61518,
+        "zh": "爸，您就看着她受这委屈？",
+        "cueIndices": [
+          25
+        ]
+      },
+      "us": {
+        "index": 25,
+        "startMs": 59280,
+        "endMs": 61060,
+        "speaker": "Evelyn",
+        "speechStartMs": 59383,
+        "speechEndMs": 60863,
+        "en": "How can you humiliate her?",
+        "cueIndices": [
+          25
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 26,
+        "startMs": 61680,
+        "endMs": 63760,
+        "speaker": "林建成",
+        "speechStartMs": 61805,
+        "speechEndMs": 63565,
+        "zh": "想进林家，就跟她断了！",
+        "cueIndices": [
+          26
+        ]
+      },
+      "us": {
+        "index": 26,
+        "startMs": 61360,
+        "endMs": 63430,
+        "speaker": "Richard",
+        "speechStartMs": 61483,
+        "speechEndMs": 63233,
+        "en": "Be my daughter or leave with the maid.",
+        "cueIndices": [
+          26
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 27,
+        "startMs": 63800,
+        "endMs": 65890,
+        "speaker": "林晚",
+        "speechStartMs": 63920,
+        "speechEndMs": 65700,
+        "zh": "爸，您把我弄丢了。",
+        "cueIndices": [
+          27
+        ]
+      },
+      "us": {
+        "index": 27,
+        "startMs": 63890,
+        "endMs": 65230,
+        "speaker": "Evelyn",
+        "speechStartMs": 64013,
+        "speechEndMs": 65033,
+        "en": "You lost me, Dad.",
+        "cueIndices": [
+          27
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 28,
+        "startMs": 66780,
+        "endMs": 68180,
+        "speaker": "林晚",
+        "speechStartMs": 66896,
+        "speechEndMs": 67924,
+        "zh": "她给了我一个家。",
+        "cueIndices": [
+          28
+        ]
+      },
+      "us": {
+        "index": 28,
+        "startMs": 65690,
+        "endMs": 66980,
+        "speaker": "Evelyn",
+        "speechStartMs": 65813,
+        "speechEndMs": 66783,
+        "en": "She gave me a home.",
+        "cueIndices": [
+          28
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 29,
+        "startMs": 69040,
+        "endMs": 70420,
+        "speaker": "林晚",
+        "speechStartMs": 69160,
+        "speechEndMs": 70228,
+        "zh": "妈，咱走。",
+        "cueIndices": [
+          29
+        ]
+      },
+      "us": {
+        "index": 29,
+        "startMs": 68990,
+        "endMs": 69930,
+        "speaker": "Evelyn",
+        "speechStartMs": 69113,
+        "speechEndMs": 69733,
+        "en": "Let's go, Mom.",
+        "cueIndices": [
+          29
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 30,
+        "startMs": 72450,
+        "endMs": 73660,
+        "speaker": "周院长",
+        "speechStartMs": 72573,
+        "speechEndMs": 73473,
+        "zh": "林总，留步！",
+        "cueIndices": [
+          30
+        ]
+      },
+      "us": {
+        "index": 30,
+        "startMs": 72100,
+        "endMs": 73640,
+        "speaker": "James",
+        "speechStartMs": 72223,
+        "speechEndMs": 73443,
+        "en": "Miss Reyes, wait!",
+        "cueIndices": [
+          30
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 31,
+        "startMs": 74580,
+        "endMs": 76150,
+        "speaker": "周院长",
+        "speechStartMs": 74700,
+        "speechEndMs": 75957,
+        "zh": "您捐了五千万！",
+        "cueIndices": [
+          31
+        ]
+      },
+      "us": {
+        "index": 31,
+        "startMs": 74210,
+        "endMs": 75900,
+        "speaker": "James",
+        "speechStartMs": 74333,
+        "speechEndMs": 75893,
+        "en": "You donated $50 million.",
+        "cueIndices": [
+          31
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 32,
+        "startMs": 76390,
+        "endMs": 78320,
+        "speaker": "周院长",
+        "speechStartMs": 76511,
+        "speechEndMs": 78133,
+        "zh": "您走了，谁来揭牌呀？",
+        "cueIndices": [
+          32
+        ]
+      },
+      "us": {
+        "index": 32,
+        "startMs": 75900,
+        "endMs": 77650,
+        "speaker": "James",
+        "speechStartMs": 75903,
+        "speechEndMs": 77453,
+        "en": "You can't miss the unveiling!",
+        "cueIndices": [
+          32
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 33,
+        "startMs": 78660,
+        "endMs": 79640,
+        "speaker": "林建成",
+        "speechStartMs": 78776,
+        "speechEndMs": 79449,
+        "zh": "我闺女？",
+        "cueIndices": [
+          33
+        ]
+      },
+      "us": {
+        "index": 33,
+        "startMs": 78050,
+        "endMs": 79390,
+        "speaker": "Richard",
+        "speechStartMs": 78173,
+        "speechEndMs": 79243,
+        "en": "My daughter?",
+        "cueIndices": [
+          33
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 34,
+        "startMs": 80330,
+        "endMs": 81990,
+        "speaker": "方琴",
+        "speechStartMs": 80448,
+        "speechEndMs": 81893,
+        "zh": "她不就一写代码的吗？",
+        "cueIndices": [
+          34
+        ]
+      },
+      "us": {
+        "index": 34,
+        "startMs": 79390,
+        "endMs": 81540,
+        "speaker": "Victoria",
+        "speechStartMs": 79503,
+        "speechEndMs": 81363,
+        "en": "She's a programmer!",
+        "cueIndices": [
+          34
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 35,
+        "startMs": 81990,
+        "endMs": 83690,
+        "speaker": "周院长",
+        "speechStartMs": 82091,
+        "speechEndMs": 83407,
+        "zh": "她的公司卖了三个亿。",
+        "cueIndices": [
+          35
+        ]
+      },
+      "us": {
+        "index": 35,
+        "startMs": 81550,
+        "endMs": 83770,
+        "speaker": "James",
+        "speechStartMs": 81673,
+        "speechEndMs": 83573,
+        "en": "She sold her company for $300 million.",
+        "cueIndices": [
+          35
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 36,
+        "startMs": 84940,
+        "endMs": 86040,
+        "speaker": "林晚",
+        "speechStartMs": 85061,
+        "speechEndMs": 85846,
+        "zh": "我妈能留了？",
+        "cueIndices": [
+          36
+        ]
+      },
+      "us": {
+        "index": 36,
+        "startMs": 84880,
+        "endMs": 86050,
+        "speaker": "Evelyn",
+        "speechStartMs": 84997,
+        "speechEndMs": 85847,
+        "en": "Can Mom stay now?",
+        "cueIndices": [
+          36
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 37,
+        "startMs": 86690,
+        "endMs": 88880,
+        "speaker": "林晚",
+        "speechStartMs": 86810,
+        "speechEndMs": 88690,
+        "zh": "刚才，您让我妈走后门。",
+        "cueIndices": [
+          37
+        ]
+      },
+      "us": {
+        "index": 37,
+        "startMs": 86660,
+        "endMs": 88800,
+        "speaker": "Evelyn",
+        "speechStartMs": 86785,
+        "speechEndMs": 88595,
+        "en": "You told my mom to use the back door.",
+        "cueIndices": [
+          37
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 38,
+        "startMs": 89270,
+        "endMs": 93040,
+        "speaker": "林晚",
+        "speechStartMs": 89392,
+        "speechEndMs": 92715,
+        "zh": "往后您再走正门，都得从我妈的名字底下过。",
+        "cueIndices": [
+          38,
+          39
+        ]
+      },
+      "us": {
+        "index": 38,
+        "startMs": 89650,
+        "endMs": 93560,
+        "speaker": "Evelyn",
+        "speechStartMs": 89767,
+        "speechEndMs": 93357,
+        "en": "Now, every time you walk through the front door, you'll walk under her name.",
+        "cueIndices": [
+          38,
+          39
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 39,
+        "startMs": 95360,
+        "endMs": 96750,
+        "speaker": "陈秀兰",
+        "speechStartMs": 95479,
+        "speechEndMs": 96556,
+        "zh": "我的名字？",
+        "cueIndices": [
+          40
+        ]
+      },
+      "us": {
+        "index": 39,
+        "startMs": 95590,
+        "endMs": 96730,
+        "speaker": "Rosa",
+        "speechStartMs": 95707,
+        "speechEndMs": 96527,
+        "en": "For me?",
+        "cueIndices": [
+          40
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 40,
+        "startMs": 96980,
+        "endMs": 99660,
+        "speaker": "林晚",
+        "speechStartMs": 97105,
+        "speechEndMs": 99465,
+        "zh": "妈，您当得起。",
+        "cueIndices": [
+          41
+        ]
+      },
+      "us": {
+        "index": 40,
+        "startMs": 98620,
+        "endMs": 99870,
+        "speaker": "Evelyn",
+        "speechStartMs": 98737,
+        "speechEndMs": 99667,
+        "en": "You earned it, Mom.",
+        "cueIndices": [
+          41
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 41,
+        "startMs": 100970,
+        "endMs": 103290,
+        "speaker": "方琴",
+        "speechStartMs": 101094,
+        "speechEndMs": 103103,
+        "zh": "哎哟，兰姐，刚才都是误会。",
+        "cueIndices": [
+          42
+        ]
+      },
+      "us": {
+        "index": 41,
+        "startMs": 100940,
+        "endMs": 103310,
+        "speaker": "Victoria",
+        "speechStartMs": 101057,
+        "speechEndMs": 103207,
+        "en": "Rosa, it was all a misunderstanding.",
+        "cueIndices": [
+          42
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 42,
+        "startMs": 103410,
+        "endMs": 104810,
+        "speaker": "方琴",
+        "speechStartMs": 103526,
+        "speechEndMs": 104609,
+        "zh": "咱拍张全家福吧？",
+        "cueIndices": [
+          43
+        ]
+      },
+      "us": {
+        "index": 42,
+        "startMs": 103310,
+        "endMs": 104800,
+        "speaker": "Victoria",
+        "speechStartMs": 103387,
+        "speechEndMs": 104597,
+        "en": "Let's get a family photo.",
+        "cueIndices": [
+          43
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 43,
+        "startMs": 104850,
+        "endMs": 105730,
+        "speaker": "陈秀兰",
+        "speechStartMs": 104973,
+        "speechEndMs": 105544,
+        "zh": "好啊。",
+        "cueIndices": [
+          44
+        ]
+      },
+      "us": {
+        "index": 43,
+        "startMs": 105060,
+        "endMs": 106130,
+        "speaker": "Rosa",
+        "speechStartMs": 105177,
+        "speechEndMs": 105927,
+        "en": "Of course.",
+        "cueIndices": [
+          44
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 44,
+        "startMs": 106780,
+        "endMs": 109100,
+        "speaker": "陈秀兰",
+        "speechStartMs": 106903,
+        "speechEndMs": 108912,
+        "zh": "劳驾，给我们娘俩拍一张。",
+        "cueIndices": [
+          45
+        ]
+      },
+      "us": {
+        "index": 44,
+        "startMs": 106370,
+        "endMs": 108470,
+        "speaker": "Rosa",
+        "speechStartMs": 106487,
+        "speechEndMs": 108267,
+        "en": "Would you take a picture of our family?",
+        "cueIndices": [
+          45
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 45,
+        "startMs": 111950,
+        "endMs": 112830,
+        "speaker": "林晚",
+        "speechStartMs": 112072,
+        "speechEndMs": 112722,
+        "zh": "再退两步。",
+        "cueIndices": [
+          46
+        ]
+      },
+      "us": {
+        "index": 45,
+        "startMs": 110830,
+        "endMs": 111890,
+        "speaker": "Evelyn",
+        "speechStartMs": 110947,
+        "speechEndMs": 111747,
+        "en": "Back up a little.",
+        "cueIndices": [
+          46
+        ]
+      }
+    },
+    {
+      "cn": {
+        "index": 46,
+        "startMs": 112830,
+        "endMs": 114500,
+        "speaker": "林晚",
+        "speechStartMs": 112929,
+        "speechEndMs": 114022,
+        "zh": "把我妈的名字也拍上。",
+        "cueIndices": [
+          47
+        ]
+      },
+      "us": {
+        "index": 46,
+        "startMs": 111890,
+        "endMs": 113750,
+        "speaker": "Evelyn",
+        "speechStartMs": 111997,
+        "speechEndMs": 113547,
+        "en": "Make sure you get Mom's name.",
+        "cueIndices": [
+          47
+        ]
+      }
+    }
+  ]
+}

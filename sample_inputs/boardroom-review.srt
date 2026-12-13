@@ -1,0 +1,24 @@
+1
+00:00:00,000 --> 00:00:03,400
+经理：门禁卡留下。你明天不用来了。
+Leave your keycard. Don't come in tomorrow.
+
+2
+00:00:03,500 --> 00:00:06,500
+小岑：不用来？明天我坐你的位置。
+Don't come in? I'm taking your seat tomorrow.
+
+3
+00:00:06,600 --> 00:00:10,400
+助理：董事会只让她主持明天的会议。
+The board only asked her to chair tomorrow's meeting.
+
+4
+00:00:10,500 --> 00:00:13,700
+小岑：主持一天，够我把账讲清楚了。
+One day is enough to show them the books.
+
+5
+00:00:13,800 --> 00:00:17,000
+片尾引导：点击下方链接，免费看全集。
+Follow the link to watch the entire series for free.

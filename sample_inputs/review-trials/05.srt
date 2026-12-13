@@ -1,0 +1,14 @@
+1
+00:00:00,000 --> 00:00:01,600
+站长：末班车，三号站台！
+The very last train tonight departs from platform number three!
+
+2
+00:00:01,800 --> 00:00:03,200
+乘客：三号？
+Platform three?
+
+3
+00:00:03,400 --> 00:00:05,400
+站长：对，快跑！
+Yes. Run!

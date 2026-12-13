@@ -1,3 +1,4 @@
+import { heirProfile } from "./conflict";
 import type { AdLawFinding, CulturalFinding, DramaCue, DramaScene, FactItem, InsightItem, ProjectData, SourceFile } from "../mock/store";
 
 /**
@@ -46,10 +47,10 @@ const LINES: Line[] = [
     "Quickly kneel down and kowtow to admit your mistake, or don't even think about entering the estate gate!",
     "今すぐ謝りなさい。でなければ門の中には入れないわ。", "اعتذري الآن، وإلا فلن تتجاوزي البوابة.",
     "Discúlpate ahora o no pasarás de la puerta.", "礼节适配 · 去除下跪磕头"],
-  ["林晚", "跪下？你怕不是还没看清今天谁才是主人。", "Apologize? You still don't get who owns this place now.",
+  ["林晚", "跪下？你怕不是还没看清今天谁才是主人。", "Apologize? You still don't know who's in charge.",
     "Kneel? I'm afraid you still haven't seen clearly who is the master today.",
-    "謝る？今日この家の主が誰か、まだ分かっていないのね。", "أعتذر؟ ما زلتِ لا تدركين من يملك هذا المكان الآن.",
-    "¿Disculparme? Aún no entiendes quién es la dueña ahora.", "与 #03 改写保持呼应"],
+    "謝る？ 誰が決めるか、まだ分からないの？", "أعتذر؟ ما زلتِ لا تعرفين من صاحبة القرار.",
+    "¿Disculparme? Aún no sabes quién manda aquí.", "与 #03 改写保持呼应"],
   ["表妹", "姐姐别装了，你在外头演了三年戏，今天来就是想打脸我们吧？", "Quit pretending. Three years of acting, and now you're here to humiliate us?",
     "Sister, stop pretending. You acted for three years outside, you came today just to slap our faces, right?",
     "お姉さん、もう芝居はやめて。三年も演じて、私たちに恥をかかせに来たんでしょ？", "كفّي عن التظاهر. ثلاث سنوات من التمثيل، والآن جئتِ لإذلالنا؟",
@@ -62,10 +63,10 @@ const LINES: Line[] = [
     "How did that crazy security guard let her in? Quickly blast her out!",
     "誰が彼女を入れたの？早く追い出して！", "من سمح لها بالدخول؟ أخرجوها من هنا!",
     "¿Quién la dejó entrar? ¡Sáquenla de aquí!", "平台友好 · 去掉「疯子」"],
-  ["顾沉", "慢着。这里现在归林氏家族信托管，谁敢动她一下？", "Hold on. The Lin family trust owns this house now. Nobody touches her.",
+  ["顾沉", "慢着。这里现在归林氏家族信托管，谁敢动她一下？", "Wait. The Lin family trust runs this estate now. Don't touch her.",
     "Wait. This place is now managed by the Lin family trust, who dares to move her even once?",
-    "待て。この屋敷は今、林家の信託の管理下だ。彼女に指一本触れさせない。", "مهلًا. هذا البيت ملك لصندوق عائلة لين الآن. لا أحد يلمسها.",
-    "Un momento. La casa ahora es del fideicomiso Lin. Nadie la toca.", "爽点锚点 · Trust"],
+    "待て。この屋敷は今、林家の信託の管理下だ。彼女に指一本触れさせない。", "مهلًا. يدير صندوق عائلة لين هذا البيت الآن. لا أحد يلمسها.",
+    "Un momento. El fideicomiso Lin gestiona la finca. No la toquen.", "爽点锚点 · Trust"],
   ["表妹", "顾总，你不是说跟她只是逢场作戏的契约关系吗？", "Ethan, you said it was just a contract thing with her!",
     "President Gu, didn't you say with her it was only a contract relationship of acting in a play on occasion?",
     "顧社長、彼女とはただの契約関係だって言ってたじゃない！", "إيثان، قلتَ إن علاقتك بها مجرد عقد!",
@@ -82,10 +83,10 @@ const LINES: Line[] = [
     "Madam, this is the notarized letter the lawyer just delivered, the equity delivery has taken effect.",
     "奥様、弁護士から公証書が届きました。株式の移転は完了しています。", "سيدتي، أرسل المحامي الخطاب الموثّق للتو. نقل الأسهم نافذ.",
     "Señora, el abogado acaba de enviar la carta notarial. La transferencia es firme.", "法律术语 · 公证函"],
-  ["林晚", "当年你贪图彩礼和股份，联手把我赶出家门。", "You wanted the prenup money and the shares, so you threw me out.",
+  ["林晚", "当年你贪图彩礼和股份，联手把我赶出家门。", "You drove me out for the betrothal gifts and shares.",
     "Back then you coveted the bride price and the shares, and joined hands to drive me out of the house.",
-    "あなたは結納金と株が欲しくて、私を家から追い出した。", "طمعتِ في المهر والأسهم، فطردتِني من البيت.",
-    "Querías el dinero del acuerdo prenupcial y las acciones, así que me echaste.", "文化锚点 · 彩礼"],
+    "あなたは結納金と株が欲しくて、私を家から追い出した。", "طردتموني طمعًا في هدايا الخطوبة والأسهم.",
+    "Me echaron por los regalos de compromiso y las acciones.", "文化锚点 · 彩礼"],
   ["林晚", "我提醒过你，再贪心下去，早晚落个鸡飞蛋打的下场。", "I warned you. Get greedy, and you lose everything.",
     "I reminded you, if you continue being greedy, sooner or later you'll end up with the chicken flying away and the eggs broken.",
     "警告したはずよ。欲張れば、全部失うって。", "حذّرتُكِ. إن طمعتِ، خسرتِ كل شيء.",
@@ -245,24 +246,24 @@ const insight = (
   sourceFile: "EP01_原始时间轴.srt",
   lang: "en",
   origin: "auto",
-  sourceMode: "live",
+  sourceMode: "seed",
   kind: "jargon",
   enabled: true,
 });
 
 export const HEIR_INSIGHTS: InsightItem[] = [
-  insight("hi-1", "三年之期已到", 1, "The three-year period has arrived", "像公文通知，前 3 秒没有钩子，观众直接划走",
-    "开场 3 秒决定完播。直译拖沓、像合同条款；压成两个短句，把「她回来了」先甩给观众。", Z.shuangGan),
+  insight("hi-1", "三年之期已到", 1, "The three-year period has arrived", "像一则正式通知，可能削弱归来的悬念",
+    "把期限和归来拆成两个短句，让观众先听到管家在迎接谁。", Z.shuangGan),
   insight("hi-2", "阴魂不散", 2, "Your ghost is still lingering", "以为是灵异片：继母在说女主已经死了",
-    "「阴魂不散」在英语里只有字面的鬼魂含义，北美观众会误判类型。改为日常口语的「你怎么又来了」。", Z.perCountry),
+    "此处是继母的厌恶，直译可能引出鬼魂意象。用口语「你怎么又来了」接住重逢。", Z.perCountry),
   insight("hi-3", "打脸", 5, "slap our faces", "以为要动手打人，冲突被读成肢体暴力",
     "网络语「打脸」指当众让人难堪，不是肢体冲突。译为 humiliate us 保留爽点，也避开暴力内容审核。", Z.badTranslation),
   insight("hi-4", "白莲花", 6, "white lotus flower", "在英语里是纯洁、佛教意象，或 HBO 剧集《白莲花度假村》",
     "中文语境的「白莲花」= 装无辜。英语里没有对应隐喻，按语义译为 the innocent act。", Z.whiteLotus),
   insight("hi-5", "逢场作戏", 9, "acting in a play on occasion", "以为两人真的在演话剧，剧情关系看不懂",
     "这里指「契约关系、不是真感情」，与后文「唯一签字人」形成反转，用 a contract thing 让前后呼应。", Z.machineFlavor),
-  insight("hi-6", "彩礼", 13, "bride price", "直译读成「买新娘」，在北美会被视为物化女性",
-    "北美观众没有彩礼的生活经验，bride price 带有贬义。换成婚前协议（prenup）这一同等利益冲突的本地锚点。", Z.caiLi),
+  insight("hi-6", "彩礼", 13, "bride price", "直译可能让人把赠礼误解为交易",
+    "用 betrothal gifts 保留婚约赠礼和股份。原剧未提到婚前协议，改成 prenup 会新增事实。", Z.caiLi),
   insight("hi-7", "鸡飞蛋打", 14, "the chicken flies away and the eggs break", "画面感荒诞，严肃对峙变成喜剧",
     "成语逐字翻译会破坏情绪。按语义压成 lose everything，配合 #13 的贪心动机。", Z.perCountry),
   insight("hi-8", "绿茶", 20, "green tea scheming girl", "完全不知所云，或被理解为奇怪的饮料梗",
@@ -274,13 +275,13 @@ export const HEIR_INSIGHTS: InsightItem[] = [
 export const HEIR_CULTURAL: CulturalFinding[] = [
   {
     id: "h-cul-1", market: "US", dimension: "价值观与 DEI", severity: "blocker",
-    title: "「跪下磕头认错」在北美女性向短剧里极易引发差评",
+    title: "「跪下磕头」要和下一句的反问一起改",
     location: "EP01 · 字幕 #03", excerpt: "还不快跪下磕头认错，否则连庄园大门都别想进！",
-    reason: "下跪、磕头是人格羞辱的强符号，北美观众会把冲突读成封建压迫，评论区容易出现 Toxic 标签。保留「必须认错才能进门」的张力即可。",
+    reason: "保留羞辱动作还是只保留进门条件，取决于镜头和创作意图。确认改写后，下一句也要重复同一个动作。",
     zhihuCite: Z.reelshort.title, zhihuUrl: Z.reelshort.url,
     options: [
       { id: "hc-1a", label: "保留认错压力，去掉下跪（推荐）", preview: "Apologize now, or you won't get past the front gate." },
-      { id: "hc-1b", label: "改为法律施压", preview: "Sign the settlement, or you won't get past the front gate." },
+      { id: "hc-1b", label: "保留下跪命令，联动反问", preview: "Kneel and apologize, or stay outside." },
     ],
     selectedOption: "hc-1a",
   },
@@ -298,13 +299,13 @@ export const HEIR_CULTURAL: CulturalFinding[] = [
   },
   {
     id: "h-cul-3", market: "US", dimension: "幽默与语境", severity: "medium",
-    title: "「彩礼」缺少北美生活锚点，直译 bride price 带物化含义",
+    title: "「彩礼」关乎人物动机，不能凭空增加一份协议",
     location: "EP01 · 字幕 #13", excerpt: "当年你贪图彩礼和股份，联手把我赶出家门。",
-    reason: "把利益冲突换成北美观众熟悉的婚前协议（prenup），动机一秒看懂。",
+    reason: "保留婚约和股份这两项利益。换成婚前协议或遗产会让观众误解家人赶走林晚的原因。",
     zhihuCite: Z.caiLi.title, zhihuUrl: Z.caiLi.url,
     options: [
-      { id: "hc-3a", label: "换成婚前协议（推荐）", preview: "You wanted the prenup money and the shares, so you threw me out." },
-      { id: "hc-3b", label: "换成遗产", preview: "You wanted the inheritance and the shares, so you threw me out." },
+      { id: "hc-3a", label: "保留婚约赠礼（推荐）", preview: "You drove me out for the betrothal gifts and shares." },
+      { id: "hc-3b", label: "泛化为婚礼赠礼，需核对", preview: "You wanted the wedding gifts and the shares. So you got rid of me." },
     ],
     selectedOption: "hc-3a",
   },
@@ -326,22 +327,22 @@ export const HEIR_ADLAW: AdLawFinding[] = [
   {
     id: "h-law-1", market: "US", severity: "high",
     clause: "FTC「免费」宣称规范 · 平台付费内容披露",
-    title: "片尾「免费看全集」与按集付费解锁不符",
+    title: "片尾的「免费看全集」是否有发行条件支持？",
     location: "EP01 · 字幕 #34", excerpt: "点击下方链接免费看全集，解锁大结局高燃名场面！",
-    reason: "按集解锁的短剧宣称「免费看全集」属于误导性免费宣称，投流素材容易被拒审。素材里没有免费集数的配置，先去掉免费字样；确认集数后再写明。",
+    reason: "未确认时先保留剧情悬念。在场景改编中填写运营条件，再决定能否保留原承诺。",
     zhihuCite: Z.freeAd.title, zhihuUrl: Z.freeAd.url,
     options: [
       { id: "hl-1a", label: "去掉免费字样（推荐）", preview: "Keep watching in the app to see the finale." },
-      { id: "hl-1b", label: "按实际配置写明免费集数", preview: "Episodes 1–N are free. Unlock the finale in the app." },
+      { id: "hl-1b", label: "用结局悬念引导", preview: "Find out how it ends in the app." },
     ],
     selectedOption: "hl-1a",
   },
   {
     id: "h-law-2", market: "US", severity: "medium",
     clause: "TikTok 社区规范 · 心理健康相关贬称",
-    title: "「疯子保安」直译 crazy / psycho 有限流风险",
+    title: "保安的贬称会分散对「放她进门」的注意力",
     location: "EP01 · 字幕 #07", excerpt: "那个疯子保安怎么把她放进来了？快把她轰出去！",
-    reason: "TikTok 对把精神疾病当骂人话的内容会降权。台词核心是「谁放她进来的」，删去贬称不影响冲突。",
+    reason: "台词核心是「谁放她进来的」。可删去对保安的贬称，保留角色的愤怒。平台规则另行复核。",
     zhihuCite: Z.tiktokLimit.title, zhihuUrl: Z.tiktokLimit.url,
     options: [
       { id: "hl-2a", label: "删去贬称（推荐）", preview: "Who let her in? Get her out of here!" },
@@ -361,13 +362,13 @@ const FACTS: FactItem[] = [
   { id: "f1", label: "核心爽点", value: "女主被赶出家门三年后，以林氏家族信托唯一签字人身份回归", source: "EP01 字幕 #08–#10", status: "confirmed" },
   { id: "f2", label: "角色译名", value: "林晚 → Evelyn；顾沉 → Ethan；继母 → Victoria；表妹 → Chloe；管家 → Arthur", source: "人物关系与人设表.csv", status: "confirmed" },
   { id: "f3", label: "关键道具", value: "公证函与股权交割文件，全集统一译为 notarized letter / share transfer", source: "EP01 字幕 #12", status: "confirmed" },
-  { id: "f4", label: "投放规范", value: "片尾引导必须写明免费集数，不得宣称「免费看全集」", source: "EP01 字幕 #34", status: "pending" },
+  { id: "f4", label: "投放规范", value: "片尾收费条件待运营确认，确认前使用中性引导", source: "EP01 字幕 #34", status: "pending" },
 ];
 
 export function buildHeirDemo(): ProjectData {
   return {
-    id: "heir-ep01",
-    name: "《豪门真千金归来》第 1 集 · 短剧字幕",
+    id: "heir-ep01", productionStage:"dub", conflictProfile:{...heirProfile},
+    name: "《豪门真千金归来》第 1 集",
     scenario: "drama",
     market: "US",
     targetLang: "en",
@@ -376,6 +377,7 @@ export function buildHeirDemo(): ProjectData {
     tone: "强冲突快节奏",
     updatedAt: "内置示例",
     isDemo: true,
+    demoRevision: 3,
     sources: structuredClone(SOURCES),
     facts: structuredClone(FACTS),
     insights: structuredClone(HEIR_INSIGHTS),
@@ -389,6 +391,66 @@ export function buildHeirDemo(): ProjectData {
 
 /** Saved sessions from before the 34-line demo keep the old 3-line episode; swap in the current one. */
 export function isStaleHeirDemo(p: ProjectData): boolean {
-  // Also refresh copies saved while demo lines were hard-wrapped into two lines.
-  return p.id === "heir-ep01" && !!p.isDemo && (!p.dramaScenes || !!p.dramaCues?.some((c) => c.en.includes("\n")));
+  return p.id === "heir-ep01" && !!p.isDemo && !p.dramaScenes && p.dramaCues?.length === 3;
+}
+
+/** Migrate only known fixture values. A multiline subtitle is a perfectly valid user edit. */
+export function refreshHeirDemo(p: ProjectData): ProjectData {
+  if (p.id==="heir-ep01" && p.isDemo) {
+    p.productionStage??="dub";
+    p.conflictProfile={...heirProfile,...p.conflictProfile};
+  }
+  if (p.id === "heir-ep01" && p.isDemo && p.name === "《豪门真千金归来》第 1 集 · 短剧字幕") p.name = "《豪门真千金归来》第 1 集";
+  if (!p.isDemo || p.id !== "heir-ep01" || (p.demoRevision ?? 0) >= 3) return p;
+  if (isStaleHeirDemo(p)) return {...buildHeirDemo(),productionStage:p.productionStage,conflictProfile:p.conflictProfile};
+  // Update only exact copies of earlier samples. Preserve edits and approved translations.
+  const legacy: [number, Partial<Record<"ja"|"ar"|"es"|"en",string>>][] = [
+    [4,{"en":"Apologize? You still don't get who owns this place now.","ja":"謝る？今日この家の主が誰か、まだ分かっていないのね。","es":"¿Disculparme? Aún no entiendes quién es la dueña ahora.","ar":"أعتذر؟ ما زلتِ لا تدركين من يملك هذا المكان الآن."}],
+    [8,{"en":"Hold on. The Lin family trust owns this house now. Nobody touches her.","ar":"مهلًا. هذا البيت ملك لصندوق عائلة لين الآن. لا أحد يلمسها.","es":"Un momento. La casa ahora es del fideicomiso Lin. Nadie la toca."}],
+  ];
+  for (const [n,translations] of legacy) {
+    const sample = HEIR_CUES[n-1];
+    const row = p.dramaCues?.find(c => c.id === sample.id && c.zh === sample.zh);
+    if (!row) continue;
+    for (const lang of Object.keys(translations) as Array<keyof typeof translations>) {
+      if (row.approvedText?.[lang]) continue;
+      const text = sample.translations![lang]!;
+      if (row.translations && translations[lang] && row.translations[lang] === translations[lang]) row.translations[lang] = text;
+      if ((p.targetLang ?? "en") === lang && row.en === translations[lang]) row.en = text;
+    }
+    for (const ins of p.insights) {
+      if (ins.sourceQuote === row.zh && ins.localized === translations.en && ins.origin === "auto") ins.localized = sample.en;
+    }
+  }
+  if (p.demoRevision === 2) {
+    p.demoRevision = 3;
+    return p;
+  }
+  const old = {
+    en:"You wanted the prenup money and the shares, so you threw me out.",
+    es:"Querías el dinero del acuerdo prenupcial y las acciones, así que me echaste.",
+    ar:"طمعتِ في المهر والأسهم، فطردتِني من البيت.",
+  };
+  const cue = p.dramaCues?.find(c => c.id === "c13" && c.zh === HEIR_CUES[12].zh);
+  if (cue) for (const lang of Object.keys(old) as Array<keyof typeof old>) {
+    if (cue.approvedText?.[lang]) continue;
+    const text = HEIR_CUES[12].translations![lang]!;
+    if (cue.translations?.[lang] === old[lang]) cue.translations[lang] = text;
+    if ((p.targetLang ?? "en") === lang && cue.en === old[lang]) cue.en = text;
+  }
+  for (const item of p.insights) {
+    const updated = HEIR_INSIGHTS.find(i => i.id === item.id && i.sourceQuote === item.sourceQuote);
+    if (!updated || item.origin !== "auto") continue;
+    item.sourceMode = "seed";
+    if (item.localized === old.en || item.localized === updated.localized) Object.assign(item,structuredClone(updated),{enabled:item.enabled});
+  }
+  for (const item of [...p.adLawFindings,...p.culturalFindings]) {
+    const updated = [...HEIR_ADLAW,...HEIR_CULTURAL].find(i => i.id === item.id && i.excerpt === item.excerpt);
+    if (updated) Object.assign(item,structuredClone(updated),{selectedOption:item.selectedOption?.endsWith("b") ? null : item.selectedOption});
+  }
+  const pending = p.facts.find(f => f.id === "f4" && f.status === "pending" && f.value === "片尾引导必须写明免费集数，不得宣称「免费看全集」");
+  if (pending) pending.value = FACTS.find(f => f.id === "f4")!.value;
+  p.zhihuFeedback = undefined;
+  p.demoRevision = 3;
+  return p;
 }

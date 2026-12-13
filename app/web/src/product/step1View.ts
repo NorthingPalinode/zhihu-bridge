@@ -143,7 +143,7 @@ function renderUploadMenu(projectId: string, role: "evidence" | "draft"): string
     </details>`;
 }
 
-function renderConflict(base: string, fact: FactItem): string {
+function renderConflict(base: string, fact: FactItem, comparison = ""): string {
   const url = `${base}/facts/${encodeURIComponent(fact.id)}/decide`;
   const decided = Boolean(fact.selectedOption);
   const options = fact.options ?? [];
@@ -153,7 +153,10 @@ function renderConflict(base: string, fact: FactItem): string {
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <span class="zb-chip">${decided ? icon("check", "size-3") : icon("alert", "size-3")}<span>${decided ? "已拍板" : "待拍板"}</span></span>
         <h4 class="min-w-0 break-words text-sm font-bold">${esc(fact.label)}</h4>
+        ${comparison && decided ? `<form hx-post="${url}" ${target} class="ml-auto"><input type="hidden" name="optionId" value="restore-original">
+          <button type="submit" ${outline}>撤回到待定</button></form>` : ""}
       </div>
+      ${comparison}
       <div class="flex flex-col items-stretch @lg:flex-row">
         ${options.map((option, i) => {
           const selected = fact.selectedOption === option.id;
@@ -312,7 +315,25 @@ export function renderProductMaterialsStep(project: ProjectData): string {
   const unreadable = project.sources.filter((source) => source.status && source.status !== "parsed").length;
   const evidenceSources = project.sources.filter((s) => !isDraftSource(s));
   const draftSources = project.sources.filter(isDraftSource);
+  // Only highlight the original demo while both source documents and the corresponding decision still exist.
+  const runtime = project.isDemo && project.id === "dingtalk-a1" ? conflicts.find(f=>f.id === "a1-f-runtime") : undefined;
+  const draft = draftSources.find(s=>s.id === "a1-s3");
+  const spec = evidenceSources.find(s=>s.id === "a1-s1");
+  const claimed = draft?.content?.match(/连续录音\s*(\d+)\s*小时/)?.[1];
+  const verified = spec?.content?.match(/录音时长[：:]\s*(\d+)\s*小时连续录音/)?.[1];
+  const focus = runtime && claimed && verified && claimed !== verified && runtime.options?.some(o=>o.value?.includes(verified+" hours of continuous recording")) ? runtime : undefined;
+  const remaining = conflicts.filter(f=>f !== focus);
+  const comparison = focus ? `<div data-runtime-check class="grid grid-cols-2 gap-3 mb-3">
+    <div class="rounded-xl border border-border p-3"><span class="text-xs text-muted-foreground">模拟推广初稿</span>
+      <p class="font-semibold">连续录音 <strong class="text-xl text-destructive">${claimed}</strong> 小时</p>
+      <p class="mt-1 break-all text-xs text-muted-foreground">${esc(draft!.name)}</p></div>
+    <div class="rounded-xl border border-border bg-muted/50 p-3"><span class="text-xs text-muted-foreground">硬件参数表</span>
+      <p class="font-semibold">连续录音 <strong class="text-xl text-primary">${verified}</strong> 小时</p>
+      <p class="mt-1 break-all text-xs text-muted-foreground">${esc(spec!.name)}</p></div>
+    <p class="col-span-2 text-sm leading-relaxed">${focus.selectedOption ? esc(focus.value) : "待机和连续录音是两项指标。选择下方口径，在矢量海报中核对英文。"}</p>
+  </div>` : "";
   return `
+    ${focus ? `<section data-runtime-focus class="mb-4 min-w-0">${renderConflict(base,focus,comparison)}</section>` : ""}
     ${renderGuide(project, pending, unreadable, unverified.length)}
     <div class="mt-5 space-y-5">
       <div class="grid items-stretch gap-4 @2xl:grid-cols-2">
@@ -384,9 +405,9 @@ export function renderProductMaterialsStep(project: ProjectData): string {
       <section class="min-w-0 space-y-3">
         ${draftSources.length ? renderReconcileCard(project) : ""}
         <h2 class="text-base font-bold">核心事实与设定核验</h2>
-        ${conflicts.length ? `<div class="space-y-3">
-          <h3 class="flex items-center gap-2 text-xs font-semibold text-muted-foreground">待拍板冲突与计划项 <span class="zb-chip ${pending ? "zb-tone-warn" : "zb-tone-ok"}">${pending} 项待定</span></h3>
-          ${conflicts.map((fact) => renderConflict(base, fact)).join("")}
+        ${remaining.length ? `<div class="space-y-3">
+          <h3 class="flex items-center gap-2 text-xs font-semibold text-muted-foreground">冲突与计划项 <span class="zb-chip ${remaining.some(f=>!f.selectedOption) ? "zb-tone-warn" : "zb-tone-ok"}">${remaining.filter(f=>!f.selectedOption).length} 项待定</span></h3>
+          ${remaining.map((fact) => renderConflict(base, fact)).join("")}
         </div>` : ""}
         ${renderSpecs(base, project.facts.filter(isSpecification))}
         ${unverified.length ? `<details class="zb-tone-danger rounded-2xl border border-[color-mix(in_srgb,var(--danger)_28%,transparent)] bg-[var(--danger-soft)] px-4 py-3 text-xs">

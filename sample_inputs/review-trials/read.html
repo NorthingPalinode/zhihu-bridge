@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Three short scenes</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#122741;background:#f4f6f9;font:17px/1.55 system-ui,sans-serif}
+main{width:min(670px,100% - 36px);margin:6vh auto}
+header,footer,.actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+header{padding:8px 0 18px;font-size:14px;font-weight:650;border-bottom:1px solid #bccad7}
+header span:last-child{font-variant-numeric:tabular-nums;color:#405575}
+section{padding:clamp(18px,5vw,50px) 0 24px}
+h1{font-size:clamp(28px,5vw,40px);letter-spacing:-.035em;line-height:1.16;text-wrap:balance;margin:6px 0 22px}
+h1:focus{outline:none}
+p{margin:12px 0}
+label{display:block;margin:16px 0 6px;font-weight:600}
+select,textarea,button{font:inherit;border-radius:9px}
+select,textarea{width:100%;background:white;border:1px solid #8496ac;padding:12px;color:#112640}
+textarea{min-height:135px;resize:vertical}
+button{border:1px solid #c2ceda;color:#142c47;background:transparent;padding:11px 18px;font-weight:600;min-height:46px;cursor:pointer;line-height:1.32}
+button:hover{background:#e3eaf1}button:active{transform:translateY(1px)}
+.primary{background:#075dc9;color:white;border-color:#075dc9}
+.primary:hover{background:#06479c}
+:focus-visible{outline:3px solid #0097bf;outline-offset:4px}
+.actions{justify-content:flex-start;margin-top:24px}
+footer{border-top:1px solid #bccad7;padding-top:16px;color:#536780;font-size:14px}
+footer button{font-size:14px;border:0;padding-inline:0;text-decoration:underline;text-underline-offset:4px}
+.hint{font-size:15px;color:#465d76}
+.stage{min-height:clamp(260px,45vh,420px);border-radius:12px;background:#0d1c2e;color:white;display:grid;place-items:center;text-align:center;padding:clamp(17px,4vw,38px);font-size:clamp(24px,4.6vw,35px);font-weight:600;line-height:1.36;text-wrap:balance;overflow-wrap:anywhere}
+progress{display:block;width:100%;height:8px;accent-color:#146ac9;margin-top:16px}
+[hidden]{display:none!important}
+@media(max-width:480px){main{margin:18px auto}footer{gap:4px}.actions{align-items:stretch}.actions button{flex:1 0 100%}}
+</style>
+<main>
+<header><span>Three short scenes</span><span id="step">Before you start</span></header>
+<section id="body"></section>
+<footer><span>Private until you choose to share.</span><button type="button" id="reset" hidden>Clear responses</button></footer>
+<noscript>This offline page needs JavaScript to display timed subtitles.</noscript>
+</main>
+<script>
+"use strict";
+const get=id=>document.getElementById(id);
+const root=get("body"), reset=get("reset");
+const scenes=[
+ {question:"Who seems to have the final say about getting in? What makes you think so?",cuts:[
+    [[0,3600,"Kneel and apologize, or stay outside."],[4100,7400,"Kneel? You still don't know who's in charge."]],
+    [[0,3600,"Apologize now, or you won't get past the front gate."],[4100,7400,"Apologize? You still don't know who's in charge."]]
+ ]},
+ {question:"What did the other people want?",cuts:[
+    [[0,3700,"You drove me out for the betrothal gifts and shares."]],
+    [[0,3700,"You wanted the wedding gifts and the shares. So you got rid of me."]]
+ ]},
+ {question:"What would you expect to pay for, if anything?",cuts:[
+    [[0,4700,"Watch episodes 1–2 free. Pay to unlock the rest."]]
+ ]}
+];
+const ids=["J47","M26"];
+let result,scene,run=0,frame=0,view="",draft,reading=false;
+const escapeText=text=>text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+function render(content,progress){
+  cancelAnimationFrame(frame); reading=false;
+  get("step").textContent=progress??"Scene "+(scene+1)+" of 3";
+  root.innerHTML=content;root.querySelector("h1")?.focus();
+}
+function start(){
+  run=0;scene=0;draft=null;result=null;reset.hidden=true;view="start";
+  render(`<h1 tabindex="-1">What did you take away?</h1>
+  <p>You’ll see three short scenes as timed English subtitles, without sound or pictures. Read each one once, then describe what happened. A follow-up question comes next.</p>
+  <p>There’s no score. If you’re unsure, say so. Please leave out names and contact details.</p>
+  <p class="hint">Nothing is sent online. Your answers stay in this tab until you clear them, reload or close it. Only download and share the file if you’re comfortable doing so.</p>
+  <label for="freq">How often do you watch short videos in English?</label>
+  <select id="freq"><option>Prefer not to say</option><option>Most days</option><option>Some days</option><option>Rarely</option></select>
+  <label for="known">Have you seen these scenes before?</label>
+  <select id="known"><option>Not sure</option><option>No</option><option>Yes</option></select>
+  <div class="actions"><button class="primary" id="begin">Continue</button></div>`,"Before you start");
+  get("begin").onclick=()=>{
+    const specified=ids.indexOf(location.hash.slice(1));
+    run=specified<0?crypto.getRandomValues(new Uint8Array(1))[0]%2:specified;
+    result={format:"short-scenes-1",set:ids[run],session:crypto.randomUUID(),frequency:get("freq").value,seenBefore:get("known").value,responses:[]};
+    reset.hidden=false;ready();
+  };
+}
+function ready(){
+  const n=[[0,1,2],[1,0,2]][run][scene];
+  const cues=scenes[n].cuts[n===2?0:run];
+  draft={item:n+1,lines:cues.map(c=>c[2]),prompt:scenes[n].question,interruptions:0};
+  const restart=()=>{
+    render(`<h1 tabindex="-1">Ready for scene ${scene+1}?</h1>
+    <p>Read the subtitles as they appear. The screen will clear after ${cues.at(-1)[1]/1000} seconds.</p>
+    ${draft.interruptions?'<p class="hint">Playback was interrupted. This attempt will be marked as a replay.</p>':""}
+    <div class="actions"><button class="primary" id="show">Show subtitles</button><button id="skip">Skip this scene</button></div>`);
+    get("skip").onclick=()=>{draft.skipped=true;advance()};
+    get("show").onclick=()=>{
+      render(`<div class="stage" role="status" id="line"></div><progress aria-label="Scene progress" max="${cues.at(-1)[1]}"></progress>`);
+      const line=get("line"),progress=root.querySelector("progress");
+      const start=performance.now(); reading=true;
+      function update(){
+        if(!reading)return;
+        const elapsed=performance.now()-start;
+        if(elapsed>=progress.max){ask(false);return}
+        const active=cues.find(c=>elapsed>=c[0] && elapsed<c[1]);
+        const next=active?active[2]:"";
+        if(line.textContent!==next)line.textContent=next;
+        progress.value=elapsed;frame=requestAnimationFrame(update);
+      }
+      update();
+    };
+  };
+  draft.onInterrupt=()=>{draft.interruptions++;restart()};
+  restart();
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden && reading)draft.onInterrupt()});
+function ask(follow){
+  render(`<h1 tabindex="-1">${follow?escapeText(draft.prompt):"What happened?"}</h1>
+  <label for="response">${follow?"Your answer":"Tell us in your own words."}</label>
+  <textarea id="response" maxlength="900" autocomplete="off" spellcheck="false"></textarea>
+  <p class="hint">Leave this blank if you’d rather skip it.</p>
+  <div class="actions"><button class="primary" id="next">${follow && scene===2?"Finish":"Continue"}</button><button id="unsure">I’m not sure</button></div>`);
+  const save=value=>{
+    draft[follow?"followUp":"recall"]=value;
+    if(follow)advance();else ask(true);
+  };
+  get("next").onclick=()=>save(get("response").value.trim());
+  get("unsure").onclick=()=>save("I’m not sure");
+}
+function advance(){
+  delete draft.onInterrupt;result.responses.push(draft);draft=null;
+  if(++scene<3){ready();return}
+  view="done";
+  render(`<h1 tabindex="-1">Thank you</h1>
+  <p>Nothing has been sent. Review your responses below. If you agree to share them with the organizer, save the file and send it yourself.</p>
+  <details><summary>Review my responses</summary>${result.responses.map((r,i)=>`<p><b>Scene ${i+1}</b><br>${r.skipped?"Skipped":escapeText(r.recall||"No response")+"<br>"+escapeText(r.prompt)+"<br>"+escapeText(r.followUp||"No response")}</p>`).join("")}</details>
+  <div class="actions"><button class="primary" id="save">Save responses</button></div>
+  <p class="hint">Clearing this tab won’t delete files you’ve already saved.</p>`,"Finished");
+  get("save").onclick=()=>{
+    const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));
+    const link=document.createElement("a");link.href=url;link.download="responses-"+result.session.slice(0,8)+".json";
+    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  };
+}
+reset.onclick=()=>{
+  if(reading)draft.onInterrupt();
+  if(confirm("Clear all responses from this tab and start over? Saved files won’t be deleted."))start();
+};
+window.addEventListener("pagehide",()=>{if(view!=="start"||result)start()});
+start();
+</script>
+</html>

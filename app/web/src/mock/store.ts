@@ -1,4 +1,8 @@
-import { buildHeirDemo, isStaleHeirDemo } from "../drama/demoHeir";
+import type { ConflictProfile, ProductionStage } from "../drama/conflict";
+import { gateProject, GATE, migrateGate, upgradeGate, archiveKey } from "../drama/remake/project";
+import { key as remakeKey } from "../drama/remake/storage";
+import { isPlaceholder, type Adaptation, type ScanState } from "../drama/adaptation/model";
+import { buildHeirDemo, refreshHeirDemo } from "../drama/demoHeir";
 import { buildDramaScenesForPack, detectDramaScenePackId, getDramaPackCover } from "../drama/scenePacks";
 import { localizeCompliancePreview } from "../engine/complianceI18n";
 import {
@@ -65,6 +69,28 @@ export const LANG_META: Record<
   es: { label: "西班牙语（ES）", short: "西语", englishName: "Spanish", maxCps: 22, maxCpl: 64 },
 };
 
+export function riskScanKey(p:ProjectData) {
+  return JSON.stringify([p.market, p.targetLang ?? defaultLangForMarket(p.market), p.platform ?? "general",
+    (p.dramaCues ?? []).map(c => [c.id,c.index,c.zh,c.speaker])]);
+}
+
+// A failed or offline rescan must never leave the previous script's conclusions in view.
+export function clearObsoleteScan(p:ProjectData) {
+  if (p.scenario !== "drama") return;
+  const old = p.riskScan?.key ?? p.riskScanKey;
+  if (!old || old === riskScanKey(p)) return;
+  const keep = (r:{id:string}) => !r.id.startsWith("rs-");
+  p.insights = p.insights.filter(keep);
+  p.adLawFindings = p.adLawFindings.filter(keep);
+  p.culturalFindings = p.culturalFindings.filter(keep);
+  for (const c of p.dramaCues ?? []) {
+    if (c.scanLiteral) { c.literal = undefined; c.scanLiteral = undefined; }
+  }
+  p.riskScan = undefined;
+  p.riskScanKey = undefined;
+  p.zhihuFeedback = undefined;
+}
+
 export function defaultLangForMarket(market: MarketKey): LangKey {
   if (market === "JP") return "ja";
   if (market === "GCC") return "ar";
@@ -119,14 +145,14 @@ export const SCENARIO_META: Record<ScenarioKey, { label: string; short: string; 
     defaultChannel: "TikTok / Meta Ads & 海报",
   },
   drama: {
-    label: "AI 短剧字幕",
-    short: "AI 短剧",
+    label: "AI短剧",
+    short: "AI短剧",
     defaultChannel: "ReelShort / YouTube 短剧",
   },
 };
 
 export const MARKET_META: Record<MarketKey, { label: string; short: string; lawFramework: string }> = {
-  US: { label: "北美（US）", short: "北美 US", lawFramework: "美国 FTC §255 + FDA + Meta/TikTok 投流政策" },
+  US: { label: "北美（US）", short: "北美 US", lawFramework: "美国 FTC `255 + FDA + Meta/TikTok 投流政策" },
   GCC: { label: "中东（GCC）", short: "中东 GCC", lawFramework: "阿联酋 UAE 媒体委员会广告准则 + GCC 宗教内容规范" },
   JP: { label: "日本（JP）", short: "日本 JP", lawFramework: "日本《景品表示法》+《药机法》广告审查标准" },
   EU: { label: "欧盟（EU）", short: "欧盟 EU", lawFramework: "欧盟 Omnibus 消费者指令 + CE/GDPR 宣称规范" },
@@ -215,8 +241,15 @@ export interface DramaCue {
   complianceOptionPreview?: string;
   complianceExcerpt?: string;
   translations?: Partial<Record<LangKey, string>>;
+  /** An imported translation is protected against bulk operations, pending human approval. */
+  importedText?: Partial<Record<LangKey,string>>;
+  /** Per-language editor approvals take precedence over bulk AI rewrites. */
+  approvedText?: Partial<Record<LangKey, string>>;
+  /** Source changed while the target stayed unchanged. Only explicit review clears the flag. */
+  reviewSource?: Partial<Record<LangKey,boolean>>;
   /** Word-for-word English rendering, shown in the theater's 「直译」 mode to expose what goes wrong without localization. */
   literal?: string;
+  scanLiteral?: boolean;
 }
 
 export type DramaPosterStyle = "cinematic" | "neon" | "gilded" | "ink";
@@ -311,6 +344,8 @@ export interface AdLawFinding {
   reason: string;
   zhihuCite?: string;
   zhihuUrl?: string;
+  zhihuExcerpt?: string;
+  zhihuOrigin?: "cache" | "live";
   options: ComplianceOption[];
   selectedOption: string | null;
 }
@@ -329,6 +364,8 @@ export interface CulturalFinding {
   reason: string;
   zhihuCite: string;
   zhihuUrl?: string;
+  zhihuExcerpt?: string;
+  zhihuOrigin?: "cache" | "live";
   options: ComplianceOption[];
   selectedOption: string | null;
 }
@@ -360,6 +397,10 @@ export interface ZhihuFeedbackBundle {
 }
 
 export interface ProjectData {
+  productionStage?: ProductionStage;
+  conflictProfile?: ConflictProfile;
+  /** New drama uploads stay in this browser unless the editor opts into backend sync. */
+  browserOnly?: boolean;
   targetLang?: LangKey;
   platform?: PlatformKey;
   needsAiFactExtraction?: boolean;
@@ -375,6 +416,9 @@ export interface ProjectData {
   tone: string;
   updatedAt: string;
   isDemo?: boolean;
+  demoRevision?: number;
+  /** The local draft and its debounced copy on the server carry the same edit revision. */
+  dramaSavedAt?: number;
   unlockedSteps?: StepKey[];
   sources: SourceFile[];
   facts: FactItem[];
@@ -400,6 +444,8 @@ export interface ProjectData {
   dramaMaxCps?: number;
   /** Input fingerprint of the last completed AI script risk scan (see riskScanKey). */
   riskScanKey?: string;
+  riskScan?: ScanState;
+  adaptation?: Adaptation;
   adLawFindings: AdLawFinding[];
   culturalFindings: CulturalFinding[];
 }
@@ -479,6 +525,7 @@ const INITIAL_PROJECTS: ProjectData[] = [
     adLawFindings: [],
     culturalFindings: [],
   },
+  gateProject(),
   buildHeirDemo(),
 ];
 
@@ -490,13 +537,16 @@ class ProjectStore {
   }
 
   private load(): void {
+    migrateGate();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as ProjectData[];
         if (Array.isArray(parsed) && parsed.length > 0) {
           this.projects = parsed.map((project) => {
-            if (isStaleHeirDemo(project)) return buildHeirDemo();
+            clearObsoleteScan(project);
+            if (project.id === GATE) return upgradeGate(project);
+            if (project.id === "heir-ep01") return refreshHeirDemo(project);
             if (project.scenario !== "product") return project;
             const demo = project.id === "pulsering-x1" && project.isDemo;
             const legacyInsights = project.insights.some((item) => /^i[12]$/.test(item.id) && !item.sourceMode);
@@ -526,6 +576,7 @@ class ProjectStore {
           // 为已有本地缓存的旧会话平滑补入真实出海案例，保持置顶；已下线的示例（RingConn）从旧缓存中移除
           this.projects = this.projects.filter((p) => !(p.isDemo && RETIRED_DEMOS.has(p.id)));
           const existingIds = new Set(this.projects.map((p) => p.id));
+          if (!existingIds.has(GATE)) this.projects.unshift(gateProject());
           const missingReal = REAL_PRODUCT_PROJECTS.filter((p) => !existingIds.has(p.id));
           if (missingReal.length > 0 && this.projects.some((p) => p.id === "pulsering-x1")) {
             this.projects = [...structuredClone(missingReal), ...this.projects];
@@ -550,6 +601,10 @@ class ProjectStore {
     for (const proj of targets) {
       const prev = this.syncTimers.get(proj.id);
       if (prev) window.clearTimeout(prev);
+      if (proj.browserOnly) {
+        this.syncTimers.delete(proj.id);
+        continue;
+      }
       const timer = window.setTimeout(() => {
         this.syncTimers.delete(proj.id);
         fetch(`/api/projects/${encodeURIComponent(proj.id)}`, {
@@ -569,13 +624,23 @@ class ProjectStore {
       if (!resp.ok) return false;
       const data = (await resp.json()) as { ok?: boolean; projects?: ProjectData[] };
       if (!data.ok || !Array.isArray(data.projects) || data.projects.length === 0) return false;
-      // 合并 SQLite 中已持久化的项目（后端记录优先，保留前端缺失的默认示例）
+      // An immediate reload may cancel a debounced PUT. Keep locally saved changes
+      // ahead of an older copy of that same project, and finish the interrupted sync.
       const byId = new Map<string, ProjectData>();
       for (const proj of data.projects) {
-        if (proj && typeof proj.id === "string") byId.set(proj.id, isStaleHeirDemo(proj) ? buildHeirDemo() : proj);
+        if (proj && typeof proj.id === "string") {
+          clearObsoleteScan(proj);
+          byId.set(proj.id, proj.id===GATE ? upgradeGate(proj) : refreshHeirDemo(proj));
+        }
       }
       for (const local of this.projects) {
-        if (!byId.has(local.id)) byId.set(local.id, local);
+        const remote = byId.get(local.id);
+        if (!remote || local.browserOnly) byId.set(local.id,local);
+        else if (local.scenario === "drama" && remote.scenario === "drama" &&
+          (local.dramaSavedAt ?? 0) > (remote.dramaSavedAt ?? 0)) {
+          byId.set(local.id,local);
+          this.queueBackendSync(local.id);
+        }
       }
       this.projects = Array.from(byId.values()).filter((p) => !(p.isDemo && RETIRED_DEMOS.has(p.id))).map(stripLegacyVendorCopy);
       try {
@@ -590,6 +655,11 @@ class ProjectStore {
   }
 
   save(projectId?: string): boolean {
+    if (projectId) {
+      const p = this.projects.find(row => row.id === projectId);
+      if (p) clearObsoleteScan(p);
+      if (p?.scenario === "drama") p.dramaSavedAt = Math.max(Date.now(),(p.dramaSavedAt ?? 0)+1);
+    }
     this.queueBackendSync(projectId);
     try {
       if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, JSON.stringify(this.projects));
@@ -610,6 +680,9 @@ class ProjectStore {
   }
 
   resetDefaults(): void {
+    for (const p of this.projects) {
+      try { if(p.id===GATE)localStorage.removeItem(archiveKey); localStorage.removeItem(remakeKey(p.id)); localStorage.removeItem("zb-drama-mode:"+p.id); } catch { /* storage unavailable */ }
+    }
     this.projects = structuredClone(INITIAL_PROJECTS);
     this.save();
   }
@@ -629,8 +702,13 @@ class ProjectStore {
   }
 
   deleteProject(id: string): void {
+    try { if(id===GATE)localStorage.removeItem(archiveKey); localStorage.removeItem(remakeKey(id)); localStorage.removeItem("zb-drama-mode:"+id); } catch { /* storage unavailable */ }
+    const localOnly = this.projects.find(p => p.id === id)?.browserOnly;
+    const pending = this.syncTimers.get(id);
+    if (pending) window.clearTimeout(pending);
+    this.syncTimers.delete(id);
     this.projects = this.projects.filter((p) => p.id !== id);
-    if (typeof fetch !== "undefined") {
+    if (!localOnly && typeof fetch !== "undefined") {
       fetch(`/api/projects/${encodeURIComponent(id)}`, { method: "DELETE", headers: visitorHeaders() }).catch(() => {});
     }
     if (this.projects.length === 0) this.projects = structuredClone(INITIAL_PROJECTS);
@@ -681,8 +759,8 @@ class ProjectStore {
           .filter((f) => f.market === p.market && f.selectedOption)
           .map((f) => [f.id, f.selectedOption])
       );
-      const aiLaw = p.adLawFindings.filter((f) => f.market === p.market && f.id.startsWith("rs-"));
-      const aiCul = p.culturalFindings.filter((f) => f.market === p.market && f.id.startsWith("rs-"));
+      const aiLaw = p.adLawFindings.filter((f) => f.market === p.market && (f.id.startsWith("rs-") || f.id.startsWith("h-law-")));
+      const aiCul = p.culturalFindings.filter((f) => f.market === p.market && (f.id.startsWith("rs-") || f.id.startsWith("h-cul-")));
       const ruleLaw = scanned.adLaw
         .filter((f) => !(aiLaw.length > 0 && f.id.startsWith("law-pass")))
         .map((f) => ({ ...f, selectedOption: prevChoices.get(f.id) ?? f.selectedOption }));
@@ -1034,23 +1112,20 @@ class ProjectStore {
     for (const cue of p.dramaCues ?? []) {
       const translations = cue.translations ??= {};
       translations[previous] = cue.en;
-      cue.en = translations[lang] ?? localTranslateLine(cue.zh, lang);
+      cue.en = cue.approvedText?.[lang] ?? translations[lang] ?? localTranslateLine(cue.zh, lang);
+      cue.complianceOptionPreview = undefined;
+      cue.complianceTag = undefined;
+      cue.complianceOptionLabel = undefined;
+      cue.note = cue.reviewSource?.[lang] ? "原文已修改，请复核译文" : cue.approvedText?.[lang] ? "已确认 · "+LANG_META[lang].short : undefined;
     }
     p.targetLang = lang;
     p.dramaMaxCpl = undefined;
     p.dramaMaxCps = undefined;
-    for (const f of [...this.getAdLawFindings(p), ...this.getCulturalFindings(p)]) {
-      if (!f.selectedOption || f.id.startsWith("law-pass") || f.id.startsWith("cul-pass")) continue;
-      const opt = f.options.find((o) => o.id === f.selectedOption);
-      if (!opt) continue;
-      const target = this.findTargetDramaCue(p, f.excerpt, f.location);
-      if (target) {
-        const localized = localizeCompliancePreview(opt.id, opt.preview, lang);
-        target.en = localized;
-        target.complianceOptionPreview = localized;
-        target.note = `已按「${LANG_META[lang].short}」同步第 3 步方案「${opt.label}」`;
-      }
+    // A decision in a different language is not consent to replay it here.
+    for (const f of [...p.adLawFindings,...p.culturalFindings]) {
+      if (!/^(law|cul)-pass/.test(f.id)) f.selectedOption = null;
     }
+    p.zhihuFeedback = undefined;
     this.relocalizeCorpusInsightsForLang(p, lang);
   }
 
@@ -1118,7 +1193,7 @@ class ProjectStore {
         ...(p.scenario === "product" ? { sourceMode: "custom" as const } : { origin, lang: this.getTargetLang(p) }),
         zhihuCite: zhihuCite || "知乎跨文化转译讨论",
         zhihuUrl: zhihuUrl || `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(term.trim() + " 出海 翻译")}`,
-        enabled: true,
+        enabled: p.scenario === "product" || origin !== "ai",
       });
       this.save(projectId);
     }
@@ -1152,15 +1227,54 @@ class ProjectStore {
 
   // --- Drama Subtitle CRUD ---
   updateDramaCue(projectId: string, cueId: string, patch: Partial<DramaCue>): ProjectData {
+    this.updateDramaCues(projectId,[{id:cueId,patch}]);
+    return this.get(projectId);
+  }
+
+  updateDramaCues(projectId:string,changes:{id:string;patch:Partial<DramaCue>}[]):boolean {
     const p = this.get(projectId);
-    const cue = p.dramaCues?.find((c) => c.id === cueId);
-    if (cue) {
-      Object.assign(cue, patch);
-      if (patch.timecode) cue.durationSec = parseTimecodeRange(patch.timecode)?.durationSec ?? cue.durationSec;
-      p.updatedAt = "刚刚更新";
-      this.save(projectId);
+    if (p.id !== projectId || !changes.length) return false;
+    const byId = new Map(p.dramaCues?.map(c => [c.id,c]));
+    if (changes.some(c => !byId.has(c.id))) return false;
+    for (const {id,patch} of changes) this.applyCuePatch(p,byId.get(id)!,patch);
+    return this.save(projectId);
+  }
+
+  private applyCuePatch(p:ProjectData,cue:DramaCue,patch:Partial<DramaCue>) {
+    const lang = this.getTargetLang(p);
+    const manual = patch.en !== undefined && patch.en !== cue.en;
+    const source = patch.zh !== undefined && patch.zh !== cue.zh;
+    if (source) {
+      cue.literal = undefined;
+      // Mark every existing language for review. Keep imported, edited and locked
+      // dialogue available as a draft instead of deleting the other translations.
+      const drafts = {...cue.translations,[lang]:cue.en};
+      cue.reviewSource = {};
+      for (const key of Object.keys(drafts) as LangKey[]) {
+        const previous = drafts[key];
+        if (previous && !isPlaceholder(previous)) cue.reviewSource[key] = true;
+      }
+      cue.translations = drafts;
+      cue.approvedText = {};
     }
-    return p;
+    if (manual || source) {
+      cue.complianceOptionPreview = undefined;
+      cue.complianceOptionLabel = undefined;
+      cue.complianceTag = undefined;
+      cue.note = manual ? "手动修改 · "+LANG_META[lang].short : "原文已修改，请复核译文";
+      for (const f of [...p.adLawFindings,...p.culturalFindings]) {
+        if (f.market === p.market && f.selectedOption && f.excerpt && cue.zh.includes(f.excerpt)) f.selectedOption = null;
+      }
+    }
+    Object.assign(cue,Object.fromEntries(Object.entries(patch).filter(([,v]) => v !== undefined)));
+    (cue.translations ??= {})[lang] = cue.en;
+    if (manual && !patch.note) {
+      (cue.approvedText ??= {})[lang] = cue.en || undefined;
+      if (cue.reviewSource) delete cue.reviewSource[lang];
+    }
+    p.zhihuFeedback = undefined;
+    if (patch.timecode) cue.durationSec = parseTimecodeRange(patch.timecode)?.durationSec ?? cue.durationSec;
+    p.updatedAt = "刚刚更新";
   }
 
   private findTargetDramaCue(p: ProjectData, excerpt?: string, location?: string): DramaCue | undefined {
@@ -1171,26 +1285,14 @@ class ProjectStore {
     if (numMatch) {
       const idx = Number(numMatch[1] || numMatch[2]);
       const byIdx = cues.find((c) => c.index === idx);
-      if (byIdx) return byIdx;
+      if (byIdx && (!excerpt || byIdx.zh.includes(excerpt) || byIdx.en.includes(excerpt))) return byIdx;
     }
     // 2. Match exact excerpt or clean keyword tokens against zh or en
     const clean = (excerpt ?? "").replace(/[「」『』“”"']/g, "").trim();
     if (clean) {
       const exact = cues.find((c) => c.zh.includes(clean) || c.en.toLowerCase().includes(clean.toLowerCase()));
       if (exact) return exact;
-      const tokens = clean
-        .split(/[\s，。！？、·/]+/)
-        .map((t) => t.trim())
-        .filter((t) => t.length >= 2);
-      for (const tok of tokens) {
-        const hit = cues.find((c) => c.zh.includes(tok) || c.en.toLowerCase().includes(tok.toLowerCase()));
-        if (hit) return hit;
-      }
-      if (clean.length >= 3) {
-        const prefix = clean.slice(0, 3);
-        const hit = cues.find((c) => c.zh.includes(prefix));
-        if (hit) return hit;
-      }
+      // A shared word or prefix alone is not enough to choose a line to overwrite.
     }
     return undefined;
   }
@@ -1227,6 +1329,58 @@ class ProjectStore {
   }
 
   // --- Compliance Apply (actually mutates copy/subtitles!) ---
+  private applyDramaOption(p:ProjectData, finding:AdLawFinding | CulturalFinding, option:{id:string;label:string;preview:string}, tag:string) {
+    const cue = this.findTargetDramaCue(p,finding.excerpt,finding.location);
+    if (/^(law|cul)-pass/.test(finding.id)) { finding.selectedOption = option.id; p.updatedAt = "已记录词库检查结果"; return; }
+    // Generic keyword examples have no right to replace a complete line (or two).
+    if (option.id.startsWith("opt-")) {
+      finding.selectedOption = option.id;
+      p.updatedAt = "已记录处理方向，原句保留。请在场景改编核对完整台词。";
+      return;
+    }
+    const lang = this.getTargetLang(p);
+    const keep = option.label === "保留现有译文";
+    if (keep) {
+      finding.selectedOption = option.id;
+      if (cue && !isPlaceholder(cue.en) && !cue.reviewSource?.[lang]) (cue.approvedText ??= {})[lang] = cue.en;
+      p.updatedAt = "已保留当前字幕"; return;
+    }
+    if (!cue) { p.updatedAt = "未找到匹配原句，请在场景改编中复核"; return; }
+    const localized = localizeCompliancePreview(option.id,option.preview,lang);
+    if (lang !== "en" && localized === option.preview && !option.id.startsWith("rs-")) {
+      p.updatedAt = "尚无该语种选项，请在场景改编中处理"; return;
+    }
+    const next = p.dramaCues?.[p.dramaCues.indexOf(cue)+1];
+    const paired = finding.id === "h-cul-1" && next && /^跪下.*主人/.test(next.zh);
+    if (cue.importedText?.[lang] === cue.en || (paired && next?.importedText?.[lang] === next?.en)) {
+      p.updatedAt = "已保留导入译文，请在场景改编中比较后写入"; return;
+    }
+    if (cue.reviewSource?.[lang] || (paired && next?.reviewSource?.[lang])) {
+      p.updatedAt = "已保留旧译文，请在场景改编中复核"; return;
+    }
+    if (cue.approvedText?.[lang] || (paired && next?.approvedText?.[lang])) {
+      p.updatedAt = "已保留确认稿，请在场景改编中重新选择"; return;
+    }
+    if (paired && next) {
+      const rebuttal = option.id === "hc-1b"
+        ? {en:"Kneel? You still don't know who's in charge.",ja:"土下座？ 誰に決定権があるか分かってないのね。",es:"¿De rodillas? Aún no sabes quién manda aquí.",ar:"أركع؟ ما زلتِ لا تعرفين من صاحبة القرار."}
+        : {en:"Apologize? You still don't know who's in charge.",ja:"謝る？ 誰が決めるか、まだ分からないの？",es:"¿Disculparme? Aún no sabes quién manda aquí.",ar:"أعتذر؟ ما زلتِ لا تعرفين من صاحبة القرار."};
+      next.en = rebuttal[lang];
+      (next.translations ??= {})[lang] = next.en;
+      next.note = "已与上一句同步改写反问";
+    }
+    finding.selectedOption = option.id;
+    cue.en = localized;
+    (cue.translations ??= {})[lang] = localized;
+    cue.complianceTag = tag;
+    cue.complianceOptionLabel = option.label;
+    cue.complianceOptionPreview = localized;
+    cue.complianceExcerpt = finding.excerpt;
+    cue.note = "已应用第 3 步方案「"+option.label+"」";
+    p.zhihuFeedback = undefined;
+    p.updatedAt = paired ? "已联动更新命令与反问" : "已应用改写并同步更新字幕";
+  }
+
   resolveAdLaw(projectId: string, findingId: string, optionId: string): ProjectData {
     const p = this.get(projectId);
     if (p.scenario === "product") {
@@ -1242,20 +1396,7 @@ class ProjectStore {
     const finding = this.getAdLawFindings(p).find((item) => item.id === findingId);
     const option = finding?.options.find((item) => item.id === optionId);
     if (!finding || !option) return p;
-    finding.selectedOption = option.id;
-    const isPass = finding.id.startsWith("law-pass");
-    const cue = !isPass ? this.findTargetDramaCue(p, finding.excerpt, finding.location) : undefined;
-    if (cue) {
-      const lang = this.getTargetLang(p);
-      const localized = localizeCompliancePreview(option.id, option.preview, lang);
-      cue.en = localized;
-      cue.complianceTag = `广告法已改写 · ${finding.clause.split("·")[0].trim()}`;
-      cue.complianceOptionLabel = option.label;
-      cue.complianceOptionPreview = localized;
-      cue.complianceExcerpt = finding.excerpt;
-      cue.note = `已应用第 3 步方案「${option.label}」（${LANG_META[lang].short}）`;
-    }
-    p.updatedAt = "已应用合规改写";
+    this.applyDramaOption(p,finding,option,"投放已改写 · "+finding.clause.split("·")[0].trim());
     this.save(projectId);
     return p;
   }
@@ -1275,20 +1416,7 @@ class ProjectStore {
     const finding = this.getCulturalFindings(p).find((item) => item.id === findingId);
     const option = finding?.options.find((item) => item.id === optionId);
     if (!finding || !option) return p;
-    finding.selectedOption = option.id;
-    const isPass = finding.id.startsWith("cul-pass");
-    const cue = !isPass ? this.findTargetDramaCue(p, finding.excerpt, finding.location) : undefined;
-    if (cue) {
-      const lang = this.getTargetLang(p);
-      const localized = localizeCompliancePreview(option.id, option.preview, lang);
-      cue.en = localized;
-      cue.complianceTag = `礼节已改写 · ${finding.dimension}`;
-      cue.complianceOptionLabel = option.label;
-      cue.complianceOptionPreview = localized;
-      cue.complianceExcerpt = finding.excerpt;
-      cue.note = `已应用第 3 步方案「${option.label}」（${LANG_META[lang].short}）`;
-    }
-    p.updatedAt = "已应用风俗适配";
+    this.applyDramaOption(p,finding,option,"礼节已改写 · "+finding.dimension);
     this.save(projectId);
     return p;
   }
@@ -1302,14 +1430,14 @@ class ProjectStore {
       if (!f.selectedOption && f.options.length > 0) {
         const best = f.options.find((o) => o.label.includes("推荐")) ?? f.options[0];
         this.resolveAdLaw(projectId, f.id, best.id);
-        applied++;
+        if (p.scenario === "product" || f.selectedOption === best.id) applied++;
       }
     }
     for (const f of cul) {
       if (!f.selectedOption && f.options.length > 0) {
         const best = f.options.find((o) => o.label.includes("推荐")) ?? f.options[0];
         this.resolveCultural(projectId, f.id, best.id);
-        applied++;
+        if (p.scenario === "product" || f.selectedOption === best.id) applied++;
       }
     }
     return { applied, total: law.length + cul.length };
@@ -1381,6 +1509,14 @@ class ProjectStore {
     const p = this.projects.find((project) => project.id === projectId && project.scenario === "product");
     const fact = p?.facts.find((item) => item.id === factId && item.kind === "conflict");
     if (!p || !fact) return false;
+    if (optionId === "restore-original" && p.isDemo && p.id === "dingtalk-a1" && factId === "a1-f-runtime") {
+      const original = INITIAL_PROJECTS.find(item => item.id === p.id)?.facts.find(f => f.id === factId);
+      if (!original || !fact.selectedOption) return false;
+      p.facts[p.facts.indexOf(fact)] = structuredClone(original);
+      p.updatedAt = "已撤回录音时长选择";
+      this.save(projectId);
+      return true;
+    }
     const custom = text.trim();
     const option = fact.options?.find((item) => item.id === optionId);
     if (!option && (optionId !== "custom" || !custom || custom.length > 300)) return false;
@@ -1488,10 +1624,10 @@ class ProjectStore {
     uploadedFiles: UploadedFilePayload[] = [],
     draftText = "",
     draftFiles: UploadedFilePayload[] = [],
-    dramaSettings?: { lang?: LangKey; platform?: PlatformKey; tone?: string }
+    dramaSettings?: { productionStage?: ProductionStage; lang?: LangKey; platform?: PlatformKey; tone?: string; sync?: boolean }
   ): ProjectData {
     const id = `proj-${Date.now().toString(36)}${scenario === "product" ? "-" + Math.random().toString(36).slice(2, 9) : ""}`;
-    const cleanName = name.trim() || (scenario === "drama" ? "未命名短剧字幕" : "未命名产品广告");
+    const cleanName = name.trim() || (scenario === "drama" ? "未命名短剧" : "未命名产品广告");
     const meta = SCENARIO_META[scenario];
     const allFiles = scenario === "product"
       ? [
@@ -1598,7 +1734,7 @@ class ProjectStore {
       market,
       channel: meta.defaultChannel,
       tone: scenario === "drama" ? dramaSettings?.tone || DEFAULT_TONE : "克制专业",
-      ...(scenario === "drama" ? { targetLang, platform, needsAiFactExtraction: combinedRaw.length >= 10 } : {}),
+      ...(scenario === "drama" ? { productionStage: dramaSettings?.productionStage ?? "dub", targetLang, platform, browserOnly: !dramaSettings?.sync, needsAiFactExtraction: combinedRaw.length >= 10 } : {}),
       updatedAt: "刚刚创建",
       unlockedSteps: ["materials"],
       sources,
@@ -1613,7 +1749,7 @@ class ProjectStore {
     };
 
     this.projects.unshift(proj);
-    this.save();
+    this.save(proj.id);
     return proj;
   }
 
@@ -1648,6 +1784,13 @@ class ProjectStore {
     return { label: "英文广告文案 (MD)", ext: "md", content: md };
   }
 
+  private reviewOutcome(p:ProjectData, f:AdLawFinding | CulturalFinding) {
+    const chosen = f.options.find(o => o.id === f.selectedOption);
+    const current = this.findTargetDramaCue(p,f.excerpt,f.location);
+    return current ? "当前字幕 #"+current.index+" · "+current.en+"（"+(current.approvedText?.[this.getTargetLang(p)] ? "编辑确认" : chosen ? "已选方案，按当前字幕交付" : "待复核")+"）"
+      : chosen ? "已记录 · "+chosen.label : "待复核";
+  }
+
   buildComplianceReport(p: ProjectData): string {
     if (p.scenario === "product") return productComplianceReport(p);
     const law = this.getAdLawFindings(p);
@@ -1659,14 +1802,12 @@ class ProjectStore {
       ``,
       `## 一、当地广告法排查 (${law.length} 项)`,
       ...law.map((f) => {
-        const chosen = f.options.find((o) => o.id === f.selectedOption);
-        return `- [${f.clause}] ${f.title} → ${chosen ? `已应用：${chosen.preview}` : "待拍板"}`;
+        return `- [${f.clause}] ${f.title} → ${this.reviewOutcome(p,f)}`;
       }),
       ``,
       `## 二、当地礼节与风俗禁忌排查 (${cul.length} 项)`,
       ...cul.map((f) => {
-        const chosen = f.options.find((o) => o.id === f.selectedOption);
-        return `- [${f.dimension}] ${f.title} → ${chosen ? `已应用：${chosen.preview}` : "待拍板"}`;
+        return `- [${f.dimension}] ${f.title} → ${this.reviewOutcome(p,f)}`;
       }),
     ].join("\n");
   }

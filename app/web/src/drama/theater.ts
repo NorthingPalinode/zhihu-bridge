@@ -1,3 +1,8 @@
+import { GATE } from "./remake/project";
+import { cleanFilm, filmPath } from "./remake/story";
+import film from "./remake/films.json";
+import { mountStudio } from "./adaptation/studio";
+import { postUrl, type Scene } from "./adaptation/model";
 import { parseTimecodeRange } from "../engine/parser";
 import { resolveDramaScenesForProject } from "./scenePacks";
 import {
@@ -91,6 +96,7 @@ interface TheaterPayload {
   isRtl: boolean;
   /** True only after Step 04 (双语字幕) is unlocked; Steps 01–03 stay in Chinese script preview mode without finished scenes/bilingual subs. */
   bilingualReady: boolean;
+  demo: boolean;
   totalSec: number;
   totalCues: number;
   riskCount: number;
@@ -150,6 +156,7 @@ declare global {
     zbTheaterApplyStyle: () => void;
     zbTheaterResetStyle: () => void;
     zbTheaterOpenCue: (idx: number) => void;
+    zbStopPreview: () => void;
     zbTheaterCloseEvidence: () => void;
     zbTheaterStepMarked: (delta: number) => void;
     zbTheaterLoadVideo: (input: HTMLInputElement) => void;
@@ -190,15 +197,7 @@ function cleanDramaTitle(name: string): string {
   return name.replace(/\s*·\s*短剧字幕\s*$/, "").trim() || name;
 }
 
-function normalizeUrl(url?: string): string | undefined {
-  if (!url) return undefined;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : undefined;
-  } catch {
-    return undefined;
-  }
-}
+const normalizeUrl = (url?:string) => postUrl(url) || undefined;
 
 function buildTheaterPayload(p: ProjectData): TheaterPayload {
   const lang = store.getTargetLang(p);
@@ -365,20 +364,16 @@ function buildTheaterPayload(p: ProjectData): TheaterPayload {
       : resolveDramaScenesForProject(p, Math.max(maxEnd, 12))
     : [];
   const sceneMaxEnd = scenes.reduce((acc, s) => Math.max(acc, s.endSec), 0);
-  const totalSec = Math.max(maxEnd, sceneMaxEnd, 1);
+  // The still pack may include a final hold or a longer template. It never extends the subtitle timeline.
+  const totalSec = p.id===GATE ? Math.max(maxEnd,film.durationMs/1000) : Math.max(maxEnd || sceneMaxEnd, 0.1);
 
   const markedIndices = cues.filter((c) => c.markerLevel !== "none").map((c) => c.idx);
-  const riskCount = culturalFindings.length + adLawFindings.length;
-  const localizedMarkedCount = cues.filter(
-    (c) => c.hasInsight || (c.hasFinding && (findingsByCueIndex.get(c.index)?.some((f) => f.resolved) ?? false))
-  ).length;
-  const localizedCount =
-    localizedMarkedCount > 0
-      ? localizedMarkedCount
-      : cues.filter((c) => Boolean(c.en.trim()) && (!c.literal || c.en.trim() !== c.literal.trim())).length;
+  const riskCount = [...culturalFindings,...adLawFindings].filter(f => !/^(law|cul)-pass/.test(f.id)).length;
+  const localizedCount = markedIndices.length;
 
   return {
     projectId: p.id,
+    demo: !!p.isDemo,
     title: cleanDramaTitle(p.name),
     channel: p.channel || "TikTok / ReelShort",
     marketLabel: `${MARKET_META[p.market].short} · ${langMeta.short}`,
@@ -428,7 +423,7 @@ function renderEvidenceHtml(cue: TheaterCuePayload, data: TheaterPayload, marked
     markerTotal > 0
       ? markedPos >= 0
         ? `第 ${markedPos + 1} / ${markerTotal} 处标记`
-        : `共 ${markerTotal} 处风险与转译`
+        : `共 ${markerTotal} 处提醒与转译`
       : `第 ${cue.index} / ${data.totalCues} 句`;
 
   const literalHtml = ev.literal
@@ -441,7 +436,7 @@ function renderEvidenceHtml(cue: TheaterCuePayload, data: TheaterPayload, marked
           ? `<p class="mt-1 text-[11px] text-muted-foreground">关联排查：${escapeHtml(ev.secondaryTitle)}</p>`
           : ""
       }`
-    : `<p class="text-xs text-muted-foreground">当前台词未检出文化误读或法规风险，可直接沿用本地化字幕。</p>`;
+    : `<p class="text-xs text-muted-foreground">本句没有对应标记，请结合前后文自行复核。</p>`;
 
   const reasonHtml = ev.reason
     ? `<p class="mt-1 text-[11.5px] leading-relaxed text-foreground/85">${escapeHtml(ev.reason)}</p>`
@@ -450,7 +445,7 @@ function renderEvidenceHtml(cue: TheaterCuePayload, data: TheaterPayload, marked
   const zhihuHtml = ev.zhihuUrl
     ? `
       <div class="zb-ev-step is-evidence">
-        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · 知乎原帖</span></div>
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>线索 · 知乎原帖</span></div>
         <a
           href="${escapeHtml(ev.zhihuUrl)}"
           target="_blank"
@@ -465,7 +460,7 @@ function renderEvidenceHtml(cue: TheaterCuePayload, data: TheaterPayload, marked
     : `
       <div class="zb-ev-step is-evidence">
         <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据</span></div>
-        <p class="text-xs text-muted-foreground">已按目标市场节奏与角色口吻完成自然本地化。</p>
+        <p class="text-xs text-muted-foreground">暂无可核对的知乎原帖，可在「知乎依据」中补充。</p>
       </div>`;
 
   return `
@@ -503,7 +498,7 @@ function renderEvidenceHtml(cue: TheaterCuePayload, data: TheaterPayload, marked
       ${zhihuHtml}
 
       <div class="zb-ev-step is-fix">
-        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 本地化后的台词</span></div>
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>当前字幕 · 交付稿</span></div>
         <p class="text-sm font-semibold leading-relaxed text-foreground" ${data.isRtl ? 'dir="rtl"' : ""}>${escapeHtml(ev.localized)}</p>
       </div>
     </div>
@@ -617,7 +612,7 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
         <div class="zb-th-mini-screen">
           <div class="zb-th-fallback" aria-hidden="true"></div>
           ${
-            initialScene
+            p.id===GATE ? `<canvas class="zb-th-mini-img" width="216" height="384" aria-hidden="true"></canvas>` : initialScene
               ? `<img class="zb-th-mini-img is-active" data-mini-img="${m.key}" src="${escapeHtml(initialScene.src)}" alt="${escapeHtml(initialScene.label)}" onerror="this.classList.add('is-broken')" />`
               : `<img class="zb-th-mini-img is-broken" data-mini-img="${m.key}" alt="" />`
           }
@@ -671,20 +666,25 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
                   aria-pressed="true"
                   onclick="window.zbTheaterSetCompare?.('localized')"
                   class="zb-th-seg-btn is-active"
-                >本地化</button>
+                >当前稿</button>
                 <button
                   type="button"
                   id="zb-th-mode-literal"
                   aria-pressed="false"
                   onclick="window.zbTheaterSetCompare?.('literal')"
                   class="zb-th-seg-btn"
-                >直译对照</button>
+                >直译示意</button>
+                <strong hidden id="zb-trial-label" role="status"></strong>
               </div>`
             : `<span class="zb-chip zb-tone-neutral text-[11px] shrink-0">中文原稿预览</span>`
         }
 
         ${compact ? "" : `<!-- Secondary Utility Toggles -->
-        <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" id="zb-project-toggle" class="zb-th-tool-btn" aria-pressed="false" title="收起工作栏，放大字幕和判断，Esc 退出">
+          ${icon("expand","size-3.5")} <span>大字审片</span>
+        </button>
+        <button id="zb-tools-toggle" class="zb-th-tool-btn" type="button" aria-expanded="false" aria-controls="zb-th-tools" onclick="this.setAttribute('aria-expanded',this.getAttribute('aria-expanded')!=='true')">工具 ${icon("chevronDown","size-3")}</button>
+        <div id="zb-th-tools" class="zb-th-utilities flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             id="zb-th-btn-four-market"
@@ -723,7 +723,7 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
             <span>排版</span>
           </button>
 
-          <button
+          ${p.id===GATE?"":`<button
             type="button"
             id="zb-th-btn-ai-scenes"
             onclick="window.zbRegenDramaScenes?.('${escapeHtml(p.id)}')"
@@ -732,9 +732,9 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
           >
             ${icon("sparkles", "size-3.5")}
             <span>AI 分镜图</span>
-          </button>
+          </button>`}
 
-          <label class="zb-th-tool-btn cursor-pointer" title="导入本地 MP4 视频替换剧照预览">
+          <label class="zb-th-tool-btn cursor-pointer" title="导入本地 MP4 视频替换当前画面">
             ${icon("upload", "size-3.5")}
             <span id="zb-th-video-lbl">导入视频</span>
             <input
@@ -750,8 +750,8 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
             id="zb-th-btn-clear-video"
             onclick="window.zbTheaterClearVideo?.()"
             class="zb-th-tool-btn hidden"
-            title="移除本地视频并恢复剧照"
-          >切回剧照</button>
+            title="移除本地视频并恢复默认画面"
+          >${p.id===GATE?"切回成片":"切回剧照"}</button>
 
           <button
             type="button"
@@ -818,6 +818,8 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
         <div class="zb-th-phone-column">
           <div id="zb-th-phone-halo" class="zb-th-phone-halo">
             <div class="zb-th-phone-bezel">
+              ${compact ? "" : '<span id="zb-ad-stage-mode">当前交付稿</span><span id="zb-frame-source"></span>'}
+              <button type="button" id="zb-ad-stop" hidden onclick="window.zbStopPreview?.()" aria-label="停止片段试播，返回当前稿"></button>
               <!-- Dynamic Island -->
               <div class="zb-th-island" aria-hidden="true">
                 <span class="zb-th-island-lens"></span>
@@ -835,11 +837,11 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
                   <div class="zb-th-fallback-glow"></div>
                   <div class="zb-th-fallback-emblem">
                     <span id="zb-th-fallback-speaker" class="text-xs font-semibold text-white/80">${escapeHtml(firstCue?.speaker ?? data.title)}</span>
-                    <span id="zb-th-fallback-scene" class="mt-1 text-[10px] text-white/55 px-3 text-center leading-relaxed">${escapeHtml(data.bilingualReady ? (initialScene?.label ?? "竖屏放映舞台") : "中文原稿试播 · 推进至 04 双语字幕后自动匹配 9:16 剧照")}</span>
+                    <span id="zb-th-fallback-scene" class="mt-1 text-[10px] text-white/55 px-3 text-center leading-relaxed">${escapeHtml(data.bilingualReady ? (initialScene?.label ?? "竖屏放映舞台") : "中文原稿试播 · 推进至 04 场景改编后自动匹配 9:16 剧照")}</span>
                   </div>
                 </div>
 
-                <!-- Dual Crossfade Scene Layers with Ken Burns -->
+                ${p.id===GATE?"":`
                 <img
                   id="zb-th-scene-a"
                   class="zb-th-scene-img zb-kb-a${initialScene ? " is-active" : " is-broken"}"
@@ -853,8 +855,8 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
                   onerror="this.classList.add('is-broken')"
                 />
 
-                <!-- Optional Imported Local Video -->
-                <video id="zb-th-video" class="zb-th-video hidden" playsinline></video>
+                `}
+                <video id="zb-th-video" class="zb-th-video${p.id===GATE?"":" hidden"}" playsinline></video>
 
                 <!-- Cinema Top & Bottom Scrim -->
                 <div class="zb-th-scrim" aria-hidden="true"></div>
@@ -925,8 +927,10 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
 
         <!-- Right (Wide) / Bottom (Narrow): Glass Evidence Card + Idle Highlights -->
         <div class="zb-th-side-column">
+          ${compact ? "" : '<div id="zb-studio" class="zb-adapt zb-th-glass-panel" aria-label="场景改编"></div>'}
           <!-- Desktop Idle Overview (Hidden once Evidence Card is opened, hidden on mobile to keep clean) -->
-          <div id="zb-th-idle-panel" class="zb-th-glass-panel zb-th-idle-panel">
+          <div id="zb-th-idle-panel" class="zb-th-glass-panel zb-th-idle-panel${compact ? "" : " hidden"}">
+            ${compact ? "" : '<button type="button" class="zb-th-pill-btn mb-2" onclick="window.zbTheaterCloseEvidence()">返回场景改编</button>'}
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-border/60">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
@@ -973,6 +977,7 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
         </div>
       </div>`}
 
+      ${compact ? "" : '<nav class="ad-dock" aria-label="片段快捷操作"></nav>'}
       <!-- Timeline, Dynamic Stats & Transport Controls -->
       <div class="zb-th-deck">
         <!-- Dynamic Stats Line + Legend -->
@@ -980,9 +985,9 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
           <div id="zb-th-stats" class="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
             <span>本集 <strong class="font-mono tabular-nums text-foreground">${data.totalCues}</strong> 句</span>
             <span class="text-muted-foreground">·</span>
-            <span>发现 <strong class="font-mono tabular-nums text-rose-500 dark:text-rose-400">${data.riskCount}</strong> 处风险</span>
+            <span>排查 <strong class="font-mono tabular-nums text-rose-500 dark:text-rose-400">${data.riskCount}</strong> 处风险</span>
             <span class="text-muted-foreground">·</span>
-            <span>已本地化 <strong class="font-mono tabular-nums text-primary">${data.localizedCount}</strong> 处</span>
+            <span>时间轴标记 <strong class="font-mono tabular-nums text-primary">${data.localizedCount}</strong> 处</span>
           </div>
           <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
             <span class="inline-flex items-center gap-1.5"><span class="zb-th-legend-dot is-danger"></span>阻断 / 高危</span>
@@ -1080,8 +1085,9 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex items-center rounded-lg bg-white/10 p-0.5 text-xs">
-              <button type="button" id="zb-th-fs-mode-loc" onclick="window.zbTheaterSetCompare?.('localized')" class="px-2.5 py-1 rounded-md font-medium bg-white text-slate-950 cursor-pointer">本地化</button>
-              <button type="button" id="zb-th-fs-mode-lit" onclick="window.zbTheaterSetCompare?.('literal')" class="px-2.5 py-1 rounded-md font-medium text-white/75 hover:text-white cursor-pointer">直译对照</button>
+              <button type="button" id="zb-th-fs-mode-loc" onclick="window.zbTheaterSetCompare?.('localized')" class="px-2.5 py-1 rounded-md font-medium bg-white text-slate-950 cursor-pointer">当前稿</button>
+              <button type="button" id="zb-th-fs-mode-lit" onclick="window.zbTheaterSetCompare?.('literal')" class="px-2.5 py-1 rounded-md font-medium text-white/75 hover:text-white cursor-pointer">直译示意</button>
+              <strong id="zb-fs-trial-label" class="px-2 text-white" hidden></strong>
             </div>
             <div class="inline-flex items-center rounded-lg bg-white/10 p-0.5 text-xs">
               <button type="button" id="zb-th-fs-916" onclick="window.zbTheaterSetFsRatio?.('9:16')" class="px-2.5 py-1 rounded-md font-medium bg-white text-slate-950 cursor-pointer">9:16 竖屏</button>
@@ -1096,13 +1102,14 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
           <div class="zb-th-fallback" aria-hidden="true">
             <div class="zb-th-fallback-glow"></div>
           </div>
-          <img
+          ${p.id===GATE?"":`<img
             id="zb-th-fs-scene-a"
             class="zb-th-scene-img zb-kb-a${initialScene ? " is-active" : " is-broken"}"
             ${initialScene ? `src="${escapeHtml(initialScene.src)}" alt="${escapeHtml(initialScene.label)}"` : 'alt=""'}
             onerror="this.classList.add('is-broken')"
           />
           <img id="zb-th-fs-scene-b" class="zb-th-scene-img zb-kb-b" alt="" onerror="this.classList.add('is-broken')" />
+          `}
           <video id="zb-th-fs-video" class="zb-th-video hidden object-contain bg-black" playsinline></video>
           <div class="zb-th-scrim" aria-hidden="true"></div>
 
@@ -1149,11 +1156,51 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
 
 // ===== Client Runtime (Single Global rAF Loop, Leak-Free Across HTMX Swaps) =====
 
+let excerpt: {start:number;end:number;lines:Map<string,string>} | null = null;
 let runtime: TheaterRuntime | null = null;
 let rafId: number | null = null;
 let videoObjectUrl: string | null = null;
+function activeVideoSource() {
+  return videoObjectUrl ?? (runtime?.data.projectId===GATE ? cleanFilm("cn") : null);
+}
+
+function attachVideo() {
+  const vid=getPrimaryVideo(), src=activeVideoSource();
+  if(!runtime || !vid || !src)return;
+  runtime.hasVideo=true;
+  vid.src=src;
+  if(!videoObjectUrl)vid.poster=filmPath+"cn.webp";
+  vid.classList.remove("hidden");
+  vid.playbackRate=runtime.speed;
+  vid.currentTime=runtime.currentSec;
+  vid.onerror=()=>{
+    if(!vid.isConnected)return;
+    pausePlayback();
+    window.zbToast?.("视频加载失败，请重新加载或导入本地视频。");
+  };
+  document.getElementById("zb-th-btn-clear-video")?.classList.toggle("hidden",!videoObjectUrl);
+}
 let tapGlyphTimer: number | undefined;
 let keydownBound = false;
+let projecting = false;
+
+function setProjection(root:HTMLElement, active:boolean) {
+  projecting = active;
+  root.dataset.projecting = String(active);
+  const control = root.querySelector("#zb-project-toggle");
+  control?.setAttribute("aria-pressed",String(active));
+  const text = control?.querySelector("span");
+  if (text) text.textContent = active ? "退出大字审片" : "大字审片";
+}
+function toggleProjection() {
+  const root = getTheaterRoot();
+  if (!root) return;
+  setProjection(root,!projecting);
+  const area = root.closest("#workspace-scroll");
+  if (area) area.scrollTop = 0;
+  root.querySelector<HTMLButtonElement>("#zb-project-toggle")?.focus({preventScroll:true});
+}
+
 
 const PLAY_SVG = `<polygon points="6 4 20 12 6 20 6 4"/>`;
 const PAUSE_SVG = `<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>`;
@@ -1263,6 +1310,12 @@ function updateSubtitles(cueIdx: number, animateSwap: boolean): void {
   if (!runtime) return;
   const cue = cueIdx >= 0 ? runtime.data.cues[cueIdx] : null;
   const isLiteral = runtime.compareMode === "literal";
+  const source = document.getElementById("zb-frame-source");
+  const still = getSceneAt(runtime.data.scenes,runtime.currentSec);
+  if (source) source.textContent = runtime.hasVideo ? (videoObjectUrl?"本地视频":"中式成片") : runtime.data.demo ? "示例剧照"
+    : !still ? "字幕预览" : still.src.startsWith("/assets/drama/") ? "素材库示意" : "分镜示意";
+  const tag = document.getElementById("zb-ad-stage-mode");
+  if (tag) { tag.hidden = !!excerpt; tag.textContent = isLiteral ? "直译示意 · 英语" : tag.closest("[data-editing-cues]") ? "手改预览 · 未保存" : "当前交付稿"; }
   const showZh = runtime.bilingual === "bi";
 
   const pairs: {
@@ -1293,14 +1346,15 @@ function updateSubtitles(cueIdx: number, animateSwap: boolean): void {
 
   const bilingualReady = runtime.data.bilingualReady;
   const hasLiteralDiff = Boolean(bilingualReady && cue?.literal?.trim() && cue.literal.trim() !== cue.en.trim());
+  const candidate = cue ? excerpt?.lines.get(cue.id) : undefined;
   const mainText = cue
-    ? !bilingualReady
+    ? candidate ?? (!bilingualReady
       ? cue.zh
       : isLiteral
         ? hasLiteralDiff
           ? cue.literal!.trim()
           : cue.en
-        : cue.en
+        : cue.en)
     : "";
   const showNoDiff = Boolean(bilingualReady && cue && isLiteral && !hasLiteralDiff);
   const showRiskAlert = Boolean(bilingualReady && cue && isLiteral && cue.markerLevel !== "none" && cue.riskAlertText);
@@ -1352,6 +1406,7 @@ function updateSubtitles(cueIdx: number, animateSwap: boolean): void {
     }
   }
 
+  document.querySelectorAll<HTMLElement>("#zb-studio [data-listen]").forEach(el => el.setAttribute("aria-current",String(Number(el.dataset.listen) === cueIdx)));
   // Update fallback speaker name & status bar
   const fbSpeaker = document.getElementById("zb-th-fallback-speaker");
   if (fbSpeaker) fbSpeaker.textContent = cue?.speaker ?? runtime.data.title;
@@ -1374,7 +1429,7 @@ function updateSubtitles(cueIdx: number, animateSwap: boolean): void {
       continue;
     }
     subEl.classList.remove("is-empty");
-    const tr = cue.translations[m.key] || "";
+    const tr = m.key === runtime.data.lang ? candidate ?? cue.en : cue.translations[m.key] || "";
     if (tr.trim()) {
       subEl.textContent = tr.trim();
       subEl.classList.remove("is-missing");
@@ -1399,6 +1454,16 @@ function updateSubtitles(cueIdx: number, animateSwap: boolean): void {
   });
 }
 
+// All four subtitle previews share one decoder and one soundtrack.
+function mirrorGateFrame() {
+  if(!runtime?.fourMarketOpen || runtime.data.projectId!==GATE)return;
+  const video=runtime.fullscreenOpen?getFsVideo():getPrimaryVideo();
+  if(!video || video.readyState<2)return;
+  document.querySelectorAll<HTMLCanvasElement>("#zb-th-four-market canvas").forEach(canvas=>{
+    canvas.getContext("2d")?.drawImage(video,0,0,canvas.width,canvas.height);
+  });
+}
+
 function syncFrame(forceSubtitle = false, animateSwap = false, fromPlayback = false): void {
   if (!runtime) return;
   const t = Math.min(runtime.data.totalSec, Math.max(0, runtime.currentSec));
@@ -1416,6 +1481,7 @@ function syncFrame(forceSubtitle = false, animateSwap = false, fromPlayback = fa
 
   const scene = getSceneAt(runtime.data.scenes, t);
   updateSceneImage(scene);
+  mirrorGateFrame();
 
   const nextCueIdx = getCueIndexAt(runtime.data.cues, t);
   const changed = nextCueIdx !== runtime.activeCueIdx;
@@ -1452,12 +1518,13 @@ function tick(now: number): void {
   if (activeVid && !activeVid.classList.contains("hidden") && Number.isFinite(activeVid.currentTime)) {
     runtime.currentSec = activeVid.currentTime;
     if (activeVid.ended) {
+      syncFrame(false, false, true);
       pausePlayback();
       return;
     }
   } else {
     runtime.currentSec += dtSec * runtime.speed;
-    if (runtime.currentSec >= runtime.data.totalSec) {
+    if (!excerpt && runtime.currentSec >= runtime.data.totalSec) {
       runtime.currentSec = runtime.data.totalSec;
       syncFrame(false, false, true);
       pausePlayback();
@@ -1465,12 +1532,18 @@ function tick(now: number): void {
     }
   }
 
+  if (excerpt && runtime.currentSec >= excerpt.end - 0.01) {
+    pausePlayback();
+    seekToTime(Math.max(excerpt.start,excerpt.end-0.06),false,true);
+    return;
+  }
   syncFrame(false, false, true);
   rafId = window.requestAnimationFrame(tick);
 }
 
 function startPlayback(): void {
   if (!runtime) return;
+  if (excerpt && runtime.currentSec >= excerpt.end-0.08) seekToTime(excerpt.start,false,true);
   if (runtime.currentSec >= runtime.data.totalSec - 0.05) {
     runtime.currentSec = 0;
   }
@@ -1489,7 +1562,12 @@ function startPlayback(): void {
           // ignore
         }
       }
-      vid.play().catch(() => {});
+      vid.play().catch((err)=>{
+        if(vid.isConnected && err.name!=="AbortError"){
+          pausePlayback();
+          window.zbToast?.("播放失败，请重新加载或导入本地视频。");
+        }
+      });
     }
   }
 
@@ -1506,8 +1584,58 @@ function pausePlayback(): void {
   getFsVideo()?.pause();
 }
 
-function seekToTime(sec: number, shouldPause = false): void {
+function previewLabel(label?:string) {
+  const root = getTheaterRoot();
+  if (root) root.dataset.compare = label ? "preview" : runtime?.compareMode ?? "localized";
+  for (const id of ["zb-trial-label","zb-fs-trial-label"]) {
+    const badge = document.getElementById(id);
+    if (badge) { badge.textContent = label ?? ""; badge.hidden = !label; }
+  }
+  for (const id of ["zb-th-mode-localized","zb-th-fs-mode-loc"]) {
+    const loc = document.getElementById(id);
+    if (!loc) continue;
+    loc.textContent = label ? "返回当前稿" : "当前稿";
+    loc.setAttribute("aria-pressed",String(!label && runtime?.compareMode === "localized"));
+    loc.classList.toggle("is-active",!label && runtime?.compareMode === "localized");
+    if (id === "zb-th-fs-mode-loc") loc.className = !label && runtime?.compareMode === "localized"
+      ? "px-2.5 py-1 rounded-md font-medium bg-white text-slate-950 cursor-pointer"
+      : "px-2.5 py-1 rounded-md font-medium text-white/75 hover:text-white cursor-pointer";
+  }
+}
+
+function stopPreview() {
+  if (!excerpt) return;
+  excerpt = null;
+  previewLabel();
+  const btn = document.getElementById("zb-ad-stop");
+  if (btn) btn.hidden = true;
+  if (runtime) {
+    pausePlayback();
+    syncFrame(true);
+  }
+}
+browserWindow.zbStopPreview = stopPreview;
+
+function previewScene(scene:Scene,texts:string[],label:string) {
   if (!runtime) return;
+  const cues = runtime.data.cues.filter(cue => scene.cues.some(c => c.id === cue.id));
+  if (!cues.length) return;
+  const start = cues[0].startSec+0.02, end = cues.at(-1)!.endSec;
+  if (start >= end) { window.zbToast("请先修正时间码。"); return; }
+  stopPreview();
+  pausePlayback();
+  window.zbTheaterSetCompare("localized");
+  excerpt = {start,end,lines:new Map(cues.map((c,i) => [c.id,texts[i]]))};
+  const btn = document.getElementById("zb-ad-stop");
+  previewLabel(label);
+  if (btn) { btn.hidden = false; btn.textContent = label+"  ×"; }
+  seekToTime(start,true,true);
+  startPlayback();
+}
+
+function seekToTime(sec: number, shouldPause = false, keepPreview = false): void {
+  if (!runtime) return;
+  if (!keepPreview) stopPreview();
   if (shouldPause && runtime.playing) pausePlayback();
   runtime.currentSec = Math.min(runtime.data.totalSec, Math.max(0, sec));
   if (runtime.hasVideo) {
@@ -1535,11 +1663,14 @@ function openEvidenceForCue(cueIdx: number): void {
 
   const idlePanel = document.getElementById("zb-th-idle-panel");
   const card = document.getElementById("zb-th-evidence-card");
+  const studio = document.getElementById("zb-studio");
+  if (studio) studio.hidden = true;
   if (idlePanel) idlePanel.classList.add("hidden");
   if (card) {
     const markedPos = runtime.data.markedIndices.indexOf(cueIdx);
     card.dataset.level = cue.markerLevel;
-    card.innerHTML = renderEvidenceHtml(cue, runtime.data, markedPos);
+    card.innerHTML = renderEvidenceHtml(cue, runtime.data, markedPos) + (studio ?
+      `<button type="button" class="zb-th-pill-btn mt-3" onclick="window.zbEditScene?.(${cueIdx})">改编这句与上下文 →</button>` : "");
     card.classList.remove("hidden", "zb-ev-enter");
     void card.offsetWidth;
     card.classList.add("zb-ev-enter");
@@ -1555,7 +1686,9 @@ function closeEvidenceCard(): void {
   const root = getTheaterRoot();
   if (root) root.dataset.evidenceOpen = "0";
   document.getElementById("zb-th-evidence-card")?.classList.add("hidden");
-  document.getElementById("zb-th-idle-panel")?.classList.remove("hidden");
+  const studio = document.getElementById("zb-studio");
+  if (studio) studio.hidden = false;
+  document.getElementById("zb-th-idle-panel")?.classList.toggle("hidden",!!studio);
 }
 
 function applyTypography(): void {
@@ -1653,12 +1786,16 @@ function bindTimelineInteractions(root: HTMLElement): void {
     tooltip.classList.remove("hidden");
   };
 
-  timeline.addEventListener("pointerover", (event) => {
+  const describe = (event:Event) => {
     const target = (event.target as Element).closest<HTMLElement>("[data-cue-idx]");
     if (!target) return;
     const idx = Number(target.dataset.cueIdx);
     if (Number.isFinite(idx)) showTooltipForCue(idx, target);
-  });
+  };
+  timeline.addEventListener("pointerover", describe);
+  timeline.addEventListener("focusin", describe);
+  timeline.addEventListener("focusout", () => tooltip.classList.add("hidden"));
+  timeline.addEventListener("keydown", event => { if (event.key === "Escape") tooltip.classList.add("hidden"); });
 
   timeline.addEventListener("pointerleave", () => {
     tooltip.classList.add("hidden");
@@ -1680,7 +1817,7 @@ function bindGlobalKeyboardOnce(): void {
   keydownBound = true;
 
   document.addEventListener("keydown", (event) => {
-    if (!runtime || !getTheaterRoot()) return;
+    if (!runtime || !getTheaterRoot() || document.querySelector("dialog[open]")) return;
     const target = event.target as HTMLElement | null;
     if (
       target &&
@@ -1695,6 +1832,8 @@ function bindGlobalKeyboardOnce(): void {
     if (modalRoot && modalRoot.innerHTML.trim().length > 0) return;
 
     if (event.key === "Escape") {
+      if (excerpt && !runtime.fullscreenOpen) stopPreview();
+      else if (!runtime.fullscreenOpen && projecting) toggleProjection();
       if (runtime.fullscreenOpen) {
         event.preventDefault();
         window.zbTheaterCloseFullscreen();
@@ -1704,7 +1843,7 @@ function bindGlobalKeyboardOnce(): void {
 
     if (event.code === "Space" || event.key === " ") {
       // Avoid hijacking spacebar when focus is explicitly on a button/link
-      if (target && (target.tagName === "BUTTON" || target.tagName === "A" || target.getAttribute("role") === "button")) {
+      if (target && (target.closest("button, a, summary") || target.getAttribute("role") === "button")) {
         return;
       }
       event.preventDefault();
@@ -1768,6 +1907,7 @@ browserWindow.zbTheaterToggleSpeed = () => {
 
 browserWindow.zbTheaterSetCompare = (mode: CompareMode) => {
   if (!runtime) return;
+  stopPreview();
   const changed = runtime.compareMode !== mode;
   runtime.compareMode = mode;
   const root = getTheaterRoot();
@@ -1927,7 +2067,7 @@ browserWindow.zbTheaterLoadVideo = (input: HTMLInputElement) => {
   vid.onerror = () => {
     vid.onerror = null;
     window.zbTheaterClearVideo();
-    window.zbToast?.("这个视频无法在浏览器里播放，已切回剧照；可换成 H.264 编码的 MP4 再试");
+    window.zbToast?.("这个视频无法在浏览器里播放，可换成 H.264 编码的 MP4 再试");
   };
 };
 
@@ -1942,6 +2082,7 @@ browserWindow.zbTheaterClearVideo = () => {
   for (const vid of [getPrimaryVideo(), getFsVideo()]) {
     if (!vid) continue;
     vid.pause();
+    vid.onloadedmetadata = vid.onerror = null;
     vid.removeAttribute("src");
     vid.load();
     vid.classList.add("hidden");
@@ -1949,8 +2090,9 @@ browserWindow.zbTheaterClearVideo = () => {
   const lbl = document.getElementById("zb-th-video-lbl");
   if (lbl) lbl.textContent = "导入视频";
   document.getElementById("zb-th-btn-clear-video")?.classList.add("hidden");
+  attachVideo();
   syncFrame(true, false, false);
-  window.zbToast?.("已切回剧照放映模式");
+  window.zbToast?.(runtime.hasVideo?"已切回中式成片":"已切回剧照放映模式");
 };
 
 browserWindow.zbTheaterOpenFullscreen = () => {
@@ -1963,9 +2105,10 @@ browserWindow.zbTheaterOpenFullscreen = () => {
 
   const fsVid = getFsVideo();
   const mainVid = getPrimaryVideo();
-  if (runtime.hasVideo && videoObjectUrl && fsVid) {
+  const src=activeVideoSource();
+  if (runtime.hasVideo && src && fsVid) {
     mainVid?.pause();
-    fsVid.src = videoObjectUrl;
+    fsVid.src = src;
     fsVid.classList.remove("hidden");
     fsVid.playbackRate = runtime.speed;
     try {
@@ -2073,6 +2216,7 @@ browserWindow.zbDramaLiveEdit = (idx: number, field: "zh" | "en", val: string) =
 };
 
 export function stopDramaTheater(): void {
+  excerpt = null;
   stopRaf();
   if (runtime?.fullscreenOpen) {
     document.body.style.overflow = "";
@@ -2083,11 +2227,13 @@ export function stopDramaTheater(): void {
 }
 
 export function initDramaTheater(view: HTMLElement, sameRoute: boolean): void {
+  excerpt = null;
   stopRaf();
   document.body.style.overflow = "";
 
   const root = view.querySelector<HTMLElement>("#zb-drama-theater");
   if (!root) {
+    projecting = false;
     if (videoObjectUrl) {
       URL.revokeObjectURL(videoObjectUrl);
       videoObjectUrl = null;
@@ -2096,6 +2242,9 @@ export function initDramaTheater(view: HTMLElement, sameRoute: boolean): void {
     return;
   }
 
+  const projectButton = root.querySelector<HTMLButtonElement>("#zb-project-toggle");
+  setProjection(root,!!projectButton && sameRoute && projecting);
+  if (projectButton) projectButton.onclick = toggleProjection;
   const dataScript = root.querySelector<HTMLScriptElement>("#zb-theater-data");
   if (!dataScript?.textContent) {
     runtime = null;
@@ -2140,18 +2289,15 @@ export function initDramaTheater(view: HTMLElement, sameRoute: boolean): void {
     evidenceCueIdx: prev?.evidenceCueIdx !== null && prev?.evidenceCueIdx !== undefined && prev.evidenceCueIdx < data.cues.length
       ? prev.evidenceCueIdx
       : null,
-    hasVideo: Boolean(sameRoute && videoObjectUrl),
+    hasVideo: false,
     style: prev?.style ?? { enSize: 12.5, zhSize: 10, lineHeight: 1.24, gap: 3, bottom: 11, bgPct: 42 },
     lastFrameMs: performance.now(),
   };
 
-  if (runtime.hasVideo && videoObjectUrl) {
-    const vid = getPrimaryVideo();
-    if (vid) {
-      vid.src = videoObjectUrl;
-      vid.classList.remove("hidden");
-      document.getElementById("zb-th-btn-clear-video")?.classList.remove("hidden");
-    }
+  attachVideo();
+  if(data.projectId===GATE){
+    getPrimaryVideo()?.addEventListener("seeked",mirrorGateFrame);
+    getPrimaryVideo()?.addEventListener("loadeddata",mirrorGateFrame);
   }
 
   // Restore non-default UI toggles cleanly on same-route HTMX refreshes
@@ -2178,6 +2324,19 @@ export function initDramaTheater(view: HTMLElement, sameRoute: boolean): void {
   applyTypography();
   syncFrame(true, false, false);
 
+  // HTMX restores same-id inline styles at settle. Reapply user settings and the actual playhead.
+  view.closest("#main-view")?.addEventListener("htmx:afterSettle", () => {
+    if (!root.isConnected || runtime?.data !== data) return;
+    if(runtime.hasVideo)getPrimaryVideo()?.classList.remove("hidden");
+    applyTypography();
+    syncFrame(true);
+  },{once:true});
+  const studio = root.querySelector<HTMLElement>("#zb-studio");
+  if (studio) mountStudio(studio,store.get(data.projectId),{
+    current:()=>runtime ? Math.max(0,runtime.activeCueIdx >= 0 ? runtime.activeCueIdx : runtime.lastCueIdx) : 0,
+    seek:i=>{if (data.cues[i]) seekToTime(data.cues[i].startSec+0.02,true);},
+    preview:previewScene, stop:()=>{pausePlayback(); stopPreview();}, scenes:data.scenes,
+  },sameRoute);
   if (runtime.evidenceCueIdx !== null) {
     openEvidenceForCue(runtime.evidenceCueIdx);
   }

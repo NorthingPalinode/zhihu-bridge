@@ -1,3 +1,5 @@
+import { visitorHeaders } from "../mock/store"
+
 export type LlmProvider = "siliconflow" | "codex-cli" | "gemini" | "openai";
 
 export interface LlmConfig {
@@ -143,9 +145,14 @@ export async function callLlmChat(
   systemPrompt: string,
   userPrompt: string,
   maxTokens = 480,
-  options?: { jsonMode?: boolean; temperature?: number; task?: string; imageDataUrl?: string }
+  options?: { jsonMode?: boolean; temperature?: number; task?: string; imageDataUrl?: string; onTruncated?: () => void; onModel?: (model:string) => void }
 ): Promise<string | null> {
   const cfg = loadLlmConfig();
+  const checkFinish = (reason?:string) => {
+    if (!reason || !["truncated","length","max_tokens"].includes(reason.toLowerCase())) return;
+    if (!options?.onTruncated) throw new Error("模型输出被截断，请缩短输入后重试。");
+    options.onTruncated();
+  };
 
   // 1. 默认 AI 引擎（通过 FastAPI 后端代理，优先复用服务端环境变量 Key，避免密钥暴露在前端）
   if (cfg.provider === "siliconflow") {
@@ -163,10 +170,12 @@ export async function callLlmChat(
         apiKey: cfg.apiKey.trim(),
       }),
     });
-    const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; content?: string; detail?: string };
+    const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; content?: string; detail?: string; mode?:string; model?:string };
     if (!resp.ok || !data.ok || !data.content) {
       throw new Error(data.detail || `AI 引擎请求失败 (HTTP ${resp.status})`);
     }
+    checkFinish(data.mode);
+    if (typeof data.model === "string") options?.onModel?.(data.model);
     return data.content.trim();
   }
 
@@ -202,8 +211,9 @@ export async function callLlmChat(
     });
     if (!resp.ok) throw new Error(`Gemini HTTP ${resp.status}`);
     const data = (await resp.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
+      candidates?: { finishReason?:string; content?: { parts?: { text?: string }[] } }[];
     };
+    checkFinish(data.candidates?.[0]?.finishReason);
     return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? null;
   }
 
@@ -226,7 +236,8 @@ export async function callLlmChat(
     }),
   });
   if (!resp.ok) throw new Error(`API HTTP ${resp.status}`);
-  const data = (await resp.json()) as { choices?: { message?: { content?: string } }[] };
+  const data = (await resp.json()) as { choices?: { finish_reason?:string; message?: { content?: string } }[] };
+  checkFinish(data.choices?.[0]?.finish_reason);
   return data.choices?.[0]?.message?.content?.trim() ?? null;
 }
 
@@ -416,4 +427,40 @@ export async function generateZhihuFeedback(params: {
     }),
   });
   return await resp.json().catch(() => ({ ok: false, detail: "生成知乎复盘失败" }));
+}
+
+export type DramaAdvice = {reading:string; risk:string; suggestion:string}
+export type SceneRequest = {source:string; target:string; market:string; function:string}
+
+async function dramaZhihu(path:"questions"|"zhida", body?:SceneRequest) {
+  const res=await fetch("/api/drama/"+path,{
+    method:"POST",headers:{"Content-Type":"application/json",...visitorHeaders()},
+    body:JSON.stringify(body??{}), signal:AbortSignal.timeout(30000)
+  })
+  const data=await res.json()
+  if(!res.ok||!data.ok)throw Error(res.status===429?"rate_limit":data.kind||"offline")
+  return data
+}
+
+export async function askDramaZhida(body:SceneRequest):Promise<DramaAdvice>{
+  const {advice}=await dramaZhihu("zhida",body)
+  if(!["reading","risk","suggestion"].every(k=>typeof advice?.[k]==="string"&&advice[k].trim()))throw Error("bad_response")
+  return advice
+}
+
+export async function recommendDramaQuestions(host:HTMLElement){
+  try {
+    const {questions}=await dramaZhihu("questions")
+    if(!host.isConnected||!Array.isArray(questions))return
+    for(const q of questions.slice(0,3)){
+      if(!/^https:\/\/www\.zhihu\.com\/question\/\d+$/.test(q?.url)||typeof q.title!=="string"||!q.title.trim())continue
+      const a=document.createElement("a")
+      a.href=q.url
+      a.textContent=q.title+" ↗"
+      a.className="rm-link block text-primary text-sm"
+      a.target="_blank"
+      a.rel="noopener noreferrer"
+      host.append(a)
+    }
+  }catch{ /* The local search link stays available. */ }
 }

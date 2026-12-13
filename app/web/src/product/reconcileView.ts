@@ -226,9 +226,9 @@ export function renderReconcileCard(project: ProjectData): string {
   const quoted = base.findings.filter((f) => f.officialQuote && !f.officialEcho).length;
   const echoed = base.findings.filter((f) => f.officialEcho).length;
   const headline = [
-    `拦下 ${base.findings.length} 处会出事的说法`,
-    quoted ? `${quoted} 处被官方原文直接推翻` : "",
-    echoed ? `${echoed} 处照搬官方中文宣传语，海外会违法` : "",
+    `标记 ${base.findings.length} 处待核对的说法`,
+    quoted ? `${quoted} 处与原始资料有出入` : "",
+    echoed ? `${echoed} 处沿用中文宣传语，需核对当地适用条件` : "",
   ].filter(Boolean).join("，");
   const delta = lastDelta.get(project.id);
   // 最严重的排在最前：评委第一眼看到的应是法规与数值问题，而不是措辞问题
@@ -283,7 +283,7 @@ export function dismissReconcileGuide(): void {
 /** 评委 90 秒体验路径：不弹窗、不打断，看完可关 */
 function renderGuide(): string {
   const steps = [
-    ["看第一行", "照搬官方中文宣传语，到美国就违法"],
+    ["看第一行", "对照原始资料与投放场景"],
     ["点「按此试改」", "风险分实时下降"],
     ["点「监管原文」或「知乎同行」", "实时检索出处"],
     ["点底部「下一步」", "一路走到合规英文文案和海报"],

@@ -1,10 +1,11 @@
+import { GATE, stepRoute } from "../drama/remake/project";
 import { renderZhihuAuthChip } from "../zhihu/auth";
 import { MARKET_META, SCENARIO_META, store, type ProjectData, type ScenarioKey, type StepKey } from "../mock/store";
 import { isFactPending } from "../product/facts";
 import { escapeHtml } from "../ui/html";
 import { icon, themeIcon } from "../ui/icons";
 
-const SCENARIOS = ["product", "drama"] as const;
+const SCENARIOS = ["drama", "product"] as const;
 const NAV_ITEM = "zb-nav-item flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors";
 
 export function nextResumeStep(p: ProjectData): StepKey {
@@ -22,10 +23,10 @@ function projectGroup(scenario: ScenarioKey, projects: ProjectData[], activeProj
       <h2 data-sidebar-label class="zb-sidebar-group px-2.5 pb-1">${label}</h2>
       ${projects.map((p) => {
         const active = p.id === activeProjectId;
-        const route = `workbench/${p.id}/${nextResumeStep(p)}`;
+        const route = `workbench/${p.id}/${stepRoute(p,nextResumeStep(p))}`;
         const open = store.openCount(p);
         const name = escapeHtml(p.name);
-        const short = escapeHtml(p.name.replace(/^[《「『]/, "").slice(0, 2));
+        const short = p.id===GATE?"认亲":escapeHtml(p.name.replace(/^[《「『]/, "").slice(0, 2));
         const details = `${name} · ${p.market}${open ? ` · 待处理 ${open}` : ""}`;
         return `
           <a href="#/${route}" hx-get="/hx/${route}" hx-target="#main-view"
@@ -51,11 +52,11 @@ interface WorkspaceShellOptions {
 
 export function renderWorkspaceShell(opts: WorkspaceShellOptions & (
   { activeNav: "projects"; activeProjectId?: never; step?: never } |
-  { activeNav?: never; activeProjectId: string; step: StepKey }
+  { activeNav?: never; activeProjectId: string; step: StepKey | "remake" | "retell" | "films" }
 )): string {
   const overview = opts.activeNav === "projects";
   const route = overview ? "projects" : `workbench/${opts.activeProjectId}/${opts.step}`;
-  const projects = store.visible();
+  const projects = store.visible().sort((a,b)=>Number(a.isDemo??false)-Number(b.isDemo??false)||Number(b.id===GATE)-Number(a.id===GATE));
 
   return `
     <div data-workspace-shell data-view-route="${route}" class="flex h-screen supports-[height:100dvh]:h-dvh w-full overflow-hidden bg-background">
@@ -64,7 +65,7 @@ export function renderWorkspaceShell(opts: WorkspaceShellOptions & (
         <div class="workspace-sidebar-heading flex min-h-16 shrink-0 items-center justify-between gap-1 px-3">
           <a href="#/projects" hx-get="/hx/projects" hx-target="#main-view" title="ZHIHU BRIDGE · 项目总览" aria-label="ZHIHU BRIDGE · 项目总览"
             class="flex min-w-0 items-center gap-2.5 rounded-lg text-white">
-            <span class="zb-brand-mark flex size-8 shrink-0 items-center justify-center rounded-[9px] text-sm font-extrabold text-white">知</span>
+            <img src="/assets/zhihu-bridge-mark.png" alt="" width="32" height="32" class="zb-brand-mark size-8" />
             <span data-sidebar-label class="min-w-0 leading-tight">
               <span class="block whitespace-nowrap text-[13px] font-extrabold tracking-tight">ZHIHU BRIDGE</span>
               <span class="zb-sidebar-group block whitespace-nowrap normal-case tracking-[0.06em]">出海认知转译舱</span>

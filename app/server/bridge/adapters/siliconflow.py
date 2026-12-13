@@ -157,7 +157,7 @@ class SiliconFlowClient:
         json_mode: bool = False,
         cache_namespace: Optional[str] = None,
     ) -> tuple[str, str]:
-        """返回 (content, mode['live'|'cache'])。"""
+        """返回正文和来源。文本代理保留截断标记，不缓存不完整的正文。"""
         target_model = (model or self.s.siliconflow_model or DEFAULT_TEXT_MODEL).strip()
         cache_key = None
         if cache_namespace:
@@ -195,6 +195,10 @@ class SiliconFlowClient:
         content = str((choices[0].get("message") or {}).get("content") or "").strip() if choices else ""
         if not content:
             raise SiliconFlowError("bad_output", "AI 引擎返回内容为空")
+        if choices[0].get("finish_reason") in ("length", "max_tokens"):
+            if cache_key:
+                raise SiliconFlowError("bad_output", "模型输出达到长度上限，未缓存本次结果")
+            return content, "truncated"
         if cache_key:
             self.store.ai_cache_put("sf_chat", cache_key, {"content": content, "model": target_model})
         return content, "live"
@@ -218,6 +222,8 @@ class SiliconFlowClient:
             json_mode=True,
             cache_namespace=cache_namespace,
         )
+        if mode == "truncated":
+            raise SiliconFlowError("bad_output", "结构化结果被截断，请缩短输入后重试")
         return _extract_json(content), mode
 
     async def generate_image_bytes(

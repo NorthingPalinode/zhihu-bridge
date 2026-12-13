@@ -59,6 +59,17 @@ def test_projects_sqlite_crud(deps):
         assert client.get("/api/projects").json()["projects"] == []
 
 
+def test_chat_keeps_length_stop_even_for_valid_empty_json(make_settings):
+    def handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"message": {"content": "[]"}, "finish_reason": "length"}]})
+
+    settings = make_settings(SILICONFLOW_API_KEY="offline-fixture")
+    deps = build_deps(settings, siliconflow_transport=httpx.MockTransport(handler))
+    with TestClient(create_app(deps=deps)) as client:
+        chat = client.post("/api/ai/chat", json={"systemPrompt": "s", "userPrompt": "u"}).json()
+        assert chat["content"] == "[]" and chat["mode"] == "truncated"
+
+
 def test_siliconflow_chat_hero_generation_cache_and_cutout(make_settings):
     ring_bytes = _make_studio_ring_png()
     calls: list[str] = []

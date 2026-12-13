@@ -1,0 +1,128 @@
+import { chromium } from "playwright-core"
+import { existsSync, readFileSync } from "node:fs"
+import assert from "node:assert/strict"
+
+const origin=process.env.ZB_ORIGIN||"http://127.0.0.1:8790"
+assert.match(origin,/^http:\/\/(localhost|127\.0\.0\.1):\d+$/)
+const film=JSON.parse(readFileSync(new URL("../src/drama/remake/films.json",import.meta.url),"utf8"))
+const executablePath=[process.env.ZB_BROWSER,"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe","/usr/bin/chromium","/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(x=>x&&existsSync(x))
+const browser=await chromium.launch({executablePath})
+const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:"reduce",acceptDownloads:true})
+const errors=[]
+page.on("pageerror",e=>errors.push(e.message))
+page.setDefaultTimeout(10000)
+await page.route("**/api/**",route=>route.fulfill({json:{ok:true,projects:[],items:[]}}))
+const el=s=>page.locator(s).first()
+const click=s=>el(s).click()
+const both=()=>page.locator(".film-stage video").evaluateAll(vs=>vs.map(v=>({
+  t:v.currentTime,rate:v.playbackRate,muted:v.muted,paused:v.paused,width:v.videoWidth,height:v.videoHeight,d:v.duration
+})))
+const near=(a,b,eps=.02)=>assert.ok(Math.abs(a-b)<eps,a+" vs "+b)
+const seekLine=async (i,k)=>{
+  await click('[data-line="'+i+'"]')
+  const [cn,us]=await both()
+  near(cn.t,film.lines[i][k].startMs/1000)
+  near(us.t,cn.t)
+  assert.equal(await el("[data-line][aria-current]").getAttribute("data-line"),String(i))
+}
+try {
+  for(const k of ["cn","us"]){
+    const resp=await fetch(origin+"/assets/drama/remake/films/"+k+".mp4",{headers:{Range:"bytes=128-255"}})
+    assert.equal(resp.status,206)
+    assert.equal((await resp.arrayBuffer()).byteLength,128)
+    assert.match(resp.headers.get("content-type"),/video\/mp4/)
+  }
+  await page.goto(origin+"/#/landing")
+  await click(".zb-films-open")
+  await page.waitForURL("**/heir-gate/films")
+  await el(".film-stage video").waitFor()
+  await page.waitForFunction(()=>[...document.querySelectorAll(".film-stage video")].every(v=>v.readyState>=1))
+  assert.equal(await page.locator("[data-line]").count(),46)
+  assert.equal(await page.locator(".film-dialogue option").count(),13)
+  for(const v of await both()){
+    assert.deepEqual([v.width,v.height],[720,1280])
+    near(v.d,film.durationMs/1000,.05)
+  }
+  await click("[data-play]")
+  await page.waitForFunction(()=>[...document.querySelectorAll(".film-stage video")].every(v=>v.currentTime>.55&&!v.paused))
+  let [cn,us]=await both()
+  assert.ok(!cn.muted&&us.muted)
+  near(cn.t,us.t,.18)
+  await click("[data-sound=us]")
+  await click('[data-speed="1.5"]')
+  await page.waitForFunction(()=>document.querySelector("[data-film=us] video").currentTime>1.25)
+  ;[cn,us]=await both()
+  assert.ok(cn.muted&&!us.muted&&!us.paused&&cn.rate===1.5&&us.rate===1.5)
+  await click("[data-layout=cn]")
+  ;[cn,us]=await both()
+  assert.ok(us.paused&&!cn.paused&&!cn.muted&&cn.t>1)
+  await click("[data-layout=pair]")
+  await click("[data-play]")
+  await seekLine(0,"cn")
+  await seekLine(22,"cn")
+  await click("[data-sound=us]")
+  await seekLine(22,"us")
+  await page.keyboard.press("ArrowRight")
+  near((await both())[1].t,film.lines[23].us.startMs/1000)
+  await click("[data-prev]")
+  await seekLine(45,"us")
+  await click('[data-speed="2"]')
+  await el(".film-rail input").fill("118100")
+  assert.equal(await page.locator("[data-line][aria-current]").count(),0)
+  await click("[data-play]")
+  await page.waitForFunction(()=>document.querySelector("[data-play]").innerText.includes("重播"))
+  await click("[data-play]")
+  await page.waitForFunction(()=>document.querySelector("[data-film=us] video").currentTime<1)
+  await click("[data-play]")
+  await click("[data-sound=us]")
+  assert.ok((await both()).every(v=>v.muted))
+  await click("[data-sound=us]")
+  assert.equal((await both())[1].muted,false)
+  await el(".film-dialogue select").selectOption("10")
+  near((await both())[0].t,film.scenes[10].startMs/1000)
+  await el(".film-rail input").fill("62345")
+  near((await both())[1].t,62.345)
+  await click("[data-expand]")
+  await el("#gate-films[data-wide]").waitFor()
+  await page.keyboard.press("Escape")
+  assert.equal(await page.locator("#gate-films[data-wide]").count(),0)
+  console.log("PASS · 真实双片、分段请求、同步播放、原声和单片切换、逐句跳转与大屏")
+  await click("[data-film-download]")
+  for(const a of await page.locator(".film-download a").all()){
+    const [dl]=await Promise.all([page.waitForEvent("download"),a.click()])
+    const path=await dl.path()
+    assert.ok(path)
+    const name=dl.suggestedFilename()
+    if(name.endsWith(".json"))assert.deepEqual(JSON.parse(readFileSync(path,"utf8")),film)
+    else if(name.endsWith(".srt"))assert.equal(readFileSync(path,"utf8").split("-->").length,48)
+    else assert.match(name,/\.mp4$/)
+  }
+  await click(".film-download button")
+  for(const width of [1440,1100,900,768,390,320]){
+    await page.setViewportSize({width,height:820})
+    const bounds=await page.evaluate(()=>{
+      const selectors=[".film-box",".film-stage",".film-body",".rm-controls",".rm-top",".zb-drama-modes","[data-workspace-header]",".film-dialogue header",".rm-play",".rm-clock",".rm-speed","[data-film-download]"]
+      return selectors.filter(s=>{
+        const x=document.querySelector(s),b=x.getBoundingClientRect()
+        return x.scrollWidth>x.clientWidth+2||b.left< -1||b.right>innerWidth+1
+      })
+    })
+    assert.deepEqual(bounds,[],width+" overflow "+bounds)
+  }
+  console.log("PASS · 两份 MP4、两份 SRT、逐句时间轴下载及 320 至 1440 宽度布局")
+  await click("[data-layout=us]")
+  await click("[data-play]")
+  const old=await el("[data-film=us] video").elementHandle()
+  await click('.zb-drama-modes [aria-label="海外翻拍"]')
+  await el("#rm .rm-strip").waitFor()
+  assert.ok(await old.evaluate(v=>v.paused&&!v.hasAttribute("src")))
+  await click('.zb-drama-modes [aria-label="中美成片"]')
+  await el(".film-stage").waitFor()
+  await page.reload()
+  await el(".film-stage").waitFor()
+  await page.goto(origin+"/#/projects")
+  await click('.zb-featured-drama button[hx-get$="/films"]')
+  await el(".film-stage").waitFor()
+  assert.deepEqual(errors,[])
+  console.log("PASS · 路由释放媒体、翻拍工作台往返、刷新直达与项目卡片入口")
+}finally{await browser.close()}

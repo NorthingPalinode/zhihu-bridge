@@ -1,3 +1,4 @@
+import { postUrl } from "../drama/adaptation/model";
 import { renderRiskScanBar } from "../drama/riskScan";
 import { renderDramaTheater } from "../drama/theater";
 import { localizeCompliancePreview } from "../engine/complianceI18n";
@@ -8,16 +9,17 @@ import { icon } from "../ui/icons";
 import { escapeHtml } from "../ui/html";
 
 function zhihuLinkHref(url: string | undefined, fallbackQuery: string): string {
-  if (url && /^https?:\/\//.test(url)) return url;
+  const post = postUrl(url);
+  if (post) return post;
   return `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(fallbackQuery)}`;
 }
 
 function statTile(tone: string, label: string, value: string, note: string): string {
   return `<div class="zb-stat ${tone} min-w-0">
-    <div class="truncate text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${label}</div>
+    <div class="text-[11px] font-semibold leading-tight text-muted-foreground sm:text-xs">${label}</div>
     <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
       <span class="zb-num text-[1.6rem] sm:text-[1.85rem]">${value}</span>
-      <span class="whitespace-nowrap text-[11px] font-medium text-[var(--tone-ink)]">${note}</span>
+      <span class="text-[11px] font-medium text-[var(--tone-ink)]">${note}</span>
     </div>
   </div>`;
 }
@@ -29,9 +31,10 @@ function highlightTerm(text: string, term: string): string {
   return `${escapeHtml(text.slice(0, at))}<mark class="zb-term-mark">${escapeHtml(term)}</mark>${escapeHtml(text.slice(at + term.length))}`;
 }
 
-function isRealZhihuPost(url?: string): boolean {
-  return Boolean(url && /zhihu\.com\/(question|p\/|answer|zvideo)|zhuanlan\.zhihu\.com/.test(url) && !/\/search\?/.test(url));
-}
+import { conflictCard } from "../drama/conflict";
+import { automaticDramaAnalysis } from "../drama/permissions";
+
+const isRealZhihuPost = (url?:string) => Boolean(postUrl(url));
 
 export function renderMaterialsStep(p: ProjectData): string {
   const confirmed = p.facts.filter((f) => f.status === "confirmed").length;
@@ -49,12 +52,12 @@ export function renderMaterialsStep(p: ProjectData): string {
   const tiles = [
     statTile("zb-tone-info", "已解析素材", String(p.sources.length), cuesCount ? `${cuesCount} 句字幕台词` : "等待导入台词"),
     statTile(pendingFacts ? "zb-tone-warn" : "zb-tone-ok", "待确认设定", String(pendingFacts), pendingFacts ? `已确认 ${confirmed}/${p.facts.length}` : "已全部确认"),
-    statTile(openRisks ? "zb-tone-danger" : aiRiskTotal ? "zb-tone-info" : "zb-tone-ok", "AI 发现风险", String(aiRiskTotal),
-      openRisks ? `${openRisks} 处待处理` : aiRiskTotal ? "已全部处理" : "暂未检出"),
+    statTile(openRisks ? "zb-tone-danger" : aiRiskTotal ? "zb-tone-info" : "zb-tone-ok", "复核标记", String(aiRiskTotal),
+      openRisks ? `${openRisks} 处待处理` : aiRiskTotal ? "已处理现有标记" : "暂无标记"),
   ];
 
   const guide = pendingFacts
-    ? `<div class="zb-guide zb-tone-warn">${icon("arrowRight", "mt-0.5 size-4 shrink-0")}<span><strong>先确认 ${pendingFacts} 条剧情与角色设定</strong>：确认后进入知乎转译，全集人名、称谓与口吻将自动保持一致。</span></div>`
+    ? `<div class="zb-guide zb-tone-warn">${icon("arrowRight", "mt-0.5 size-4 shrink-0")}<span><strong>先确认 ${pendingFacts} 条剧情与角色设定</strong>，再核对人名、称谓与口吻是否一致。</span></div>`
     : `<div class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4 shrink-0")}<span><strong>剧情与核心设定已全部确认</strong>：点击底部「下一步」，进入知乎语境转译与时间轴体检。</span></div>`;
 
   const devErrorHtml =
@@ -82,12 +85,14 @@ export function renderMaterialsStep(p: ProjectData): string {
     <div class="space-y-5">
       <div class="space-y-2.5">
         <div class="grid grid-cols-3 gap-2.5 sm:gap-3">${tiles.join("")}</div>
+        ${!p.isDemo ? `<p class="text-xs text-muted-foreground" data-drama-privacy>${p.browserOnly ? "仅保存在此浏览器，请及时导出备份" : "已启用工作台后端同步"} · ${automaticDramaAnalysis(p.id) ? "已允许自动分析，刷新后关闭" : "自动分析已关闭，可手动调用 AI 或检索知乎"}</p>` : ""}
         ${guide}
       </div>
 
-      <div class="grid gap-5 lg:grid-cols-12">
-        <aside class="lg:col-span-4 space-y-3">
-          <div class="flex items-center justify-between gap-2 px-0.5">
+      ${conflictCard(p)}
+      <div class="grid gap-5 @3xl:grid-cols-12">
+        <aside class="min-w-0 @3xl:col-span-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
             <div class="flex items-center gap-2">
               <h2 class="text-sm font-bold text-foreground whitespace-nowrap">原始素材</h2>
               <span class="zb-chip zb-tone-info">${p.sources.length} 份</span>
@@ -125,14 +130,14 @@ export function renderMaterialsStep(p: ProjectData): string {
           </div>
         </aside>
 
-        <section class="lg:col-span-8 space-y-3.5">
+        <section class="min-w-0 @3xl:col-span-8 space-y-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <h2 class="text-sm font-bold text-foreground whitespace-nowrap">核心事实与设定核验</h2>
                 <span class="zb-chip ${confirmed === p.facts.length ? "zb-tone-ok" : "zb-tone-info"}">已确认 <span class="zb-num">${confirmed}/${p.facts.length}</span></span>
               </div>
-              <p class="text-[11px] text-muted-foreground mt-0.5">AI 自动提取剧集人设、爽点与关键道具，逐条确认或直接编辑矫正。</p>
+              <p class="text-[11px] text-muted-foreground mt-0.5">核对已整理的人物关系、情节和关键道具。缺少依据的内容可以暂留待确认。</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button
@@ -340,9 +345,9 @@ function renderTimelineVisualizer(
       </div>
 
       <!-- Visualizer Body: Left Animated Track Ruler + Right Synchronized Screen Preview -->
-      <div class="grid gap-4 p-4 lg:grid-cols-12 items-center">
+      <div class="grid gap-4 p-4 @3xl:grid-cols-12 items-center">
         <!-- Left 7 Cols: Animated Multi-Track Millisecond Timeline -->
-        <div class="lg:col-span-7 space-y-2.5">
+        <div class="min-w-0 @3xl:col-span-7 space-y-2.5">
           <!-- Ruler ticks -->
           <div class="flex items-center justify-between font-mono text-[10px] text-muted-foreground px-1">
             <span>00:00.0</span>
@@ -425,7 +430,7 @@ function renderTimelineVisualizer(
         </div>
 
         <!-- Right 5 Cols: Synchronized Mini Player Screen Showing Actual Viewer Effect -->
-        <div class="lg:col-span-5">
+        <div class="min-w-0 @3xl:col-span-5">
           <div class="rounded-xl border border-border bg-[#0B1220] p-3 text-white space-y-2 relative overflow-hidden">
             <div class="flex items-center justify-between text-[10px] text-white/60">
               <span>画面实际播放效果模拟</span>
@@ -530,11 +535,11 @@ export function renderInsightsStep(p: ProjectData): string {
           ? `<div class="px-3 py-1.5 text-[10px] font-sans text-muted-foreground bg-muted/20">其余 ${list.length - 6} 条按相同规则一并校准…</div>`
           : "");
 
-  const zhihuBackedCount = new Set(p.insights.map((i) => i.zhihuUrl).filter(isRealZhihuPost)).size;
+  const zhihuBackedCount = new Set(p.insights.map((i) => postUrl(i.zhihuUrl)).filter(Boolean)).size;
   const funnelSteps: [string, string, string][] = [
-    [String(dramaCues.length), "句中文台词", "已扫描"],
-    [String(p.insights.length), "处直译陷阱", "识别"],
-    [String(zhihuBackedCount), "篇知乎原帖", zhihuBackedCount ? "实检依据" : "待实检"],
+    [String(dramaCues.length), "句中文台词", "已解析"],
+    [String(p.insights.length), "条转译建议", "整理"],
+    [String(zhihuBackedCount), "篇知乎原帖", zhihuBackedCount ? "相关线索" : "待检索"],
     [String(enabledCount), "条生效规则", "已启用"],
   ];
 
@@ -543,9 +548,9 @@ export function renderInsightsStep(p: ProjectData): string {
       <div class="zb-banner px-5 py-4 sm:px-6">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0 flex-1 basis-72 space-y-1.5">
-            <span class="zb-kicker zb-banner-muted inline-flex items-center gap-1.5"><span class="zb-live-dot" style="--dot:#4ade80" aria-hidden="true"></span>Zhihu Consensus · ${escapeHtml(MARKET_META[p.market].short)} · ${escapeHtml(langMeta.short)}</span>
-            <p class="text-lg font-extrabold tracking-[-0.02em] text-white sm:text-xl">知乎社区跨文化共识</p>
-            <p class="zb-banner-muted max-w-2xl text-[12.5px] leading-relaxed">把短剧台词里的成语、热梗与人物称谓交给知乎出海实操经验校准：先看直译会让海外观众怎么误读，再换成符合当地节奏的口语表达。</p>
+            <span class="zb-kicker zb-banner-muted inline-flex items-center gap-1.5"><span class="zb-live-dot" style="--dot:#4ade80" aria-hidden="true"></span>Zhihu · ${escapeHtml(MARKET_META[p.market].short)} · ${escapeHtml(langMeta.short)}</span>
+            <p class="text-lg font-extrabold tracking-[-0.02em] text-white sm:text-xl">哪些知乎经验适用于这段戏？</p>
+            <p class="zb-banner-muted max-w-2xl text-[12.5px] leading-relaxed">先从台词里找出容易误读的动作和称谓。原帖标题只作线索，进入场景改编后可以核对摘录，记录支持或反对的理由。</p>
           </div>
           <span class="zb-chip shrink-0 border-white/20 bg-white/12 text-white">已启用 <span class="zb-num">${enabledCount}/${p.insights.length}</span> 条</span>
         </div>
@@ -640,7 +645,7 @@ export function renderInsightsStep(p: ProjectData): string {
                   </div>
 
                   <!-- Side-by-Side Concrete Solution A vs Solution B Comparison Cards -->
-                  <div class="grid gap-3 lg:grid-cols-2">
+                  <div class="grid gap-3 @2xl:grid-cols-2">
                     <!-- Solution A Card -->
                     <div class="rounded-lg border ${fixPlanOverlaps.length > 0 ? "border-primary/40 bg-secondary/15" : "border-border bg-muted/15 opacity-75"} overflow-hidden flex flex-col justify-between">
                       <div>
@@ -837,7 +842,7 @@ export function renderInsightsStep(p: ProjectData): string {
               </div>
 
               <div class="zb-ev-step is-evidence">
-                <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · ${grounded ? "知乎原帖" : "知乎检索"}</span></div>
+                <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>${grounded ? "原帖线索 · 待核对" : "知乎检索入口"}</span></div>
                 <a
                   href="${escapeHtml(zhihuHref)}"
                   target="_blank"
@@ -956,19 +961,20 @@ export function renderDramaContent(p: ProjectData): string {
 
   return `
     <div class="space-y-3.5">
+      ${renderDramaTheater(p)}
       <!-- Top Studio Header: Diagnostics + AI Glossary Translate + Multi-Format Export + Character Budget -->
       <div class="surface-card rounded-2xl px-4 py-3 space-y-3">
         <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div class="space-y-0.5 min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-sm font-bold text-foreground whitespace-nowrap">AI 短剧双语字幕（中文 + ${langMeta.label}）</h2>
+              <h2 class="text-sm font-bold text-foreground whitespace-nowrap">双语字幕（中文 + ${langMeta.label}）</h2>
               <span class="zb-chip zb-tone-info">已关联 <span class="zb-num">${enabledGlossaryCount}</span> 条术语</span>
               <span class="zb-chip ${issueCount === 0 ? "zb-tone-ok" : "zb-tone-danger"}">
-                ${issueCount === 0 ? `全部 ${cues.length} 条达标` : `${issueCount} 条偏长或过短`}
+                ${issueCount === 0 ? `${cues.length} 句节奏达标` : `${issueCount} 条偏长或过短`}
               </span>
             </div>
             <p class="text-xs text-muted-foreground">
-              当前目标阈值：CPS ≤ ${limitCps} · 单条上限 ≤ ${limitCpl} 字符（可下方自由调整并一键 AI 压缩）；下方放映厅实时试播、核验直译差异与四市场同步表现。
+              每秒不超过 ${limitCps} 字，单行不超过 ${limitCpl} 字。批量处理会保留双语文件中的原译文和已确认的改编。
             </p>
           </div>
 
@@ -1089,15 +1095,13 @@ export function renderDramaContent(p: ProjectData): string {
         </div>
       </div>
 
-      <!-- Drama Theater (Full-Width Vertical 9:16 Nebula Cinema Stage + 4-Part Evidence Card + Risk Timeline + 4-Market Sync) -->
-      ${renderDramaTheater(p)}
 
       <!-- Editable Bilingual Subtitle Cues (Live-Synced with Theater) -->
       <div class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div class="flex items-center gap-2">
             <h3 class="text-sm font-semibold text-foreground">逐句双语字幕精修</h3>
-            <span class="text-xs text-muted-foreground">共 ${cues.length} 句 · 点击任意句同步至放映厅，修改实时生效</span>
+            <span class="text-xs text-muted-foreground">共 ${cues.length} 句 · 选中可定位放映厅，保存后更新交付稿</span>
           </div>
         </div>
 
@@ -1117,8 +1121,9 @@ export function renderDramaContent(p: ProjectData): string {
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="font-mono font-semibold text-primary">#${String(c.index).padStart(2, "0")}</span>
-                    <input name="timecode" type="text" value="${escapeHtml(c.timecode)}" class="input h-7 w-56 max-w-full font-mono text-[11px]" />
-                    <input name="speaker" type="text" value="${escapeHtml(c.speaker)}" class="input h-7 w-28 text-xs" />
+                    <button type="button" class="zb-th-pill-btn" onclick="event.stopPropagation();window.zbEditScene?.(${idx})">改编这句</button>
+                    <input aria-label="第 ${c.index} 句时间码" name="timecode" type="text" value="${escapeHtml(c.timecode)}" class="input h-7 w-56 max-w-full font-mono text-[11px]" />
+                    <input aria-label="第 ${c.index} 句角色" name="speaker" type="text" value="${escapeHtml(c.speaker)}" class="input h-7 w-28 text-xs" />
                     <span class="text-[11px] font-mono text-muted-foreground">${m.durationSec}s</span>
                   </div>
 
@@ -1173,10 +1178,10 @@ export function renderDramaContent(p: ProjectData): string {
                   <div class="rounded-lg bg-muted/60 px-3 py-2">
                     <div class="text-[11px] text-muted-foreground mb-1">中文原台词</div>
                     <textarea
-                      name="zh"
+                      name="zh" aria-label="第 ${c.index} 句中文原台词"
                       rows="2"
                       oninput="window.zbDramaLiveEdit?.(${idx}, 'zh', this.value)"
-                      class="w-full resize-none bg-transparent text-xs leading-relaxed text-foreground focus:outline-none"
+                      class="w-full bg-transparent text-sm leading-relaxed text-foreground focus-visible:outline-2 focus-visible:outline-primary"
                     >${escapeHtml(c.zh)}</textarea>
                   </div>
                   <div class="rounded-lg border ${m.cpsOk && m.cplOk ? "border-primary/25 bg-secondary/40" : "border-destructive/40 bg-destructive/5"} px-3 py-2">
@@ -1185,11 +1190,11 @@ export function renderDramaContent(p: ProjectData): string {
                       <span class="font-mono text-muted-foreground">参考 ≤ ${m.maxChars} 字符</span>
                     </div>
                     <textarea
-                      name="en"
+                      name="en" aria-label="第 ${c.index} 句目标语字幕"
                       rows="2"
                       ${isRtl ? 'dir="rtl"' : ""}
                       oninput="window.zbDramaLiveEdit?.(${idx}, 'en', this.value)"
-                      class="w-full resize-none bg-transparent text-xs leading-relaxed font-medium text-foreground focus:outline-none"
+                      class="w-full bg-transparent text-sm leading-relaxed font-medium text-foreground focus-visible:outline-2 focus-visible:outline-primary"
                     >${escapeHtml(c.en)}</textarea>
                   </div>
                 </div>
@@ -1239,29 +1244,28 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
   const platInfo = PLATFORM_META[p.platform ?? "general"];
   const activeList = reviewTab === "adlaw" ? lawList : culList;
 
-  let guide = `<div class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4 shrink-0")}<span><strong>合规与礼节排查已全部通过</strong>：点击底部「下一步」，进入双语字幕与大屏放映厅。</span></div>`;
+  let guide = `<div class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4 shrink-0")}<span><strong>已处理当前排查项</strong>：点击底部「下一步」，进入场景改编，复核上下文与镜头。</span></div>`;
   if (blockers) {
-    guide = `<div class="zb-guide zb-tone-danger">${icon("alert", "mt-0.5 size-4 shrink-0")}<span><strong>先解除 ${blockers} 项阻断红线</strong>：在红色卡片底部点选推荐方案，右侧放映厅字幕将同步更新为安全表达。</span></div>`;
+    guide = `<div class="zb-guide zb-tone-danger">${icon("alert", "mt-0.5 size-4 shrink-0")}<span><strong>先复核 ${blockers} 项重点提示</strong>：先核对上下文和原始资料，再选择改写方案。</span></div>`;
   } else if (pending) {
-    guide = `<div class="zb-guide zb-tone-warn">${icon("arrowRight", "mt-0.5 size-4 shrink-0")}<span><strong>还有 ${pending} 项建议处理</strong>：点选改写方案后海外投流更稳；${reviewTab === "adlaw" ? "可同时切到「当地礼节习俗排查」复核" : "可切回「法规与平台限流」复核"}。</span></div>`;
+    guide = `<div class="zb-guide zb-tone-warn">${icon("arrowRight", "mt-0.5 size-4 shrink-0")}<span><strong>还有 ${pending} 项建议处理</strong>：请检查改稿是否保留原意。${reviewTab === "adlaw" ? "可同时切到「当地礼节习俗排查」复核" : "可切回「法规与平台限流」复核"}。</span></div>`;
   }
 
   const radarTiles = [
-    statTile(blockers ? "zb-tone-danger" : "zb-tone-ok", "未解除阻断项", String(blockers), blockers ? "必须先处理" : "红线已清零"),
-    statTile(openLaw ? "zb-tone-warn" : "zb-tone-ok", "法规与平台限流待处理", `${openLaw}/${lawList.length}`, "条款与限流词"),
+    statTile(blockers ? "zb-tone-danger" : "zb-tone-ok", "待优先复核", String(blockers), blockers ? "必须先处理" : "暂无待处理项"),
+    statTile(openLaw ? "zb-tone-warn" : "zb-tone-ok", "投放待处理", `${openLaw}/${lawList.length}`, "条款与限流词"),
     statTile(openCul ? "zb-tone-warn" : "zb-tone-ok", "礼节风俗待处理", `${openCul}/${culList.length}`, "五维礼节"),
-    statTile("zb-tone-ok", "已通过", `${resolved}/${total}`, "已选定方案"),
+    statTile("zb-tone-ok", "已处理", `${resolved}/${total}`, "已选定方案"),
   ];
 
   const renderFindingCard = (f: (typeof all)[number], kind: "adlaw" | "customs") => {
     const resolvedItem = Boolean(f.selectedOption);
     const isBlocker = f.severity === "blocker" && !resolvedItem;
     const tone = isBlocker ? "zb-tone-danger" : resolvedItem ? "zb-tone-ok" : "zb-tone-warn";
-    const statusLabel = isBlocker
-      ? kind === "adlaw" ? "阻断发布" : "礼节红线"
-      : resolvedItem
-        ? "已应用至正文"
-        : kind === "adlaw" ? "高危拒审" : "习俗建议";
+    const example = f.options.some(o=>o.id.startsWith("opt-"));
+    const statusLabel = isBlocker ? "优先复核" : resolvedItem
+      ? example ? "已记录方向" : "已选方案"
+      : kind === "adlaw" ? "投放提醒" : "习俗建议";
     const context = "clause" in f ? f.clause : f.dimension;
     const zhihuHref = zhihuLinkHref(f.zhihuUrl, `${marketInfo.short} ${context} ${f.excerpt}`);
     const zhihuTitle = f.zhihuCite ? f.zhihuCite.trim() : kind === "adlaw" ? "查看知乎合规讨论" : "查看知乎礼节踩坑回答";
@@ -1290,7 +1294,7 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
           </div>
 
           <div class="zb-ev-step is-evidence">
-            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>依据 · ${grounded ? "知乎原帖" : "知乎检索"}</span></div>
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">3</span><span>${grounded ? "原帖线索 · 待核对" : "知乎检索入口"}</span></div>
             <a
               href="${escapeHtml(zhihuHref)}"
               target="_blank"
@@ -1305,7 +1309,7 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
           </div>
 
           <div class="zb-ev-step is-fix">
-            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 选择合规处理方案（${escapeHtml(langMeta.short)}）</span></div>
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>${example ? "词库示例 · 仅记录处理方向，不替换整句" : "选择处理方案"}（${escapeHtml(langMeta.short)}）</span></div>
             <div class="mt-1.5 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
               ${f.options
                 .map((opt) => {
@@ -1338,12 +1342,13 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
     <section class="space-y-4">
       <div class="space-y-3">
         <div class="grid grid-cols-2 gap-2.5 @2xl:grid-cols-4">${radarTiles.join("")}</div>
-        <div class="zb-meter" role="img" aria-label="风险雷达：阻断 ${blockers}，待处理 ${pending}，已通过 ${resolved}">
+        <div class="zb-meter" role="img" aria-label="风险雷达：阻断 ${blockers}，待处理 ${pending}，已处理 ${resolved}">
           <span style="width:${width(blockers)};background:var(--danger)"></span>
           <span style="width:${width(pending)};background:var(--warn)"></span>
           <span style="width:${width(resolved)};background:var(--ok)"></span>
         </div>
         ${guide}
+        ${renderRiskScanBar(p)}
       </div>
 
       <!-- Active Platform Anti-Shadowban Lexicon Banner + Collapsible Reference Drawer -->
@@ -1407,7 +1412,7 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
           >当地礼节习俗排查 (${culList.length})${openCul ? `<span aria-hidden="true" class="size-1.5 rounded-full bg-[var(--warn)]"></span>` : ""}</button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
           <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${escapeHtml(marketInfo.lawFramework)}"><span>适用 · ${escapeHtml(marketInfo.lawFramework)}</span></span>
           ${
             openAll > 0
@@ -1421,7 +1426,7 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
                   data-size="sm"
                 >
                   ${icon("sparkles", "size-3.5")}
-                  <span>一键应用最佳方案 (${openAll})</span>
+                  <span>批量记录推荐方案 (${openAll})</span>
                 </button>`
               : `<span class="zb-chip zb-tone-ok">${icon("check", "size-3")}已全部选定方案</span>`
           }

@@ -1,0 +1,221 @@
+import { escapeHtml as e } from "../../ui/html"
+import { icon } from "../../ui/icons"
+import { brokenChains, drillLine, doorIndices, adjacent, complete, impact, isCurrent, questions, type Draft } from "./model"
+import { cueSeconds, referenceFor, framing, isDoorScene, doorLine, checkDoors, omitted, compact, elapsedText, loopStats } from "./review"
+import { hasLiveLlm, type DramaAdvice } from "../../engine/llm"
+import { cleanFilm, demo, filmPath, leadsAt, gateEditorial, lineCount } from "./story"
+import type { Source } from "../adaptation/model"
+import { clock, timeline } from "./timeline"
+import type { stages, Tier } from "../conflict"
+import { screeningSummary, simulationPanel, type Simulation } from "./screening"
+import { matrix } from "./matrix"
+import "./remake.css"
+
+export type Ui = {
+  stage:typeof stages[number]; tier:Tier; immutable?:string; simulation?:Simulation
+  advice?:DramaAdvice; cached?:boolean; maxCps:number; card?:{text:string;offer:string;conflict:string}
+  trial?:string; voice:"cn"|"us"; archived:boolean; tab:number; playing:boolean; speed:number; fraction:number; literal:boolean; project:boolean; stale:boolean
+  canSync:boolean; query:string; hits:Source[]; message:string; busy:boolean; storageError:boolean
+}
+export const button=(id:string,label:string,cls="",attrs="")=>`<button type="button" data-rm="${id}" class="rm-btn ${cls}" ${attrs}>${label}</button>`
+const jump=(j:number,s:string,cls="")=>button("go-"+j,s,cls)
+const pad=(n:number)=>String(n).padStart(2,"0")
+function stage(d:Draft,u:Ui) {
+  const b=d.beats[d.focus]
+  if(d.demo && d.focus<lineCount){
+    return `<section class="rm-screen rm-movies" aria-label="中美成片同步播放">
+      <div class="rm-pair">${(["cn","us"] as const).map(k=>`<figure data-cut="${k}">
+        <video playsinline preload="metadata" poster="${filmPath+k}.webp" src="${cleanFilm(k)}" aria-label="${k==="cn"?"中式版":"美式版"}成片"></video>
+        <button type="button" data-voice="${k}" class="film-audio"></button>
+        <span class="rm-badge"></span><div class="rm-line"><strong></strong></div>
+      </figure>`).join("")}</div>
+    </section>`
+  }
+  const page=(label:string,text:string,gloss="")=>`<figure class="rm-page"><figcaption>${label}</figcaption>
+    <div class="rm-line"><strong>${e(text)}</strong>${gloss?`<span>${e(gloss)}</span>`:""}</div></figure>`
+  return `<section class="rm-screen" aria-label="剧本文字对照"><div class="rm-pair">
+    ${page("原剧",b.source)}${u.literal?page("参考译文",b.literal||"暂无参考译文"):page("翻拍稿",b.target||"等待编写翻拍台词",b.gloss)}
+  </div></section>`
+}
+
+function transport(d:Draft,u:Ui) {
+  const i=d.focus,{clips,total}=timeline(d,u.literal,u.voice),n=clips.length
+  const picker=`<select aria-label="定位场次" data-scenes>${d.beats.map((s,j)=>`<option value="${j}" ${i===j?"selected":""}>${pad(j+1)}　${e(d.demo?s.source.slice(0,24):s.location+" · "+s.role)}</option>`).join("")}</select>`
+  if(!clips[i])return `<footer class="rm-deck rm-row">${jump(0,"← 回到第 8 集","blue")}<span>跨集参考场次 · 不参与主戏试播</span>${picker}</footer>`
+  const statuses=clips.map((_,j)=>u.stale||!complete(d.beats[j])?"missing":d.approved.includes(j)?"done":"review")
+  const names={missing:u.stale?"原稿已变更":"待补全",done:"已复核",review:"待复核"}
+  const count=(k:string)=>statuses.filter(s=>s===k).length
+  const linked=clips.map(()=>false)
+  for(const [j,b] of d.beats.entries()){
+    for(const k of b.links){
+      if(j<n&&(!d.demo||k>=n))linked[j]=true
+      if(k<n&&(!d.demo||j>=n))linked[k]=true
+    }
+  }
+  const linkLabel=d.demo?"跨集关联":"场次关联"
+  const glyph=(path:string)=>`<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="${path}"/></svg>`
+  const finished=i===n-1&&u.fraction>=1
+  return `<footer class="rm-deck" aria-label="放映进度">
+    <div class="rm-stats"><span>${d.demo?"第 8 集":"本稿"} <b>${n}</b> ${d.demo?"句":"场"}　已复核 <b>${count("done")}</b>　${linkLabel} <b>${linked.filter(Boolean).length}</b></span>
+      ${n>8?picker:""}
+      <div class="rm-legend">${(["missing","review","done"] as const).filter(k=>count(k)).map(k=>`<span><i class="${k}"></i>${names[k]}</span>`).join("")}${linked.some(Boolean)?`<span><i class="linked"></i>${linkLabel}</span>`:""}</div>
+    </div>
+    <div class="rm-track"><div class="rm-strip" role="group" aria-label="点选片段，拖动定位时间" style="min-width:${d.demo?0:n*29}px">
+      ${clips.map(({start,duration},j)=>{
+        const b=d.beats[j],state=statuses[j],title=`${clock(start)} · ${pad(j+1)} ${b.role} · ${names[state]}${linked[j]?" · "+linkLabel:""}`
+        return button("go-"+j,`<span class="rm-marks"><i class="${state}"></i>${linked[j]?'<i class="linked"></i>':""}</span><span class="rm-segment"><span>${pad(j+1)}</span><span> ${e(b.role)}</span></span>`,
+          state+(linked[j]?" has-links":"")+(j===i?" selected":""),`style="flex:${duration} 1 0" title="${e(title)}" aria-label="${e(title)}" aria-current="${j===i?"step":"false"}"`)
+      }).join("")}
+      <span class="rm-needle" aria-hidden="true"></span>
+    </div></div>
+    <div class="rm-controls">
+      <div class="rm-play">${button("back",glyph("M2 2h1.6v12H2z M14 2 5 8l9 6z"),"",`aria-label="上一${d.demo?"句":"场"}" ${i===0?"disabled":""}`)}
+        ${button("play",u.playing?glyph("M3 2h3.5v12H3z M9.5 2H13v12H9.5z")+"暂停":glyph("M3 1.5v13l11-6.5z")+(finished?"重播":"播放"),"blue")}
+        ${button("next",glyph("M12.4 2H14v12h-1.6z M2 2l9 6-9 6z"),"",`aria-label="下一${d.demo?"句":"场"}" ${i===n-1?"disabled":""}`)}</div>
+      <div class="rm-clock"><b>${d.demo?"":"预估 "}<time>${clock(clips[i].start)}</time> / ${clock(total)}</b><span>第 ${pad(i+1)} / ${pad(n)} ${d.demo?"句":"场"} · ${e(d.beats[i].role)}</span></div>
+      <div class="rm-speed"><span>空格 播放　← / → ${d.demo?"切句":"切场"}</span>${[1,2].map(speed=>button("speed-"+speed,speed+"×",u.speed===speed?"on":"","aria-pressed="+(u.speed===speed))).join("")}</div>
+    </div>
+  </footer>`
+}
+
+function alerts(d:Draft,u:Ui){
+  const drill=u.trial===drillLine
+  const issues=brokenChains(d,u.trial).filter(x=>u.trial?doorIndices.includes(x.at):x.at===d.focus||x.affected.includes(d.focus))
+  if(!issues.length)return ""
+  const drillCps=drillLine.length/cueSeconds
+  return `<div role="alert" class="rm-break"><b>因果断裂警报</b>
+    ${drill?`<div>单句 CPS ${drillCps<=u.maxCps?"合格 ✓":"超速"}（原时码 ${cueSeconds.toFixed(2)} 秒 · ${drillCps.toFixed(1)} 字符/秒 ≤ ${u.maxCps}） · 语法通顺 ✓</div>`:""}
+    ${issues.map(x=>`<div>✕ 因果断裂 · ${e(x.message)}</div><b>${[x.at,...x.affected].map(i=>"#"+(i+1)).join(" ──✕──> ")}</b>`).join("")}
+  </div>`
+}
+function doors(d:Draft,u:Ui){
+  const text=u.trial??d.beats[doorLine].target
+  const warning=checkDoors(d,text)
+  return `<section class="rm-check" data-check="${warning?"review":"match"}">
+    <div class="rm-row"><b>${u.trial?"第 23 句 · 静音试播 · 未写入":text===compact?"第 23 句 · 精简稿已写入":"第 23 句 · 当前翻拍稿"}</b><small>${elapsedText(text)}</small></div>
+    <strong lang="en">${e(text)}</strong>
+    ${u.trial?`<div class="rm-now">第 ${d.focus+1} 句 · ${u.playing?"播放中":"已暂停"}　${e(d.beats[d.focus].source.split("　").at(-1)!)}</div>`:""}
+    ${alerts(d,u)}
+    ${!u.trial?button("drill","演练：通用 AI 删掉『后门』会怎样？","blue"):""}
+    ${u.trial===drillLine?`<div class="rm-row">${button("chain-play","连播断裂效果 · 12 秒","blue")}${button("compare","对比方案 A / B / C ↓")}${button("cancel-trial","退出演练")}</div>`:`<div class="rm-row">${button("omit","试删后门","",`aria-pressed="${u.trial===omitted}"`)}${button("keep","试播精简稿","",`aria-pressed="${u.trial===compact}"`)}
+    ${u.trial?button("cancel-trial","退出试播","link"):""}${u.trial===compact?button("apply-trial","写入第 23 句","blue",u.stale?"disabled":""):""}</div>
+    ${warning?"":"<p><b>用词检查</b>　后门与正门的对应词齐全，仍要核对演员动作。</p>"}`}
+    ${u.trial===drillLine?"":button("compare","② 多方案改编与剧情联动 ↓","link")}
+    <div class="rm-row">${jump(22,"23 逐客","link")} → ${jump(36,"37 复述","link")} → ${jump(37,"38 揭牌","link")}${button("tab-2","看知乎依据","link")}${u.trial?"":jump(25,"26 家族逼选 →","link")}</div>
+  </section>`
+}
+
+function detail(d:Draft,u:Ui) {
+  const i=d.focus,b=d.beats[i]
+  const check=!u.literal&&d.demo&&i===doorLine
+  const choice=d.demo&&!u.literal&&[25,43].includes(i)&&b.target===demo[i].target?gateEditorial[i+1]:undefined
+  if(u.trial)return `<div class="rm-prose rm-detail">${doors(d,u)}</div>`
+  return `<div class="rm-prose rm-detail">
+    <small class="rm-location" ${d.demo&&i<lineCount?"data-main":""}>${e(b.location)} · ${d.demo&&i>=lineCount?"跨集参考":"第 "+pad(i+1)+" 场"}</small>
+    <div class="rm-row"><h2>${e(choice?.title??b.role)}</h2>${button("ai",icon("sparkles","size-4")+(hasLiveLlm()?" AI 拆戏":check?" AI 拆戏示例":" 拆戏思路"),"link",u.busy?"disabled":"")}</div>
+    ${check?doors(d,u):alerts(d,u)+(!d.demo||i<lineCount?button("compare","② 多方案改编与剧情联动 ↓","link"):"")}
+    ${!d.demo?button("extract","AI 提取全剧因果链","blue",u.busy||u.stale?"disabled":""):d.focus!==doorLine&&!u.literal&&i===0?button("drill","演练：通用 AI 删掉『后门』会怎样？","link"):""}
+    ${check?`<details><summary>查看原剧、译制与镜头要求</summary>`:""}
+    ${choice?`<p>${e(choice.remakeReason)}</p>`:`<p>${e(b.function)}</p>`}
+    <div class="rm-compare">
+      <span>原剧</span><div>${e(b.source)}</div>
+      <span>译制</span><div class="${u.literal?"chosen":""}">${e(b.literal||"暂无参考译文")}</div>
+      <span>翻拍</span><div class="${!u.literal?"chosen":""}">${e(b.target||"待编写翻拍台词")}${b.gloss?`<small>${e(b.gloss)}</small>`:""}</div>
+    </div>
+    <div class="rm-rule"><b>${choice?"改编代价":"保留爽点"}</b><span>${e(choice?.remakeTradeoff??b.keep)}</span>
+      ${u.literal?`<b>原片约束</b><span>沿用原有事件。切回翻拍稿核对演员动作、道具和取景变化。</span>`:
+      `<b>翻拍镜头</b><span>${e(b.shot||"补上动作、道具和前置条件，或让 AI 提议。")}</span>`}
+    </div>
+    ${choice||(d.demo&&!u.literal&&i===10)?`<div class="rm-row">${jump(10,"11 谁是家人","link")} → ${jump(25,"26 父亲逼选","link")} → ${jump(43,"44 谁入镜","link")}${jump(22,"回第 23 句","link")}</div>`:""}
+    ${check?"</details>":""}
+    ${u.trial?"":`<div class="rm-row rm-end">${button("edit",icon("sliders","size-4")+"编辑翻拍稿") }${button("tab-1","关联 "+adjacent(d,i).length+" 场 →","link")}${button("approve",d.approved.includes(i)?"撤回本场复核":icon("check","size-4")+"确认本场","blue",u.stale||u.literal?"disabled":"")}</div>`}
+  </div>`
+}
+function related(d:Draft) {
+  const i=d.focus,paths=impact(d,i)
+  const list=[...paths].sort(([a],[b])=>Number(d.beats[a].art!=null)-Number(d.beats[b].art!=null)||a-b)
+  return `<div class="rm-prose"><div class="rm-row"><h2>改动会影响哪几场？</h2>${button("links","调整关联")}</div>
+    <p>${e(d.beats[i].location)} · ${adjacent(d,i).length} 场直接关联，${list.filter(([,path])=>path.length>2).length} 场间接关联。修改后须重新复核。</p>
+    ${d.extracted?`<div class="rm-rule"><b>AI 提取 · 待复核</b><span>${e(d.beats[i].function)} · 锚点 ${e(d.beats[i].anchors?.join(" / ")||"无")}</span></div>`:""}
+    ${d.extracted?`<details open><summary>全剧因果图 · 按场号查看伏笔与回收</summary>
+      <div class="rm-graph">${d.beats.map((b,j)=>{
+        const next=adjacent(d,j).filter(n=>n>j)
+        return next.length?`<div class="rm-row">${jump(j,"#"+(j+1)+" "+e(b.role))}<span>→</span>${next.map(n=>jump(n,"#"+(n+1)+" "+e(d.beats[n].role),"link")).join("")}</div>`:""
+      }).join("")||"未提取到跨场关联，可手动调整。"}</div></details>`:""}
+    <small>${d.demo?"样例按编剧设定建立关联":d.extracted?"按全剧大纲提取":"同类词提供初始线索，需人工核对"} · 可编辑场号或采用 AI 建议</small>
+    ${d.demo&&i>=lineCount?jump(0,"返回第 8 集主戏","link"):""}
+    ${list.map(([n,path])=>{
+      const b=d.beats[n]
+      return jump(n,`<b>${e(b.location)}　${d.approved.includes(n)?"✓ 已复核":"待复核"}</b>
+        <span>${e(b.source)}</span><strong>→ ${e(b.gloss||b.target||"待编写")}</strong>
+        <small>${path.length>2?"间接":"直接"} · 场号 ${path.map(j=>pad(j+1)).join(" → ")}</small>`,"rm-match")
+    }).join("")||"<p>暂未找到关联。可手动补入本场依赖的场号。</p>"}</div>`
+}
+function evidence(d:Draft,u:Ui) {
+  const i=d.focus
+  const stats=loopStats(d,u.stale)
+  const reference=referenceFor(i)
+  const here=stats.current.filter(n=>n.beat===i)
+  return `<div class="rm-prose rm-evidence">
+    <div class="rm-row"><h2>哪条经验会改变第 ${i+1} ${d.demo&&i<lineCount?"句":"场"}？</h2>${button("tab-0","返回改编","link")}</div>
+    <p>${d.approved.includes(i)&&!u.stale?"已复核":"待复核"} · ${e(d.beats[i].target||d.beats[i].source)}</p>
+    ${button("zhida","问知乎直答：这场戏在海外会被怎么理解？","blue",u.busy||u.stale?"disabled":"")}
+    ${u.advice?`<section class="rm-advice"><b>知乎直答 · zhida-fast-1p5 · ${u.cached?"已保存建议":"本次生成"}</b>
+      <p>可能理解　${e(u.advice.reading)}</p><p>误读风险　${e(u.advice.risk)}</p><p>改编建议　${e(u.advice.suggestion)}</p>
+      <small>AI 推断，未核实原文。下列线索独立提供，不作为模型引文。</small></section>`:""}
+    ${d.demo?leadsAt(i).map((lead,j)=>`<section class="rm-advice"><small>知乎线索 · 待人工核对</small>
+      <div><a class="rm-link" target="_blank" rel="noopener noreferrer" href="${lead.url}"><sup>[${j+1}]</sup> ${e(lead.title)} ↗</a></div>
+      ${e(lead.ask)} ${button("lead-"+j,"记录立场","link")}</section>`).join(""):""}
+    ${d.demo?`<div class="rm-rule">
+      <small>预置原帖 · 写作方法 · ${here.some(n=>n.url===reference.url)?"判断已记录":"待核对"}</small>
+      <a class="rm-link" target="_blank" rel="noopener noreferrer" href="${reference.url}">${reference.title} ↗</a>
+      <p>“${reference.quote}”</p>
+      <p>编辑提问　${isDoorScene(d)?"如果删掉后门，观众能从哪处镜头看出女儿为什么提正门？":reference===framing?"如果看不清谁接过手机，观众会以为谁也进了全家福？":"这句承接了哪个动作？删掉后，后文还能看懂吗？"}</p>
+      <div class="rm-row">${button("craft",here.some(n=>n.url===reference.url)?"重新核对判断":"核对并记下判断","link")}${i===doorLine&&!u.literal?button("keep","试播保留伏笔的改法","link"):reference===framing?jump(i===43?21:43,i===43?"回看 22 句谁掌镜":"看 44 句谁入镜","link"):""}</div>
+    </div>
+    <a class="rm-link" href="https://www.33newsnz.com/static/content/xw/gjxww/2025-08-18/1406941424938783139.html" target="_blank" rel="noopener noreferrer">行业参考 · 上观新闻编剧采访转载 ↗</a>
+    ${[5,12,37,45].includes(i)?'<small><a class="rm-link" target="_blank" rel="noopener noreferrer" href="https://sjofoundation.org/blog/sharing-a-mothers-love/">美国医院基金会的冠名案例 ↗</a> 可核对现实先例，具体许可仍需另查。</small>':""}`:""}
+    ${here.length?`<div class="rm-row">${button("approve",d.approved.includes(i)?"撤回复核":"复核当前稿","blue",u.stale||u.literal?"disabled":"")}${button("recap","写知乎复盘")}</div>`:""}
+    <form class="rm-row" data-search><input aria-label="知乎关键词" name="q" required maxlength="100" placeholder="只发送检索词" value="${e(u.query)}"><button class="rm-btn" ${u.busy?"disabled":""}>查知乎</button></form>
+    <small>仅检索词发送至知乎检索服务。核对原文后记录，标题不算依据。</small>
+    <a data-search-link class="rm-link" href="https://www.zhihu.com/search?type=content&amp;q=${encodeURIComponent(u.query)}" target="_blank" rel="noopener noreferrer">在知乎站内查找 ↗</a>
+    ${u.hits.map((hit,j)=>`<div><small>${hit.origin==="cache"?"缓存":"实时检索"} · 待核对</small><br><a class="rm-link" href="${e(hit.url)}" target="_blank" rel="noopener noreferrer">${e(hit.title)} ↗</a>${hit.excerpt?`<p>${e(hit.excerpt)}</p>`:""}${button("hit-"+j,"记下判断","link")}</div>`).join("")}
+    ${button("note","手动记录原帖","blue")}
+    ${d.notes.map((n,j)=>n.beat===i?`<div class="rm-rule"><a class="rm-link" target="_blank" rel="noopener noreferrer" href="${e(n.url)}">${e(n.stance)} · ${!u.stale&&isCurrent(n,d)?d.approved.includes(i)?"本版已复核":"待复核":"剧本已变，请重核"} ↗</a><p>“${e(n.quote)}”</p><p>${e(n.reason)}</p>${button("revise-"+j,"重新核对","link")}${button("remove-"+j,"撤回","link")}</div>`:"").join("")}
+    ${(d.shared??[]).map((s,j)=>`<div class="rm-rule"><a class="rm-link" target="_blank" rel="noopener noreferrer" href="${e(s.url)}">v${s.revision} · 手动登记的知乎复盘 ↗</a>${button("reuse-"+j,"核对后用于本场","link")}${button("unshare-"+j,"移除记录","link")}</div>`).join("")}
+    <small>只有本场且与当前版本一致的判断会带入 AI 拆戏。确认发送前，摘录保存在本机。</small></div>`
+}
+function feedback(d:Draft,u:Ui) {
+  const reads=u.stale?[]:d.reads.filter(r=>r.revision===d.revision)
+  return `<div class="rm-prose rm-screening">
+    ${screeningSummary(d,u.stale)}
+    ${simulationPanel(d,u.literal,u.stale,u.busy,u.simulation)}
+    <h2>反击回应了哪句羞辱？</h2><p>只向读者展示${d.demo?"第 8 集的 "+lineCount+" 句":"当前剧本的"}英文，先请对方独立复述，再看编剧的复核问题。</p>
+    <div class="rm-row">${button("read","试读翻拍稿","",u.stale?"disabled":"")}${(d.demo?d.beats.slice(0,lineCount):d.beats).every(b=>b.target.trim()&&b.literal.trim())?button("blind","随机盲读一版","blue",u.stale?"disabled":""):""}</div>
+    <small>两稿齐全时可随机展示其中一版。每次请一名新读者独立作答，记录按版本区分。</small>
+    <h3>编剧复核</h3><ol>${questions.map(q=>`<li>${q}</li>`).join("")}</ol>
+    <h3>本版试读记录 · ${reads.length} 份</h3>
+    ${reads.map(r=>`<div class="rm-rule"><b>${r.variant==="literal"?"译制":"翻拍"}</b><p>${e(r.answer)}</p><p>${e(r.payoff)}</p><small>${[r.power,r.humiliation,r.reversal,r.preference].filter(x=>x!==undefined).map(e).join(" · ")}</small>${button("forget-"+d.reads.indexOf(r),"删除","link")}</div>`).join("")||"<p>尚无反馈。试读记录由读者自行填写，不推算观众评分。</p>"}
+    <small>修改剧本后，旧反馈不计入新版。导出仅含份数。</small></div>`
+}
+export function markup(d:Draft,u:Ui) {
+  const n=d.beats.length
+  return `<div class="rm-wrap">
+    <div class="rm-top">
+      <div class="rm-scene-title"><strong>${d.origin==="分集文本"?e(d.title):d.demo?"成片拆解":"短剧放映厅"}</strong>${n?`<span>${e(d.beats[d.focus].location)}</span>`:""}</div>
+      ${n?`<div class="rm-switch">${button("literal",d.demo?"译制对照":"参考译文",u.literal?"on":"","aria-pressed="+u.literal)}${button("remake","翻拍对照",u.literal?"":"on","aria-pressed="+!u.literal)}</div>`:""}
+      <div class="rm-row">${n?button("project",icon("expand","size-4")+(u.project?"退出大屏":"大字审片"),"rm-expand"):""}
+      ${d.demo?button("offer","片尾核对",u.card?.conflict?"rm-conflict":"rm-tool"):""}
+      ${button("list",icon("book","size-4")+"全剧目录","rm-tool")}${button("import",icon("upload","size-4")+"导入分集","rm-tool")}${button("reset",icon("refresh","size-4")+(d.demo?"还原样例":"重载原稿"),"rm-tool")}</div>
+    </div>
+    ${u.storageError?'<p class="rm-alert">无法保存到浏览器，请离开前导出。</p>':""}
+    ${u.stale?`<p class="rm-alert">原片已变更。${u.canSync?button("sync","核对原片改动"):"请先导出翻拍稿备份，再重载原稿。"}</p>`:""}
+    <p role="status" class="rm-message">${e(u.message)}</p>
+    ${n?`<div class="rm-grid">${stage(d,u)}
+    <section class="rm-inspector">
+      <nav aria-label="翻拍工具">${["场景改编","跨集影响","知乎依据","试读验证"].map((s,j)=>button("tab-"+j,s,u.tab===j?"active":"","aria-pressed="+(u.tab===j))).join("")}</nav>
+      ${[detail,related,evidence,feedback][u.tab](d,u)}
+    </section></div>${transport(d,u)}${u.tab===0&&!u.project?matrix(d,u):""}`:"<p>还没有台词。请导入分集文本，或从原片译制工作台添加剧本。</p>"}
+    <p class="rm-foot">仅保存在当前浏览器 · 与原片字幕独立 · 翻拍需要改编授权${d.demo?" · 成片原声不随字幕编辑改变":""}${u.archived?button("archive","下载旧版草稿备份","link"):""}</p>
+    </div>`
+}

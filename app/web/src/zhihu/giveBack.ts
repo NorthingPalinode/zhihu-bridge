@@ -1,4 +1,6 @@
-import { generateZhihuFeedback } from "../engine/llm";
+import { copyVisible } from "../ui/copyVisible";
+import { editorialRecap } from "../drama/adaptation/recap";
+import { generateZhihuFeedback, recommendDramaQuestions } from "../engine/llm";
 import { store, type ProjectData } from "../mock/store";
 import { wrapDialog } from "../views/modals";
 import { currentZhihuUser } from "./auth";
@@ -11,6 +13,7 @@ import { currentZhihuUser } from "./auth";
 declare global {
   interface Window {
     zbZhihuGiveBack: (projectId: string) => void;
+    zbDramaRecap: (id:string,full:boolean) => void;
     zbZhihuCopyDraft: () => void;
   }
 }
@@ -50,11 +53,10 @@ function body(p: ProjectData, state: "loading" | "ready", data?: ProjectData["zh
     return `${who}<div class="zb-gb-loading"><span class="zb-gb-spin" aria-hidden="true"></span>正在匹配知乎上的相关问题，并整理复盘草稿…</div>`;
   }
   const questions = data?.questions ?? [];
-  const live = questions.some((q) => q.source !== "zhihu_search_link");
   return `
     ${who}
     <section class="mt-3 space-y-2">
-      <h3 class="text-sm font-semibold text-foreground">适合回答的知乎问题 <span class="ml-1 text-[11px] font-normal text-muted-foreground">${live ? "知乎问题推荐实时匹配" : "暂未匹配到问题，先给出知乎检索入口"}</span></h3>
+      <h3 class="text-sm font-semibold text-foreground">适合回答的知乎问题</h3>
       <ul class="space-y-1.5">
         ${questions.map((q) => `<li><a class="zb-gb-q" href="${esc(q.url)}" target="_blank" rel="noopener noreferrer">
           <span class="zb-gb-q-mark">${isPost(q.url) ? "问" : "搜"}</span><span class="min-w-0 truncate">${esc(q.title)}</span></a></li>`).join("")}
@@ -70,9 +72,34 @@ function body(p: ProjectData, state: "loading" | "ready", data?: ProjectData["zh
     </section>`;
 }
 
+window.zbDramaRecap = (id,full) => {
+  const p = store.list("drama").find(item => item.id === id);
+  if (!p) return;
+  const text = editorialRecap(p,full);
+  const terms = encodeURIComponent("短剧出海 字幕 本地化");
+  open(wrapDialog("审片复盘","根据当前交付稿在本机整理。内容可编辑，不会自动发布。",`
+    <div class="space-y-3">
+      <p class="text-sm ${full ? "text-destructive" : "text-muted-foreground"}">${full ? "内部稿含原句、改编台词和编辑备注。对外使用前请确认授权。" : "分享稿已省略项目名、具体台词、运营数字和读者回答。复制前请自行复核。"}</p>
+      <div data-questions></div>
+      <textarea class="textarea w-full text-sm leading-relaxed" id="zb-gb-draft" aria-label="复盘草稿" rows="15">${esc(text)}</textarea>
+      <div class="flex flex-wrap gap-2 items-center justify-between">
+        <a class="text-primary text-xs" target="_blank" rel="noopener noreferrer" href="https://www.zhihu.com/search?type=content&amp;q=${terms}">查看知乎相关讨论 ↗</a>
+        <button type="button" class="btn" data-size="sm" data-variant="outline" data-gb-toggle>${full ? "切回分享稿" : "查看含原句的内部稿"}</button>
+        <button type="button" class="btn" data-size="sm" data-variant="primary" onclick="window.zbZhihuCopyDraft()">复制草稿</button>
+      </div>
+    </div>`,"max-w-2xl"));
+  const textarea = document.querySelector<HTMLTextAreaElement>("#zb-gb-draft")!;
+  if(id==="heir-gate")void recommendDramaQuestions(document.querySelector<HTMLElement>("[data-questions]")!);
+  document.querySelector("[data-gb-toggle]")?.addEventListener("click",()=>{
+    if (textarea.value !== textarea.defaultValue && !window.confirm("切换会放弃对本次复盘的修改，继续吗？")) return;
+    window.zbDramaRecap(id,!full);
+  });
+};
+
 window.zbZhihuGiveBack = async (projectId) => {
   const p = store.list().find((project) => project.id === projectId);
   if (!p) return;
+  if (p.scenario === "drama") { window.zbDramaRecap(projectId,false); return; }
   const title = "写回知乎";
   const sub = "从知乎来，回知乎去：把这次的改写经验整理成回答，留给下一个出海团队";
   if (p.zhihuFeedback?.draft) {
@@ -102,10 +129,4 @@ window.zbZhihuGiveBack = async (projectId) => {
   }
 };
 
-window.zbZhihuCopyDraft = () => {
-  const text = (document.getElementById("zb-gb-draft") as HTMLTextAreaElement | null)?.value ?? "";
-  void navigator.clipboard?.writeText(text).then(
-    () => window.zbToast?.("草稿已复制，去知乎问题下粘贴发布即可"),
-    () => window.zbToast?.("复制失败，请手动全选复制"),
-  );
-};
+window.zbZhihuCopyDraft = () => void copyVisible("zb-gb-draft","草稿已复制，请在发布前核对授权与内容。");

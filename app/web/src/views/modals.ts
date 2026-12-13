@@ -1,3 +1,7 @@
+import { stageOptions } from "../drama/conflict";
+import { inspectDelivery } from "../drama/adaptation/delivery";
+import { hasLiveLlm } from "../engine/llm";
+import { cueNo } from "../drama/adaptation/model";
 import { DRAMA_SAMPLE_PRESETS } from "../drama/sampleLibrary";
 import { DEFAULT_TONE, LANG_META, MARKET_META, PLATFORM_META, TONE_OPTIONS, SCENARIO_META, store, type MarketKey, type ScenarioKey } from "../mock/store";
 import { icon } from "../ui/icons";
@@ -31,15 +35,13 @@ export function wrapDialog(title: string, subtitle: string, bodyHtml: string, ma
   `;
 }
 
-export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"): string {
+export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): string {
   const markets: MarketKey[] = ["US", "GCC", "JP", "EU"];
   const isProduct = defaultScenario === "product";
 
   return wrapDialog(
     "新建出海项目",
-    isProduct
-      ? "原始产品素材与宣传推广文案分开上传：有推广文案时审核修改，无文案时根据原始素材直接生成。"
-      : "上传真实文档/SRT 字幕或粘贴中文内容，系统将立即解析并生成可编辑成品。",
+    "选择项目类型，上传文件或直接粘贴内容。",
     `
       <form
         hx-post="/hx/projects/create"
@@ -61,8 +63,8 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
               class="select w-full"
               onchange="var t=document.getElementById('proj-text'),d=document.getElementById('proj-draft-section'),p=document.getElementById('proj-evidence-picks'),s=document.getElementById('proj-drama-samples'); if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '可补充粘贴原始产品参数、研发说明或知乎评测长文（留空亦可仅靠上方上传的文件）'; if(d) d.classList.toggle('hidden', this.value==='drama'); if(p) p.classList.toggle('hidden', this.value==='drama'); if(s) s.classList.toggle('hidden', this.value!=='drama'); window.zbChangeUploadScenario?.(this);"
             >
-              <option value="product" ${isProduct ? "selected" : ""}>${SCENARIO_META.product.label}</option>
               <option value="drama" ${!isProduct ? "selected" : ""}>${SCENARIO_META.drama.label}</option>
+              <option value="product" ${isProduct ? "selected" : ""}>${SCENARIO_META.product.label}</option>
             </select>
           </div>
           <div class="space-y-1.5">
@@ -94,17 +96,18 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
               ${TONE_OPTIONS.map((tone) => `<option value="${tone}" ${tone === DEFAULT_TONE ? "selected" : ""}>${tone}</option>`).join("")}
             </select>
           </label>
+          <div class="sm:col-span-3 grid gap-2 text-xs leading-relaxed text-muted-foreground">
+            <label>制作阶段<select name="productionStage" class="select w-full">${stageOptions()}</select></label>
+            <label class="flex items-start gap-2"><input class="mt-0.5" name="dramaSync" type="checkbox" value="yes">
+              <span>同步到当前工作台后端。默认仅存此浏览器，清理浏览器数据会丢失本地项目。</span></label>
+            ${hasLiveLlm() ? `<label class="flex items-start gap-2"><input class="mt-0.5" name="automaticDrama" type="checkbox" value="yes">
+              <span>本次允许自动分析。剧本、设置会发送到已配置的模型，并可按关键词检索知乎。刷新后关闭。</span></label>` : ""}
+          </div>
         </fieldset>
 
         <!-- Built-in Real SRT Sample Packs for Judges (Drama only) -->
-        <div id="proj-drama-samples" class="${isProduct ? "hidden" : ""} space-y-2 rounded-xl border border-primary/25 bg-secondary/25 p-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-              ${icon("sparkles", "size-3.5 text-primary")}
-              <span>没有本地 SRT？一键载入内置实测短剧数据合集</span>
-            </div>
-            <span class="text-[11px] text-muted-foreground">点选自动填充四轴配置与真实 .srt</span>
-          </div>
+        <details id="proj-drama-samples" class="${isProduct ? "hidden" : ""} space-y-2 rounded-xl border border-primary/25 bg-secondary/25 p-3">
+          <summary class="cursor-pointer text-sm font-medium">没有剧本？从 ${DRAMA_SAMPLE_PRESETS.length} 组 SRT 示例中选择</summary>
           <div class="grid gap-1.5 sm:grid-cols-2">
             ${DRAMA_SAMPLE_PRESETS.map(
               (preset) => `
@@ -122,14 +125,14 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
               </button>`
             ).join("")}
           </div>
-        </div>
+        </details>
 
         <div class="space-y-2 rounded-xl border border-border bg-muted/20 p-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-semibold text-foreground">${isProduct ? "① 原始产品素材（事实底座 · 自己选择文件上传）" : "上传素材文件（支持一次多选或连续追加）"}</span>
+            <span id="proj-source-heading" class="text-xs font-semibold text-foreground">${isProduct ? "① 原始产品素材" : "上传剧本或字幕（可多选或追加）"}</span>
             <span class="zb-chip zb-tone-info text-[10px]">作为核验依据</span>
           </div>
-          <div id="proj-evidence-picks" class="${isProduct ? "flex" : "hidden"} flex-wrap gap-1.5">
+          <div id="proj-evidence-picks" class="flex ${isProduct ? "" : "hidden"} flex-wrap gap-1.5">
             <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','','产品说明书/白皮书')">📄 说明书 / 白皮书</button>
             <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','','硬件规格表')">📊 硬件规格 / 参数表</button>
             <button type="button" class="btn h-7 text-[11px]" data-variant="outline" data-size="xs" onclick="window.zbPickModalFiles?.('evidence','','研发说明/文档')">📝 研发说明 / 工程文档</button>
@@ -142,7 +145,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
           >
             <span class="text-primary">${icon("upload", "size-4")}</span>
             <span id="proj-file-label" class="text-xs font-medium text-foreground">点击选择一份或多份 ${!isProduct ? ".srt / .md / .txt / .csv" : "原始素材文件（不限类别对应格式）"}</span>
-            <span class="text-[11px] text-muted-foreground">以上各类素材均支持 .pdf / .docx / .md / .txt / .csv</span>
+            <span id="proj-format-note" class="text-[11px] text-muted-foreground">${isProduct ? "支持 .pdf / .docx / .md / .txt / .csv" : "支持中文或双语字幕，已有译文会保留"}</span>
             <input
               id="proj-file-input"
               type="file"
@@ -204,6 +207,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
           ></textarea>
         </div>
 
+        <p class="text-xs leading-relaxed text-muted-foreground">请使用有权处理的素材。手动调用 AI 或检索时会发送所需内容。产品广告项目会尝试同步到工作台后端。</p>
         <div class="flex items-center justify-end gap-2 pt-1">
           <button
             type="button"
@@ -224,6 +228,8 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "product"):
 
 export function renderExportModal(projectId: string, tab: ExportTab = "primary"): string {
   const p = store.get(projectId);
+  const drama = p.scenario === "drama" && tab === "primary";
+  const blocks = drama ? inspectDelivery(p).filter(i => i.severity === "stop") : [];
   const primary = store.buildPrimaryExport(p);
   const glossary = p.insights
     .filter((i) => i.enabled)
@@ -268,28 +274,33 @@ export function renderExportModal(projectId: string, tab: ExportTab = "primary")
             .join("")}
         </div>
 
+        ${blocks.length ? `<div role="alert" class="zb-ad-alert"><b>暂停正式交付 · ${blocks.length} 项冲突</b><br>${blocks.slice(0,3).map(i => cueNo(i.index)+" "+escapeHtml(i.message)).join("<br>")}</div>
+        <button type="button" class="btn" data-variant="outline" onclick="window.zbDownloadReview?.('${p.id}')">下载审阅稿 .srt</button>` : ""}
+        ${drama ? '<p class="text-xs text-muted-foreground">双语 SRT 保留原始中文，仅供内部校对。投放时请下载纯目标语，并核对画面中的文字。</p>' : ""}
         <pre id="export-preview" class="max-h-64 overflow-auto rounded-lg border border-border bg-muted/50 p-3.5 text-xs font-mono text-foreground whitespace-pre-wrap">${escapeHtml(content)}</pre>
 
         <div class="flex flex-wrap items-center justify-end gap-2">
+          ${drama && !blocks.length ? `<button class="btn" data-size="sm" data-variant="outline" type="button" onclick="window.zbExportDrama?.('${p.id}','srt-en')">纯目标语 SRT</button>` : ""}
           <button
             type="button"
-            onclick="window.zbDownloadText?.('${filename}', document.getElementById('export-preview')?.textContent || '');"
+            ${blocks.length ? "disabled" : ""}
+            onclick="${drama ? `window.zbExportDrama?.('${p.id}','srt-bi',true)` : `window.zbDownloadText?.('${filename}', document.getElementById('export-preview')?.textContent || '');`}"
             class="btn"
             data-variant="outline"
             data-size="sm"
           >
             ${icon("download", "size-3.5")}
-            <span>下载 .${ext}</span>
+            <span>${blocks.length ? "请先修正冲突" : "下载 ."+ext}</span>
           </button>
           <button
             type="button"
-            onclick="navigator.clipboard?.writeText(document.getElementById('export-preview')?.textContent || ''); window.zbToast?.('已复制导出内容');"
+            onclick="window.zbCopyPreview(${Boolean(blocks.length)})"
             class="btn"
             data-variant="primary"
             data-size="sm"
           >
             ${icon("copy", "size-3.5")}
-            <span>复制内容</span>
+            <span>${blocks.length ? "复制审阅稿" : "复制内容"}</span>
           </button>
         </div>
       </div>
@@ -300,14 +311,15 @@ export function renderExportModal(projectId: string, tab: ExportTab = "primary")
 
 export function renderArchitectureModal(): string {
   const layers = [
-    ["两大核心业务载体", "聚焦「产品广告与海报出海」（生成英文文案 + 实时可下载 SVG/PNG/PDF 海报）与「AI 短剧字幕出海」（SRT 时间轴解析、CPS 语速校验与双语字幕导出）。"],
-    ["真实文件解析与本地持久化", "支持上传真实 .srt / .md / .txt / .csv 文件自动拆句，所有修改自动保存至浏览器 localStorage，随时刷新不丢失。"],
-    ["双引擎法规与礼节排查", "按目标市场（北美 US / 中东 GCC / 日本 JP / 欧盟 EU）实时扫描当地广告法条款与 5 维礼节习俗，点击拍板直接改写正文。"],
-    ["可选接入实时大模型 API", "点击顶栏「API 配置」填入任意 OpenAI 兼容 Key 即可启用实时 LLM 转译，未配置时默认使用本地智能规则引擎。"],
+    ["短剧改编与交付", "连看上下句，在保真译制、文化适配和本土翻拍之间做选择。确认后导出字幕和分镜。"],
+    ["延伸到产品广告", "短剧片尾按发行简报核对免费范围，产品海报按规格表核对卖点。两个场景都保留原始依据，由人确认最终表达。"],
+    ["真实文件解析与本地持久化", "支持上传真实 .srt / .md / .txt / .csv 文件自动拆句，新建短剧默认保存在浏览器，可选择同步到工作台后端。试读记录仅保存在本机。"],
+    ["双引擎法规与礼节排查", "结合目标市场和平台标记待核对的表达。编辑可以选用、保留或手改，发行前仍需人工复核。"],
+    ["可选接入实时大模型 API", "由工作台后端提供模型和检索能力。模型离线时可使用内置示例、规则检查和手动编辑。"],
   ];
   return wrapDialog(
     "Zhihu Bridge 产品架构",
-    "可真实使用的跨文化出海文案、海报与短剧字幕工作台。",
+    "以短剧出海为主的跨文化改编工作台。",
     `
       <div class="space-y-3">
         ${layers

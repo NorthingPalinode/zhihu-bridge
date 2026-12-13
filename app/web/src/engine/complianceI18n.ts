@@ -8,49 +8,33 @@ type LocalizedTexts = { ja: string; ar: string; es: string };
  * ALWAYS strictly match the active target language (never leaking English into JA / AR / ES projects).
  */
 const OPTION_I18N: Record<string, LocalizedTexts> = {
+  "hc-1a": {ja:"今すぐ謝りなさい。でなければ門の中には入れないわ。", ar:"اعتذري الآن، وإلا فلن تتجاوزي البوابة.",es:"Discúlpate ahora o no pasarás de la puerta."},
+  "hc-1b": {ja:"土下座して謝れ。でなきゃ入れないよ。",ar:"اركعي واعتذري وإلا بقيتِ في الخارج.",es:"De rodillas. Discúlpate o te quedas fuera."},
+  "hc-2a": {ja:"ごめんなさい！ 母に強いられたの。演技じゃないわ！",ar:"آسفة! أجبرتني أمي. لست مخادعة كما تظنين!",es:"¡Perdón! Mamá me obligó. ¡No soy una mentirosa!"},
+  "hc-2b": {ja:"ごめんなさい。母に利用されたの。こんなの望んでない。",ar:"آسفة! استغلتني أمي ولم أرد شيئًا من هذا.",es:"¡Perdón! Mamá me usó. ¡Nunca quise nada de esto!"},
+  "hc-3a": {ja:"結納金と株が目当てで、私を追い出したのね。",ar:"طردتموني طمعًا في هدايا الخطوبة والأسهم.",es:"Me echaron por los regalos de compromiso y las acciones."},
+  "hc-3b": {ja:"結婚の贈り物と株が欲しくて、私を追い出したのね。",ar:"أردتم هدايا الزواج والأسهم، فطردتموني.",es:"Querían los regalos de boda y las acciones. Por eso me echaron."},
+  "hc-4a": {ja:"黙りなさい！この家の奥様に向かって声を荒げるなんて！",ar:"اصمت! كيف تجرؤ على رفع صوتك على سيدة هذا البيت؟",es:"¡Silencio! ¿Cómo te atreves a alzarle la voz a la señora de la casa?"},
+  "hc-4b": {ja:"黙りなさい！奥様に大声を出すなんて！",ar:"اصمت! كيف ترفع صوتك على السيدة؟",es:"¡Calla! ¿Cómo te atreves a gritarle a la señora?"},
+  "hl-1a": {ja:"続きはアプリで。最終話をお見逃しなく。",ar:"تابعوا في التطبيق لمشاهدة الحلقة الأخيرة.",es:"Sigue en la app para ver el final."},
+  "hl-1b": {ja:"結末はアプリで。",ar:"اكتشف النهاية في التطبيق.",es:"Descubre el final en la app."},
+  "hl-2a": {ja:"誰が入れたの？ 追い出しなさい！",ar:"من سمح لها بالدخول؟ أخرجوها!",es:"¿Quién la dejó entrar? ¡Échenla!"},
+  "hl-2b": {ja:"どの役立たずの警備員が通したの？ 追い出して！",ar:"أي حارس فاشل سمح لها بالدخول؟ أخرجوها!",es:"¿Qué guardia inútil la dejó entrar? ¡Échenla!"},
   // Built-in demo options
-  "dl-1a": {
-    ja: "第1〜5話は無料視聴。全話はアプリ内で解放。",
-    ar: "شاهد الحلقات 1–5 مجاناً. افتح الموسم الكامل داخل التطبيق.",
-    es: "Mira los episodios 1–5 gratis. Desbloquea la temporada en la app.",
-  },
+  "dl-1a": {ja:"続きはアプリで。", ar:"تابعوا في التطبيق.", es:"Sigue viendo en la app."},
   "dl-1b": {
     ja: "アプリで今すぐ次のエピソードを視聴。",
     ar: "شاهد الحلقة التالية الآن داخل التطبيق.",
     es: "Mira el siguiente episodio ahora en la app.",
   },
-  "dc-1a": {
-    ja: "芝居はやめて、今すぐ和解契約書にサインしなさい。",
-    ar: "كفى تمثيلاً، وقّعي اتفاق التسوية الآن.",
-    es: "Deja el teatro y firma el acuerdo ahora mismo.",
-  },
-  "dc-1b": {
-    ja: "あなたの居場所はここじゃない。警備を呼ぶ前に出て行って。",
-    ar: "لا مكان لكِ هنا. غادري قبل أن أستدعي الأمن.",
-    es: "No perteneces aquí. Sal antes de que llame a seguridad.",
-  },
-  "dc-2a": {
-    ja: "婚前契約書にもサインせず、この家に入るつもり？",
-    ar: "أتتوقعين الانضمام لهذه العائلة دون توقيع اتفاقية ما قبل الزواج؟",
-    es: "¿Esperas entrar en esta familia sin firmar el acuerdo prenupcial?",
-  },
-  "dc-2b": {
-    ja: "指輪一つで取締役会の席が手に入るとでも思ってるの？",
-    ar: "أتظنين أن خاتماً واحداً يمنحكِ مقعداً في مجلس الإدارة؟",
-    es: "¿Crees que un anillo te da un asiento en la junta?",
-  },
+  "dc-1a": {ja:"土下座して謝れ！", ar:"اركعي واعتذري!", es:"¡De rodillas y pide perdón!"},
+  "dc-1b": {ja:"今すぐ謝りなさい！", ar:"اعتذري الآن!", es:"¡Discúlpate ya!"},
+  "dc-2a": {ja:"結納金もなしに、この家に入るつもり？", ar:"أتريد الانضمام إلى العائلة من دون هدايا الخطوبة؟", es:"¿Quieres entrar en la familia sin regalos de compromiso?"},
+  "dc-2b": {ja:"結婚の贈り物はどうしたの？", ar:"وماذا عن هدايا الزواج؟", es:"¿Y los regalos de boda?"},
 
   // Legal rules
-  "opt-free-a": {
-    ja: "第1〜5話は無料視聴。全話はアプリ内で解放。",
-    ar: "شاهد الحلقات 1–5 مجاناً. افتح الموسم الكامل داخل التطبيق.",
-    es: "Mira los episodios 1–5 gratis. Desbloquea la temporada en la app.",
-  },
-  "opt-free-b": {
-    ja: "タップして、今夜すべてを取り戻す瞬間を見届けよう。",
-    ar: "اضغط لترى كيف تستعيد كل شيء الليلة.",
-    es: "Toca para ver cómo recupera todo esta noche.",
-  },
+  "opt-free-a": {ja:"続きを見て、結末を確かめよう。", ar:"تابعوا لتعرفوا كيف تنتهي القصة.", es:"Sigue viendo para descubrir el final."},
+  "opt-free-b": {ja:"この先どうなる？ 続きを見よう。", ar:"ماذا سيحدث بعد ذلك؟ تابعوا معنا.", es:"¿Qué pasará ahora? Sigue viendo."},
   "opt-vio-a": {
     ja: "連中が私を追い詰めに来てる……このままじゃ全部台無しだ。",
     ar: "يبدو أنهم يتحركون ضدي — قد يدمّر هذا كل شيء.",
@@ -103,16 +87,8 @@ const OPTION_I18N: Record<string, LocalizedTexts> = {
   },
 
   // Cultural PR rules
-  "opt-kn-a": {
-    ja: "芝居はやめて、今すぐ和解契約書にサインしなさい。",
-    ar: "كفى تمثيلاً، وقّعي اتفاق التسوية الآن.",
-    es: "Deja el teatro y firma el acuerdo ahora mismo.",
-  },
-  "opt-kn-b": {
-    ja: "あなたの居場所はここじゃない。警備を呼ぶ前に出て行って。",
-    ar: "لا مكان لكِ هنا. غادري قبل أن أستدعي الأمن.",
-    es: "No perteneces aquí. Sal antes de que llame a seguridad.",
-  },
+  "opt-kn-a": {ja:"土下座して謝れ！", ar:"اركعي واعتذري!", es:"¡De rodillas y pide perdón!"},
+  "opt-kn-b": {ja:"今すぐ謝りなさい！", ar:"اعتذري الآن!", es:"¡Discúlpate ya!"},
   "opt-col-a": {
     ja: "透明感のある、なめらかで明るいツヤ肌印象へ。",
     ar: "يدعم إشراقة أكثر وضوحاً وتجانساً للبشرة.",
@@ -143,16 +119,8 @@ const OPTION_I18N: Record<string, LocalizedTexts> = {
     ar: "صُمّم لراحة سلسة ترافقك طوال اليوم.",
     es: "Diseñado para una comodidad sin esfuerzo todo el día.",
   },
-  "opt-caili-a": {
-    ja: "婚前契約書にもサインせず、この家に入るつもり？",
-    ar: "أتتوقعين الانضمام لهذه العائلة دون توقيع اتفاقية ما قبل الزواج؟",
-    es: "¿Esperas entrar en esta familia sin firmar el acuerdo prenupcial?",
-  },
-  "opt-caili-b": {
-    ja: "結婚指輪だけで取締役会の席が手に入ると思ってるの？",
-    ar: "أتظنين أن خاتم الزواج وحده يمنحكِ مقعداً في مجلس الإدارة؟",
-    es: "¿Crees que un anillo de bodas te gana un asiento en la junta?",
-  },
+  "opt-caili-a": {ja:"結納金もなしに、この家に入るつもり？", ar:"أتريد الانضمام إلى العائلة من دون هدايا الخطوبة؟", es:"¿Quieres entrar en la familia sin regalos de compromiso?"},
+  "opt-caili-b": {ja:"結婚の贈り物はどうしたの？", ar:"وماذا عن هدايا الزواج؟", es:"¿Y los regalos de boda?"},
   "opt-ctx-a": {
     ja: "古梁文字を解読した沈先生は、国立文史研究院の第一人者です。",
     ar: "الأستاذة شين هي من فكّت رموز مخطوطة ليانغ القديمة — أبرز باحثة في معهد التاريخ الوطني.",
@@ -200,11 +168,7 @@ const OPTION_I18N: Record<string, LocalizedTexts> = {
     ar: "اكتبوا حسابها في التعليقات — أو أشيروا إليّ الآن!",
     es: "Deja su @ en los comentarios o etiquétame ahora mismo.",
   },
-  "opt-tti-b": {
-    ja: "第1〜5話は無料公開中——全話リンクはプロフィールへ。",
-    ar: "شاهد الحلقات 1–5 مجاناً — الموسم الكامل في الرابط بالبايو.",
-    es: "Episodios 1–5 gratis; temporada completa en el perfil.",
-  },
+  "opt-tti-b": {ja:"続きをお楽しみに。", ar:"تابعوا الجزء التالي.", es:"Sigue viendo la próxima parte."},
   "opt-ytv-a": {
     ja: "連中が本気で私たちを潰しに来てる——このままじゃ全部台無しだ。",
     ar: "يبدو أنهم يتحركون لإسقاطنا — سيؤدي هذا إلى ضياع كل شيء.",
@@ -265,16 +229,8 @@ const OPTION_I18N: Record<string, LocalizedTexts> = {
     ar: "شاركنا رأيك في التعليقات إذا كنت تريد الحلقة الثانية!",
     es: "Deja tu opinión en los comentarios si quieres el episodio 2.",
   },
-  "opt-ma-a": {
-    ja: "第1〜5話無料公開——彼女がどう形勢を逆転するか見届けよう。",
-    ar: "شاهد الحلقات 1–5 مجاناً — اكتشف كيف تقلب الطاولة عليهم.",
-    es: "Mira los episodios 1–5 gratis y descubre cómo le da la vuelta a todo.",
-  },
-  "opt-ma-b": {
-    ja: "今夜、誰もが夢中になっている話題の新作ドラマ。",
-    ar: "لماذا يتابع الجميع هذا المسلسل الجديد بشغف الليلة.",
-    es: "Por qué todos están enganchados a esta nueva serie esta noche.",
-  },
+  "opt-ma-a": {ja:"続きを見て確かめよう。", ar:"تابعوا لمعرفة ما سيحدث.", es:"Sigue viendo para saber qué pasa."},
+  "opt-ma-b": {ja:"結末はどうなると思う？", ar:"كيف تتوقع أن تنتهي القصة؟", es:"¿Cómo crees que termina?"},
 
   // Pass / baseline cards
   "opt-pass-a": {

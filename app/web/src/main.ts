@@ -1,15 +1,20 @@
+import { rememberStudio, stepRoute } from "./drama/remake/project";
+import { mountRemake } from "./drama/remake/controller";
+import { mountFilms } from "./drama/remake/films";
 import { matchDramaScenesWithAi, runDramaAiTranslation, syncDramaView } from "./drama/actions";
+import { automaticDramaAnalysis } from "./drama/permissions";
 import "./styles.css";
 import { installAutoRiskScan, riskScanKey, runDramaRiskScan } from "./drama/riskScan";
 import { installDramaShowcase } from "./views/landingDrama";
 import { installZhihuAuth } from "./zhihu/auth";
 import "./zhihu/giveBack";
 import htmx from "htmx.org";
-import { callLlmChat, getBackendCapabilities, hasLiveLlm, hydrateBackendCapabilities, searchZhihuInternal } from "./engine/llm";
+import { callLlmChat, getBackendCapabilities, hasLiveLlm, hydrateBackendCapabilities } from "./engine/llm";
 import { type UploadedFilePayload } from "./engine/parser";
 import { installHtmxMockAdapter } from "./mock/htmxAdapter";
 import { LANG_META, MARKET_META, store, type ReviewTab, type StepKey } from "./mock/store";
 import { runWithAiTransition } from "./ui/aiLoader";
+import { copyVisible } from "./ui/copyVisible";
 import { mountAiAssistant } from "./ui/assistant";
 import { parseProductFiles, PRODUCT_FILE_ACCEPT } from "./product/fileParser";
 import { refreshProductInsights } from "./product/insights";
@@ -42,6 +47,7 @@ declare global {
   interface Window {
     htmx: typeof htmx;
     zbToast: (msg: string) => void;
+    zbCopyPreview: (review: boolean) => void;
     zbDownloadText: (filename: string, content: string) => void;
     zbDownloadPosterPng: (filename: string, svgHtml: string) => void;
     zbDownloadPosterPdf: (filename: string, svgHtml: string, ratio: PosterRatio) => Promise<void>;
@@ -103,6 +109,7 @@ function showToast(msg: string): void {
 }
 
 window.zbToast = showToast;
+window.zbCopyPreview = review => void copyVisible("export-preview",review ? "已复制审阅内容，仍有交付冲突。" : "已复制导出内容。");
 installAutoRiskScan();
 installDramaShowcase();
 installZhihuAuth();
@@ -257,6 +264,15 @@ window.zbRemoveModalFile = (role: "evidence" | "draft", index: number) => {
 };
 
 window.zbChangeUploadScenario = (select: HTMLSelectElement) => {
+  const name = select.form?.querySelector<HTMLInputElement>("#proj-name");
+  if (name) name.placeholder = select.value === "drama" ? "例如：《逆袭千金》第 2 集" : "例如：DJI Osmo Action 5 Pro 北美投放";
+  const drama = select.value === "drama";
+  const heading = select.form?.querySelector("#proj-source-heading");
+  const format = select.form?.querySelector("#proj-format-note");
+  const paste = select.form?.querySelector('label[for="proj-text"]');
+  if (heading) heading.textContent = drama ? "上传剧本或字幕（可多选或追加）" : "① 原始产品素材";
+  if (format) format.textContent = drama ? "支持中文或双语字幕，已有译文会保留" : "支持 .pdf / .docx / .md / .txt / .csv";
+  if (paste) paste.textContent = drama ? "短剧字幕 / 剧本内容" : "或直接粘贴原始产品资料（可选）";
   const fields = select.form?.querySelector<HTMLFieldSetElement>("#proj-drama-settings");
   if (fields) {
     fields.disabled = select.value !== "drama";
@@ -440,6 +456,13 @@ window.zbAppendProjectFiles = async (projectId: string, input: HTMLInputElement)
 // Smooth AI Step Progression (with optional lightweight Gemini/OpenAI call)
 window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
   const p = store.get(projectId);
+  if (p.scenario === "drama" && (!automaticDramaAnalysis(projectId) || !hasLiveLlm())) {
+    if (nextStep === "insights") store.syncCorpusInsights(projectId);
+    if (nextStep === "review") store.rescanProject(projectId);
+    store.unlockStep(projectId, nextStep);
+    htmx.ajax("get", `/hx/workbench/${projectId}/${stepRoute(p,nextStep)}`, { target: "#main-view", swap: "innerHTML" });
+    return;
+  }
   if (p.scenario === "product" && nextStep === "content") {
     const blockers = productBlockers(p).length;
     if (blockers && !(await confirmProductRisk(blockers))) return;
@@ -479,8 +502,6 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
       const lang = store.getTargetLang(p);
       const langMeta = LANG_META[lang];
       store.syncCorpusInsights(projectId);
-      const hits = await searchZhihuInternal(`${p.name} ${langMeta.short} ${MARKET_META[p.market].short} 短剧 翻译 避坑`);
-      const topHit = hits[0];
       if (hasLiveLlm()) {
         try {
           const sampleLines = (p.dramaCues ?? []).slice(0, 8).map((c) => c.zh).join(" / ");
@@ -497,15 +518,15 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
               localized?: string;
               reason?: string;
             };
-            if (parsed.term && parsed.localized) {
+            if (parsed.term && parsed.localized && sampleLines.includes(parsed.term) && !p.insights.some(i => i.term === parsed.term)) {
               store.addInsight(
                 projectId,
                 parsed.term,
                 parsed.literal || parsed.term,
                 parsed.localized,
                 parsed.reason ?? `基于台词提炼的 ${langMeta.short} 语境表达`,
-                topHit?.title ?? "知乎跨文化转译讨论",
-                topHit?.url,
+                "AI 候选 · 待核对原帖",
+                undefined,
                 "ai"
               );
               aiNote = `（已用 AI 提炼 ${langMeta.short} 转译建议）`;
@@ -515,25 +536,13 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
           // fallback
         }
       }
-      if (topHit) {
-        for (const ins of p.insights) {
-          if (!ins.zhihuUrl) ins.zhihuUrl = topHit.url;
-        }
-        store.save(projectId);
-      }
     } else if (nextStep === "review") {
-      if (p.scenario === "drama" && !p.isDemo && hasLiveLlm() && p.riskScanKey !== riskScanKey(p)) {
+      if (p.scenario === "drama" && !p.isDemo && hasLiveLlm() && !p.riskScan && p.riskScanKey !== riskScanKey(p)) {
         const scanRes = await runDramaRiskScan(projectId);
-        if (scanRes.ok && scanRes.count > 0) aiNote = `（AI Agent 已深度检出 ${scanRes.count} 处风险与转译项）`;
+        if (!scanRes.ok) aiNote = "（扫描未完成，可重试未完成批次）";
+        else if (scanRes.count) aiNote = `（AI 标记 ${scanRes.count} 处待核对项）`;
       }
       store.rescanProject(projectId);
-      if (p.scenario === "drama") {
-        const hits = await searchZhihuInternal(`${p.name} ${MARKET_META[p.market].short} 广告法 合规 风俗 避坑`);
-        if (hits[0]) {
-          store.attachZhihuToFindings(projectId, hits[0].title, hits[0].url);
-          if (!aiNote) aiNote = "（已配合知乎站内检索标注高风险依据）";
-        }
-      }
     } else if (nextStep === "content" && p.scenario === "product" && !store.isStepUnlocked(p, "content")) {
       store.updateProductCopy(projectId, assembleProductCopy(p, { preserveUserEdits: true }));
     }
@@ -550,7 +559,7 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
     store.unlockStep(projectId, nextStep);
   });
 
-  htmx.ajax("get", `/hx/workbench/${projectId}/${nextStep}`, { target: "#main-view", swap: "innerHTML" });
+  htmx.ajax("get", `/hx/workbench/${projectId}/${stepRoute(p,nextStep)}`, { target: "#main-view", swap: "innerHTML" });
   showToast(`已进入下一步${aiNote}`);
 };
 
@@ -802,6 +811,18 @@ function syncLiveTab(panel: HTMLElement) {
   if (scroll) scroll.scrollTop = liveScroll[activeLiveTab];
 }
 
+// The desktop preview shares the row below the drama workflow. In drawer mode
+// the workflow scrolls with the script, leaving space for editing on small screens.
+function placeDramaWorkflow(shell: HTMLElement) {
+  const flow = shell.querySelector<HTMLElement>(".zb-studio-flow");
+  const parent = shell.querySelector<HTMLElement>(desktopPreview.matches ? "[data-workspace-header]" : "#workspace-scroll");
+  if (!flow || !parent || flow.parentElement === parent) return;
+  const focus = document.activeElement;
+  if (desktopPreview.matches) parent.append(flow);
+  else parent.prepend(flow);
+  if (focus instanceof HTMLElement && flow.contains(focus)) focus.focus({preventScroll:true});
+}
+
 function setRightPanel(shell: HTMLElement, open: boolean, animate = false) {
   const panel = rightPanel();
   if (!panel) return;
@@ -845,8 +866,10 @@ function selectLiveTab(tab: LiveTab, focus = false) {
 
 desktopPreview.addEventListener("change", () => {
   const panel = rightPanel();
-  const shell = panel?.closest<HTMLElement>("[data-workspace-shell]");
-  if (!panel || !shell) return;
+  const shell = mainView.querySelector<HTMLElement>("[data-workspace-shell]");
+  if (!shell) return;
+  placeDramaWorkflow(shell);
+  if (!panel) return;
   const focusWasInPanel = panel.contains(document.activeElement);
   rememberLiveScroll();
   if (!desktopPreview.matches && focusWasInPanel) closeRightDrawer(shell);
@@ -868,7 +891,7 @@ interface ViewPosition {
 const mainSwaps = new WeakMap<XMLHttpRequest, ViewPosition>();
 const workspaceScroll = () => document.getElementById("workspace-scroll");
 const sidebarScroll = () => document.getElementById("workspace-projects");
-const workbenchTabs = () => mainView.querySelector<HTMLElement>("[data-workspace-header] [role='tablist']");
+const workbenchTabs = () => mainView.querySelector<HTMLElement>("[data-workspace-header] [role='tablist'],.zb-studio-flow [role='tablist']");
 
 function revealActiveWorkbenchTab(tabs = workbenchTabs()): void {
   const active = tabs?.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -922,6 +945,7 @@ mainView.addEventListener("htmx:afterSwap", (event) => {
   const canvas = workspaceScroll();
   if (canvas) {
     syncSidebarCollapse(view);
+    placeDramaWorkflow(view);
     const sameProject = sameRoute || (route.startsWith("workbench/") &&
       route.split("/")[1] === previous?.route?.split("/")[1]);
     if (!sameProject) liveScroll = { poster: 0, changes: 0 };
@@ -948,6 +972,11 @@ mainView.addEventListener("htmx:afterSwap", (event) => {
   }
   window.scrollTo({ top: sameRoute ? previous.windowY : 0, behavior: "instant" });
   syncDramaView(view, sameRoute);
+  const [,studioId,part]=route.split("/")
+  const mode=part==="retell"?"remake":part
+  if((mode==="content"||mode==="remake"||mode==="films") && view.querySelector(".zb-studio-flow")) rememberStudio(studioId,mode)
+  mountRemake(view);
+  mountFilms(view);
 });
 
 installHtmxMockAdapter({

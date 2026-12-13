@@ -19,6 +19,8 @@ _POLICY: list[tuple[str, str, str]] = [
     ("POST", "/api/product/redteam", "llm"),
     ("POST", "/api/product/zhihu-consensus", "zhihu"),
     ("POST", "/api/product/zhihu-feedback", "zhihu"),
+    ("POST", "/api/drama/zhida", "zhihu"),
+    ("POST", "/api/drama/questions", "zhihu"),
     ("POST", "/api/zhihu-search", "zhihu"),
     ("POST", "/api/regulator-sources", "zhihu"),
     ("POST", "/api/product/generate-hero", "image"),
@@ -85,7 +87,7 @@ def install_public_guard(app: FastAPI) -> None:
         if kind is None:
             return await call_next(request)
 
-        if kind == "write" and visitor_id(request) is None:
+        if (kind == "write" or path in {"/api/drama/zhida", "/api/drama/questions"}) and visitor_id(request) is None:
             return _reject(400, "visitor", "缺少访客标识，请刷新页面后再试。")
 
         ip = client_ip(request, settings.trust_proxy_hops)

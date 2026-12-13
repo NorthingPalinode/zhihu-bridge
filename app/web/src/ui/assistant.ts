@@ -33,12 +33,14 @@ function getActivePageContext(): { summary: string; badge: string } {
   const hash = window.location.hash || "#/landing";
   const m = hash.match(/^#\/workbench\/([^/?]+)\/([^/?]+)/);
   if (m) {
-    const [, projectId, step] = m;
+    const [, projectId, part] = m;
+    const step = part==="retell"?"remake":part;
     const p = store.get(projectId);
     const stepNames: Record<string, string> = {
       materials: "01 资料与设定（核验核心事实与人物背景）",
       insights: "02 知乎转译（时间轴体检、人物称谓一致与知乎语境语义规则）",
       review: "03 法规与礼节排查（目标地区法规、平台防限流敏感词、5维文化礼节）",
+      remake: "04 海外翻拍（拆解剧情、比较原剧和翻拍、核对跨集影响与试读反馈）",
       content: p.scenario === "drama" ? "04 双语字幕成品工作台（目标语精译、排版预览与导出）" : "04 英文广告与海报工作台",
     };
     const lang = LANG_META[store.getTargetLang(p)];
@@ -47,7 +49,7 @@ function getActivePageContext(): { summary: string; badge: string } {
     return {
       badge: `${stepNames[step]?.split("（")[0] ?? step} · ${market.short} · ${lang.short}`,
       summary: [
-        `当前项目：${p.name}（类型：${p.scenario === "drama" ? "AI 短剧字幕" : "产品广告与海报"}）`,
+        `当前项目：${p.name}（类型：${p.scenario === "drama" ? "AI短剧" : "产品广告与海报"}）`,
         `当前步骤：${stepNames[step] ?? step}`,
         `策略设置：目标地区=${market.label}，目标语种=${lang.label}，发布平台=${plat.label}，语气=${p.tone}`,
         `核心事实数：${p.facts.length}，转译规则数：${p.insights.length}${p.dramaCues ? `，字幕条数：${p.dramaCues.length}` : ""}`,
@@ -57,7 +59,7 @@ function getActivePageContext(): { summary: string; badge: string } {
   if (hash.startsWith("#/projects")) {
     return {
       badge: "项目进度看板",
-      summary: "当前页面：项目进度看板（可新建产品广告海报或 AI 短剧字幕项目，支持一次上传多份 .srt/.md/.txt 文件）。",
+      summary: "当前页面：项目进度看板（优先引导新建 AI短剧项目，也可新建产品广告海报，支持一次上传多份 .srt/.md/.txt 文件）。",
     };
   }
   return {
@@ -162,7 +164,7 @@ export function mountAiAssistant(opts: AssistantMountOptions = {}): void {
           <button
             type="button"
             id="zb-assistant-close"
-            title="收起至右下角"
+            title="收起 AI 小助手"
             aria-label="收起 AI 小助手"
             class="btn text-muted-foreground"
             data-variant="ghost"
@@ -229,6 +231,8 @@ export function mountAiAssistant(opts: AssistantMountOptions = {}): void {
     <button
       type="button"
       id="zb-assistant-toggle"
+      aria-controls="zb-assistant-panel"
+      aria-label="AI 小助手"
       aria-expanded="false"
       class="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-lg hover:border-primary/60 hover:shadow-xl transition-all cursor-pointer"
     >
@@ -344,18 +348,28 @@ export function mountAiAssistant(opts: AssistantMountOptions = {}): void {
     msgList.scrollTop = msgList.scrollHeight;
   }
 
+  function syncAssistantButtons(): void {
+    document.querySelectorAll('[aria-controls="zb-assistant-panel"]').forEach(button => {
+      button.setAttribute("aria-expanded", String(isOpen));
+    });
+  }
+
   function setOpen(next: boolean): void {
     isOpen = next;
     panel.style.display = isOpen ? "flex" : "none";
     panel.classList.toggle("hidden", !isOpen);
     panel.classList.toggle("flex", isOpen);
-    toggleBtn.setAttribute("aria-expanded", String(isOpen));
+    syncAssistantButtons();
     arrowEl.style.transform = isOpen ? "rotate(180deg)" : "rotate(0deg)";
     if (isOpen) {
       hideSelPill();
       syncContextBadge();
       renderMessages();
-      window.setTimeout(() => input.focus(), 40);
+      input.focus({ preventScroll: true });
+    } else {
+      const headerButton = document.querySelector<HTMLElement>("[data-assistant-trigger]");
+      const trigger = headerButton?.getClientRects().length ? headerButton : toggleBtn;
+      trigger.focus({ preventScroll: true });
     }
   }
 
@@ -399,7 +413,7 @@ export function mountAiAssistant(opts: AssistantMountOptions = {}): void {
         .join("\n");
 
       const systemPrompt = [
-        "你是 Zhihu Bridge（跨文化出海本地化与 AI 短剧配字幕工作台）内置的右下角 AI 小助手。",
+        "你是 Zhihu Bridge（短剧出海改编工作台，也支持产品广告与海报）内置的右下角 AI 小助手。",
         "你的三大核心职责：",
         "1) 平台流程指引：用简洁中文告诉创作者 01资料与设定 -> 02知乎转译(含时间轴体检/人物一致) -> 03法规与礼节排查(含一键最佳方案与平台防限流) -> 04双语字幕成品工作台 的操作要点。",
         "2) 进一步翻译与风格对比：当用户引用或贴出句子时，给出 2-3 种不同语气/平台风格的译法，并用中文讲清每一种之间的细微差别。",
@@ -439,6 +453,15 @@ export function mountAiAssistant(opts: AssistantMountOptions = {}): void {
 
   // Event bindings
   toggleBtn.addEventListener("click", () => setOpen(!isOpen));
+  document.addEventListener("click", event => {
+    if (event.target instanceof Element && event.target.closest("[data-assistant-trigger]")) setOpen(!isOpen);
+  });
+  root.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !isOpen || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setOpen(false);
+  });
   closeBtn.addEventListener("click", () => setOpen(false));
   clearBtn.addEventListener("click", () => {
     messages.splice(1);
@@ -594,6 +617,7 @@ export function mountAiAssistant(opts: AssistantMountOptions = {}): void {
   });
   document.body.addEventListener("htmx:afterSwap", () => {
     hideSelPill();
+    syncAssistantButtons();
     syncContextBadge();
   });
 

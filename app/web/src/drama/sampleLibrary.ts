@@ -84,7 +84,7 @@ export const DRAMA_SAMPLE_PRESETS: DramaSamplePreset[] = [
     title: "《被裁掉的女孩》3 集连播包",
     projectName: "《被裁掉的女孩》EP01–03 真实短剧",
     badge: "3 份真实 SRT · 多集归零演示",
-    highlight: "一次载入 3 集真实 AI 短剧 · 实测多集时间码归零冲突动画 + 跨集事实提取",
+    highlight: "一次载入 3 集真实 AI短剧 · 实测多集时间码归零冲突动画 + 跨集事实提取",
     market: "US",
     targetLang: "en",
     platform: "tiktok",

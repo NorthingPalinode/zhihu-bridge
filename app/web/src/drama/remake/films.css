@@ -1,0 +1,79 @@
+#gate-films { container:remake / inline-size; min-width:0 }
+@media (max-width:360px) {
+  .zb-drama-head:has([aria-label="中美成片"]) h1 { font-size:13px }
+  .zb-drama-head:has([aria-label="中美成片"]) .zb-drama-modes button { padding-inline:4px }
+}
+.film-box { overflow:hidden }
+.film-body { display:grid;grid-template-columns:minmax(0,1.38fr) minmax(310px,1fr);align-items:stretch }
+.film-stage { display:flex;gap:clamp(8px,1.2cqw,18px);justify-content:center;align-items:center;padding:14px;
+  background:radial-gradient(ellipse at top,#273b59,#0c1526 78%);min-width:0 }
+.film-stage figure { position:relative;aspect-ratio:9/16;min-width:0;flex:0 1 auto;width:clamp(215px,calc(56.25dvh - 210px),410px);border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px #fff3,0 6px 22px #0004 }
+.film-stage video { display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#050910;cursor:pointer }
+.film-stage[data-mode=cn] [data-film=us],.film-stage[data-mode=us] [data-film=cn] { display:none }
+.film-audio { position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:5px;cursor:pointer;border-radius:24px;padding:6px 10px;color:white;background:#09182cbf;border:1px solid #ffffff40;backdrop-filter:blur(7px);font-size:12px;font-weight:650 }
+.film-audio[aria-pressed=true] { background:#0068e3e6;border-color:#9ad6ff88 }
+.film-audio[aria-pressed=true] .quiet,.film-audio[aria-pressed=false] .wave { display:none }
+.film-box :focus-visible { outline:2px solid #42a0ff;outline-offset:-2px }
+.film-dialogue { display:flex;flex-direction:column;min-height:0;min-width:0 }
+.film-dialogue header,.film-download header,.film-download>div { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;border-bottom:1px solid var(--border) }
+.film-dialogue header strong { white-space:nowrap;font-size:15px }
+.film-dialogue header select { max-width:215px;font-size:13px;padding:6px 8px;cursor:pointer }
+.film-case {display:grid;gap:7px;padding:12px 16px;background:var(--info-soft);border-bottom:1px solid var(--border)}
+.film-case strong {font-size:16px;line-height:1.45}
+.film-case>div {display:flex;gap:8px}
+.film-case .rm-btn {font-size:13px;min-height:32px;padding:5px 10px}
+.film-case small {font-size:12px;color:var(--info-ink)}
+.film-lines { height:0;flex:1 1 auto;position:relative;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain }
+.film-lines button { display:grid;gap:3px;text-align:left;width:100%;padding:11px 16px;border-bottom:1px solid var(--border);cursor:pointer;line-height:1.45 }
+.film-lines button>span:first-child { display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted-foreground) }
+.film-lines time { margin-left:auto;font:12px ui-monospace,monospace }
+.film-lines button>span[lang] { font-size:14px;color:var(--muted-foreground) }
+.film-lines button strong { font-weight:640;font-size:15px }
+.film-lines button:hover { background:var(--muted) }
+.film-lines button[aria-current] { background:var(--info-soft);box-shadow:inset 3px 0 #0877fb }
+.film-lines button[aria-current] :is(strong,b,time) {color:var(--info-ink)}
+.film-body .rm-deck { grid-column:1/-1 }
+.film-body .rm-stats { font-size:12px;color:var(--muted-foreground) }
+.film-body [data-caption] { font-variant-numeric:tabular-nums;color:var(--info-ink);font-weight:650 }
+.film-rail { position:relative;margin:1px 0 6px;height:32px }
+.film-cells { position:absolute;inset:8px 6px;background:#3493f50c;border-radius:4px }
+.film-cells i { position:absolute;border-radius:4px;height:100%;background:#3493f52e;border:1px solid #499af943 }
+.film-cells i.now { background:#0876fa }
+.film-rail input[type=range] { appearance:none;cursor:pointer;position:absolute;inset:0;padding:0;width:100%;height:100%;margin:0;border:0;background:transparent;touch-action:pan-y }
+.film-rail input::-webkit-slider-thumb { appearance:none;width:12px;height:26px;border:3px solid white;box-shadow:0 1px 6px #0766bb88;background:#0474ee;border-radius:9px }
+.film-rail input::-moz-range-thumb { width:8px;height:21px;border:2px solid white;background:#0474ee;border-radius:9px }
+.film-body .rm-speed [aria-pressed=true] { color:var(--info-ink);background:var(--card);box-shadow:0 1px 4px #17234423 }
+.film-status:not(:empty) { padding-top:8px;color:var(--warn-ink) }
+.film-download { margin:auto;background:var(--card);color:var(--foreground);border:1px solid var(--border);border-radius:18px;width:min(94vw,390px);padding:4px }
+.film-download::backdrop { background:#09132780 }
+.film-download a { color:var(--info-ink);font-size:14px;font-weight:640 }
+.film-download a:hover { text-decoration:underline }
+.film-download>a { display:block;padding:16px;text-align:center }
+@container remake (width < 880px) {
+  .film-body { grid-template-columns:100% }
+  .film-dialogue { grid-row:3;border-top:1px solid var(--border) }
+  .film-lines { flex:none;height:clamp(230px,37dvh,350px) }
+  .film-stage { padding:10px }
+  .film-stage figure { width:clamp(190px,calc(56.25dvh - 192px),288px) }
+  .film-hint { display:none }
+  .film-box .rm-top { display:grid;grid-template-columns:1fr auto;gap:6px }
+  .film-box .rm-scene-title { grid-column:1/-1 }
+  .film-box .rm-scene-title span { display:inline }
+  .film-box .rm-switch { width:fit-content }
+}
+@container remake (width < 440px) {
+  .film-audio { font-size:11px;top:6px;left:6px;padding:5px 7px }
+  .film-box .rm-top { padding:7px }
+  .film-box .rm-switch .rm-btn { padding-inline:6px }
+  .film-box .rm-expand { padding-inline:6px }
+  .film-lines button,.film-dialogue header { padding:9px 12px }
+  .film-body .rm-speed .rm-btn { padding-inline:6px }
+  .film-box .rm-play { gap:4px }
+  .film-box .rm-play .blue { width:68px }
+}
+body:has(#gate-films[data-wide]) :is(.zb-studio-flow,[data-workspace-header],#workspace-sidebar,#zb-assistant-toggle) { display:none }
+#gate-films[data-wide] .film-box { margin:0;width:100%;max-width:none;border:0;border-radius:0 }
+#gate-films[data-wide] .film-body { grid-template-columns:100% }
+#gate-films[data-wide] .film-dialogue { display:none }
+#gate-films[data-wide] .film-stage { min-height:calc(100dvh - 205px) }
+#gate-films[data-wide] .film-stage figure { width:max(125px,calc(56.25dvh - 135px)) }

@@ -1,0 +1,14 @@
+1
+00:00:00,000 --> 00:00:02,900
+柜员：钱已经退到原卡了。
+We refunded the original card.
+
+2
+00:00:03,100 --> 00:00:06,500
+旅客：原卡？那是他的卡。
+The original card? That’s his card.
+
+3
+00:00:06,700 --> 00:00:09,800
+柜员：那就得请他查一下。
+Then he’ll have to check.

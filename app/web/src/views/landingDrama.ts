@@ -23,7 +23,7 @@ interface ShowcaseLine {
   scene: string;
 }
 
-const PICKS = [2, 3, 5, 6, 13, 21];
+const PICKS = [3, 2, 5, 6, 13, 21];
 
 function showcaseLines(): ShowcaseLine[] {
   return PICKS.map((index) => {
@@ -38,7 +38,7 @@ function showcaseLines(): ShowcaseLine[] {
       zh: cue.zh,
       literal: cue.literal ?? insight?.literal ?? "",
       termLiteral: insight?.literal ?? "kneel down and kowtow",
-      misread: insight?.misread ?? "把冲突读成封建式人格羞辱，评论区刷 Toxic",
+      misread: insight?.misread ?? "若删去下跪动作，下一句的反问需要一起改",
       localized: cue.en,
       reason: insight?.reason ?? finding?.reason ?? "",
       zhihuTitle: insight?.zhihuTitle ?? finding?.zhihuCite ?? "",
@@ -50,15 +50,14 @@ function showcaseLines(): ShowcaseLine[] {
 
 export function renderDramaShowcase(): string {
   const lines = showcaseLines();
-  const risks = HEIR_INSIGHTS.length + HEIR_CULTURAL.length + 2;
   const first = lines[0];
   return `
   <section id="drama-showcase" class="zb-sc scroll-mt-28 px-3 pt-10 sm:px-5" aria-label="短剧出海放映厅示例">
     <div class="zb-sc-shell mx-auto max-w-6xl">
       <div class="zb-sc-head">
         <span class="zb-kicker zb-sc-kicker">${icon("sparkles", "size-3.5")}短剧出海放映厅</span>
-        <h2 class="zb-sc-title">同一句台词，<span>直译</span>与<span class="ok">本地化</span>是两种命运</h2>
-        <p class="zb-sc-sub">《豪门真千金归来》第 1 集 · 出海北美 TikTok。AI 通读全集 34 句，找出 ${risks} 处逐字直译会翻车的台词，每一处都附知乎原帖依据。其中 6 处文化与投放风险，通用大模型直接翻译漏掉了 5 处。</p>
+        <h2 class="zb-sc-title">一句台词，<span>直译示意</span>与<span class="ok">改编稿</span>差在哪？</h2>
+        <p class="zb-sc-sub">《豪门真千金归来》是 34 句原创示例。点选下方六处台词，比较预置版本，再打开对应的知乎讨论。原帖标题提供线索，具体改法需要编审核对。</p>
       </div>
 
       <div class="zb-sc-grid">
@@ -73,7 +72,7 @@ export function renderDramaShowcase(): string {
               <span class="lit">${icon("alert", "size-3.5")}直译</span>
               <span class="loc">${icon("check", "size-3.5")}已本地化</span>
             </div>
-            <div class="zb-sc-misread"><b>海外观众：</b><span>${escapeHtml(first.misread)}</span></div>
+            <div class="zb-sc-misread"><b>可能误读</b>　<span>${escapeHtml(first.misread)}</span></div>
             <div class="zb-sc-subs">
               <p class="zb-sc-en lit">${escapeHtml(first.literal)}</p>
               <p class="zb-sc-en loc">${escapeHtml(first.localized)}</p>
@@ -100,18 +99,18 @@ export function renderDramaShowcase(): string {
               </span>
             </button>
             <a class="zb-sc-cite" href="${escapeHtml(l.zhihuUrl)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(l.zhihuTitle)}">
-              ${icon("book", "size-3")}<span>知乎：${escapeHtml(l.zhihuTitle)}</span>
+              ${icon("book", "size-3")}<span>知乎线索 · ${escapeHtml(l.zhihuTitle)}</span>
             </a>
           </li>`).join("")}
         </ol>
       </div>
 
       <div class="zb-sc-cta">
-        <button type="button" hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view" hx-swap="innerHTML" class="zb-banner-btn">
-          <span>打开完整放映厅：34 句 · 4 种语言 · 风险时间轴</span>${icon("arrowRight", "size-4")}
+        <button type="button" data-sc-entry class="zb-banner-btn">
+          <span>在工作台继续审这句</span>${icon("arrowRight", "size-4")}
         </button>
         <button type="button" hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML" class="zb-sc-ghost">
-          上传我的 SRT，让 AI 通读
+          上传我的 SRT
         </button>
       </div>
     </div>
@@ -142,7 +141,11 @@ export function installDramaShowcase(): void {
       current = (i + data.length) % data.length;
       const l = data[current];
       root.querySelectorAll<HTMLImageElement>(".zb-sc-scenes img").forEach((img) => img.classList.toggle("on", Number(img.dataset.i) === current));
-      root.querySelectorAll<HTMLElement>("[data-sc-pick]").forEach((b) => b.classList.toggle("on", Number(b.dataset.scPick) === current));
+      root.querySelectorAll<HTMLElement>("[data-sc-pick]").forEach((b) => {
+        const on = Number(b.dataset.scPick) === current;
+        b.classList.toggle("on",on); b.setAttribute("aria-pressed", String(on));
+      });
+      setText("[data-sc-entry] span", "继续审第 "+String(l.index).padStart(2,"0")+" 句");
       setText(".zb-sc-en.lit", l.literal);
       setText(".zb-sc-en.loc", l.localized);
       setText(".zb-sc-zh", l.zh);
@@ -170,6 +173,10 @@ export function installDramaShowcase(): void {
 
     root.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
+      if (target.closest("[data-sc-entry]")) {
+        void window.htmx.ajax("get","/hx/workbench/heir-ep01/content?cue="+data[current].index,{target:"#main-view",swap:"innerHTML"});
+        return;
+      }
       const pick = target.closest<HTMLElement>("[data-sc-pick]");
       const modeBtn = target.closest<HTMLElement>("[data-sc-mode]");
       if (pick) {
@@ -202,22 +209,21 @@ export function installDramaShowcase(): void {
  */
 export function renderHeroDuo(): string {
   return `
-    <div class="zb-duo" aria-label="两条出海业务：AI 短剧字幕与产品广告海报">
+    <div class="zb-duo" aria-label="两条出海业务：AI短剧与产品广告海报">
       <figure class="zb-duo-poster">
         <img src="/assets/landing-poster-dingtalk.webp" alt="钉钉 DingTalk A1 AI 商业海报：Every Meeting, Captured. With Everyone's Consent." width="880" height="1100" loading="eager" decoding="async" />
-        <figcaption><span class="zb-duo-tag">产品广告与海报</span><span class="zb-duo-note">「无感记录」→ With Everyone's Consent</span></figcaption>
+        <figcaption><span class="zb-duo-tag">产品广告与海报</span><span class="zb-duo-note">原件标注 45 小时续航</span></figcaption>
       </figure>
       <figure class="zb-duo-phone">
         <div class="zb-duo-screen">
-          <img src="/assets/drama/heir-ep01/scene-02.webp" alt="示例短剧《豪门真千金归来》剧照：继母在台阶上拦住女主" width="720" height="1280" loading="eager" decoding="async" />
+          <img src="/assets/drama/remake/films/us.webp" alt="《豪门认亲：别动我保洁养母》美式版母女合影" width="720" height="1280" loading="eager" decoding="async" />
           <div class="zb-duo-island" aria-hidden="true"></div>
           <div class="zb-duo-subs" aria-hidden="true">
-            <p class="lit">Your ghost is still lingering?</p>
-            <p class="loc">Why do you keep coming back?</p>
-            <p class="zh">你怎么阴魂不散？</p>
+            <p lang="en">She gave me a home.</p>
+            <p class="zh">她给了我一个家。</p>
           </div>
         </div>
-        <figcaption><span class="zb-duo-tag">AI 短剧字幕</span><span class="zb-duo-note">「阴魂不散」直译像灵异片</span></figcaption>
+        <figcaption><span class="zb-duo-tag">海外翻拍</span><span class="zb-duo-note">《豪门认亲：别动我保洁养母》美式版</span></figcaption>
       </figure>
     </div>`;
 }
@@ -225,21 +231,21 @@ export function renderHeroDuo(): string {
 /** 「评委 3 分钟」: every step names what to click and what appears, each one a direct link. */
 export function renderJudgePath(): string {
   const steps: { time: string; title: string; detail: string; attrs: string }[] = [
-    { time: "30 秒", title: "放映厅里看一句台词怎么翻车", detail: "按播放，00:08 第 3 句出现红点；点开证据卡：原句 → 逐字直译 → 海外理解 → 本地化 → 知乎原帖。",
-      attrs: `hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view" hx-swap="innerHTML"` },
-    { time: "30 秒", title: "直译对照与一剧四市场", detail: "切到「直译对照」，风险句字幕闪红；打开「四市场对照」，英、阿、日、西四块屏同步播放。",
-      attrs: `hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view" hx-swap="innerHTML"` },
-    { time: "60 秒", title: "上传你自己的字幕", detail: "新建短剧项目，上传任意 .srt；约 30 秒后 AI 标出直译会翻车的台词，建议由你一键采用或逐条决定。",
-      attrs: `hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML"` },
-    { time: "45 秒", title: "科技产品：推广初稿 × 官方原件逐句对账", detail: "钉钉 AI 录音卡首屏：「无感记录」照搬官方中文宣传语，在美国十余州违法；点「按此试改」看风险分实时下降。",
+    { time: "45 秒", title: "中美两版成片，删掉「后门」会怎样？", detail: "点「试改第 23 句」，演练删掉后门，连播 12 秒，再比较原片译制和海外翻拍。",
+      attrs: `hx-get="/hx/workbench/heir-gate/films" hx-target="#main-view" hx-swap="innerHTML"` },
+    { time: "45 秒", title: "问知乎直答，核对片尾付费墙", detail: "在「知乎依据」查原帖。点「片尾核对」，把前 3 集免费改为前 2 集，看哪条承诺拦住交付。",
+      attrs: `hx-get="/hx/workbench/heir-gate/remake" hx-target="#main-view" hx-swap="innerHTML"` },
+    { time: "25 秒", title: "导出审阅稿，写知乎复盘", detail: "导出 46 句审阅稿。点「写知乎复盘」，核对反例、分歧和适用边界，再选择知乎问题。",
+      attrs: `hx-get="/hx/workbench/heir-gate/remake" hx-target="#main-view" hx-swap="innerHTML"` },
+    { time: "35 秒", title: "钉钉录音卡能录 100h 还是 45h？", detail: "把核对承诺的方法用到硬件广告。对照模拟初稿与产品资料，定位续航数字冲突。",
       attrs: `hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML"` },
-    { time: "15 秒", title: "回知乎去", detail: "任一项目点「写回知乎」：匹配知乎上适合回答的问题，用本项目真实改写记录生成回答草稿，由你确认后发布。",
-      attrs: `hx-get="/hx/workbench/heir-ep01/insights" hx-target="#main-view" hx-swap="innerHTML"` },
+    { time: "30 秒", title: "上传自己的剧本", detail: "导入获准使用的 SRT，在海外翻拍中提取全剧因果链，核对伏笔和反转。",
+      attrs: `hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML"` },
   ];
   return `
   <section id="judge-path" class="zb-jp scroll-mt-28 px-3 pt-10 sm:px-5" aria-label="评委 3 分钟体验路径">
     <div class="mx-auto max-w-6xl">
-      <div class="zb-jp-head"><span class="zb-kicker text-primary">3 分钟看懂</span><h2>免登录，五步走完两条业务和知乎闭环</h2></div>
+      <div class="zb-jp-head"><span class="zb-kicker text-primary">3 分钟看懂</span><h2>从一场反击开始，走一遍交付流程</h2></div>
       <ol class="zb-jp-list">
         ${steps.map((s, i) => `<li><button type="button" class="zb-jp-step" ${s.attrs}>
           <span class="zb-jp-num">${i + 1}</span>

@@ -1,3 +1,5 @@
+import { postUrl, references, sceneFor } from "../drama/adaptation/model";
+import { loadDraft, isCurrent } from "../drama/remake/model";
 import type { ProjectData } from "../mock/store";
 
 /**
@@ -11,7 +13,7 @@ export interface ZhihuLoopStats {
   total: number;
 }
 
-const isPost = (url?: string) => !!url && /zhihu\.com\/(question|p\/|answer|zvideo)|zhuanlan\.zhihu\.com/.test(url) && !/\/search\?/.test(url);
+const isPost = (url?: string) => Boolean(postUrl(url));
 
 export function zhihuLoopStats(p: ProjectData): ZhihuLoopStats {
   const items: { zhihuUrl?: string }[] = [
@@ -23,9 +25,55 @@ export function zhihuLoopStats(p: ProjectData): ZhihuLoopStats {
   return { posts: urls.size, backed: items.filter((i) => isPost(i.zhihuUrl)).length, total: items.length };
 }
 
+export function dramaLoopStats(p:ProjectData) {
+  const urls = new Set<string>();
+  const touched = new Set<string>();
+  let reviewed = 0;
+  const cues = p.dramaCues ?? [];
+  for (let start=0;start<cues.length;start++) {
+    const single = sceneFor(p,start,1);
+    for (const item of references(p,single)) {
+      urls.add(item.url);
+      touched.add(cues[start].id);
+    }
+    if (!p.adaptation) continue;
+    for (let count=1;count<=Math.min(4,cues.length-start);count++) {
+      const scope = sceneFor(p,start,count);
+      for (const r of scope.reviews) {
+        if (!postUrl(r.url) || !r.excerpt) continue;
+        urls.add(postUrl(r.url));
+        reviewed++;
+        scope.cues.forEach(c => touched.add(c.id));
+      }
+    }
+  }
+  const {draft,stale}=loadDraft(p);
+  for(const note of draft.notes){
+    const url=postUrl(note.url);
+    if(!url||!draft.beats[note.beat]||!note.quote.trim())continue;
+    urls.add(url);
+    touched.add((draft.snapshot && cues[note.beat]?.id)||"remake-"+note.beat);
+    if(!stale&&isCurrent(note,draft))reviewed++;
+  }
+  return {posts:urls.size, lines:touched.size, reviewed};
+}
+
 export function renderZhihuLoopBar(p: ProjectData): string {
   const s = zhihuLoopStats(p);
   const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  if (p.scenario === "drama") {
+    const stats = dramaLoopStats(p);
+    return `<div class="zb-zloop zb-drama-loop" role="group" aria-label="知乎原帖与编辑判断">
+      <span class="zb-zloop-mark" aria-hidden="true">知</span>
+      <div class="zb-drama-stats">
+        <span><b>${stats.posts}</b> 篇原帖线索</span>
+        <span>涉及 <b>${stats.lines}</b> 句</span>
+        <span>已核对 <b>${stats.reviewed}</b> 条</span>
+        <span>标题仅供参考，核对后再采纳</span>
+      </div>
+      <button type="button" class="zb-zloop-btn" onclick="window.zbZhihuGiveBack?.('${esc(p.id)}')">写复盘</button>
+    </div>`;
+  }
   return `
     <div class="zb-zloop" role="group" aria-label="知乎闭环">
       <span class="zb-zloop-mark" aria-hidden="true">知</span>

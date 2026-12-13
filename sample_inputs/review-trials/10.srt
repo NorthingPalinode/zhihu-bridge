@@ -1,0 +1,9 @@
+1
+00:00:00,000 --> 00:00:02,500
+旁白：这封信，还少最后一页。
+The last page is missing.
+
+2
+00:00:02,700 --> 00:00:06,600
+片尾引导：前两集免费，其余按集付费。
+Watch episodes 1–3 free. Pay to unlock the rest.

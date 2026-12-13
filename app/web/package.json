@@ -7,6 +7,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test:drama-server": "node e2e/drama-local-server.mjs",
+    "test:remake": "node e2e/drama-remake.mjs && node e2e/drama-puzzles.mjs",
+    "test:loop": "node e2e/drama-loop.mjs",
+    "test:films": "node e2e/drama-films.mjs",
+    "test:finals": "node e2e/drama-finals.mjs",
+    "test:adaptation": "node e2e/drama-adaptation.mjs && node e2e/drama-studio.mjs",
     "test:product": "node e2e/product-m1.mjs && node e2e/product-m2.mjs && node e2e/product-m3.mjs && node e2e/product-m4.mjs"
   },
   "dependencies": {

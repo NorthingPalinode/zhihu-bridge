@@ -1,6 +1,9 @@
+import { GATE } from "../drama/remake/project";
 import type { CorpusPackKey } from "../engine/knowledgeBase";
+import { stages } from "../drama/conflict";
+import { allowAutomaticDramaAnalysis, automaticDramaAnalysis } from "../drama/permissions";
+import { hasLiveLlm } from "../engine/llm";
 import { LANG_META, type LangKey, type PlatformKey, PLATFORM_META } from "./store";
-import { localTranslateLine } from "../engine/parser";
 import { assembleProductCopy } from "../product/generator";
 import { renderProductExportModal } from "../product/export";
 import { editProductFields, fixProductCopy, productTextFields, readProductField } from "../product/relapseGuard";
@@ -45,7 +48,7 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     return { html: "" };
   }
   if (method === "GET" && path === "/hx/modal/new-project") {
-    const sc = q.get("scenario") === "drama" ? "drama" : "product";
+    const sc = q.get("scenario") === "product" ? "product" : "drama";
     return { html: renderNewProjectModal(sc) };
   }
   if (method === "GET" && path === "/hx/modal/architecture") {
@@ -96,11 +99,14 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
       draftText,
       Array.isArray(draftFiles) ? draftFiles : [],
       scenario === "drama" ? {
+        productionStage: stages.find(s=>s.id===bodyParams.get("productionStage"))?.id,
+        sync: bodyParams.get("dramaSync") === "yes",
         lang: (Object.keys(LANG_META) as LangKey[]).find((key) => key === bodyParams.get("targetLang")),
         platform: (Object.keys(PLATFORM_META) as PlatformKey[]).find((key) => key === bodyParams.get("platform")),
         tone: bodyParams.get("tone") ?? undefined,
       } : undefined
     );
+    if (scenario === "drama") allowAutomaticDramaAnalysis(proj.id, bodyParams.get("automaticDrama") === "yes");
     const hasDraft = (Array.isArray(draftFiles) && draftFiles.length > 0) || Boolean(draftText.trim());
     return {
       html: renderWorkbench(proj.id, "materials"),
@@ -123,10 +129,16 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     const requested = VALID_STEPS.includes(stepRaw as StepKey) ? (stepRaw as StepKey) : "materials";
     const p = store.list().find((project) => project.id === projectId);
     if (!p) return { html: renderProjectsPage(), toast: "找不到项目" };
+    if (stepRaw === "films" && p.id === GATE) return {html:renderWorkbench(p.id,"content",{films:true})}
+    if ((stepRaw === "remake" || stepRaw === "retell") && p.scenario === "drama") {
+      // Old bookmarked links to the original standalone edition.
+      const legacy=projectId==="heir-ep01" && stepRaw==="remake" && store.list().some(row=>row.id===GATE)
+      return {html:renderWorkbench(legacy?GATE:projectId,"content",{remake:true})}
+    }
     const step = store.isStepUnlocked(p, requested) ? requested : "materials";
     const reviewTab: ReviewTab = q.get("tab") === "customs" ? "customs" : "adlaw";
     return {
-      html: renderWorkbench(projectId, step, { reviewTab }),
+      html: renderWorkbench(projectId, step, { reviewTab, cue:Number(q.get("cue")) || undefined }),
       ...(step !== requested ? { toast: "请先点击底部「下一步」由 AI 生成本步骤内容" } : {}),
     };
   }
@@ -176,7 +188,7 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
           ? "已移除该文件并重新计算工作模式"
           : action === "role"
             ? "已切换文件归属（原始素材 ⇄ 宣传推广文案）"
-            : "已保存拍板";
+            : bodyParams.get("optionId") === "restore-original" ? "已撤回，录音时长待核对" : "已保存拍板";
     return {
       html: renderWorkbench(projectId, "materials"),
       toast: toastMsg,
@@ -356,7 +368,7 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   const dramaAddMatch = path.match(/^\/hx\/workbench\/([^/]+)\/drama\/add$/);
   if (method === "POST" && dramaAddMatch) {
     const zh = bodyParams.get("zh") ?? "";
-    const en = (bodyParams.get("en") ?? "").trim() || localTranslateLine(zh);
+    const en = (bodyParams.get("en") ?? "").trim();
     store.addDramaCue(dramaAddMatch[1], bodyParams.get("speaker") ?? "", zh, en);
     return { html: renderWorkbench(dramaAddMatch[1], "content"), toast: "已新增字幕条" };
   }
@@ -383,7 +395,7 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     const { applied } = store.applyBestCompliance(applyBestMatch[1]);
     return {
       html: renderWorkbench(applyBestMatch[1], "review", { reviewTab }),
-      toast: applied > 0 ? `已一键应用 ${applied} 项推荐合规/礼节方案` : "全部排查项已选定方案",
+      toast: applied > 0 ? `已记录 ${applied} 项推荐方案，请在场景改编复核完整台词` : "没有新的可应用方案，已确认的片段不会被覆盖",
     };
   }
   const rescanMatch = path.match(/^\/hx\/workbench\/([^/]+)\/review\/rescan$/);
@@ -397,7 +409,7 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     const p = store.resolveAdLaw(adLawMatch[1], adLawMatch[2], q.get("option") ?? "");
     return {
       html: renderWorkbench(adLawMatch[1], "review", { reviewTab: "adlaw" }),
-      toast: p.scenario === "product" ? "已保存合规处理方案" : "已应用合规方案并同步更新正文",
+      toast: p.scenario === "product" ? "已保存合规处理方案" : p.updatedAt,
     };
   }
   const customsMatch = path.match(/^\/hx\/workbench\/([^/]+)\/review\/customs\/([^/]+)$/);
@@ -405,7 +417,7 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     const p = store.resolveCultural(customsMatch[1], customsMatch[2], q.get("option") ?? "");
     return {
       html: renderWorkbench(customsMatch[1], "review", { reviewTab: "customs" }),
-      toast: p.scenario === "product" ? "已保存礼节处理方案" : "已应用礼节改写并同步更新正文",
+      toast: p.scenario === "product" ? "已保存礼节处理方案" : p.updatedAt,
     };
   }
 
@@ -445,17 +457,17 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     const updatedLang = store.getTargetLang(store.get(settingsMatch[1]));
     const updatedProj = store.get(settingsMatch[1]);
     const shouldAutoTranslate =
-      updatedLang !== prevLang && step === "content" && updatedProj.scenario === "drama" &&
+      updatedLang !== prevLang && step === "content" && updatedProj.scenario === "drama" && automaticDramaAnalysis(updatedProj.id) && hasLiveLlm() &&
       Boolean(updatedProj.dramaCues?.some((cue) => cue.translations?.[updatedLang] === undefined));
     const toast =
       explicitLang
         ? shouldAutoTranslate
           ? `已切换为「${LANG_META[explicitLang].label}」，正在并发精译全集字幕…`
-          : `已切换目标语种为「${LANG_META[explicitLang].label}」（已保留你原有的 AI 检索结果）`
+          : `已切换目标语种为「${LANG_META[explicitLang].label}」，请核对该语种的译稿与依据`
         : platform && platform !== prevPlatform
-          ? `已切换发布平台为「${PLATFORM_META[platform].label}」，已按专属防限流词库重扫`
+          ? `已切换发布平台为「${PLATFORM_META[platform].label}」，请按新渠道复核投放条件`
           : market && market !== prevMarket
-            ? `已切换目标市场为 ${market}（语种同步为 ${LANG_META[updatedLang].short}，AI 检索结果已保留）`
+            ? `已切换目标市场为 ${market}（语种同步为 ${LANG_META[updatedLang].short}），请按新市场复核`
             : "已更新语气配置（点击 AI 精译即可按新语气重译）";
 
     return {

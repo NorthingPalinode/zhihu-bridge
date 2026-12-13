@@ -1,3 +1,4 @@
+import { isPlaceholder } from "../drama/adaptation/model";
 import { LANG_META, type LangKey, type PlatformKey, type ScenarioKey } from "../mock/store";
 import { IDIOM_PROVERB_CORPUS, scanWithKnowledgeBase } from "./knowledgeBase";
 import type {
@@ -22,25 +23,31 @@ export interface UploadedFilePayload {
   category?: string;
 }
 
-// Clean natural English translation rules (zero ugly [Localized Draft] prefixes)
+// A phrase hit is a terminology hint. Only complete lines may replace the subtitle.
 const SENTENCE_RULES: [RegExp, string][] = [
-  [/三年之期已到.*回府/, "Three years are up. The estate is hers again."],
-  [/三年之期已到.*金丹/, "Three years are up—you've finally reached Golden Core."],
-  [/三年之期已到.*签字/, "Three years are up. Sign the buyout agreement tonight."],
-  [/跪下磕头认错/, "Drop the act and sign the settlement right now."],
-  [/家族信托.*唯一签字人/, "Look closer. Only one name is on that trust—mine."],
-  [/家族信托归我/, "This family trust belongs to me now."],
-  [/彩礼.*进.*门/, "You expect to join this family without signing the pre-nup?"],
-  [/庄园归我管.*搬出去/, "This estate is mine now. You have ten minutes to leave."],
-  [/免费看全集/, "Watch Episodes 1–5 free. Unlock the full season in-app."],
-  [/欢迎各位来到.*晚宴/, "Welcome everyone to tonight's corporate gala."],
-  [/举起香槟庆祝/, "Raise your glasses to celebrate tonight's milestone."],
-  [/晚宴露肩礼服/, "She steps into the grand hall in a striking evening gown."],
-  [/顶级红酒.*敬酒/, "Pour a glass—I'm making a toast to the chairman."],
-  [/入内门.*旧账.*清算/, "Now that I'm in the inner sect, it's time to settle old scores."],
-  [/宗门大比.*擂台/, "Hold on. Sect rules stand—settle this in tomorrow's tournament."],
-  [/明日擂台.*真正.*实力/, "Tomorrow's arena will show everyone what I can truly do."],
-  // Product / Spec rules
+  [/^三年之期已到，?恭迎大小姐回府[!！。]?$/, "Three years are up. Welcome home, miss."],
+  [/^三年之期已到，?你终于突破金丹期了[!！。]?$/, "Three years are up. You've finally reached Golden Core."],
+  [/^三年之期已到，?这份收购协议今晚必须签字[!！。]?$/, "Three years are up. This buyout agreement must be signed tonight."],
+  [/^一个被赶出门的野丫头，还不快跪下磕头认错[!！。]?$/, "We threw you out, brat. Kneel and apologize!"],
+  [/^一个外门弟子，还不快跪下磕头认错[!！。]?$/, "You're an outer disciple. Kneel and apologize!"],
+  [/^(?:还不快|快)?跪下磕头认错[!！。]?$/, "Kneel and apologize!"],
+  [/^还不快跪下磕头认错，否则连庄园大门都别想进[!！。]?$/, "Kneel and apologize, or stay outside."],
+  [/^跪下[?？]你怕不是还没看清今天谁才是主人[!！。]?$/, "Kneel? You still don't know who's in charge."],
+  [/^看清楚，这份家族信托的唯一签字人，是我[!！。]?$/, "Look again. I'm the only signatory on this family trust."],
+  [/^连一分钱彩礼都没给，也配进我们顾家的门[?？]?$/, "No betrothal gifts, and you want to join the Gu family?"],
+  [/^从今天起，这栋庄园归我管，限你们十分钟搬出去[!！。]?$/, "I run this estate now. You have ten minutes to move out."],
+  [/^(?:这栋)?庄园归我管，?(?:你们|你)?(?:马上|现在)?搬出去[!！。]?$/, "I run this estate. Move out."],
+  [/^(?:点击下方链接，?)?免费看全集(?:，解锁大结局(?:反转|高燃名场面))?[!！。]?$/, "Keep watching to see how it ends."],
+  [/^欢迎各位来到今晚的集团庆功晚宴[!！。]?$/, "Welcome to tonight's company gala!"],
+  [/^大家举起香槟庆祝，今晚不醉不归[!！。]?$/, "Raise your champagne! Let's drink the night away!"],
+  [/^她穿着一袭惊艳的晚宴露肩礼服走入大厅[!！。]?$/, "She enters the hall in a stunning off-the-shoulder gown."],
+  [/^给我倒一杯顶级红酒，我要亲自向董事长敬酒[!！。]?$/, "Pour your finest red. I'll toast the chairman myself."],
+  [/^今日我既入内门，这笔旧账该清算了[!！。]?$/, "Now that I'm in the inner sect, it's time to settle old scores."],
+  [/^且慢，宗门大比规矩不可破，胜负留待明日擂台见分晓[!！。]?$/, "Wait. Sect rules stand. Settle it in tomorrow's tournament."],
+  [/^好，明日擂台，我会让所有人看清真正的实力[!！。]?$/, "Fine. Tomorrow I'll show everyone what I can do in the ring."],
+];
+
+const PRODUCT_RULES: [RegExp, string][] = [
   [/2%\s*植物胜肽.*玻尿酸/, "2% plant peptides + hyaluronic acid, fragrance-free & alcohol-free"],
   [/28\s*天.*保湿提亮/, "28-day user-tested hydration and visibly brighter tone"],
   [/26g.*钛合金/, "26g featherweight titanium memory frame"],
@@ -52,31 +59,25 @@ const SENTENCE_RULES: [RegExp, string][] = [
   [/5\s*ATM.*防水/, "5 ATM water resistance (164 ft) for daily swim tracking"],
 ];
 
-export function localTranslateLine(zh: string, lang: LangKey = "en"): string {
-  const clean = zh.replace(/^[-*•\d.\s]+/, "").trim();
+export function localTranslateLine(zh: string, lang: LangKey = "en", scenario: ScenarioKey = "drama"): string {
+  const clean = scenario === "product" ? zh.replace(/^[-*•\d.\s]+/, "").trim() : zh.trim();
   if (!clean) return "";
   if (!/[\u4e00-\u9fa5]/.test(clean)) return clean;
 
   if (lang === "en") {
-    for (const [re, en] of SENTENCE_RULES) {
+    for (const [re, en] of scenario === "product" ? PRODUCT_RULES : SENTENCE_RULES) {
       if (re.test(clean)) return en;
     }
   }
 
   for (const entry of IDIOM_PROVERB_CORPUS) {
-    if (entry.pattern.test(clean)) {
+    if (scenario === "product" && entry.pattern.test(clean)) {
       const target = entry.localizedByLang[lang] || entry.localized;
       return target.split("/")[0].trim();
     }
   }
 
-  // Extract ASCII/numeric specs cleanly if present
-  const tokens = clean.match(/[A-Za-z0-9][A-Za-z0-9.%/-]{1,24}/g) ?? [];
-  if (tokens.length > 0 && lang === "en") {
-    return `${tokens.join(" · ")}`;
-  }
-
-  // Concise target-language placeholder (never triggers false 47-char CPL/CPS red alarms!)
+  // An incomplete offline translation stays visibly pending and cannot be exported as a final subtitle.
   if (lang === "ja") return `（日本語訳待ち：${clean.slice(0, 10)}）`;
   if (lang === "ar") return `（بانتظار الترجمة العربية）`;
   if (lang === "es") return `(Pendiente de traducción)`;
@@ -174,7 +175,7 @@ export function buildProductCopyFromRaw(name: string, market: MarketKey, raw: st
   const bulletCandidates: string[] = [];
   for (const f of facts) {
     if (f.label === "目标市场" || f.label === "产品名称") continue;
-    const translated = localTranslateLine(f.value);
+    const translated = localTranslateLine(f.value,"en","product");
     if (translated && !bulletCandidates.includes(translated)) {
       bulletCandidates.push(translated);
     }
@@ -421,12 +422,18 @@ export function parseSrtOrScript(raw: string, lang: LangKey = "en"): DramaCue[] 
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean);
-    const rawLine0 = lines[0] ?? "";
+    // Our bilingual export puts the target first. Accept either order and keep wrapped dialogue together.
+    const hasHan = (l: string) => /\p{Script=Han}/u.test(l) && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(l);
+    const firstIsSource = hasHan(lines[0] ?? "");
+    const boundary = lines.findIndex((l, i) => i > 0 && hasHan(l) !== firstIsSource);
+    const sourceLines = boundary < 0 ? lines : firstIsSource ? lines.slice(0,boundary) : lines.slice(boundary);
+    const targetLines = boundary < 0 ? [] : firstIsSource ? lines.slice(boundary) : lines.slice(0,boundary);
+    const rawLine0 = sourceLines[0] ?? "";
     // Extract speaker prefix if present, e.g. "spk0（惊讶）：这个江风怎么回事？" or "管家：三年之期已到"
     const spkMatch = rawLine0.match(/^([^：:]{1,14})[：:]\s*(.+)$/);
     const speaker = spkMatch ? spkMatch[1].trim() : `角色 ${idx}`;
-    const zh = spkMatch ? spkMatch[2].trim() : rawLine0;
-    const en = lines[1] ?? localTranslateLine(zh, lang);
+    const zh = [spkMatch ? spkMatch[2].trim() : rawLine0, ...sourceLines.slice(1)].join("\n");
+    const en = targetLines.join("\n") || localTranslateLine(zh, lang);
     cues.push({
       id: `cue-${Date.now().toString(36)}-${idx}`,
       index: idx,
@@ -435,7 +442,8 @@ export function parseSrtOrScript(raw: string, lang: LangKey = "en"): DramaCue[] 
       speaker,
       zh,
       en,
-      note: "已从 SRT 时间轴自动解析",
+      ...(targetLines.length && !isPlaceholder(en) ? { importedText:{[lang]:en}, translations:{[lang]:en} } : {}),
+      note: targetLines.length ? "保留导入的双语字幕 · 待复核" : "已从 SRT 时间轴自动解析",
     });
   }
 
@@ -444,8 +452,7 @@ export function parseSrtOrScript(raw: string, lang: LangKey = "en"): DramaCue[] 
   const plainLines = text
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith("#"))
-    .slice(0, 30);
+    .filter((l) => l && !l.startsWith("#"));
 
   return plainLines.map((line, i) => {
     const sep = line.match(/^([^：:]{1,12})[：:]\s*(.+)$/);

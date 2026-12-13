@@ -82,7 +82,7 @@ try {
   await coverBtn.waitFor();
 
   // 2. Create a new AI Drama project with 4 axes (verify built-in 6-preset SRT sample picker + default tone = 自然生活化)
-  await page.getByRole("button", { name: /新建 AI 短剧字幕/ }).click();
+  await page.getByRole("button", { name: /新建 AI短剧/ }).click();
   await page.locator("#proj-name").waitFor();
   assert.equal(await page.locator("[data-drama-sample]").count(), 6, "6 built-in SRT sample presets should render");
   assert.equal(await page.locator("#proj-tone").inputValue(), "自然生活化");
@@ -134,7 +134,7 @@ try {
   await page.locator("#review-tabs-anchor").waitFor();
 
   // 6. Advance to Step 04 Content: unified drama theater, character budget controls & AI condense toolbar
-  await page.getByRole("button", { name: /下一步：双语字幕/ }).click();
+  await page.getByRole("button", { name: /下一步：场景改编 · 原片译制/ }).click();
   await page.locator("#drama-budget-cpl").waitFor({ timeout: 10000 });
   await page.getByRole("button", { name: /紧凑 ≤36/ }).click();
   await page.waitForTimeout(200);
