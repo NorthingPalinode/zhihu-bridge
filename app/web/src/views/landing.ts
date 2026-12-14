@@ -257,7 +257,7 @@ export function renderLanding(): string {
         <div class="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr]">
           <a href="#/landing" hx-get="/hx/landing" hx-target="#main-view"
              class="col-start-1 row-start-1 flex min-h-14 items-center gap-2 whitespace-nowrap text-sm font-extrabold tracking-tight hover:text-primary md:min-h-16">
-            <span class="zb-brand-mark flex size-7 shrink-0 items-center justify-center rounded-lg text-white">知</span>
+            <img src="/assets/zhihu-bridge-mark.png" alt="" width="28" height="28" class="zb-brand-mark size-7" />
             <span>ZHIHU BRIDGE</span>
           </a>
           <nav class="col-span-2 col-start-1 row-start-2 mb-2 flex w-fit items-center gap-0.5 rounded-xl border border-border bg-muted/75 p-1 md:col-span-1 md:col-start-2 md:row-start-1 md:mb-0" aria-label="产品导航">
@@ -492,7 +492,7 @@ export function renderLanding(): string {
         <div class="mx-auto grid max-w-5xl gap-8 px-6 py-12 sm:grid-cols-12">
           <div class="space-y-3 sm:col-span-6">
             <div class="flex items-center gap-2.5 font-semibold text-white">
-              <span class="zb-brand-mark flex size-6 items-center justify-center rounded text-xs font-bold text-white">知</span>
+              <img src="/assets/zhihu-bridge-mark.png" alt="" width="24" height="24" class="zb-brand-mark size-6" />
               <span class="text-sm tracking-wide">ZHIHU BRIDGE</span>
             </div>
             <p class="max-w-sm text-xs leading-relaxed text-[#8a97ac]">

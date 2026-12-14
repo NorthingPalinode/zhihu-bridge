@@ -29,7 +29,7 @@ async function setup(online=false) {
 async function checkUpload(automatic) {
   const {page,go,click,requests}=await setup(true);
   await go("landing");
-  await click(".zb-secondary-open");
+  await click('[hx-get="/hx/modal/new-project?scenario=drama"]');
   await page.fill("#proj-name","浏览器私稿验收");
   assert.ok(!(await page.locator('[name="automaticDrama"]').isChecked()));
   assert.ok(!(await page.locator('[name="dramaSync"]').isChecked()));
@@ -63,7 +63,7 @@ async function checkUpload(automatic) {
 
 async function checkRecording(){
   const {page,click,go}=await setup();
-  await go("landing");await click(".zb-product-open");await page.waitForURL(/\/materials$/);
+  await go("landing");await click('.zb-hero-case[hx-get="/hx/workbench/dingtalk-a1/materials"]');await page.waitForURL(/\/materials$/);
   const focus=page.locator("[data-runtime-focus]");
   await focus.waitFor();
   const comparison=focus.locator("[data-runtime-check]");
@@ -197,7 +197,15 @@ async function checkEntryPoints(){
   const {page,go,click}=await setup();
   await go("landing");
   await page.locator(".zb-duo-phone img").first().waitFor();
-  assert.equal(await page.locator(".zb-duo-phone img").count(),2);
+  const logo = "/assets/zhihu-bridge-mark.png";
+  assert.equal(await page.locator('link[rel="icon"]').first().getAttribute("href"),logo);
+  for (const area of ["header", "footer"]) {
+    const mark = page.locator(area+" img.zb-brand-mark");
+    assert.equal(await mark.getAttribute("src"),logo);
+    await mark.evaluate(img => img.decode());
+  }
+  assert.equal(await page.locator(".zb-duo-phone img").count(),1);
+  assert.equal(await page.locator(".zb-duo-poster img").count(),1);
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:900});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

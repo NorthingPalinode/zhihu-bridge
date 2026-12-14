@@ -181,6 +181,24 @@ export function installDramaShowcase(): void {
   start();
 }
 
+export function renderDramaPhone(): string {
+  return `
+  <div class="zb-duo-phone">
+    <button type="button" class="zb-duo-screen" ${filmLink} aria-label="播放中美成片第 26 句，父亲逼女儿做选择">
+      <span class="zb-duo-device">
+        <img src="${featured.scene}" alt="" width="540" height="960" loading="eager" decoding="async" />
+        <span class="zb-duo-island" aria-hidden="true"></span>
+        <span class="zb-duo-subs">
+          <span class="zh">${escapeHtml(featured.zh)}</span>
+          <s class="lit" lang="en">${escapeHtml(featured.literal).replace(", ", ",<br>")}</s>
+          <span class="loc" lang="en">${escapeHtml(featured.localized).replace(" or ", "<br>or ")}</span>
+        </span>
+      </span>
+      <span class="zb-duo-play"><svg viewBox="0 0 16 16" width="13" aria-hidden="true"><path d="M2 1.5v13l12-6.5Z" fill="currentColor"/></svg>看中美成片 <time datetime="PT1M59S">01:59</time></span>
+    </button>
+  </div>`;
+}
+
 export function renderHeroDuo(): string {
   return `
     <div class="zb-duo" aria-label="两条出海业务：AI 短剧字幕与产品广告海报">
@@ -188,18 +206,7 @@ export function renderHeroDuo(): string {
         <img src="/assets/landing-poster-dingtalk.webp" alt="钉钉 DingTalk A1 AI 商业海报：Every Meeting, Captured. With Everyone's Consent." width="880" height="1100" loading="eager" decoding="async" />
         <figcaption><span class="zb-duo-tag">产品广告与海报</span><span class="zb-duo-note">「无感记录」→ With Everyone's Consent</span></figcaption>
       </figure>
-      <figure class="zb-duo-phone">
-        <button type="button" class="zb-duo-screen" ${filmLink} aria-label="播放中美成片第 26 句，父亲逼女儿做选择">
-          <img src="${featured.scene}" alt="" width="540" height="960" loading="eager" decoding="async" />
-          <span class="zb-duo-island" aria-hidden="true"></span>
-          <span class="zb-duo-subs">
-            <span class="zh">${escapeHtml(featured.zh)}</span>
-            <s class="lit" lang="en">${escapeHtml(featured.literal).replace(", ", ",<br>")}</s>
-            <span class="loc" lang="en">${escapeHtml(featured.localized).replace(" or ", "<br>or ")}</span>
-          </span>
-        </button>
-        <figcaption><span class="zb-duo-tag">竖屏放映厅 · 4 种字幕</span><span class="zb-duo-note">第 26 句 · 父女逼选</span></figcaption>
-      </figure>
+      ${renderDramaPhone()}
     </div>`;
 }
 
