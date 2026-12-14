@@ -924,8 +924,6 @@ mainView.addEventListener("htmx:beforeSwap", (event) => {
   });
 });
 
-const workspaceTitle = document.title;
-
 mainView.addEventListener("htmx:afterSwap", (event) => {
   const { target, xhr } = (event as CustomEvent<{ target: HTMLElement; xhr: XMLHttpRequest }>).detail;
   if (target !== mainView) return;
@@ -934,9 +932,6 @@ mainView.addEventListener("htmx:afterSwap", (event) => {
   const view = mainView.firstElementChild as HTMLElement | null;
   const route = view?.dataset.viewRoute;
   if (!view || !route) return;
-
-  const landing = route === "landing";
-  document.title = landing ? "Zhihu Bridge · 知乎跨文化认知转译舱" : workspaceTitle;
 
   const hash = `#/${route}`;
   const sameRoute = route === previous?.route;
@@ -1018,6 +1013,19 @@ mainView.addEventListener("click", (event) => {
     const isProduct = release.dataset.release === "product" || release.dataset.release === "context";
     void import("./views/release").then(({openRelease})=>openRelease(isProduct?"product":"drama",undefined,27,release.dataset.release==="context"))
     return
+  }
+  const branch=target.closest<HTMLButtonElement>("[data-branch]")
+  if(branch){
+    mainView.querySelectorAll<HTMLElement>("[data-branch]").forEach(b=>b.setAttribute("aria-pressed",String(b===branch)))
+    mainView.querySelectorAll<HTMLElement>("[data-branch-pane]").forEach(el=>el.hidden=el.dataset.branchPane!==branch.dataset.branch)
+    return
+  }
+  const cut = target.closest<HTMLElement>("[data-direct],[data-cut-reference]");
+  if (cut) {
+    const cueIndex = Number(cut.dataset.direct ?? 22);
+    const openRef = cut.hasAttribute("data-cut-reference");
+    void import("./drama/remake/director").then(({openSample})=>openSample(cueIndex, openRef));
+    return;
   }
   if (section) {
     document.getElementById(section)?.scrollIntoView({ block: "start" });

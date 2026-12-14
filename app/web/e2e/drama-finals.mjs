@@ -63,7 +63,7 @@ async function checkUpload(automatic) {
 
 async function checkRecording(){
   const {page,click,go}=await setup();
-  await go("landing");await click('.zb-hero-case[hx-get="/hx/workbench/dingtalk-a1/materials"]');await page.waitForURL(/\/materials$/);
+  await go("landing");await click('[data-branch="product"]');await click('.cut-start[hx-get="/hx/workbench/dingtalk-a1/materials"]');await page.waitForURL(/\/materials$/);
   const focus=page.locator("[data-runtime-focus]");
   await focus.waitFor();
   const comparison=focus.locator("[data-runtime-check]");
@@ -205,12 +205,18 @@ async function checkEntryPoints(){
     await mark.evaluate(img => img.decode());
   }
   assert.equal(await page.locator(".zb-duo-phone img").count(),1);
-  assert.equal(await page.locator(".zb-duo-poster img").count(),1);
+  assert.equal(await page.locator(".cut-product img").count(),1);
+  assert.equal((await page.locator(".cut-hero h1").textContent()).trim(),"让故事动人，让卖点可信。");
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:900});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    for (const image of await page.locator(".zb-duo img").all()) {
-      assert.ok(await image.isVisible());
+    for (const mode of ["product","drama"]) {
+      await click('[data-branch="'+mode+'"]');
+      const isDrama = mode === "drama";
+      assert.equal(await page.locator(".zb-duo-phone img").isVisible(),isDrama);
+      assert.equal(await page.locator(".cut-product img").isVisible(),!isDrama);
+      assert.equal(await page.locator(".cut-choices:visible button").count(),3);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     }
   }
   await click('nav [data-landing-section="landing-scenarios"]');
@@ -254,7 +260,7 @@ async function checkEntryPoints(){
   }
   console.log("PASS · 四步导航齐平，预览不遮挡场景改编");
   await page.close();
-  console.log("PASS · 首页海报和短剧双预览、看板短剧优先、广告入口及双向切换");
+  console.log("PASS · 首页手机和广告海报切换、看板短剧优先、广告入口及双向切换");
 }
 
 try {

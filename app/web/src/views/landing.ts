@@ -1,6 +1,5 @@
 import { icon, themeIcon } from "../ui/icons";
-import { GATE_NAME } from "../drama/remake/project";
-import { featured, filmLink, renderDramaShowcase, renderHeroDuo, renderJudgePath } from "./landingDrama";
+import { renderDramaPhone } from "./landingDrama";
 import { renderZhihuAuthChip } from "../zhihu/auth";
 
 function renderCurvedSteppedArcSvg(): string {
@@ -168,93 +167,54 @@ function renderCurvedSteppedArcSvg(): string {
   `;
 }
 
-/**
- * Two AI commercial posters the workbench produced with Seedream (科技透视 template, 4:5) from each case's
- * verified copy and official product photo. Stored as static files so the landing page costs no generation.
- */
-function renderKanshanStage(): string {
-  return `
-    <div
-      id="hero-story-stage"
-      data-hero-act="left"
-      class="relative flex items-center justify-center py-3"
-      style="perspective: 900px;"
-    >
-      <div id="hero-3d-rig" class="zb-hero-3d-stage relative flex h-52 w-[276px] items-center justify-center sm:h-56 sm:w-[300px]">
-        <div id="hero-prop-left" class="zb-hero-prop-left absolute left-3 top-[42%] z-10 -translate-y-1/2 sm:left-4">
-          <div class="zb-left-screen relative flex h-[68px] w-[44px] flex-col justify-between overflow-hidden rounded-lg border border-white/25 bg-white/95 p-1.5 shadow-xs transition-all duration-300 sm:h-[74px] sm:w-[48px]">
-            <div class="mx-auto h-0.5 w-3 rounded-full bg-[#c9d6e8]"></div>
-            <div class="my-auto space-y-1">
-              <div class="zb-sub-line zb-sub-line-1 h-1 w-full rounded-full bg-[#056de8]/80"></div>
-              <div class="zb-sub-line zb-sub-line-2 h-1 w-4/5 rounded-full bg-[#056de8]/60"></div>
-              <div class="zb-sub-line zb-sub-line-3 h-1 w-3/5 rounded-full bg-[#056de8]"></div>
-            </div>
-            <div class="mx-auto h-0.5 w-2.5 rounded-full bg-[#c9d6e8]"></div>
-          </div>
-        </div>
-        <span id="hero-tap-ripple" class="pointer-events-none absolute left-[52px] top-[44%] z-20 size-5 -translate-y-1/2 animate-ping rounded-full border-2 border-[#9cc6ff] sm:left-[58px]"></span>
-        <div class="relative flex h-52 w-48 items-center justify-center sm:h-56 sm:w-52">
-          <img id="kanshan-f-left" src="/assets/kanshan-frame-left.png" alt="刘看山点击左侧悬浮屏"
-            class="zb-kanshan-left absolute inset-0 m-auto h-52 w-48 select-none object-contain opacity-100 drop-shadow-[0_18px_28px_rgba(0,0,0,0.35)] transition-opacity duration-200 sm:h-56 sm:w-52" />
-          <img id="kanshan-f-center" src="/assets/kanshan-frame-center.png" alt="刘看山居中正视"
-            class="absolute inset-0 m-auto h-52 w-48 select-none object-contain opacity-0 drop-shadow-[0_18px_28px_rgba(0,0,0,0.35)] transition-opacity duration-200 sm:h-56 sm:w-52" />
-          <img id="kanshan-f-right" src="/assets/kanshan-frame-right.png" alt="刘看山给右侧产品盒贴新标签"
-            class="zb-kanshan-right absolute inset-0 m-auto h-52 w-48 select-none object-contain opacity-0 drop-shadow-[0_18px_28px_rgba(0,0,0,0.35)] transition-opacity duration-200 sm:h-56 sm:w-52" />
-        </div>
-        <div id="hero-prop-right" class="zb-hero-prop-right absolute right-2 top-[50%] z-10 -translate-y-1/2 sm:right-3">
-          <div class="w-[48px] sm:w-[52px]">
-            <div class="mx-1 h-1.5 rounded-t-[3px] border-x border-t border-white/25 bg-white/70"></div>
-            <div class="zb-right-box relative flex h-[52px] flex-col justify-between overflow-hidden rounded-[6px] border border-white/25 bg-white p-1.5 shadow-xs transition-all duration-300 sm:h-[58px]">
-              <div class="h-0.5 w-4 rounded-full bg-[#c9d6e8]"></div>
-              <div class="zb-magic-label relative flex h-4 w-full items-center justify-center gap-0.5 overflow-hidden rounded-[3px] bg-[#056de8] px-1 shadow-xs">
-                <div class="zb-label-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-white/40"></div>
-                <span class="h-0.5 w-3 rounded-full bg-white/90"></span>
-                <span class="size-1 rounded-full bg-white"></span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>`;
-}
-
 export function renderLanding(): string {
   const frameworkSteps = [
-    { num: "01", title: "资料与设定核验", desc: "支持多份产品文档与 SRT 字幕一键上传，自动提取核心规格并支持一键全部确认。" },
-    { num: "02", title: "知乎语境转译", desc: "结合知乎高赞海外实操回答，将中式黑话与文化梗重构为当地受众有共鸣的表达。" },
-    { num: "03", title: "当地法规与礼节排查", desc: "调用知乎站内检索与四国合规规则，在成品生成前拦截广告法违禁词与风俗红线。" },
-    { num: "04", title: "英文海报与双语 SRT 交付", desc: "实时渲染多比例高清英文海报（PNG/SVG）或校验 CPS 语速的双语 SRT 字幕包。" },
+    { num: "01", title: "资料与设定核验", desc: "上传剧本或产品资料，先确认人物关系和不可改的事实，或从原件中提取产品参数。" },
+    { num: "02", title: "知乎语境转译", desc: "查找知乎讨论，对照原帖记录支持、反对和适用情境。" },
+    { num: "03", title: "当地法规与礼节排查", desc: "把表达疑点标到具体句子，检查片尾承诺和发行条件是否一致。" },
+    { num: "04", title: "英文海报与双语 SRT 交付", desc: "回看台词和镜头，核对每秒字符数，导出字幕、改编单或不同画幅的英文海报。" },
   ];
 
   const markets = [
     {
       code: "US · 北美市场",
       title: "FTC / FDA / Meta 合规引擎",
-      desc: "自动拦截医疗级越界宣称、Personal Attributes 封户红线与欧美 DEI 文化冲突。",
+      desc: "标出健康功效承诺、个人属性和可能引起误读的表达，供发行团队复核。",
     },
     {
       code: "GCC · 中东市场",
       title: "UAE 媒体准则与宗教风俗体检",
-      desc: "排查饮酒庆祝、暴露着装、绝对化承诺与当地社交礼节禁忌，一键替换得体表达。",
+      desc: "结合投放渠道与具体场景，核对庆祝方式、着装和承诺性表达。",
     },
     {
       code: "JP / EU · 日欧市场",
       title: "景品表示法与 Omnibus 指令",
-      desc: "规避日本“行业第一”优良误认与数字 4 忌讳，自动对齐欧盟促销合规与公制单位。",
+      desc: "对照资料核实排名、促销范围和计量单位，标注可能需要解释的文化细节。",
     },
   ];
 
-  const stats = [
-    ["2", "条出海业务线"],
-    ["4", "大目标市场"],
-    ["4", "种字幕语言"],
+  const valuePillars = [
+    {
+      tag: "确定性守门",
+      title: "数字、法规与伏笔由代码硬核对",
+      desc: "不把合规与一致性全交给模型猜。参数口径、海外法条关键词、字幕读速（CPS）与跨句伏笔均由确定性引擎核查，结果可复现、冲突即拦截。",
+    },
+    {
+      tag: "知乎真声证据",
+      title: "用一线出海踩坑经验指导改稿",
+      desc: "直连知乎开放平台搜索、知乎直答与全网监管原文，按域名可信度自动分级（.gov / 律所 / 知乎实战讨论），拒绝营销软文充数。",
+    },
+    {
+      tag: "交付件即验收",
+      title: "所改即所得，直接交给剪辑与投放",
+      desc: "修改实时写回 4:5 / 16:9 高清海报、Campaign ZIP 或带精确时码的审片 SRT 与分镜改编单，并沉淀脱敏复盘回馈知乎社区。",
+    },
   ];
-
 
   return `
     <div data-view-route="landing" class="w-full overflow-x-clip">
       <header data-landing-header class="zb-header sticky top-0 z-40">
-        <div class="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr]">
+        <div class="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-1 px-3 sm:gap-x-3 sm:px-6 md:grid-cols-[1fr_auto_1fr]">
           <a href="#/landing" hx-get="/hx/landing" hx-target="#main-view"
              class="col-start-1 row-start-1 flex min-h-14 items-center gap-2 whitespace-nowrap text-sm font-extrabold tracking-tight hover:text-primary md:min-h-16">
             <img src="/assets/zhihu-bridge-mark.png" alt="" width="28" height="28" class="zb-brand-mark size-7" />
@@ -262,175 +222,173 @@ export function renderLanding(): string {
           </a>
           <nav class="col-span-2 col-start-1 row-start-2 mb-2 flex w-fit items-center gap-0.5 rounded-xl border border-border bg-muted/75 p-1 md:col-span-1 md:col-start-2 md:row-start-1 md:mb-0" aria-label="产品导航">
             <button type="button" data-landing-section="hero-interactive-zone" class="pill-nav-link cursor-pointer">产品概览</button>
-            <button type="button" data-landing-section="drama-showcase" class="pill-nav-link cursor-pointer">短剧放映厅</button>
-            <button type="button" data-landing-section="landing-scenarios" class="pill-nav-link cursor-pointer">两大载体</button>
-            <button type="button" data-landing-section="landing-compliance" class="pill-nav-link cursor-pointer">合规引擎</button>
+            <button type="button" data-landing-section="landing-pillars" class="pill-nav-link cursor-pointer">核心壁垒</button>
+            <button type="button" data-landing-section="landing-scenarios" class="pill-nav-link cursor-pointer">双线业务</button>
+            <button type="button" data-landing-section="landing-compliance" class="pill-nav-link cursor-pointer">市场核验</button>
           </nav>
-          <div class="col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-2 md:col-start-3">
+          <div class="zb-home-controls col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-2 md:col-start-3">
             ${renderZhihuAuthChip("header")}
+            <button type="button" class="btn" data-assistant-trigger data-variant="ghost" data-size="icon-sm"
+              aria-controls="zb-assistant-panel" aria-expanded="false" aria-label="AI 小助手" title="AI 小助手">${icon("sparkles","size-4")}</button>
             <button type="button" data-theme-toggle class="btn" data-variant="ghost" data-size="icon-sm"
               aria-label="切换深浅色模式" title="切换深浅色模式">${themeIcon()}</button>
             <button type="button" hx-get="/hx/projects" hx-target="#main-view" class="btn zb-btn-glow" data-variant="primary" data-size="sm">
-              <span>进入工作台</span>${icon("arrowRight", "size-3.5")}
+              <span><span class="max-[370px]:sr-only">进入</span>工作台</span>${icon("arrowRight", "size-3.5")}
             </button>
           </div>
         </div>
       </header>
 
-      <!-- 1. Deep Zhihu Navy flagship hero: real Mondo posters + mouse-following Liu Kanshan -->
-      <section id="hero-interactive-zone" class="relative scroll-mt-28 px-3 pt-3 sm:px-5 sm:pt-5">
-        <div class="zb-hero relative mx-auto max-w-6xl rounded-[1.75rem]">
+      <section id="hero-interactive-zone" class="scroll-mt-28 px-3 pt-3 sm:px-5 sm:pt-5">
+        <div class="zb-hero cut-hero">
           ${renderCurvedSteppedArcSvg()}
-
-          <div class="relative z-10 grid gap-10 px-6 pb-8 pt-9 sm:px-10 sm:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-8">
-            <div class="min-w-0 space-y-6">
-              <span class="zb-kicker inline-flex items-center gap-2 rounded-full bg-white/14 px-3 py-1.5 text-[#e6f0ff] ring-1 ring-white/15">
-                <span class="zb-live-dot" style="--dot:#4ade80" aria-hidden="true"></span>短剧 · 科技产品出海
-              </span>
-              <h1 class="text-[2rem] font-extrabold leading-[1.12] tracking-[-0.035em] text-white sm:text-[2.75rem]">
-                中文内容出海的<br />认知转译工作台
-              </h1>
-              <p class="max-w-xl text-[15px] leading-relaxed text-[#dbe8ff]">
-                短剧台词和产品文案，直译出海最容易翻车。AI 逐句找出会被海外观众误读、会触犯当地法规的说法，每处判断附知乎原帖依据，交付双语字幕与英文海报。
-              </p>
-              <div class="grid max-w-xl gap-2.5 sm:grid-cols-2">
-                <button type="button" ${filmLink} class="zb-hero-case zb-films-open">
-                  <span class="zb-hero-case-tag">AI 短剧字幕</span>
-                  <span class="zb-hero-case-title">${GATE_NAME}</span>
-                  <span class="zb-hero-case-sub">中美成片 · 第 26 句 · 父女逼选</span>
-                </button>
-                <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML" class="zb-hero-case">
-                  <span class="zb-hero-case-tag">产品广告与海报</span>
-                  <span class="zb-hero-case-title">钉钉 AI 录音卡首次出海北美</span>
-                  <span class="zb-hero-case-sub">逐句对账 · 合规英文海报</span>
-                </button>
+          <div class="cut-lead">
+            <div class="cut-copy">
+              <div class="cut-eyebrow"><i></i> ZhihuBridge · 出海交付安检舱</div>
+              <h1>让故事动人，<br><span>让卖点可信。</span></h1>
+              <p>通用大模型能把中文翻顺，却拦不住跨文化翻车与海外法规红线。ZhihuBridge 以<strong>知乎一线出海经验 + 确定性规则核验</strong>，为 AI 短剧与硬件品牌把好出海交付的最后一关。</p>
+              <div class="cut-switch" role="group" aria-label="选择出海业务">
+                <button type="button" aria-pressed="true" data-branch="drama">AI 短剧出海</button>
+                <button type="button" aria-pressed="false" data-branch="product">科技产品出海</button>
               </div>
-              <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML"
-                class="zb-banner-btn" style="min-height:2.6rem;padding:0 1.4rem;font-size:0.875rem">
-                <span>用我自己的素材开始</span>${icon("arrowRight", "size-4")}
-              </button>
-              <p class="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#03112a]/55 px-3 py-2 text-[12px] font-semibold text-[#cfe1ff] ring-1 ring-white/10">
-                ${icon("sparkles", "size-3.5 text-[#9cc6ff]")}<span class="min-w-0">从知乎来，回知乎去 · 知乎社区生态闭环</span>
-              </p>
-              <dl class="grid max-w-md grid-cols-3 gap-2">
-                ${stats.map(([n, label]) => `<div class="rounded-xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-white/10">
-                  <dt class="sr-only">${label}</dt>
-                  <dd><span class="zb-num block text-2xl text-white">${n}</span><span class="mt-1 block text-[11px] text-[#bcd3f5]">${label}</span></dd>
-                </div>`).join("")}
-              </dl>
+              ${(["drama","product"] as const).map(mode=>{
+                const drama=mode==="drama"
+                const steps=drama?[["输入","中文剧本 / SRT"],["核验","伏笔 · 读速 · 镜头"],["交付","审片 SRT / 分镜单"]]:[["输入","规格书 / 推广初稿"],["核验","参数对账 · 法规红线"],["交付","合规广告 / 海报"]]
+                return `<div data-branch-pane="${mode}" ${drama?"":"hidden"}>
+                  <div class="cut-actions">
+                    ${drama?`<button type="button" class="cut-start" data-direct="25">体验剧本改编 ${icon("arrowRight","size-5")}</button>`:
+                    `<button type="button" class="cut-start" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view">体验合规对账 ${icon("arrowRight","size-5")}</button>`}
+                    <button type="button" class="zb-secondary-open" hx-get="/hx/modal/new-project?scenario=${mode}" hx-target="#modal-root" hx-swap="innerHTML">
+                      ${icon("upload","size-4")} ${drama?"上传我的剧本":"上传产品资料"}</button>
+                  </div>
+                  <dl>${steps.map(([k,v])=>`<div><dt>${k}</dt><dd><span>${v}</span></dd></div>`).join("")}</dl>
+                </div>`
+              }).join("")}
             </div>
-
-            <div class="relative min-w-0">
-              ${renderHeroDuo()}
+            <div data-branch-pane="drama">${renderDramaPhone()}</div>
+            <div data-branch-pane="product" hidden>
+              <button type="button" class="cut-product" data-release="product">
+                <img src="/assets/landing-poster-dingtalk.webp" width="880" height="1100" alt="钉钉 AI 录音卡海外合规海报示例">
+                <span class="cut-watch">核对广告承诺 ${icon("arrowRight","size-4")}</span>
+              </button>
             </div>
           </div>
-
-          <div class="relative z-10 mx-4 mb-4 grid items-center gap-2 rounded-2xl bg-[#03112a]/45 px-4 py-2 ring-1 ring-white/10 sm:mx-6 md:grid-cols-[auto_minmax(0,1fr)] md:gap-6 md:px-6">
-            ${renderKanshanStage()}
-            <ol class="grid gap-3 pb-4 text-[13px] md:grid-cols-2 md:pb-0">
-              <li class="rounded-xl bg-white/[0.06] p-3.5 ring-1 ring-white/10">
-                <span class="zb-kicker text-[10px] text-[#9cc6ff]">Act 1 · 字幕</span>
-                <p class="mt-1 font-semibold text-white">刘看山点亮左侧小屏</p>
-                <p class="mt-0.5 text-[12px] leading-relaxed text-[#bcd3f5]">短剧台词按 CPS 语速拆句，英文字幕一行行流入。</p>
-              </li>
-              <li class="rounded-xl bg-white/[0.06] p-3.5 ring-1 ring-white/10">
-                <span class="zb-kicker text-[10px] text-[#9cc6ff]">Act 2 · 海报</span>
-                <p class="mt-1 font-semibold text-white">转身给产品盒贴上英文标签</p>
-                <p class="mt-0.5 text-[12px] leading-relaxed text-[#bcd3f5]">中文卖点经知乎共识校准，换成海外买账的表达。</p>
-              </li>
-            </ol>
+          <div class="cut-choices" data-branch-pane="drama" aria-label="选一场戏试改">
+            ${[[25,4,"人物动机","换到北美语境，父亲拿什么逼女儿选边？"],[22,3,"伏笔与反转","压短一句台词，结尾反转还接得上吗？"],[43,8,"台词与镜头","镜头动作变了，台词要不要跟着改？"]].map(([cue,art,title,question])=>`
+              <button type="button" data-direct="${cue}">
+                <img alt="" src="/assets/drama/remake/films/us-${art}.webp">
+                <span><small>#${Number(cue)+1}</small> <b>${title}</b><em>${question}</em></span>
+                ${icon("arrowRight","size-4")}
+              </button>`).join("")}
+          </div>
+          <div class="cut-choices cut-product-steps" data-branch-pane="product" aria-label="产品出海示例" hidden>
+            ${[["materials","逐句参数对账","初稿 100 小时 vs 官方参数 45 小时，实时拦截"],["insights","海外法规与知乎经验","「无感记录」触碰加州刑法典 §632 录音同意法"],["content","合规海报直出","三处口径一致才解锁 PNG / SVG / PDF 交付"]].map(([page,title,question],i)=>`
+              <button type="button" ${page==="content"?'data-release="product"':page==="insights"?'data-release="context"':'hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view"'}>
+                <span><small>0${i+1}</small> <b>${title}</b><em>${question}</em></span>
+                ${icon("arrowRight","size-4")}
+              </button>`).join("")}
           </div>
         </div>
       </section>
 
-      ${renderJudgePath()}
-
-      ${renderDramaShowcase()}
+      <section id="landing-pillars" class="scroll-mt-28 mx-auto mt-10 max-w-5xl px-3 sm:px-0" aria-label="为什么选择 ZhihuBridge">
+        <div class="grid gap-4 md:grid-cols-3">
+          ${valuePillars.map((item) => `
+            <div class="surface-card zb-lift space-y-2.5 rounded-2xl p-6">
+              <span class="zb-chip zb-chip-mono zb-tone-info">${item.tag}</span>
+              <h2 class="text-base font-extrabold tracking-tight text-foreground">${item.title}</h2>
+              <p class="text-xs leading-relaxed text-muted-foreground">${item.desc}</p>
+            </div>`).join("")}
+        </div>
+      </section>
 
       <!-- Framed Main Architectural Column -->
       <div class="mx-auto mt-10 max-w-5xl border-x border-border">
         <!-- 2. Centered Section Headline -->
-        <section id="landing-scenarios" class="scroll-mt-28 space-y-3 border-y border-border px-6 py-16 text-center sm:px-10 sm:py-20">
-          <div class="zb-kicker text-primary">Core Capabilities</div>
+        <section id="landing-scenarios" class="scroll-mt-28 space-y-3 border-y border-border px-6 py-14 text-center sm:px-10 sm:py-16">
+          <div class="zb-kicker text-primary">Two Independent Workflows · One Verification Engine</div>
           <h2 class="text-3xl font-extrabold tracking-[-0.03em] text-foreground sm:text-4xl">
-            为两大出海核心载体而生
+            一套核验引擎，独立服务两条出海业务
           </h2>
           <p class="mx-auto max-w-xl text-sm leading-relaxed text-muted-foreground">
-            从产品资料或短剧剧本出发，完成事实核验、语境转译和合规排查，交付英文海报或双语字幕。
+            科技产品出海与 AI 短剧出海共享同一套「事实核验 → 知乎语境 → 法规排查 → 交付导出」底座，各自独立运行，互不干扰。
           </p>
         </section>
 
-        <!-- 3. Feature Split Row 1: Product Poster -->
-        <section class="grid border-b border-border md:grid-cols-2">
-          <div class="flex flex-col justify-center space-y-5 border-b border-border p-8 sm:p-12 md:border-r md:border-b-0">
-            <span class="zb-chip zb-tone-info zb-chip-mono w-fit">SCENARIO 01 · 产品广告与海报</span>
-            <h3 class="text-2xl font-extrabold leading-snug tracking-[-0.02em] text-foreground sm:text-[28px]">
-              中文产品资料<br />一键生成英文海报
-            </h3>
-            <p class="text-sm leading-relaxed text-muted-foreground">
-              多选上传产品说明书或投放初稿，自动核验参数事实、排查北美/中东/日欧广告法红线，并在工作台内生成 4:5、1:1、16:9 高清英文海报：矢量版式即点即改，也可调用 Seedream 生成 AI 商业海报（支持 PNG / SVG / PDF 下载）。
-            </p>
-            <div class="flex flex-wrap items-center gap-3 pt-1">
-              <button type="button" hx-get="/hx/modal/new-project?scenario=product" hx-target="#modal-root" hx-swap="innerHTML"
-                class="btn zb-btn-glow" data-variant="primary" data-size="sm">
-                <span>新建广告与海报项目</span>${icon("arrowRight", "size-3.5")}
-              </button>
-              <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML"
-                class="btn" data-variant="ghost" data-size="sm">体验示例</button>
-            </div>
-          </div>
-          <div class="zb-stage flex items-center justify-center p-8 sm:p-10">
-            <img src="/assets/landing-feature-poster.webp" width="720" height="900" loading="lazy" decoding="async"
-              alt="工作台用 Seedream 生成的钉钉 DingTalk A1 暗场聚光商业海报，文案来自已核验的官方资料"
-              class="studio-img aspect-[4/5] h-auto w-64 rounded-2xl object-cover shadow-[0_24px_48px_-18px_rgba(3,17,42,0.55)] ring-1 ring-black/5 sm:w-72" />
-          </div>
-        </section>
-
-        <!-- 4. Feature Split Row 2: AI Short Drama Subtitles -->
+        <!-- Short drama -->
         <section class="grid border-b border-border md:grid-cols-2">
           <div class="zb-stage order-2 flex items-center justify-center border-t border-border p-8 sm:p-10 md:order-1 md:border-t-0 md:border-r">
             <figure class="relative w-56 overflow-hidden rounded-2xl shadow-[0_24px_48px_-18px_rgba(3,17,42,0.55)] ring-1 ring-black/5 sm:w-64">
-              <img src="${featured.scene}" width="720" height="1280" loading="lazy" decoding="async"
-                alt="${GATE_NAME}美版第 26 句，父亲在晚宴上逼女儿做选择"
+              <img src="/assets/drama/remake/films/us.webp" width="720" height="1280" loading="lazy" decoding="async"
+                alt="《正门》美式翻拍版剧照"
                 class="aspect-[9/16] h-auto w-full object-cover" />
               <figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-4 pb-4 pt-10 text-left">
                 <span class="block text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9cc6ff]">EP08 · US · TikTok</span>
                 <span class="mt-1 block text-lg font-extrabold leading-tight text-white">The Front Door</span>
-                <span class="mt-0.5 block text-[11px] text-white/75">${GATE_NAME} · 46 句</span>
+                <span class="mt-0.5 block text-[11px] text-white/75">《正门》中美双片 46 句对照</span>
               </figcaption>
             </figure>
           </div>
           <div class="order-1 flex flex-col justify-center space-y-5 p-8 sm:p-12 md:order-2">
-            <span class="zb-chip zb-tone-info zb-chip-mono w-fit">SCENARIO 02 · AI 短剧字幕</span>
+            <span class="zb-chip zb-tone-info zb-chip-mono w-fit">SCENARIO 01 · AI 短剧出海</span>
             <h3 class="text-2xl font-extrabold leading-snug tracking-[-0.02em] text-foreground sm:text-[28px]">
-              短剧剧本与 SRT 字幕<br />文化爽点重构与礼节排雷
+              交片前最后一次审片：<br />原片译制与海外翻拍
             </h3>
             <p class="text-sm leading-relaxed text-muted-foreground">
-              上传标准 .srt 字幕或中文剧本，AI 通读全剧找出直译会翻车的成语、网络黑话与文化禁忌，每处附知乎依据；在竖屏放映厅里按真实时间轴预览四个市场的字幕，导出双语 SRT、VTT 与 9:16 ASS。
+              上传任意双语或中文 SRT，自动识别跨句伏笔、中英核心词回调、数字承诺与每秒字符读速（CPS），直连知乎短剧出海实操讨论与知乎直答，一键导出剪辑可用的审片 SRT、分镜改编单与剧宣海报。
             </p>
             <div class="flex flex-wrap items-center gap-3 pt-1">
               <button type="button" hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML"
                 class="btn zb-btn-glow" data-variant="primary" data-size="sm">
-                <span>新建 AI 短剧项目</span>${icon("arrowRight", "size-3.5")}
+                <span>上传剧本 / SRT</span>${icon("arrowRight", "size-3.5")}
               </button>
-              <button type="button" ${filmLink}
-                class="btn" data-variant="ghost" data-size="sm">体验示例</button>
+              <button type="button" hx-get="/hx/workbench/heir-gate/remake" hx-target="#main-view" hx-swap="innerHTML"
+                class="btn zb-remake-open" data-variant="ghost" data-size="sm">《正门》翻拍工作台</button>
+              <button type="button" class="btn zb-demo-open" data-variant="ghost" data-size="sm" hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view">34 句译制示例</button>
             </div>
+          </div>
+        </section>
+
+        <!-- Product materials and creative -->
+        <section class="grid border-b border-border md:grid-cols-2">
+          <div class="flex flex-col justify-center space-y-5 border-b border-border p-8 sm:p-12 md:border-r md:border-b-0">
+            <span class="zb-chip zb-tone-info zb-chip-mono w-fit">SCENARIO 02 · 科技产品出海</span>
+            <h3 class="text-2xl font-extrabold leading-snug tracking-[-0.02em] text-foreground sm:text-[28px]">
+              从中文规格书<br />到海外合规广告与海报
+            </h3>
+            <p class="text-sm leading-relaxed text-muted-foreground">
+              上传 PDF / Word 规格书与推广初稿，纯代码确定性引擎秒级抓出参数夸大、违背警示与欧美日法规雷区；实时检索知乎同行判例与 .gov / 律所原文，生成矢量与 Seedream AI 商业海报并一键打包 Campaign ZIP。
+            </p>
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              <button type="button" hx-get="/hx/modal/new-project?scenario=product" hx-target="#modal-root" hx-swap="innerHTML"
+                class="btn zb-btn-glow" data-variant="primary" data-size="sm">
+                <span>上传产品资料</span>${icon("arrowRight", "size-3.5")}
+              </button>
+              <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML"
+                class="btn" data-variant="ghost" data-size="sm">钉钉 A1 案例</button>
+              <button type="button" hx-get="/hx/workbench/dji-osmo-action5/materials" hx-target="#main-view" hx-swap="innerHTML"
+                class="btn" data-variant="ghost" data-size="sm">大疆 Action 5 案例</button>
+            </div>
+          </div>
+          <div class="zb-stage flex items-center justify-center p-8 sm:p-10">
+            <img src="/assets/landing-feature-poster.webp" width="720" height="900" loading="lazy" decoding="async"
+              alt="基于已核验官方资料生成的钉钉 DingTalk A1 海外商业海报"
+              class="studio-img aspect-[4/5] h-auto w-64 rounded-2xl object-cover shadow-[0_24px_48px_-18px_rgba(3,17,42,0.55)] ring-1 ring-black/5 sm:w-72" />
           </div>
         </section>
 
         <!-- 5. 4-Step Pipeline -->
         <section class="border-b border-border">
           <div class="space-y-2 border-b border-border px-6 py-14 text-center sm:px-10">
-            <h2 class="text-2xl font-extrabold tracking-[-0.025em] text-foreground sm:text-3xl">标准四步惯用流程</h2>
-            <p class="text-sm text-muted-foreground">每一步均由 AI 引擎与知乎站内检索驱动，未生成阶段严格锁定，确保交付可追溯。</p>
+            <h2 class="text-2xl font-extrabold tracking-[-0.025em] text-foreground sm:text-3xl">完整工作流程</h2>
+            <p class="text-sm text-muted-foreground">确认剧情和产品事实，核对来源，最后由你决定哪些改动可以交付。</p>
           </div>
           <div class="grid md:grid-cols-12">
             <div class="flex flex-col justify-between border-b border-border bg-[var(--navy)] p-8 text-white sm:p-10 md:col-span-5 md:border-r md:border-b-0">
               <div class="space-y-3">
                 <div class="zb-kicker text-[#9cc6ff]">Workflow Protocol</div>
                 <h3 class="text-xl font-bold leading-snug">
-                  从原始中文素材到合规海外成品的确定性流水线
+                  从原始中文素材到可复核的海外版本
                 </h3>
                 <p class="text-xs leading-relaxed text-[#bcd3f5]">
                   新建项目后自动落入第一步，确认事实后点击底部「下一步」依次解锁知乎转译、法规礼节排查与最终成品工作台。
@@ -460,7 +418,7 @@ export function renderLanding(): string {
         <section id="landing-compliance" class="scroll-mt-28">
           <div class="space-y-2 border-b border-border px-6 py-14 text-center sm:px-10">
             <h2 class="text-2xl font-extrabold tracking-[-0.025em] text-foreground sm:text-3xl">四大目标市场双引擎排查</h2>
-            <p class="text-sm text-muted-foreground">按目标地区动态切换广告法条款与 5 维文化礼节清单，并关联知乎原回答链接。</p>
+            <p class="text-sm text-muted-foreground">按目标地区切换规则与文化提醒。平台政策和实际发行要求请另外核实。</p>
           </div>
           <div class="grid gap-4 p-4 sm:p-6 md:grid-cols-3">
             ${markets.map((m) => `
@@ -479,7 +437,7 @@ export function renderLanding(): string {
                 <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML" class="zb-banner-btn" style="min-height:2.75rem;padding:0 1.5rem;font-size:0.875rem">
                   <span>进入项目看板</span>${icon("arrowRight", "size-4")}
                 </button>
-                <button type="button" hx-get="/hx/modal/new-project?scenario=product" hx-target="#modal-root" hx-swap="innerHTML"
+                <button type="button" hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML"
                   class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[0.65rem] bg-white/10 px-5 text-sm font-semibold text-white ring-1 ring-white/30 transition-colors hover:bg-white/18">
                   ${icon("plus", "size-4")}<span>直接新建项目</span>
                 </button>
@@ -496,9 +454,9 @@ export function renderLanding(): string {
               <span class="text-sm tracking-wide">ZHIHU BRIDGE</span>
             </div>
             <p class="max-w-sm text-xs leading-relaxed text-[#8a97ac]">
-              基于知乎社区真实语境的跨文化出海认知转译工作台。专注产品广告海报、AI 短剧双语字幕与目标市场法规礼节排查。
+              基于知乎社区真实语境的跨文化出海认知转译工作台。从AI短剧的原片译制与海外翻拍，到产品广告与海报的事实核验。
             </p>
-            <p class="pt-2 text-[11px] text-[#64748b]">Zhihu Bridge © 2026 · Vite + HTMX + Basecoat (shadcn/ui)</p>
+            <p class="pt-2 text-[11px] text-[#64748b]">Zhihu Bridge © 2026 · 仅供投放与审片前自查，最终合规意见请以目标市场法律顾问为准</p>
           </div>
 
           <div class="space-y-2.5 text-xs sm:col-span-3">
@@ -507,7 +465,7 @@ export function renderLanding(): string {
               <button type="button" data-landing-section="hero-interactive-zone" class="cursor-pointer text-left transition-colors hover:text-white">产品功能概览</button>
               <button type="button" hx-get="/hx/projects" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">项目进度看板</button>
               <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">产品海报示例</button>
-              <button type="button" ${filmLink} class="cursor-pointer text-left transition-colors hover:text-white">AI 短剧示例</button>
+              <button type="button" hx-get="/hx/workbench/heir-gate/materials" hx-target="#main-view" hx-swap="innerHTML" class="cursor-pointer text-left transition-colors hover:text-white">AI短剧示例</button>
             </div>
           </div>
 

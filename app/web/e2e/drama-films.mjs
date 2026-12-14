@@ -33,7 +33,7 @@ try {
     assert.match(resp.headers.get("content-type"),/video\/mp4/)
   }
   await page.goto(origin+"/#/landing")
-  await el("#drama-showcase[data-bound]").waitFor()
+  await el(".cut-hero .zb-duo-screen").waitFor()
   assert.equal(await el(".zb-duo-subs .zh").textContent(),film.lines[25].cn.zh)
   assert.equal((await el(".zb-duo-subs .loc").innerText()).replace(/\s+/g," "),film.lines[25].us.en)
   assert.match(await el(".zb-duo-screen img").getAttribute("src"),/landing-us-26\.webp$/)
