@@ -41,6 +41,8 @@ def test_health_and_spa_fallback(make_settings, tmp_path):
             fallback = client.get("/workbench/demo")
             assert fallback.status_code == 200
             assert fallback.content == root.content
+            for response in (root, fallback, client.get("/index.html")):
+                assert response.headers["cache-control"] == "no-cache, must-revalidate"
 
             asset = client.get("/assets/app.js")
             assert asset.status_code == 200

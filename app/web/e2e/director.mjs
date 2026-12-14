@@ -69,7 +69,7 @@ try{
   assert.equal(await at(".cut-bridge").count(),0,"contrived interview bridge removed")
   assert.equal(await at("#drama-showcase").count(),0,"duplicate old 34-line showcase removed from landing")
   await snap("01-home")
-  await click("[data-branch=product]");await snap("02-product")
+  assert.ok(await at(".cut-product").isVisible() && await at(".zb-duo-phone").isVisible())
   await click(".cut-product")
   await wait("[data-rx-status]","100")
   assert.equal(await at("[data-rx=interview]").count(),0,"interview mode removed")

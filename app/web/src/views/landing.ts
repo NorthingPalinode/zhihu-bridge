@@ -246,47 +246,51 @@ export function renderLanding(): string {
             <div class="cut-copy">
               <div class="cut-eyebrow"><i></i> ZhihuBridge · 出海交付安检舱</div>
               <h1>让故事动人，<br><span>让卖点可信。</span></h1>
-              <p>通用大模型能把中文翻顺，却拦不住跨文化翻车与海外法规红线。ZhihuBridge 以<strong>知乎一线出海经验 + 确定性规则核验</strong>，为 AI 短剧与硬件品牌把好出海交付的最后一关。</p>
-              <div class="cut-switch" role="group" aria-label="选择出海业务">
-                <button type="button" aria-pressed="true" data-branch="drama">AI 短剧出海</button>
-                <button type="button" aria-pressed="false" data-branch="product">科技产品出海</button>
-              </div>
-              ${(["drama","product"] as const).map(mode=>{
-                const drama=mode==="drama"
-                const steps=drama?[["输入","中文剧本 / SRT"],["核验","伏笔 · 读速 · 镜头"],["交付","审片 SRT / 分镜单"]]:[["输入","规格书 / 推广初稿"],["核验","参数对账 · 法规红线"],["交付","合规广告 / 海报"]]
-                return `<div data-branch-pane="${mode}" ${drama?"":"hidden"}>
+              <p>结合知乎一线经验，帮短剧团队改好每句台词，帮科技品牌核实每个卖点。</p>
+              <div class="cut-businesses">
+                <section aria-label="AI 短剧出海" class="cut-business">
+                  <h2><small>01</small>AI 短剧出海</h2>
+                  <p>对照成片，检查伏笔和读速，导出英文字幕。</p>
                   <div class="cut-actions">
-                    ${drama?`<button type="button" class="cut-start" data-direct="25">体验剧本改编 ${icon("arrowRight","size-5")}</button>`:
-                    `<button type="button" class="cut-start" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view">体验合规对账 ${icon("arrowRight","size-5")}</button>`}
-                    <button type="button" class="zb-secondary-open" hx-get="/hx/modal/new-project?scenario=${mode}" hx-target="#modal-root" hx-swap="innerHTML">
-                      ${icon("upload","size-4")} ${drama?"上传我的剧本":"上传产品资料"}</button>
+                    <button type="button" class="cut-start" data-direct="25">体验剧本改编 ${icon("arrowRight","size-4")}</button>
+                    <button type="button" class="zb-secondary-open" hx-get="/hx/modal/new-project?scenario=drama" hx-target="#modal-root" hx-swap="innerHTML">
+                      ${icon("upload","size-4")} 上传我的剧本
+                    </button>
                   </div>
-                  <dl>${steps.map(([k,v])=>`<div><dt>${k}</dt><dd><span>${v}</span></dd></div>`).join("")}</dl>
-                </div>`
-              }).join("")}
+                </section>
+                <section aria-label="科技产品出海" class="cut-business">
+                  <h2><small>02</small>科技产品出海</h2>
+                  <p>对照规格书，核实广告承诺，生成英文海报。</p>
+                  <div class="cut-actions">
+                    <button type="button" class="cut-start" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view">体验合规对账 ${icon("arrowRight","size-4")}</button>
+                    <button type="button" class="zb-secondary-open" hx-get="/hx/modal/new-project?scenario=product" hx-target="#modal-root" hx-swap="innerHTML">
+                      ${icon("upload","size-4")} 上传产品资料
+                    </button>
+                  </div>
+                </section>
+              </div>
             </div>
-            <div data-branch-pane="drama">${renderDramaPhone()}</div>
-            <div data-branch-pane="product" hidden>
+            <div class="cut-previews">
               <button type="button" class="cut-product" data-release="product">
                 <img src="/assets/landing-poster-dingtalk.webp" width="880" height="1100" alt="钉钉 AI 录音卡海外合规海报示例">
                 <span class="cut-watch">核对广告承诺 ${icon("arrowRight","size-4")}</span>
               </button>
+              ${renderDramaPhone()}
             </div>
           </div>
-          <div class="cut-choices" data-branch-pane="drama" aria-label="选一场戏试改">
-            ${[[25,4,"人物动机","换到北美语境，父亲拿什么逼女儿选边？"],[22,3,"伏笔与反转","压短一句台词，结尾反转还接得上吗？"],[43,8,"台词与镜头","镜头动作变了，台词要不要跟着改？"]].map(([cue,art,title,question])=>`
-              <button type="button" data-direct="${cue}">
-                <img alt="" src="/assets/drama/remake/films/us-${art}.webp">
-                <span><small>#${Number(cue)+1}</small> <b>${title}</b><em>${question}</em></span>
-                ${icon("arrowRight","size-4")}
-              </button>`).join("")}
-          </div>
-          <div class="cut-choices cut-product-steps" data-branch-pane="product" aria-label="产品出海示例" hidden>
-            ${[["materials","逐句参数对账","初稿 100 小时 vs 官方参数 45 小时，实时拦截"],["insights","海外法规与知乎经验","「无感记录」触碰加州刑法典 §632 录音同意法"],["content","合规海报直出","三处口径一致才解锁 PNG / SVG / PDF 交付"]].map(([page,title,question],i)=>`
-              <button type="button" ${page==="content"?'data-release="product"':page==="insights"?'data-release="context"':'hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view"'}>
-                <span><small>0${i+1}</small> <b>${title}</b><em>${question}</em></span>
-                ${icon("arrowRight","size-4")}
-              </button>`).join("")}
+          <div class="cut-examples">
+            <div class="cut-choices" role="group" aria-label="选一场戏试改">
+              <b>短剧试改</b>
+              <button type="button" data-direct="25"><small>#26</small>人物动机</button>
+              <button type="button" data-direct="22"><small>#23</small>伏笔与反转</button>
+              <button type="button" data-direct="43"><small>#44</small>台词与镜头</button>
+            </div>
+            <div class="cut-choices" role="group" aria-label="产品出海示例">
+              <b>广告核验</b>
+              <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view">参数对账</button>
+              <button type="button" data-release="context">法规与知乎经验</button>
+              <button type="button" data-release="product">海报交付</button>
+            </div>
           </div>
         </div>
       </section>

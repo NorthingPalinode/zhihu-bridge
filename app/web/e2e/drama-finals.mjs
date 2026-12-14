@@ -63,7 +63,7 @@ async function checkUpload(automatic) {
 
 async function checkRecording(){
   const {page,click,go}=await setup();
-  await go("landing");await click('[data-branch="product"]');await click('.cut-start[hx-get="/hx/workbench/dingtalk-a1/materials"]');await page.waitForURL(/\/materials$/);
+  await go("landing");await click('.cut-start[hx-get="/hx/workbench/dingtalk-a1/materials"]');await page.waitForURL(/\/materials$/);
   const focus=page.locator("[data-runtime-focus]");
   await focus.waitFor();
   const comparison=focus.locator("[data-runtime-check]");
@@ -210,15 +210,18 @@ async function checkEntryPoints(){
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:900});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    for (const mode of ["product","drama"]) {
-      await click('[data-branch="'+mode+'"]');
-      const isDrama = mode === "drama";
-      assert.equal(await page.locator(".zb-duo-phone img").isVisible(),isDrama);
-      assert.equal(await page.locator(".cut-product img").isVisible(),!isDrama);
-      assert.equal(await page.locator(".cut-choices:visible button").count(),3);
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    }
+    assert.equal(await page.locator(".cut-business:visible").count(),2);
+    assert.equal(await page.locator(".cut-actions button:visible").count(),4);
+    assert.equal(await page.locator(".cut-choices:visible button").count(),6);
+    assert.ok(await page.locator(".zb-duo-phone img").isVisible());
+    assert.ok(await page.locator(".cut-product img").isVisible());
+    // Let the phone container units settle after changing viewport size.
+    await page.waitForFunction(() => [...document.querySelectorAll(".cut-business,.cut-actions,.cut-previews")]
+      .every(el=>el.scrollWidth<=el.clientWidth+1));
   }
+  await click('.cut-actions [hx-get*="scenario=product"]');
+  assert.equal(await page.locator("#proj-scenario").inputValue(),"product");
+  await page.keyboard.press("Escape");
   await click('nav [data-landing-section="landing-scenarios"]');
   await click('#landing-scenarios ~ section [hx-get*="scenario=product"]');
   assert.equal(await page.locator("#proj-scenario").inputValue(),"product");
@@ -260,7 +263,7 @@ async function checkEntryPoints(){
   }
   console.log("PASS · 四步导航齐平，预览不遮挡场景改编");
   await page.close();
-  console.log("PASS · 首页手机和广告海报切换、看板短剧优先、广告入口及双向切换");
+  console.log("PASS · 首页手机和广告海报同屏、看板短剧优先、广告入口及双向切换");
 }
 
 try {

@@ -120,9 +120,10 @@ def create_app(settings: Optional[Settings] = None, deps: Optional[AppDeps] = No
             if path in ("", "index.html") and (q.get("authorization_code") or q.get("code")):
                 return RedirectResponse(f"/api/auth/zhihu/callback?{request.url.query}", status_code=302)
             target = (dist / path).resolve()
-            if path and target.is_file() and dist.resolve() in target.parents:
+            if path and target != (dist / "index.html").resolve() and target.is_file() and dist.resolve() in target.parents:
                 return FileResponse(target)
-            return FileResponse(dist / "index.html")
+            # Only the HTML entry point needs revalidation after a release.
+            return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache, must-revalidate"})
 
     return app
 

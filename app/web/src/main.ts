@@ -1014,12 +1014,6 @@ mainView.addEventListener("click", (event) => {
     void import("./views/release").then(({openRelease})=>openRelease(isProduct?"product":"drama",undefined,27,release.dataset.release==="context"))
     return
   }
-  const branch=target.closest<HTMLButtonElement>("[data-branch]")
-  if(branch){
-    mainView.querySelectorAll<HTMLElement>("[data-branch]").forEach(b=>b.setAttribute("aria-pressed",String(b===branch)))
-    mainView.querySelectorAll<HTMLElement>("[data-branch-pane]").forEach(el=>el.hidden=el.dataset.branchPane!==branch.dataset.branch)
-    return
-  }
   const cut = target.closest<HTMLElement>("[data-direct],[data-cut-reference]");
   if (cut) {
     const cueIndex = Number(cut.dataset.direct ?? 22);
