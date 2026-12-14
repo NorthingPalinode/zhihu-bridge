@@ -488,7 +488,7 @@ try {
       assert.ok(await header.locator("button").evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().right<=innerWidth+1)));
       assert.equal(await fit.locator(".cut-business:visible").count(),2);
       assert.ok(await fit.locator(".cut-actions button").evaluateAll(buttons=>
-        buttons.length===4 && buttons.every(el=>el.clientHeight>=44 && el.scrollWidth<=el.clientWidth+1)));
+        buttons.length===4 && buttons.every(el=>el.getBoundingClientRect().height>=44 && el.scrollWidth<=el.clientWidth+1)));
       const trigger = fit.locator("[data-assistant-trigger]");
       assert.ok(await fit.locator("#zb-assistant-toggle").isHidden());
       await trigger.tap();
