@@ -211,6 +211,52 @@ export function auditDramaFileHealth(cues: DramaCue[]): FileAuditIssue[] {
   return issues;
 }
 
+const CURATED_CHARACTERS: Record<
+  string,
+  { targetName: string; roleIdentity: string; personality: string; appearance: string; voiceStyle: string; avatarTone: string }
+> = {
+  林晚: {
+    targetName: "Evelyn",
+    roleIdentity: "女主 · 海外创业归来的科技公司创始人",
+    personality: "冷静克制、外柔内刚、关键时刻果断护母",
+    appearance: "深色剪裁利落西装裙、低马尾、眼神沉稳克制",
+    voiceStyle: "沉静利落，护母反击时寸步不让",
+    avatarTone: "#056DE8",
+  },
+  陈秀兰: {
+    targetName: "Rosa Reyes",
+    roleIdentity: "保洁养母 · 在医院做保洁抚养女主二十年",
+    personality: "朴实善良、隐忍克制、处处替女儿着想",
+    appearance: "素雅洗旧外套或医院保洁工装、温厚慈祥、略显局促",
+    avatarTone: "#0D9488",
+    voiceStyle: "质朴温和、略带小心翼翼的慈母口吻",
+  },
+  林建成: {
+    targetName: "Richard Lin",
+    roleIdentity: "亲生父亲 · 极看重家族体面与冠名声誉",
+    personality: "势利功利、专断掌控、习惯拿姓氏与身份施压",
+    appearance: "深灰高定西装、背头、表情倨傲带压迫感",
+    voiceStyle: "高高在上、习惯命令与道德施压",
+    avatarTone: "#475569",
+  },
+  方琴: {
+    targetName: "Victoria",
+    roleIdentity: "继母 · 强势排外、主导全家福的豪门女主人",
+    personality: "尖酸刻薄、虚荣爱面子、擅长当众羞辱下位者",
+    appearance: "珠宝华服晚宴礼裙、精致妆容、神态轻蔑",
+    voiceStyle: "绵里藏针、语气轻蔑且具排斥感",
+    avatarTone: "#B91C1C",
+  },
+  周院长: {
+    targetName: "Director Vance",
+    roleIdentity: "医院院长 · 五千万匿名捐赠与正门冠名见证人",
+    personality: "专业克制、公正稳重、揭晓真相时气场从容",
+    appearance: "深色正装与院徽胸针、金丝眼镜、仪态端方",
+    voiceStyle: "庄重清晰、富有公信力的正式播报口吻",
+    avatarTone: "#1D4ED8",
+  },
+};
+
 export function extractCharacterProfiles(cues: DramaCue[], lang: LangKey = "en"): CharacterProfile[] {
   const counts = new Map<string, number>();
   for (const c of cues) {
@@ -219,14 +265,34 @@ export function extractCharacterProfiles(cues: DramaCue[], lang: LangKey = "en")
   }
   const defaultVoice =
     lang === "ja" ? "自然でテンポの良い会話調" : lang === "ar" ? "نبرة درامية واضحة" : "Crisp spoken dialogue";
+  const tones = ["#056DE8", "#0D9488", "#7C3AED", "#B45309", "#BE123C", "#475569"];
   return Array.from(counts.entries())
     .slice(0, 10)
-    .map(([speaker, lineCount]) => ({
-      speaker,
-      targetName: speaker,
-      voiceStyle: defaultVoice,
-      lineCount,
-    }));
+    .map(([speaker, lineCount], idx) => {
+      const preset = CURATED_CHARACTERS[speaker];
+      if (preset) {
+        return {
+          speaker,
+          targetName: preset.targetName,
+          roleIdentity: preset.roleIdentity,
+          personality: preset.personality,
+          appearance: preset.appearance,
+          voiceStyle: preset.voiceStyle,
+          avatarTone: preset.avatarTone,
+          lineCount,
+        };
+      }
+      return {
+        speaker,
+        targetName: speaker,
+        roleIdentity: "核心剧情角色",
+        personality: "鲜明果断、情绪张力强",
+        appearance: "契合当代都市竖屏短剧造型",
+        voiceStyle: defaultVoice,
+        avatarTone: tones[idx % tones.length],
+        lineCount,
+      };
+    });
 }
 
 export interface LegalRule {

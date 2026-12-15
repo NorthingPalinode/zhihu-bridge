@@ -597,7 +597,7 @@ export function mountRemake(view:HTMLElement) {
     }
     if(id==="craft")return note(undefined,referenceFor(i).url)
     if(id.startsWith("reuse-"))return note(undefined,d.shared![j].url)
-    if(id.startsWith("unshare-")){d.shared?.splice(j,1);render("已移除本机登记，知乎原帖不受影响。",true);return}
+    if(id.startsWith("unshare-")){openForm(host,"确认移除已登记链接？","<p>将从本机移除这条知乎复盘链接记录（不会影响知乎原帖）。</p>","确认移除",()=>{d.shared?.splice(j,1);render("已移除本机登记，知乎原帖不受影响。",true)});return}
     if(id==="approve"){
       if(u.stale||u.literal)return
       if(!complete(b)){render("请先补上英文台词与镜头，再确认本场。");return}
@@ -616,7 +616,7 @@ export function mountRemake(view:HTMLElement) {
     if(id==="note")return note()
     if(id.startsWith("hit-"))return note(undefined,u.hits[j].url)
     if(id.startsWith("revise-"))return note(j)
-    if(id.startsWith("remove-")){d.notes.splice(j,1);d.approved=d.approved.filter(n=>n!==i);render("已撤回，请重新复核。",true);return}
+    if(id.startsWith("remove-")){openForm(host,"确认撤回这条知乎依据？","<p>撤回后该场次的复核状态将重置，需要重新核对。</p>","确认撤回",()=>{d.notes.splice(j,1);d.approved=d.approved.filter(n=>n!==i);render("已撤回，请重新复核。",true)});return}
     if(id==="simulate")return simulate()
     if(id==="read"||id==="blind"){
       const variant=id==="blind"&&crypto.getRandomValues(new Uint8Array(1))[0]<128?"literal":"target"
@@ -633,7 +633,7 @@ export function mountRemake(view:HTMLElement) {
       host.querySelector("dialog[open]")?.classList.add("rm-blind")
       return
     }
-    if(id.startsWith("forget-")){d.reads.splice(j,1);render("已删除试读记录。",true);return}
+    if(id.startsWith("forget-")){openForm(host,"确认删除这条试读记录？","<p>删除后无法恢复该条匿名读者反馈。</p>","确认删除",()=>{d.reads.splice(j,1);render("已删除试读记录。",true)});return}
     if(id==="export"){
       const conflict=()=>gateCard(p)?.conflict||d.beats.slice(0,lineCount).map(b=>promiseConflict(b.target,currentOffer(p))).find(Boolean)||brokenChains(d)[0]?.message||checkDoors(d)||(u.stale?"原片变更待同步":"")
       const block=d.demo?conflict():""

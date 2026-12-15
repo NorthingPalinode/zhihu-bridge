@@ -81,20 +81,29 @@ export function renderWorkbench(
       ? renderDramaLivePanel(p, step)
       : undefined;
 
-  const statusTone = open || stops ? "zb-tone-warn" : "zb-tone-ok";
-  const footerStatus = open ? `${badgeLabel} · 也可带风险继续` : badgeLabel === "可导出" ? "本步已完成" : badgeLabel;
+  const blockerInfo = store.getStepBlockers(p, step);
+  const statusTone = blockerInfo.blocked || open || stops ? "zb-tone-warn" : "zb-tone-ok";
+  const footerStatus = blockerInfo.blocked
+    ? blockerInfo.reason
+    : open
+      ? `${badgeLabel}`
+      : badgeLabel === "可导出"
+        ? "本步已完成，可进入下一步"
+        : badgeLabel;
   const nextBar = nextStep ? `
     <div data-step-footer class="sticky bottom-0 z-10 border-t border-border bg-[color-mix(in_srgb,var(--background)_88%,transparent)] px-4 py-3 backdrop-blur-md sm:px-6 ${hasRightPanel ? "sm:pr-44 xl:pr-6" : "sm:pr-44"}">
       <div class="flex items-center justify-between gap-3">
-        <p class="zb-chip ${statusTone} min-w-0 max-sm:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span>${footerStatus}</span></p>
+        <p class="zb-chip ${blockerInfo.blocked ? "zb-tone-danger" : statusTone} min-w-0 max-sm:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span class="truncate">${escapeHtml(footerStatus)}</span></p>
         <button
           type="button"
-          onclick="window.zbAdvanceStep?.('${p.id}', '${nextStep.key}')"
-          class="btn zb-btn-glow max-sm:w-full whitespace-nowrap"
-          data-variant="primary"
+          data-step-next
+          ${blockerInfo.blocked ? 'data-step-blocked="1"' : ""}
+          onclick="window.zbAdvanceStep?.('${p.id}', '${nextStep.key}', '${step}')"
+          class="btn ${blockerInfo.blocked ? "opacity-85" : "zb-btn-glow"} max-sm:w-full whitespace-nowrap"
+          data-variant="${blockerInfo.blocked ? "outline" : "primary"}"
         >
-          <span>下一步：${nextLabel}</span>
-          ${icon("arrowRight", "size-4")}
+          <span>${blockerInfo.blocked ? `待处理 ${blockerInfo.count} 项 · ` : ""}下一步：${nextLabel}</span>
+          ${icon(blockerInfo.blocked ? "lock" : "arrowRight", "size-4")}
         </button>
       </div>
     </div>` : "";

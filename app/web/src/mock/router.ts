@@ -153,7 +153,13 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
       return {html:renderWorkbench(legacy?GATE:projectId,"content",{remake:true})}
     }
     const step = store.isStepUnlocked(p, requested) ? requested : "materials";
-    const reviewTab: ReviewTab = q.get("tab") === "customs" ? "customs" : "adlaw";
+    const explicitTab = q.get("tab");
+    let reviewTab: ReviewTab = explicitTab === "customs" ? "customs" : "adlaw";
+    if (!explicitTab && step === "review") {
+      const openLaw = store.getAdLawFindings(p).filter((f) => !f.selectedOption).length;
+      const openCul = store.getCulturalFindings(p).filter((f) => !f.selectedOption).length;
+      if (openLaw === 0 && openCul > 0) reviewTab = "customs";
+    }
     return {
       html: renderWorkbench(projectId, step, { reviewTab, cue:Number(q.get("cue")) || undefined }),
       ...(step !== requested ? { toast: "请先点击底部「下一步」由 AI 生成本步骤内容" } : {}),
@@ -254,15 +260,77 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
       toast: res.term ? (res.added ? `已选用语料「${res.term}」（不影响已有 AI 检索结果）` : `已取消选用「${res.term}」`) : "语料未变更",
     };
   }
+  const charGenMatch = path.match(/^\/hx\/workbench\/([^/]+)\/characters\/generate$/);
+  if (method === "POST" && charGenMatch) {
+    const step = q.get("step") === "insights" ? "insights" : "materials";
+    const p = store.generateOfflineCharacters(charGenMatch[1]);
+    return {
+      html: renderWorkbench(charGenMatch[1], step),
+      toast: `已离线生成 ${p.characters?.length ?? 0} 位角色设定，可直接调整性格与形象`,
+    };
+  }
   const charSaveMatch = path.match(/^\/hx\/workbench\/([^/]+)\/characters\/save$/);
   if (method === "POST" && charSaveMatch) {
+    const step = q.get("step") === "materials" ? "materials" : "insights";
     store.updateCharacter(
       charSaveMatch[1],
       bodyParams.get("speaker") ?? "",
       bodyParams.get("targetName") ?? "",
+      bodyParams.get("voiceStyle") ?? "",
+      {
+        roleIdentity: bodyParams.get("roleIdentity") ?? undefined,
+        personality: bodyParams.get("personality") ?? undefined,
+        appearance: bodyParams.get("appearance") ?? undefined,
+      }
+    );
+    return { html: renderWorkbench(charSaveMatch[1], step), toast: "已保存角色设定并同步至全集工作台" };
+  }
+  const charAddMatch = path.match(/^\/hx\/workbench\/([^/]+)\/characters\/add$/);
+  if (method === "POST" && charAddMatch) {
+    const step = q.get("step") === "insights" ? "insights" : "materials";
+    store.addCharacter(
+      charAddMatch[1],
+      bodyParams.get("speaker") ?? "",
+      bodyParams.get("targetName") ?? "",
+      bodyParams.get("roleIdentity") ?? "",
+      bodyParams.get("personality") ?? "",
+      bodyParams.get("appearance") ?? "",
       bodyParams.get("voiceStyle") ?? ""
     );
-    return { html: renderWorkbench(charSaveMatch[1], "insights"), toast: "已锁定该角色全集译名与口吻" };
+    return { html: renderWorkbench(charAddMatch[1], step), toast: "已新增角色并同步至人物表" };
+  }
+  const charDelMatch = path.match(/^\/hx\/workbench\/([^/]+)\/characters\/delete$/);
+  if (method === "POST" && charDelMatch) {
+    const step = q.get("step") === "insights" ? "insights" : "materials";
+    const spk = bodyParams.get("speaker") ?? q.get("speaker") ?? "";
+    store.deleteCharacter(charDelMatch[1], spk);
+    return { html: renderWorkbench(charDelMatch[1], step), toast: `已移除角色「${spk}」` };
+  }
+  const tlCueMatch = path.match(/^\/hx\/workbench\/([^/]+)\/timeline\/cue\/(\d+)$/);
+  if (method === "POST" && tlCueMatch) {
+    const cueIndex = Number(tlCueMatch[2]);
+    const action = q.get("action");
+    if (action === "restore") {
+      const ok = store.restoreSingleTimelineFix(tlCueMatch[1], cueIndex);
+      return {
+        html: renderWorkbench(tlCueMatch[1], "insights"),
+        toast: ok ? `已恢复第 #${cueIndex} 条原始时间轴` : "该条目暂无可撤回修改",
+      };
+    }
+    const plan = action === "planB" ? "planB" : "planA";
+    const res = store.applySingleTimelineFix(tlCueMatch[1], cueIndex, plan);
+    return { html: renderWorkbench(tlCueMatch[1], "insights"), toast: res.message };
+  }
+  const tlIgnoreMatch = path.match(/^\/hx\/workbench\/([^/]+)\/timeline\/ignore$/);
+  if (method === "POST" && tlIgnoreMatch) {
+    const issueId = q.get("id") ?? bodyParams.get("id") ?? "";
+    store.ignoreAuditIssue(tlIgnoreMatch[1], issueId);
+    return { html: renderWorkbench(tlIgnoreMatch[1], "insights"), toast: "已忽略该时间轴异常提示（可随时恢复）" };
+  }
+  const tlRestoreIgnoredMatch = path.match(/^\/hx\/workbench\/([^/]+)\/timeline\/ignore-restore$/);
+  if (method === "POST" && tlRestoreIgnoredMatch) {
+    store.restoreAllIgnoredAudits(tlRestoreIgnoredMatch[1]);
+    return { html: renderWorkbench(tlRestoreIgnoredMatch[1], "insights"), toast: "已恢复全部被忽略的时间轴提示" };
   }
   const tlUndoMatch = path.match(/^\/hx\/workbench\/([^/]+)\/timeline\/undo$/);
   if (method === "POST" && tlUndoMatch) {
@@ -391,8 +459,10 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   }
   const dramaDelMatch = path.match(/^\/hx\/workbench\/([^/]+)\/drama\/([^/]+)\/delete$/);
   if (method === "POST" && dramaDelMatch) {
+    const stepRaw = q.get("step");
+    const step: StepKey = stepRaw === "insights" || stepRaw === "materials" || stepRaw === "review" ? stepRaw : "content";
     store.deleteDramaCue(dramaDelMatch[1], dramaDelMatch[2]);
-    return { html: renderWorkbench(dramaDelMatch[1], "content"), toast: "已删除字幕条" };
+    return { html: renderWorkbench(dramaDelMatch[1], step), toast: "已删除该字幕条并同步更新全集时间轴" };
   }
   const dramaUpdateMatch = path.match(/^\/hx\/workbench\/([^/]+)\/drama\/([^/]+)$/);
   if (method === "POST" && dramaUpdateMatch) {

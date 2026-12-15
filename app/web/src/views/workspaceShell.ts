@@ -78,10 +78,10 @@ export function renderWorkspaceShell(opts: WorkspaceShellOptions & (
         </div>
 
         <div class="space-y-1.5 px-3 pb-3">
-          <button type="button" hx-get="/hx/modal/new-project" hx-target="#modal-root" class="btn zb-btn-glow w-full" data-size="sm"
+          <button type="button" hx-get="/hx/modal/new-project" hx-target="#modal-root" class="btn zb-btn-glow w-full justify-center" data-size="sm"
             title="新建出海项目" aria-label="新建出海项目">${icon("plus")}<span data-sidebar-label>新建出海项目</span></button>
           <a href="#/projects" hx-get="/hx/projects" hx-target="#main-view" title="项目总览" aria-label="项目总览" ${overview ? 'aria-current="page"' : ""}
-            class="${NAV_ITEM}">
+            class="${NAV_ITEM} w-full justify-center">
             ${icon("layers")}<span data-sidebar-label>项目总览</span>
           </a>
         </div>

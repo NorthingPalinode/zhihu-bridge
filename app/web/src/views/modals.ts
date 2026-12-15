@@ -60,7 +60,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
               id="proj-scenario"
               name="scenario"
               class="select w-full"
-              onchange="var t=document.getElementById('proj-text'),d=document.getElementById('proj-draft-section'),p=document.getElementById('proj-evidence-picks'),s=document.getElementById('proj-drama-samples'),df=document.getElementById('proj-drama-featured'),pf=document.getElementById('proj-product-samples'),mp=document.getElementById('proj-mock-preset'); if(mp) mp.value=''; if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '可补充粘贴原始产品参数、研发说明或知乎评测长文（留空亦可仅靠上方上传的文件）'; if(d) d.classList.toggle('hidden', this.value==='drama'); if(p) p.classList.toggle('hidden', this.value==='drama'); if(s) s.classList.toggle('hidden', this.value!=='drama'); if(df) df.classList.toggle('hidden', this.value!=='drama'); if(pf) pf.classList.toggle('hidden', this.value==='drama'); window.zbChangeUploadScenario?.(this);"
+              onchange="var t=document.getElementById('proj-text'),d=document.getElementById('proj-draft-section'),p=document.getElementById('proj-evidence-picks'),df=document.getElementById('proj-drama-featured'),pf=document.getElementById('proj-product-samples'),mp=document.getElementById('proj-mock-preset'); if(mp) mp.value=''; if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '可补充粘贴原始产品参数、研发说明或知乎评测长文（留空亦可仅靠上方上传的文件）'; if(d) d.classList.toggle('hidden', this.value==='drama'); if(p) p.classList.toggle('hidden', this.value==='drama'); if(df) df.classList.toggle('hidden', this.value!=='drama'); if(pf) pf.classList.toggle('hidden', this.value==='drama'); window.zbChangeUploadScenario?.(this);"
             >
               <option value="drama" ${!isProduct ? "selected" : ""}>${SCENARIO_META.drama.label}</option>
               <option value="product" ${isProduct ? "selected" : ""}>${SCENARIO_META.product.label}</option>
@@ -144,8 +144,8 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
           </button>
         </div>
 
-        <!-- Built-in Real SRT Sample Packs for Judges (Drama only) -->
-        <details id="proj-drama-samples" class="${isProduct ? "hidden" : ""} space-y-2 rounded-xl border border-primary/25 bg-secondary/25 p-3">
+        <!-- Built-in Extra SRT Sample Packs temporarily hidden for focused demo -->
+        <details id="proj-drama-samples" class="hidden space-y-2 rounded-xl border border-primary/25 bg-secondary/25 p-3">
           <summary class="cursor-pointer text-sm font-medium">更多剧本样例：从 ${DRAMA_SAMPLE_PRESETS.length} 组 SRT 示例中选择</summary>
           <div class="grid gap-1.5 sm:grid-cols-2">
             ${DRAMA_SAMPLE_PRESETS.map(

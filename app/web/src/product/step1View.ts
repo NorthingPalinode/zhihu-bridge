@@ -55,7 +55,7 @@ function renderSource(base: string, source: SourceFile, isDraft: boolean): strin
   const unreadable = Boolean(source.status && source.status !== "parsed");
   const sourceBase = `${base}/sources/${encodeURIComponent(source.id)}`;
   return `
-    <div class="min-w-0 rounded-xl border ${unreadable ? "border-[color-mix(in_srgb,var(--warn)_45%,transparent)] bg-[var(--warn-soft)]" : isDraft ? "border-[color-mix(in_srgb,var(--primary)_35%,transparent)] bg-[var(--info-soft)]/35" : "border-border bg-card"} p-3">
+    <div ${unreadable ? 'data-source-unreadable="1"' : ""} class="min-w-0 rounded-xl border ${unreadable ? "border-[color-mix(in_srgb,var(--warn)_45%,transparent)] bg-[var(--warn-soft)]" : isDraft ? "border-[color-mix(in_srgb,var(--primary)_35%,transparent)] bg-[var(--info-soft)]/35" : "border-border bg-card"} p-3">
       <div class="flex items-center gap-3">
         <span class="flex size-10 shrink-0 items-center justify-center rounded-lg font-mono text-[10px] font-bold ${unreadable ? "bg-[var(--warn)] text-white dark:text-[#2a1800]" : isDraft ? "bg-primary text-primary-foreground" : "bg-[var(--navy)] text-white dark:bg-secondary dark:text-secondary-foreground"}">${esc(source.type)}</span>
         <div class="min-w-0 flex-1">
@@ -69,7 +69,7 @@ function renderSource(base: string, source: SourceFile, isDraft: boolean): strin
                 title="${isDraft ? "移入原始产品素材区作为事实依据" : "移入宣传推广文案区作为待审初稿"}">
                 ${isDraft ? "移至原始素材" : "移至推广文案"}
               </button>
-              <button type="button" hx-post="${sourceBase}/delete" ${target}
+              <button type="button" hx-post="${sourceBase}/delete" hx-confirm="确认移除素材文件「${esc(source.name)}」吗？移除后相关提取事实与对账项会重新计算。" ${target}
                 class="btn h-6 px-1.5 text-[11px] text-muted-foreground hover:text-destructive" data-variant="ghost" data-size="xs"
                 aria-label="删除 ${esc(source.name)}">
                 ${icon("trash", "size-3")}移除
@@ -149,7 +149,7 @@ function renderConflict(base: string, fact: FactItem, comparison = ""): string {
   const options = fact.options ?? [];
   const vs = '<span class="zb-vs-disc relative z-10 self-center @lg:-mx-3 @max-lg:-my-3" aria-hidden="true">VS</span>';
   return `
-    <div class="surface-card rounded-2xl p-4 ${decided ? "zb-tone-ok" : "zb-tone-warn"}">
+    <div ${decided ? "" : 'data-conflict-pending="1"'} class="surface-card rounded-2xl p-4 ${decided ? "zb-tone-ok" : "zb-tone-warn"}">
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <span class="zb-chip">${decided ? icon("check", "size-3") : icon("alert", "size-3")}<span>${decided ? "已拍板" : "待拍板"}</span></span>
         <h4 class="min-w-0 break-words text-sm font-bold">${esc(fact.label)}</h4>
@@ -218,7 +218,7 @@ function renderFactToggle(url: string, fact: FactItem, ok: boolean): string {
 }
 
 function renderFactDelete(url: string, fact: FactItem): string {
-  return `<button type="button" hx-post="${url}/delete" ${target}
+  return `<button type="button" hx-post="${url}/delete" hx-confirm="确认删除规格事实「${esc(fact.label)}」吗？删除后将不再进入后续文案与海报核验。" ${target}
     class="btn shrink-0 text-muted-foreground transition-opacity hover:text-destructive focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100"
     data-variant="ghost" data-size="icon-xs" title="删除" aria-label="删除 ${esc(fact.label)}">${icon("trash", "size-3.5")}</button>`;
 }

@@ -145,7 +145,7 @@ function renderRule(p: ProjectData, base: string, rule: InsightItem, copy: Produ
       <div class="flex items-center gap-1.5 shrink-0">
         <span class="zb-chip ${landing.tone}" title="${landing.field ? "鼠标停在这张卡片上，右侧海报会高亮对应位置" : ""}">${icon("arrowRight", "size-3")}<span>${landing.label}</span></span>
         <button type="button" hx-post="${path}/toggle" ${target} class="btn whitespace-nowrap" data-variant="outline" data-size="xs" data-rule-toggle>${rule.enabled ? "停用" : "启用"}</button>
-        <button type="button" hx-post="${path}/delete" ${target} class="btn text-muted-foreground hover:text-destructive" data-variant="ghost" data-size="icon-xs"
+        <button type="button" hx-post="${path}/delete" hx-confirm="确认删除知乎转译规则「${esc(rule.term)}」吗？删除后将不再注入广告文案与海报。" ${target} class="btn text-muted-foreground hover:text-destructive" data-variant="ghost" data-size="icon-xs"
           aria-label="删除 ${esc(rule.term)}">${icon("trash", "size-4")}</button>
       </div>
     </div>

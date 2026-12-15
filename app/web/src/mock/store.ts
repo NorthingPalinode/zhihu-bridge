@@ -6,9 +6,9 @@ import { refreshHeirDemo } from "../drama/demoHeir";
 import { buildDramaScenesForPack, detectDramaScenePackId, getDramaPackCover } from "../drama/scenePacks";
 import { localizeCompliancePreview } from "../engine/complianceI18n";
 import {
-  buildSingleCorpusInsight, extractCharacterProfiles, extractMatchedCorpusInsights,
+  auditDramaFileHealth, buildSingleCorpusInsight, extractCharacterProfiles, extractMatchedCorpusInsights,
   getPresetPackInsights, IDIOM_PROVERB_CORPUS, planTimelineFixes,
-  type CorpusPackKey, type TimelineFixPreview,
+  type CorpusPackKey, type FileAuditIssue, type TimelineFixPreview,
 } from "../engine/knowledgeBase";
 import {
   buildProductCopyFromRaw,
@@ -24,6 +24,7 @@ import {
 import type { ProductPosterLayout } from "../product/posterPro";
 import type { PosterRatio, PosterTheme } from "../product/posterThemes";
 import { applyProductFinding, scanProductCompliance, type ProductCopyKey } from "../product/compliance";
+import { assembleProductCopy } from "../product/generator";
 import { productComplianceReport, productRiskLines } from "../product/report";
 import { demoProductInsights, normalizeProductInsights } from "../product/insights";
 import { demoFacts, demoPosterLayout, demoSources } from "../product/demo";
@@ -226,6 +227,27 @@ export interface CharacterProfile {
   targetName: string;
   voiceStyle: string;
   lineCount: number;
+  roleIdentity?: string;
+  personality?: string;
+  appearance?: string;
+  avatarTone?: string;
+  custom?: boolean;
+}
+
+export interface TimelineRowEdit {
+  plan: "planA" | "planB";
+  beforeTimecode: string;
+  beforeDurationSec: number;
+  afterTimecode: string;
+  afterDurationSec: number;
+  actionLabel: string;
+}
+
+export interface StepBlockerInfo {
+  blocked: boolean;
+  count: number;
+  reason: string;
+  focusSelector?: string;
 }
 
 export interface DramaCue {
@@ -407,6 +429,9 @@ export interface ProjectData {
   needsAiFactExtraction?: boolean;
   aiFactExtractError?: string;
   characters?: CharacterProfile[];
+  charactersGenerated?: boolean;
+  ignoredAuditIds?: string[];
+  timelineHistory?: Record<number, TimelineRowEdit>;
   lastTimelineFixNote?: string;
   lastTimelineFixes?: TimelineFixPreview[];
   id: string;
@@ -957,36 +982,316 @@ class ProjectStore {
     return p.targetLang ?? defaultLangForMarket(p.market);
   }
 
+  getActiveAuditIssues(p: ProjectData): FileAuditIssue[] {
+    if (p.scenario !== "drama" || !p.dramaCues?.length) return [];
+    const ignored = new Set(p.ignoredAuditIds ?? []);
+    return auditDramaFileHealth(p.dramaCues).filter((iss) => !ignored.has(iss.id));
+  }
+
+  getStepBlockers(p: ProjectData, step: StepKey): StepBlockerInfo {
+    if (step === "materials") {
+      if (p.scenario === "drama") {
+        const pending = p.facts.filter((f) => f.status === "pending").length;
+        return pending > 0
+          ? {
+              blocked: true,
+              count: pending,
+              reason: `还有 ${pending} 条核心设定未确认，请先确认后再进入下一步`,
+              focusSelector: "[data-fact-pending]",
+            }
+          : { blocked: false, count: 0, reason: "" };
+      }
+      const pendingConflicts = p.facts.filter((f) => f.kind === "conflict" && !f.selectedOption).length;
+      const unreadable = p.sources.filter((s) => s.status && s.status !== "parsed").length;
+      const total = pendingConflicts + unreadable;
+      if (total > 0) {
+        const parts: string[] = [];
+        if (pendingConflicts) parts.push(`${pendingConflicts} 处事实冲突待拍板`);
+        if (unreadable) parts.push(`${unreadable} 份文件待补录`);
+        return {
+          blocked: true,
+          count: total,
+          reason: `请先处理 ${parts.join("、")}，再进入下一步`,
+          focusSelector: pendingConflicts ? "[data-conflict-pending]" : "[data-source-unreadable]",
+        };
+      }
+      return { blocked: false, count: 0, reason: "" };
+    }
+
+    if (step === "insights") {
+      if (p.scenario === "drama") {
+        const issues = this.getActiveAuditIssues(p);
+        if (issues.length > 0) {
+          return {
+            blocked: true,
+            count: issues.length,
+            reason: `还有 ${issues.length} 处字幕时间轴异常未处理（可逐条应用方案 A/B、忽略或删除条目），处理后再进入下一步`,
+            focusSelector: '[data-drawer-id="timeline-audit"]',
+          };
+        }
+        return { blocked: false, count: 0, reason: "" };
+      }
+      if (p.insights.length > 0 && p.insights.every((i) => !i.enabled)) {
+        return {
+          blocked: true,
+          count: 1,
+          reason: "请至少启用 1 条知乎转译规则后再进入下一步",
+          focusSelector: "[data-rule-id]",
+        };
+      }
+      return { blocked: false, count: 0, reason: "" };
+    }
+
+    if (step === "review") {
+      const law = this.getAdLawFindings(p);
+      const cul = this.getCulturalFindings(p);
+      if (p.scenario === "drama") {
+        const openAll = [...law, ...cul].filter((f) => !f.selectedOption).length;
+        if (openAll > 0) {
+          return {
+            blocked: true,
+            count: openAll,
+            reason: `还有 ${openAll} 项法规或礼节排查项未选定处理方案，请先选择后再生成成品`,
+            focusSelector: "[data-finding-open]",
+          };
+        }
+        return { blocked: false, count: 0, reason: "" };
+      }
+      const blockers = [...law, ...cul].filter((f) => f.severity === "blocker" && !f.selectedOption).length;
+      if (blockers > 0) {
+        return {
+          blocked: true,
+          count: blockers,
+          reason: `还有 ${blockers} 项阻断发布红线未处理，请先选定合规方案后再生成成品`,
+          focusSelector: "[data-finding-blocker]",
+        };
+      }
+      return { blocked: false, count: 0, reason: "" };
+    }
+
+    return { blocked: false, count: 0, reason: "" };
+  }
+
   getCharacters(p: ProjectData): CharacterProfile[] {
-    if (!p.dramaCues?.length) return [];
+    if (!p.dramaCues?.length) return p.characters ?? [];
+    const extracted = extractCharacterProfiles(p.dramaCues, this.getTargetLang(p));
     const previous = new Map(p.characters?.map((character) => [character.speaker, character]));
-    p.characters = extractCharacterProfiles(p.dramaCues, this.getTargetLang(p)).map((character) => {
+    const extractedSpeakers = new Set(extracted.map((c) => c.speaker));
+    const merged = extracted.map((character) => {
       const saved = previous.get(character.speaker);
-      return saved ? { ...saved, lineCount: character.lineCount } : character;
+      return saved
+        ? {
+            ...character,
+            ...saved,
+            lineCount: character.lineCount,
+            roleIdentity: saved.roleIdentity || character.roleIdentity,
+            personality: saved.personality || character.personality,
+            appearance: saved.appearance || character.appearance,
+            avatarTone: saved.avatarTone || character.avatarTone,
+          }
+        : character;
     });
+    const customOnly = (p.characters ?? []).filter((c) => c.custom && !extractedSpeakers.has(c.speaker));
+    p.characters = [...merged, ...customOnly];
     return p.characters;
   }
 
-  updateCharacter(projectId: string, speaker: string, targetName: string, voiceStyle: string): ProjectData {
+  generateOfflineCharacters(projectId: string): ProjectData {
+    const p = this.get(projectId);
+    const extracted = extractCharacterProfiles(p.dramaCues ?? [], this.getTargetLang(p));
+    const previous = new Map(p.characters?.map((character) => [character.speaker, character]));
+    const extractedSpeakers = new Set(extracted.map((c) => c.speaker));
+    p.characters = [
+      ...extracted.map((fresh) => {
+        const saved = previous.get(fresh.speaker);
+        return saved
+          ? {
+              ...fresh,
+              ...saved,
+              lineCount: fresh.lineCount,
+              roleIdentity: saved.roleIdentity?.trim() || fresh.roleIdentity,
+              personality: saved.personality?.trim() || fresh.personality,
+              appearance: saved.appearance?.trim() || fresh.appearance,
+              voiceStyle: saved.voiceStyle?.trim() || fresh.voiceStyle,
+              avatarTone: saved.avatarTone || fresh.avatarTone,
+            }
+          : fresh;
+      }),
+      ...(p.characters ?? []).filter((c) => c.custom && !extractedSpeakers.has(c.speaker)),
+    ];
+    p.charactersGenerated = true;
+    p.updatedAt = `已生成 ${p.characters.length} 位角色设定（支持离线编辑）`;
+    this.save(projectId);
+    return p;
+  }
+
+  updateCharacter(
+    projectId: string,
+    speaker: string,
+    targetName: string,
+    voiceStyle: string,
+    extra?: { roleIdentity?: string; personality?: string; appearance?: string }
+  ): ProjectData {
     const p = this.get(projectId);
     const chars = this.getCharacters(p);
     const hit = chars.find((c) => c.speaker === speaker);
     if (hit) {
       if (targetName.trim()) hit.targetName = targetName.trim();
       if (voiceStyle.trim()) hit.voiceStyle = voiceStyle.trim();
-      p.updatedAt = "已更新人物设定一致性";
+      if (extra?.roleIdentity !== undefined && extra.roleIdentity.trim()) hit.roleIdentity = extra.roleIdentity.trim();
+      if (extra?.personality !== undefined && extra.personality.trim()) hit.personality = extra.personality.trim();
+      if (extra?.appearance !== undefined && extra.appearance.trim()) hit.appearance = extra.appearance.trim();
+      p.charactersGenerated = true;
+      p.updatedAt = `已更新角色「${speaker}」设定`;
       this.save(projectId);
     }
+    return p;
+  }
+
+  addCharacter(
+    projectId: string,
+    speaker: string,
+    targetName: string,
+    roleIdentity: string,
+    personality: string,
+    appearance: string,
+    voiceStyle: string
+  ): ProjectData {
+    const p = this.get(projectId);
+    const cleanSpeaker = speaker.trim();
+    if (!cleanSpeaker) return p;
+    const chars = this.getCharacters(p);
+    const existing = chars.find((c) => c.speaker === cleanSpeaker);
+    if (existing) {
+      return this.updateCharacter(projectId, cleanSpeaker, targetName || existing.targetName, voiceStyle || existing.voiceStyle, {
+        roleIdentity,
+        personality,
+        appearance,
+      });
+    }
+    const tones = ["#056DE8", "#0D9488", "#7C3AED", "#B45309", "#BE123C", "#475569"];
+    chars.push({
+      speaker: cleanSpeaker,
+      targetName: targetName.trim() || cleanSpeaker,
+      roleIdentity: roleIdentity.trim() || "新增剧情角色",
+      personality: personality.trim() || "鲜明立体、戏剧张力强",
+      appearance: appearance.trim() || "贴合本剧场景的服装与神态",
+      voiceStyle: voiceStyle.trim() || "自然口语化",
+      avatarTone: tones[chars.length % tones.length],
+      lineCount: 0,
+      custom: true,
+    });
+    p.characters = chars;
+    p.charactersGenerated = true;
+    p.updatedAt = `已新增角色「${cleanSpeaker}」`;
+    this.save(projectId);
+    return p;
+  }
+
+  deleteCharacter(projectId: string, speaker: string): ProjectData {
+    const p = this.get(projectId);
+    const chars = this.getCharacters(p);
+    p.characters = chars.filter((c) => c.speaker !== speaker);
+    p.updatedAt = `已移除角色「${speaker}」`;
+    this.save(projectId);
+    return p;
+  }
+
+  applySingleTimelineFix(
+    projectId: string,
+    cueIndex: number,
+    plan: "planA" | "planB"
+  ): { ok: boolean; message: string } {
+    const p = this.get(projectId);
+    if (!p.dramaCues?.length) return { ok: false, message: "暂无字幕数据" };
+    const cue = p.dramaCues.find((c) => c.index === cueIndex);
+    if (!cue) return { ok: false, message: "未找到对应字幕条" };
+    const history = (p.timelineHistory ??= {});
+    const prev = history[cueIndex];
+    // Restore original first so switching between Plan A and Plan B recalculates cleanly from baseline
+    if (prev) {
+      cue.timecode = prev.beforeTimecode;
+      cue.durationSec = prev.beforeDurationSec;
+    }
+    const fixes = planTimelineFixes(p.dramaCues, plan === "planB" ? "all" : "overlaps");
+    const targetFix = fixes.find((fx) => fx.cueIndex === cueIndex);
+    if (!targetFix) {
+      if (prev) {
+        cue.timecode = prev.afterTimecode;
+        cue.durationSec = prev.afterDurationSec;
+      }
+      return { ok: false, message: `第 #${cueIndex} 条在${plan === "planA" ? "方案 A" : "方案 B"}下无需调整` };
+    }
+    const beforeTimecode = prev?.beforeTimecode ?? targetFix.beforeTimecode;
+    const beforeDurationSec = prev?.beforeDurationSec ?? targetFix.beforeDurationSec;
+    cue.timecode = targetFix.afterTimecode;
+    cue.durationSec = targetFix.newDurationSec;
+    cue.note = `已单条应用${plan === "planA" ? "方案 A" : "方案 B"}（${targetFix.actionLabel}）`;
+    history[cueIndex] = {
+      plan,
+      beforeTimecode,
+      beforeDurationSec,
+      afterTimecode: targetFix.afterTimecode,
+      afterDurationSec: targetFix.newDurationSec,
+      actionLabel: targetFix.actionLabel,
+    };
+    p.ignoredAuditIds = (p.ignoredAuditIds ?? []).filter((id) => !id.endsWith(`-${cueIndex}`) && !id.includes(`-${cueIndex}-`));
+    p.updatedAt = `已为 #${cueIndex} 应用${plan === "planA" ? "方案 A" : "方案 B"}`;
+    this.save(projectId);
+    return { ok: true, message: `第 #${cueIndex} 条已切换为${plan === "planA" ? "方案 A" : "方案 B"}（${targetFix.afterTimecode} · ${targetFix.newDurationSec}s）` };
+  }
+
+  restoreSingleTimelineFix(projectId: string, cueIndex: number): boolean {
+    const p = this.get(projectId);
+    const prev = p.timelineHistory?.[cueIndex];
+    const cue = p.dramaCues?.find((c) => c.index === cueIndex);
+    if (!prev || !cue) return false;
+    cue.timecode = prev.beforeTimecode;
+    cue.durationSec = prev.beforeDurationSec;
+    cue.note = "已恢复原始时间轴";
+    delete p.timelineHistory![cueIndex];
+    p.updatedAt = `已恢复 #${cueIndex} 原始时间轴`;
+    this.save(projectId);
+    return true;
+  }
+
+  ignoreAuditIssue(projectId: string, issueId: string): ProjectData {
+    const p = this.get(projectId);
+    const set = new Set(p.ignoredAuditIds ?? []);
+    if (issueId.trim()) set.add(issueId.trim());
+    p.ignoredAuditIds = Array.from(set);
+    p.updatedAt = "已忽略该时间轴提示";
+    this.save(projectId);
+    return p;
+  }
+
+  restoreAllIgnoredAudits(projectId: string): ProjectData {
+    const p = this.get(projectId);
+    p.ignoredAuditIds = [];
+    p.updatedAt = "已恢复全部被忽略的时间轴提示";
+    this.save(projectId);
     return p;
   }
 
   fixTimelineOverlaps(projectId: string, mode: "overlaps" | "all" = "overlaps"): { count: number; summary: string } {
     const p = this.get(projectId);
     if (!p.dramaCues || p.dramaCues.length === 0) return { count: 0, summary: "" };
+    // Restore previous batch/per-cue edits before switching between Plan A and Plan B cleanly
+    if (p.timelineHistory && Object.keys(p.timelineHistory).length > 0) {
+      for (const [idxStr, prev] of Object.entries(p.timelineHistory)) {
+        const cue = p.dramaCues.find((c) => c.index === Number(idxStr));
+        if (cue) {
+          cue.timecode = prev.beforeTimecode;
+          cue.durationSec = prev.beforeDurationSec;
+        }
+      }
+      p.timelineHistory = {};
+    }
     const plan = planTimelineFixes(p.dramaCues, mode);
     if (plan.length === 0) return { count: 0, summary: "当前所有时间轴均正常，无需调整" };
 
     const actions = new Set<string>();
+    const history: Record<number, TimelineRowEdit> = {};
     for (const fix of plan) {
       const cue = p.dramaCues.find((c) => c.index === fix.cueIndex);
       if (cue) {
@@ -994,28 +1299,50 @@ class ProjectStore {
         cue.durationSec = fix.newDurationSec;
         cue.note = `已自动校准时间轴（${fix.actionLabel}）`;
         actions.add(fix.actionLabel);
+        history[fix.cueIndex] = {
+          plan: mode === "all" ? "planB" : "planA",
+          beforeTimecode: fix.beforeTimecode,
+          beforeDurationSec: fix.beforeDurationSec,
+          afterTimecode: fix.afterTimecode,
+          afterDurationSec: fix.newDurationSec,
+          actionLabel: fix.actionLabel,
+        };
       }
     }
-    const summary = `已按「${Array.from(actions).join(" + ")}」修正 ${plan.length} 条时间轴（首条变更：#${plan[0].cueIndex} → ${plan[0].afterTimecode}）`;
+    const label = mode === "all" ? "方案 B" : "方案 A";
+    const summary = `已应用${label}（${Array.from(actions).join(" + ")}），共修正 ${plan.length} 条时间轴（首条变更：#${plan[0].cueIndex} → ${plan[0].afterTimecode}）`;
+    p.timelineHistory = history;
     p.lastTimelineFixNote = summary;
     p.lastTimelineFixes = plan;
-    p.updatedAt = `已校准 ${plan.length} 条时间轴`;
+    p.updatedAt = `已应用${label}（${plan.length} 条）`;
     this.save(projectId);
     return { count: plan.length, summary };
   }
 
   undoTimelineFix(projectId: string): number {
     const p = this.get(projectId);
-    const prevFixes = p.lastTimelineFixes;
-    if (!p.dramaCues || !prevFixes || prevFixes.length === 0) return 0;
+    if (!p.dramaCues) return 0;
     let restored = 0;
-    for (const fx of prevFixes) {
-      const cue = p.dramaCues.find((c) => c.index === fx.cueIndex);
-      if (cue) {
-        cue.timecode = fx.beforeTimecode;
-        cue.durationSec = fx.beforeDurationSec;
-        cue.note = "已撤销自动校准，恢复原始时间轴";
-        restored++;
+    if (p.timelineHistory && Object.keys(p.timelineHistory).length > 0) {
+      for (const [idxStr, fx] of Object.entries(p.timelineHistory)) {
+        const cue = p.dramaCues.find((c) => c.index === Number(idxStr));
+        if (cue) {
+          cue.timecode = fx.beforeTimecode;
+          cue.durationSec = fx.beforeDurationSec;
+          cue.note = "已撤销自动校准，恢复原始时间轴";
+          restored++;
+        }
+      }
+      p.timelineHistory = {};
+    } else if (p.lastTimelineFixes?.length) {
+      for (const fx of p.lastTimelineFixes) {
+        const cue = p.dramaCues.find((c) => c.index === fx.cueIndex);
+        if (cue) {
+          cue.timecode = fx.beforeTimecode;
+          cue.durationSec = fx.beforeDurationSec;
+          cue.note = "已撤销自动校准，恢复原始时间轴";
+          restored++;
+        }
       }
     }
     p.lastTimelineFixNote = undefined;
@@ -1332,43 +1659,58 @@ class ProjectStore {
     if (!p.dramaCues) return p;
     p.lastTimelineFixes = undefined;
     p.lastTimelineFixNote = undefined;
+    p.timelineHistory = {};
+    p.ignoredAuditIds = [];
     p.dramaCues = p.dramaCues.filter((c) => c.id !== cueId).map((c, i) => ({ ...c, index: i + 1 }));
+    p.updatedAt = "已删除字幕条并重排编号";
     this.save(projectId);
     return p;
   }
 
-  // --- Compliance Apply (actually mutates copy/subtitles!) ---
+  // --- Compliance Apply (actually mutates copy/subtitles and allows switching freely!) ---
   private applyDramaOption(p:ProjectData, finding:AdLawFinding | CulturalFinding, option:{id:string;label:string;preview:string}, tag:string) {
     const cue = this.findTargetDramaCue(p,finding.excerpt,finding.location);
     if (/^(law|cul)-pass/.test(finding.id)) { finding.selectedOption = option.id; p.updatedAt = "已记录词库检查结果"; return; }
     // Generic keyword examples have no right to replace a complete line (or two).
     if (option.id.startsWith("opt-")) {
       finding.selectedOption = option.id;
-      p.updatedAt = "已记录处理方向，原句保留。请在场景改编核对完整台词。";
+      p.updatedAt = "已切换处理方向，原句保留。请在场景改编核对完整台词。";
       return;
     }
     const lang = this.getTargetLang(p);
     const keep = option.label === "保留现有译文";
     if (keep) {
       finding.selectedOption = option.id;
-      if (cue && !isPlaceholder(cue.en) && !cue.reviewSource?.[lang]) (cue.approvedText ??= {})[lang] = cue.en;
-      p.updatedAt = "已保留当前字幕"; return;
+      if (cue) {
+        const baseline = option.preview?.trim() || cue.literal || cue.en;
+        cue.en = baseline;
+        (cue.translations ??= {})[lang] = baseline;
+        cue.complianceTag = undefined;
+        cue.complianceOptionLabel = option.label;
+        cue.complianceOptionPreview = baseline;
+        cue.note = "已选择「保留现有译文」（可随时切换方案）";
+        if (cue.approvedText) delete cue.approvedText[lang];
+      }
+      p.zhihuFeedback = undefined;
+      p.updatedAt = "已切换为「保留现有译文」并同步字幕";
+      return;
     }
-    if (!cue) { p.updatedAt = "未找到匹配原句，请在场景改编中复核"; return; }
+    if (!cue) { finding.selectedOption = option.id; p.updatedAt = "已记录方案，请在场景改编中复核"; return; }
     const localized = localizeCompliancePreview(option.id,option.preview,lang);
     if (lang !== "en" && localized === option.preview && !option.id.startsWith("rs-")) {
-      p.updatedAt = "尚无该语种选项，请在场景改编中处理"; return;
+      finding.selectedOption = option.id;
+      p.updatedAt = "已记录方案，尚无该语种预设，请在场景改编中核对";
+      return;
     }
     const next = p.dramaCues?.[p.dramaCues.indexOf(cue)+1];
     const paired = finding.id === "h-cul-1" && next && /^跪下.*主人/.test(next.zh);
     if (cue.importedText?.[lang] === cue.en || (paired && next?.importedText?.[lang] === next?.en)) {
-      p.updatedAt = "已保留导入译文，请在场景改编中比较后写入"; return;
+      finding.selectedOption = option.id;
+      p.updatedAt = "已记录处理方案（导入译文需在场景改编中比较写入）"; return;
     }
     if (cue.reviewSource?.[lang] || (paired && next?.reviewSource?.[lang])) {
-      p.updatedAt = "已保留旧译文，请在场景改编中复核"; return;
-    }
-    if (cue.approvedText?.[lang] || (paired && next?.approvedText?.[lang])) {
-      p.updatedAt = "已保留确认稿，请在场景改编中重新选择"; return;
+      finding.selectedOption = option.id;
+      p.updatedAt = "已记录处理方案，请在场景改编中复核旧译文"; return;
     }
     if (paired && next) {
       const rebuttal = option.id === "hc-1b"
@@ -1386,8 +1728,9 @@ class ProjectStore {
     cue.complianceOptionPreview = localized;
     cue.complianceExcerpt = finding.excerpt;
     cue.note = "已应用第 3 步方案「"+option.label+"」";
+    if (cue.approvedText) delete cue.approvedText[lang];
     p.zhihuFeedback = undefined;
-    p.updatedAt = paired ? "已联动更新命令与反问" : "已应用改写并同步更新字幕";
+    p.updatedAt = paired ? "已联动更新命令与反问" : `已切换为「${option.label}」并同步更新字幕`;
   }
 
   resolveAdLaw(projectId: string, findingId: string, optionId: string): ProjectData {
@@ -1397,9 +1740,10 @@ class ProjectStore {
       const option = f?.options.find((item) => item.id === optionId);
       if (!f || !option) return p;
       f.selectedOption = option.id;
+      p.productCopy = assembleProductCopy(p, { preserveUserEdits: true });
       if (!p.productCopy?.syncedFingerprint || f.copyKey) applyProductFinding(p.productCopy, f, option);
-      p.updatedAt = "已应用合规改写";
-      this.save();
+      p.updatedAt = `已应用合规方案「${option.label}」`;
+      this.save(projectId);
       return p;
     }
     const finding = this.getAdLawFindings(p).find((item) => item.id === findingId);
@@ -1417,9 +1761,10 @@ class ProjectStore {
       const option = f?.options.find((item) => item.id === optionId);
       if (!f || !option) return p;
       f.selectedOption = option.id;
+      p.productCopy = assembleProductCopy(p, { preserveUserEdits: true });
       if (!p.productCopy?.syncedFingerprint || f.copyKey) applyProductFinding(p.productCopy, f, option);
-      p.updatedAt = "已应用风俗适配";
-      this.save();
+      p.updatedAt = `已应用礼节方案「${option.label}」`;
+      this.save(projectId);
       return p;
     }
     const finding = this.getCulturalFindings(p).find((item) => item.id === findingId);

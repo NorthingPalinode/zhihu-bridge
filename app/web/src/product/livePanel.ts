@@ -157,7 +157,7 @@ function renderProductImageRow(p: ProjectData, copy: ProductAdCopy, base: string
       data-refresh-url="/hx/workbench/${id}/${step}?tab=${reviewTab}" onchange="window.zbUploadProductImage?.('${id}', this)">
     <button type="button" id="product-image-pick" ${mini} onclick="document.getElementById('product-image-file')?.click()">${uploaded ? "更换产品图" : "上传产品图"}</button>
     ${uploaded ? `<button type="button" id="product-image-cutout" ${mini} onclick="window.zbCutoutProductImage?.('${id}', '${step}', '${reviewTab}')">智能去背</button>` : ""}
-    ${uploaded ? `<button type="button" ${mini} hx-post="${base}/image/clear${query}" ${hx}>移除产品图</button>` : ""}
+    ${uploaded ? `<button type="button" ${mini} hx-post="${base}/image/clear${query}" hx-confirm="确认移除当前已上传的产品图吗？移除后海报将恢复为默认产品图或图标。" ${hx}>移除产品图</button>` : ""}
   </div>`;
 }
 

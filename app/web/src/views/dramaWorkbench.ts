@@ -36,6 +36,138 @@ import { automaticDramaAnalysis } from "../drama/permissions";
 
 const isRealZhihuPost = (url?:string) => Boolean(postUrl(url));
 
+function renderCharacterStudioCard(p: ProjectData, step: "materials" | "insights"): string {
+  const lang = store.getTargetLang(p);
+  const langMeta = LANG_META[lang];
+  const characters = store.getCharacters(p);
+  const personalityPresets = ["冷静克制·果断护母", "朴实隐忍·温厚善良", "强势锋利·重利施压", "尖酸虚荣·排外傲慢", "公正稳重·气场从容"];
+  const appearancePresets = ["深色利落西装裙·低马尾", "素雅保洁工装·温厚神态", "深灰高定西装·背头倨傲", "华服珠宝礼裙·妆容冷艳", "正装院徽·金丝眼镜"];
+
+  return `
+    <section class="surface-card rounded-2xl p-4 sm:p-5 space-y-4" data-character-studio>
+      <div class="flex flex-wrap items-start justify-between gap-2.5">
+        <div class="space-y-0.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-bold text-foreground">② 角色身份、性格与形象设定</h2>
+            <span class="zb-chip zb-tone-info">已生成 <span class="zb-num">${characters.length}</span> 位角色</span>
+            <span class="zb-chip zb-tone-ok">离线可编辑 · 全流程同步</span>
+          </div>
+          <p class="text-[11px] text-muted-foreground">根据剧情身份自动梳理核心角色；无需联网即可自由修改性格特质、形象造型与目标语译名，改动会实时同步至后续步骤。</p>
+        </div>
+        <button
+          type="button"
+          hx-post="/hx/workbench/${p.id}/characters/generate?step=${step}"
+          hx-target="#main-view"
+          hx-swap="innerHTML show:none"
+          class="btn shrink-0 whitespace-nowrap"
+          data-variant="outline"
+          data-size="xs"
+        >${icon("sparkles", "size-3")}<span>离线补全角色卡</span></button>
+      </div>
+
+      <div class="grid gap-3 @2xl:grid-cols-2">
+        ${characters
+          .map((ch, idx) => {
+            const fid = `char-card-${step}-${idx}`;
+            const tone = ch.avatarTone || "#056DE8";
+            return `
+            <form
+              id="${fid}"
+              hx-post="/hx/workbench/${p.id}/characters/save?step=${step}"
+              hx-target="#main-view"
+              hx-swap="innerHTML show:none"
+              class="rounded-xl border border-border bg-card/85 p-3.5 space-y-2.5 text-xs transition-colors hover:border-primary/40"
+            >
+              <input type="hidden" name="speaker" value="${escapeHtml(ch.speaker)}" />
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-xl text-sm font-extrabold text-white shadow-xs" style="background:${escapeHtml(tone)}">${escapeHtml(ch.speaker.slice(0, 1))}</span>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-sm font-bold text-foreground">${escapeHtml(ch.speaker)}</span>
+                      <span class="zb-chip zb-tone-neutral font-mono text-[10px]">${escapeHtml(ch.targetName)}</span>
+                      <span class="text-[10px] text-muted-foreground">${ch.lineCount ? `${ch.lineCount} 句台词` : "自定义角色"}</span>
+                    </div>
+                    <p class="mt-0.5 text-[11px] text-muted-foreground truncate" title="${escapeHtml(ch.roleIdentity ?? "")}">${escapeHtml(ch.roleIdentity || "核心剧情角色")}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  hx-post="/hx/workbench/${p.id}/characters/delete?step=${step}&speaker=${encodeURIComponent(ch.speaker)}"
+                  hx-confirm="确认移除角色「${escapeHtml(ch.speaker)}」吗？移除后可重新点击「离线补全角色卡」恢复。"
+                  hx-target="#main-view"
+                  hx-swap="innerHTML show:none"
+                  class="btn text-muted-foreground hover:text-destructive shrink-0"
+                  data-variant="ghost"
+                  data-size="icon-xs"
+                  title="移除该角色"
+                  aria-label="移除角色 ${escapeHtml(ch.speaker)}"
+                >${icon("trash", "size-3.5")}</button>
+              </div>
+
+              <div class="grid gap-2 sm:grid-cols-2">
+                <label class="space-y-1">
+                  <span class="text-[10.5px] font-medium text-muted-foreground">${langMeta.short}固定译名</span>
+                  <input name="targetName" type="text" value="${escapeHtml(ch.targetName)}" class="input h-7 w-full text-xs" />
+                </label>
+                <label class="space-y-1">
+                  <span class="text-[10.5px] font-medium text-muted-foreground">身份定位</span>
+                  <input name="roleIdentity" type="text" value="${escapeHtml(ch.roleIdentity ?? "")}" placeholder="如：女主 / 保洁养母" class="input h-7 w-full text-xs" />
+                </label>
+              </div>
+
+              <label class="block space-y-1">
+                <span class="flex items-center justify-between gap-2 text-[10.5px] font-medium text-muted-foreground">
+                  <span>性格设定（点击右侧标签可快填）</span>
+                </span>
+                <input name="personality" type="text" value="${escapeHtml(ch.personality ?? "")}" placeholder="描述角色性格特质与情绪反应" class="input h-7 w-full text-xs" />
+                <div class="flex flex-wrap gap-1 pt-0.5">
+                  ${personalityPresets.map((preset) => `<button type="button" onclick="var i=this.closest('form')?.querySelector('input[name=personality]'); if(i){i.value='${preset}';i.focus();}" class="cursor-pointer rounded-md border border-border/80 bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-primary/50 hover:text-primary">${preset}</button>`).join("")}
+                </div>
+              </label>
+
+              <label class="block space-y-1">
+                <span class="text-[10.5px] font-medium text-muted-foreground">形象与造型（妆造 / 服饰 / 气场）</span>
+                <input name="appearance" type="text" value="${escapeHtml(ch.appearance ?? "")}" placeholder="描述角色外观、服饰与镜头形象" class="input h-7 w-full text-xs" />
+                <div class="flex flex-wrap gap-1 pt-0.5">
+                  ${appearancePresets.map((preset) => `<button type="button" onclick="var i=this.closest('form')?.querySelector('input[name=appearance]'); if(i){i.value='${preset}';i.focus();}" class="cursor-pointer rounded-md border border-border/80 bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-primary/50 hover:text-primary">${preset}</button>`).join("")}
+                </div>
+              </label>
+
+              <div class="flex items-end gap-2 pt-0.5">
+                <label class="min-w-0 flex-1 space-y-1">
+                  <span class="text-[10.5px] font-medium text-muted-foreground">台词口吻</span>
+                  <input name="voiceStyle" type="text" value="${escapeHtml(ch.voiceStyle)}" placeholder="角色说话语气与节奏" class="input h-7 w-full text-xs" />
+                </label>
+                <button type="submit" class="btn h-7 shrink-0 whitespace-nowrap" data-variant="primary" data-size="xs">保存角色</button>
+              </div>
+            </form>`;
+          })
+          .join("")}
+      </div>
+
+      <details class="rounded-xl border border-dashed border-border bg-muted/20 px-3.5 py-2.5 text-xs">
+        <summary class="cursor-pointer font-semibold text-primary">+ 新增自定义角色（离线可用）</summary>
+        <form
+          hx-post="/hx/workbench/${p.id}/characters/add?step=${step}"
+          hx-target="#main-view"
+          hx-swap="innerHTML show:none"
+          class="mt-2.5 grid gap-2 sm:grid-cols-2"
+        >
+          <input name="speaker" type="text" required placeholder="角色中文名（如：律师）" class="input h-8 text-xs" />
+          <input name="targetName" type="text" placeholder="${langMeta.short}译名（如：Attorney Cole）" class="input h-8 text-xs" />
+          <input name="roleIdentity" type="text" placeholder="身份定位（如：股权见证律师）" class="input h-8 text-xs" />
+          <input name="voiceStyle" type="text" placeholder="台词口吻（如：冷静专业、一针见血）" class="input h-8 text-xs" />
+          <input name="personality" type="text" placeholder="性格设定（如：沉稳严谨、不卑不亢）" class="input h-8 text-xs" />
+          <input name="appearance" type="text" placeholder="形象造型（如：深蓝西装、公文包、利落短发）" class="input h-8 text-xs" />
+          <div class="sm:col-span-2 flex justify-end">
+            <button type="submit" class="btn" data-variant="outline" data-size="xs">${icon("plus", "size-3")}<span>添加到角色表</span></button>
+          </div>
+        </form>
+      </details>
+    </section>`;
+}
+
 export function renderMaterialsStep(p: ProjectData): string {
   const confirmed = p.facts.filter((f) => f.status === "confirmed").length;
   const pendingFacts = p.facts.length - confirmed;
@@ -180,7 +312,7 @@ ${devErrorHtml}
               .map((f) => {
                 const isOk = f.status === "confirmed";
                 return `
-                <div class="p-4 space-y-2.5 transition-colors hover:bg-muted/20" data-fact-row="${f.id}">
+                <div class="p-4 space-y-2.5 transition-colors hover:bg-muted/20" data-fact-row="${f.id}" ${isOk ? "" : 'data-fact-pending="1"'}>
                   <div id="fact-view-${f.id}" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="space-y-1 min-w-0">
                       <div class="flex flex-wrap items-center gap-2">
@@ -212,6 +344,7 @@ ${devErrorHtml}
                       <button
                         type="button"
                         hx-post="/hx/workbench/${p.id}/facts/${f.id}/delete"
+                        hx-confirm="确认删除核心设定「${escapeHtml(f.label)}」吗？删除后将不再作为翻译与改编依据。"
                         hx-target="#main-view"
                         hx-swap="innerHTML show:none"
                         class="btn text-muted-foreground hover:text-destructive"
@@ -281,6 +414,8 @@ ${devErrorHtml}
           </form>
         </section>
       </div>
+
+      ${renderCharacterStudioCard(p, "materials")}
     </div>
   `;
 }
@@ -479,11 +614,29 @@ export function renderInsightsStep(p: ProjectData): string {
 
   const isDrama = p.scenario === "drama";
   const dramaCues = p.dramaCues ?? [];
-  const auditIssues = isDrama ? auditDramaFileHealth(dramaCues) : [];
+  const rawAuditIssues = isDrama ? auditDramaFileHealth(dramaCues) : [];
+  const ignoredAuditSet = new Set(p.ignoredAuditIds ?? []);
+  const auditIssues = rawAuditIssues.filter((iss) => !ignoredAuditSet.has(iss.id));
+  const ignoredCount = rawAuditIssues.length - auditIssues.length;
   const fixPlanOverlaps = isDrama ? planTimelineFixes(dramaCues, "overlaps") : [];
   const fixPlanAll = isDrama ? planTimelineFixes(dramaCues, "all") : [];
   const appliedFixes = p.lastTimelineFixes ?? [];
+  const rowHistory = p.timelineHistory ?? {};
   const characters = isDrama ? store.getCharacters(p) : [];
+
+  // Union of all timeline-adjustable cues (current plans + already-edited cues so user can switch A <-> B or restore)
+  const planAMap = new Map(fixPlanOverlaps.map((fx) => [fx.cueIndex, fx]));
+  const planBMap = new Map(fixPlanAll.map((fx) => [fx.cueIndex, fx]));
+  const affectedIndices = Array.from(
+    new Set([
+      ...fixPlanOverlaps.map((fx) => fx.cueIndex),
+      ...fixPlanAll.map((fx) => fx.cueIndex),
+      ...Object.keys(rowHistory).map(Number),
+      ...auditIssues.flatMap((iss) => iss.cueIndexes),
+    ])
+  )
+    .filter((idx) => dramaCues.some((c) => c.index === idx))
+    .sort((a, b) => a - b);
 
   const hasMultiEpReset = auditIssues.some((i) => i.type.includes("归零") || i.summary.includes("多集"));
   const hasShortCue = auditIssues.some((i) => i.type.includes("过短") || i.summary.includes("短轴"));
@@ -570,36 +723,54 @@ export function renderInsightsStep(p: ProjectData): string {
       ${
         isDrama
           ? `
-        <!-- Collapsible Module 1: Strict Timestamp-Verified File Audit + Animated Visual Explainer + Side-by-Side Solution A & B Cards -->
-        <details data-drawer-id="timeline-audit" class="surface-card rounded-xl overflow-hidden group" ${auditIssues.length > 0 || p.lastTimelineFixNote ? "open" : ""}>
+        <!-- Collapsible Module 1: Strict Timestamp-Verified File Audit + Animated Visual Explainer + Mixed Solution A/B/Ignore/Delete -->
+        <details data-drawer-id="timeline-audit" class="surface-card rounded-xl overflow-hidden group" ${auditIssues.length > 0 || p.lastTimelineFixNote || Object.keys(rowHistory).length > 0 || ignoredCount > 0 ? "open" : ""}>
           <summary class="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 cursor-pointer select-none hover:bg-muted/30 transition-colors list-none">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-semibold text-foreground">文件与时间戳前置体检</span>
               <span class="badge" data-variant="${auditIssues.length === 0 ? "secondary" : "destructive"}">
-                ${auditIssues.length === 0 ? `已实测 ${dramaCues.length} 条时间戳 · 0 处冲突` : `实测检出 ${auditIssues.length} 处时间戳异常`}
+                ${auditIssues.length === 0 ? `已实测 ${dramaCues.length} 条时间戳 · 0 处待处理` : `实测检出 ${auditIssues.length} 处时间戳异常`}
               </span>
-              ${p.lastTimelineFixNote ? `<span class="badge" data-variant="outline">已执行校准</span>` : ""}
+              ${ignoredCount > 0 ? `<span class="badge" data-variant="outline">已忽略 ${ignoredCount} 处</span>` : ""}
+              ${Object.keys(rowHistory).length > 0 ? `<span class="badge" data-variant="outline">已校准 ${Object.keys(rowHistory).length} 条</span>` : ""}
             </div>
             <span class="text-[11px] text-muted-foreground">点击展开 / 收起明细</span>
           </summary>
           <div class="border-t border-border px-4 py-3.5 space-y-3.5">
             ${
-              p.lastTimelineFixNote
+              ignoredCount > 0
+                ? `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+                    <span class="text-muted-foreground">已手动忽略 <strong>${ignoredCount}</strong> 处时长或时间轴提示，不再阻断下一步流程。</span>
+                    <button
+                      type="button"
+                      hx-post="/hx/workbench/${p.id}/timeline/ignore-restore"
+                      hx-target="#main-view"
+                      hx-swap="innerHTML show:none"
+                      class="btn shrink-0"
+                      data-variant="outline"
+                      data-size="xs"
+                    >恢复已忽略提示</button>
+                  </div>`
+                : ""
+            }
+            ${
+              p.lastTimelineFixNote || Object.keys(rowHistory).length > 0
                 ? `<div class="rounded-lg border border-primary/30 bg-secondary/40 p-3 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div class="flex items-center gap-2 text-foreground font-medium">
                         <span class="text-primary">${icon("check", "size-3.5")}</span>
-                        <span>${escapeHtml(p.lastTimelineFixNote)}</span>
+                        <span>${escapeHtml(p.lastTimelineFixNote || `已逐条调整 ${Object.keys(rowHistory).length} 条时间轴，右侧放映厅与字幕总表已同步更新`)}</span>
                       </div>
                       <button
                         type="button"
                         hx-post="/hx/workbench/${p.id}/timeline/undo"
+                        hx-confirm="确认撤销全部时间轴校准，恢复到原始时间码吗？"
                         hx-target="#main-view"
                         hx-swap="innerHTML show:none"
                         class="btn shrink-0"
                         data-variant="outline"
                         data-size="xs"
-                      >撤销本次修改</button>
+                      >撤销全部修改</button>
                     </div>
                     ${
                       appliedFixes.length > 0
@@ -617,11 +788,10 @@ export function renderInsightsStep(p: ProjectData): string {
                 : ""
             }
             ${
-              auditIssues.length === 0
-                ? `<p class="text-xs text-muted-foreground">已逐条核对全部 ${dramaCues.length} 条字幕的起止时间戳：无重叠冲突（≥50ms）、无起止倒挂、无空台词，无需改动。</p>`
+              auditIssues.length === 0 && affectedIndices.length === 0
+                ? `<p class="text-xs text-muted-foreground">已逐条核对全部 ${dramaCues.length} 条字幕的起止时间戳：当前无待处理异常，可进入下一步。</p>`
                 : `
-                  <!-- Animated Interactive Timeline Conflict Visualizer -->
-                  ${renderTimelineVisualizer(
+                  ${auditIssues.length > 0 ? renderTimelineVisualizer(
                     hasMultiEpReset,
                     hasShortCue,
                     sampleA,
@@ -629,28 +799,63 @@ export function renderInsightsStep(p: ProjectData): string {
                     sampleShort,
                     fixPlanOverlaps.length,
                     fixPlanAll.length
-                  )}
+                  ) : ""}
 
-                  <div class="space-y-2">
+                  ${auditIssues.length > 0 ? `<div class="space-y-2">
                     ${auditIssues
-                      .slice(0, 6)
-                      .map(
-                        (iss) => `
-                      <div class="rounded-lg border ${iss.severity === "error" ? "border-destructive/35 bg-destructive/5" : "border-border bg-muted/35"} px-3 py-2 text-xs flex flex-col gap-0.5">
-                        <div class="flex items-center gap-2">
-                          <span class="badge" data-variant="${iss.severity === "error" ? "destructive" : "outline"}">${iss.type}</span>
-                          <span class="font-medium text-foreground">${escapeHtml(iss.summary)}</span>
+                      .slice(0, 8)
+                      .map((iss) => {
+                        const targetIdx = iss.cueIndexes[0];
+                        const targetCue = dramaCues.find((c) => c.index === targetIdx);
+                        const fixAction = iss.type === "时长异常" ? "planB" : "planA";
+                        const fixLabel = iss.type === "时长异常" ? "补足时长（方案 B）" : "修复冲突（方案 A）";
+                        return `
+                      <div class="rounded-lg border ${iss.severity === "error" ? "border-destructive/35 bg-destructive/5" : "border-amber-500/40 bg-amber-500/5"} px-3 py-2.5 text-xs flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="min-w-0 space-y-0.5">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="badge" data-variant="${iss.severity === "error" ? "destructive" : "outline"}">${iss.type}</span>
+                            <span class="font-medium text-foreground">${escapeHtml(iss.summary)}</span>
+                          </div>
+                          <span class="block text-[11px] text-muted-foreground">${escapeHtml(iss.detail)}</span>
                         </div>
-                        <span class="text-[11px] text-muted-foreground">${escapeHtml(iss.detail)}</span>
-                      </div>`
-                      )
+                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                          ${targetCue ? `<button
+                            type="button"
+                            hx-post="/hx/workbench/${p.id}/timeline/cue/${targetCue.index}?action=${fixAction}"
+                            hx-target="#main-view"
+                            hx-swap="innerHTML show:none"
+                            class="btn whitespace-nowrap"
+                            data-variant="primary"
+                            data-size="xs"
+                          >${fixLabel}</button>` : ""}
+                          <button
+                            type="button"
+                            hx-post="/hx/workbench/${p.id}/timeline/ignore?id=${encodeURIComponent(iss.id)}"
+                            hx-target="#main-view"
+                            hx-swap="innerHTML show:none"
+                            class="btn whitespace-nowrap"
+                            data-variant="outline"
+                            data-size="xs"
+                          >忽略此条</button>
+                          ${targetCue ? `<button
+                            type="button"
+                            hx-post="/hx/workbench/${p.id}/drama/${targetCue.id}/delete?step=insights"
+                            hx-confirm="确认永久删除第 #${String(targetCue.index).padStart(2, "0")} 条字幕「${escapeHtml(targetCue.zh.slice(0, 18))}」吗？删除后将同步重排全集编号与放映厅预览。"
+                            hx-target="#main-view"
+                            hx-swap="innerHTML show:none"
+                            class="btn whitespace-nowrap text-destructive hover:bg-destructive/10"
+                            data-variant="ghost"
+                            data-size="xs"
+                          >${icon("trash", "size-3")}删除条目</button>` : ""}
+                        </div>
+                      </div>`;
+                      })
                       .join("")}
-                    ${auditIssues.length > 6 ? `<div class="text-[11px] text-muted-foreground px-1">其余 ${auditIssues.length - 6} 处同类异常将在应用下方方案时一并处理。</div>` : ""}
-                  </div>
+                  </div>` : ""}
 
-                  <!-- Side-by-Side Concrete Solution A vs Solution B Comparison Cards -->
+                  <!-- Batch Quick-Apply Plan A / Plan B Cards -->
+                  ${(fixPlanOverlaps.length > 0 || fixPlanAll.length > 0) ? `
                   <div class="grid gap-3 @2xl:grid-cols-2">
-                    <!-- Solution A Card -->
                     <div class="rounded-lg border ${fixPlanOverlaps.length > 0 ? "border-primary/40 bg-secondary/15" : "border-border bg-muted/15 opacity-75"} overflow-hidden flex flex-col justify-between">
                       <div>
                         <div class="px-3.5 py-2.5 border-b border-border flex items-center justify-between gap-2 bg-card/80">
@@ -658,9 +863,9 @@ export function renderInsightsStep(p: ProjectData): string {
                           <span class="badge" data-variant="${fixPlanOverlaps.length > 0 ? "secondary" : "outline"}">涉及 ${fixPlanOverlaps.length} 条</span>
                         </div>
                         <p class="px-3.5 py-2 text-[11px] text-muted-foreground border-b border-border/60">
-                          只修复真实重叠（≥50ms）与多集归零问题，严格保留原单句时长，不改动短轴，最适合已对齐原片音画的工程。
+                          只修复真实重叠与多集归零问题，严格保留原单句时长，不改动短轴。
                         </p>
-                        <div class="divide-y divide-border font-mono max-h-44 overflow-y-auto bg-card/40">
+                        <div class="divide-y divide-border font-mono max-h-40 overflow-y-auto bg-card/40">
                           ${renderDiffRows(fixPlanOverlaps)}
                         </div>
                       </div>
@@ -674,11 +879,10 @@ export function renderInsightsStep(p: ProjectData): string {
                           class="btn"
                           data-variant="${fixPlanOverlaps.length > 0 ? "primary" : "outline"}"
                           data-size="xs"
-                        >${fixPlanOverlaps.length > 0 ? `应用方案 A（改 ${fixPlanOverlaps.length} 条）` : "当前无重叠冲突"}</button>
+                        >${fixPlanOverlaps.length > 0 ? `整批应用方案 A（${fixPlanOverlaps.length} 条）` : "当前无重叠冲突"}</button>
                       </div>
                     </div>
 
-                    <!-- Solution B Card -->
                     <div class="rounded-lg border ${fixPlanAll.length > 0 ? "border-border bg-card/60" : "border-border bg-muted/15 opacity-75"} overflow-hidden flex flex-col justify-between">
                       <div>
                         <div class="px-3.5 py-2.5 border-b border-border flex items-center justify-between gap-2 bg-card/80">
@@ -686,9 +890,9 @@ export function renderInsightsStep(p: ProjectData): string {
                           <span class="badge" data-variant="${fixPlanAll.length > 0 ? "secondary" : "outline"}">涉及 ${fixPlanAll.length} 条</span>
                         </div>
                         <p class="px-3.5 py-2 text-[11px] text-muted-foreground border-b border-border/60">
-                          在方案 A 基础上，额外利用后方静音空隙将 &lt;0.8s 一闪而过的极短字幕补齐至 ≥0.9s，提升竖屏外语阅读舒适度。
+                          在方案 A 基础上，额外将 &lt;0.8s 极短字幕补齐至 ≥0.9s，提升竖屏外语阅读舒适度。
                         </p>
-                        <div class="divide-y divide-border font-mono max-h-44 overflow-y-auto bg-card/40">
+                        <div class="divide-y divide-border font-mono max-h-40 overflow-y-auto bg-card/40">
                           ${renderDiffRows(fixPlanAll)}
                         </div>
                       </div>
@@ -702,44 +906,135 @@ export function renderInsightsStep(p: ProjectData): string {
                           class="btn"
                           data-variant="${fixPlanOverlaps.length === 0 && fixPlanAll.length > 0 ? "primary" : "outline"}"
                           data-size="xs"
-                        >${fixPlanAll.length > 0 ? `应用方案 B（改 ${fixPlanAll.length} 条）` : "当前无需调整"}</button>
+                        >${fixPlanAll.length > 0 ? `整批应用方案 B（${fixPlanAll.length} 条）` : "当前无需调整"}</button>
                       </div>
                     </div>
-                  </div>
+                  </div>` : ""}
+
+                  <!-- Per-Cue Mixed Selector (Pick A for some, B for others, Ignore, or Delete with Confirmation) -->
+                  ${affectedIndices.length > 0 ? `
+                  <div class="rounded-xl border border-border bg-card overflow-hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/35 px-3.5 py-2">
+                      <span class="text-xs font-semibold text-foreground">逐条混选处理（支持部分选方案 A、部分选方案 B、忽略或删除条目）</span>
+                      <span class="text-[11px] text-muted-foreground">共 ${affectedIndices.length} 条可调 · 改动实时同步放映厅</span>
+                    </div>
+                    <div class="divide-y divide-border max-h-72 overflow-y-auto">
+                      ${affectedIndices
+                        .map((idx) => {
+                          const cue = dramaCues.find((c) => c.index === idx);
+                          if (!cue) return "";
+                          const fxA = planAMap.get(idx);
+                          const fxB = planBMap.get(idx);
+                          const edited = rowHistory[idx];
+                          const relatedIssue = auditIssues.find((iss) => iss.cueIndexes.includes(idx));
+                          return `
+                          <div data-tl-cue-row="${idx}" class="px-3.5 py-2.5 flex flex-col gap-2 @2xl:flex-row @2xl:items-center @2xl:justify-between text-xs">
+                            <div class="min-w-0 space-y-0.5">
+                              <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-mono font-bold text-primary">#${String(idx).padStart(2, "0")}</span>
+                                <span class="font-medium text-foreground truncate">${escapeHtml(cue.zh)}</span>
+                                <span class="font-mono text-[10px] text-muted-foreground">${escapeHtml(cue.timecode)} (${cue.durationSec}s)</span>
+                                ${edited ? `<span class="zb-chip zb-tone-ok text-[10px]">已选${edited.plan === "planA" ? "方案 A" : "方案 B"}</span>` : ""}
+                              </div>
+                              <div class="flex flex-wrap items-center gap-2 text-[10.5px] text-muted-foreground font-mono">
+                                ${fxA ? `<span>A: ${escapeHtml(fxA.afterTimecode)} (${fxA.newDurationSec}s)</span>` : ""}
+                                ${fxB ? `<span>B: ${escapeHtml(fxB.afterTimecode)} (${fxB.newDurationSec}s)</span>` : ""}
+                                ${edited && !fxA && !fxB ? `<span>原轴: ${escapeHtml(edited.beforeTimecode)} (${edited.beforeDurationSec}s)</span>` : ""}
+                              </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                              ${fxA || edited?.plan === "planB" ? `<button
+                                type="button"
+                                hx-post="/hx/workbench/${p.id}/timeline/cue/${idx}?action=planA"
+                                hx-target="#main-view"
+                                hx-swap="innerHTML show:none"
+                                class="btn"
+                                data-variant="${edited?.plan === "planA" ? "primary" : "outline"}"
+                                data-size="xs"
+                              >方案 A</button>` : ""}
+                              ${fxB || edited?.plan === "planA" ? `<button
+                                type="button"
+                                hx-post="/hx/workbench/${p.id}/timeline/cue/${idx}?action=planB"
+                                hx-target="#main-view"
+                                hx-swap="innerHTML show:none"
+                                class="btn"
+                                data-variant="${edited?.plan === "planB" ? "primary" : "outline"}"
+                                data-size="xs"
+                              >方案 B</button>` : ""}
+                              ${edited ? `<button
+                                type="button"
+                                hx-post="/hx/workbench/${p.id}/timeline/cue/${idx}?action=restore"
+                                hx-target="#main-view"
+                                hx-swap="innerHTML show:none"
+                                class="btn"
+                                data-variant="ghost"
+                                data-size="xs"
+                              >撤回原轴</button>` : ""}
+                              ${relatedIssue ? `<button
+                                type="button"
+                                hx-post="/hx/workbench/${p.id}/timeline/ignore?id=${encodeURIComponent(relatedIssue.id)}"
+                                hx-target="#main-view"
+                                hx-swap="innerHTML show:none"
+                                class="btn"
+                                data-variant="outline"
+                                data-size="xs"
+                              >忽略</button>` : ""}
+                              <button
+                                type="button"
+                                hx-post="/hx/workbench/${p.id}/drama/${cue.id}/delete?step=insights"
+                                hx-confirm="确认永久删除第 #${String(idx).padStart(2, "0")} 条字幕「${escapeHtml(cue.zh.slice(0, 18))}」吗？删除后将从全集字幕与放映厅同步移除。"
+                                hx-target="#main-view"
+                                hx-swap="innerHTML show:none"
+                                class="btn text-muted-foreground hover:text-destructive"
+                                data-variant="ghost"
+                                data-size="xs"
+                              >${icon("trash", "size-3")}删除</button>
+                            </div>
+                          </div>`;
+                        })
+                        .join("")}
+                    </div>
+                  </div>` : ""}
                 `
             }
           </div>
         </details>
 
-        <!-- Collapsible Module 2: Character Consistency Lock -->
+        <!-- Collapsible Module 2: Character Consistency Lock (Synced with Step 01 Character Studio) -->
         <details data-drawer-id="char-bible" class="surface-card rounded-xl overflow-hidden group">
           <summary class="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 cursor-pointer select-none hover:bg-muted/30 transition-colors list-none">
             <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold text-foreground">人物设定与全集称谓一致性</span>
-              <span class="badge" data-variant="outline">共识别 ${characters.length} 位角色</span>
+              <span class="text-xs font-semibold text-foreground">人物设定、性格形象与全集称谓一致性</span>
+              <span class="badge" data-variant="outline">共 ${characters.length} 位角色（与第 1 步同步）</span>
             </div>
-            <span class="text-[11px] text-muted-foreground">展开锁定角色 ${langMeta.short} 译名与口吻</span>
+            <span class="text-[11px] text-muted-foreground">展开编辑角色 ${langMeta.short} 译名、性格、形象与口吻</span>
           </summary>
           <div class="border-t border-border p-4 space-y-2.5">
-            <p class="text-[11px] text-muted-foreground">锁定角色译名与说话口吻后，AI 精译整集字幕时将严格保持同一人物称谓与语气一致，不漂移。</p>
+            <p class="text-[11px] text-muted-foreground">此处与第 01 步角色设定双向同步；修改性格、形象或固定译名后，离线工作台各步骤将保持完全一致。</p>
             <div class="divide-y divide-border rounded-lg border border-border overflow-hidden">
               ${characters
                 .map(
                   (ch) => `
                 <form
-                  hx-post="/hx/workbench/${p.id}/characters/save"
+                  hx-post="/hx/workbench/${p.id}/characters/save?step=insights"
                   hx-target="#main-view"
                   hx-swap="innerHTML show:none"
-                  class="p-2.5 grid gap-2 sm:grid-cols-12 items-center bg-card text-xs"
+                  class="p-3 space-y-2 bg-card text-xs"
                 >
                   <input type="hidden" name="speaker" value="${escapeHtml(ch.speaker)}" />
-                  <div class="sm:col-span-3 flex items-center gap-1.5 min-w-0">
-                    <span class="font-medium text-foreground truncate">${escapeHtml(ch.speaker)}</span>
-                    <span class="text-[10px] text-muted-foreground shrink-0">${ch.lineCount}句</span>
+                  <div class="grid gap-2 sm:grid-cols-12 items-center">
+                    <div class="sm:col-span-3 flex items-center gap-1.5 min-w-0">
+                      <span class="font-semibold text-foreground truncate">${escapeHtml(ch.speaker)}</span>
+                      <span class="text-[10px] text-muted-foreground shrink-0">${ch.lineCount}句</span>
+                    </div>
+                    <input name="targetName" type="text" value="${escapeHtml(ch.targetName)}" placeholder="${langMeta.short}固定译名" class="input h-7 sm:col-span-3 text-xs" />
+                    <input name="voiceStyle" type="text" value="${escapeHtml(ch.voiceStyle)}" placeholder="角色口吻" class="input h-7 sm:col-span-4 text-xs" />
+                    <button type="submit" class="btn sm:col-span-2 justify-center" data-variant="outline" data-size="xs">保存同步</button>
                   </div>
-                  <input name="targetName" type="text" value="${escapeHtml(ch.targetName)}" placeholder="${langMeta.short}固定译名" class="input h-7 sm:col-span-3 text-xs" />
-                  <input name="voiceStyle" type="text" value="${escapeHtml(ch.voiceStyle)}" placeholder="角色口吻（如：冷峻/尖酸/礼貌）" class="input h-7 sm:col-span-4 text-xs" />
-                  <button type="submit" class="btn sm:col-span-2 justify-center" data-variant="outline" data-size="xs">锁定</button>
+                  <div class="grid gap-2 sm:grid-cols-2">
+                    <input name="personality" type="text" value="${escapeHtml(ch.personality ?? "")}" placeholder="性格设定" class="input h-7 text-xs" />
+                    <input name="appearance" type="text" value="${escapeHtml(ch.appearance ?? "")}" placeholder="形象造型" class="input h-7 text-xs" />
+                  </div>
                 </form>`
                 )
                 .join("")}
@@ -818,6 +1113,7 @@ export function renderInsightsStep(p: ProjectData): string {
                 <button
                   type="button"
                   hx-post="/hx/workbench/${p.id}/insights/${ins.id}/delete"
+                  hx-confirm="确认删除转译规则「${escapeHtml(ins.term)}」吗？删除后将不再应用到后续字幕转译。"
                   hx-target="#main-view"
                   hx-swap="innerHTML show:none"
                   class="btn text-muted-foreground hover:text-destructive"
@@ -1166,7 +1462,8 @@ export function renderDramaContent(p: ProjectData): string {
                     <button type="submit" class="btn" data-variant="outline" data-size="xs">保存</button>
                     <button
                       type="button"
-                      hx-post="/hx/workbench/${p.id}/drama/${c.id}/delete"
+                      hx-post="/hx/workbench/${p.id}/drama/${c.id}/delete?step=content"
+                      hx-confirm="确认永久删除第 #${String(c.index).padStart(2, "0")} 条字幕吗？删除后将同步重排编号。"
                       hx-target="#main-view"
                       hx-swap="innerHTML"
                       onclick="event.stopPropagation()"
@@ -1276,7 +1573,7 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
     const grounded = isRealZhihuPost(f.zhihuUrl);
 
     return `
-      <article class="zb-ev-card ${tone}">
+      <article class="zb-ev-card ${tone}" ${resolvedItem ? "" : 'data-finding-open="1"'}>
         <div class="zb-ev-card-head">
           <div class="flex min-w-0 flex-wrap items-center gap-2">
             <span class="zb-chip"${isBlocker ? ' style="background:var(--danger);color:#fff"' : ""}>${icon(isBlocker ? "alert" : resolvedItem ? "check" : "shield", "size-3")}<span>${statusLabel}</span></span>
@@ -1313,7 +1610,7 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
           </div>
 
           <div class="zb-ev-step is-fix">
-            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>${example ? "词库示例 · 仅记录处理方向，不替换整句" : "选择处理方案"}（${escapeHtml(langMeta.short)}）</span></div>
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>${example ? "词库示例 · 仅记录处理方向，不替换整句" : "选择处理方案（支持随时切换，字幕与预览实时更新）"}（${escapeHtml(langMeta.short)}）</span></div>
             <div class="mt-1.5 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
               ${f.options
                 .map((opt) => {

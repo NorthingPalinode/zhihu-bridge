@@ -19,7 +19,6 @@ import { copyVisible } from "./ui/copyVisible";
 import { mountAiAssistant } from "./ui/assistant";
 import { parseProductFiles, PRODUCT_FILE_ACCEPT } from "./product/fileParser";
 import { refreshProductInsights } from "./product/insights";
-import { productBlockers } from "./product/compliance";
 import { assembleProductCopy } from "./product/generator";
 import {
   cutoutCurrentProductImage,
@@ -36,7 +35,6 @@ import {
   runRedTeamForProject,
   runZhihuConsensusForProject,
 } from "./product/ecosystem";
-import { confirmProductRisk } from "./product/step3View";
 import { downloadBlob, handleProductExportAction } from "./product/export";
 import { inlinePosterAssets, posterPdf, posterPng } from "./product/posterPro";
 import { generateAiPoster, saveAiPosterText } from "./product/aiPoster";
@@ -67,7 +65,8 @@ declare global {
     zbReconcileZhihu: (projectId: string, findingId: string) => void;
     zbReconcileLaw: (projectId: string, findingId: string) => void;
     zbReconcileGuideDismiss: () => void;
-    zbAdvanceStep: (projectId: string, nextStep: StepKey) => Promise<void>;
+    zbAdvanceStep: (projectId: string, nextStep: StepKey, currentStep?: StepKey) => Promise<void>;
+    zbConfirm: (title: string, message: string, confirmLabel?: string) => Promise<boolean>;
     zbRescanWithAi: (projectId: string, reviewTab: ReviewTab) => Promise<void>;
     zbUploadProductImage: (projectId: string, input: HTMLInputElement) => Promise<void>;
     zbGenerateHeroImage: (projectId: string, step: StepKey, reviewTab: ReviewTab) => Promise<void>;
@@ -113,6 +112,53 @@ function showToast(msg: string): void {
 }
 
 window.zbToast = showToast;
+
+window.zbConfirm = (title: string, message: string, confirmLabel = "确认删除"): Promise<boolean> => {
+  if (typeof HTMLDialogElement === "undefined" || !HTMLDialogElement.prototype.showModal) {
+    return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+  }
+  const existing = document.getElementById("zb-confirm-dialog");
+  if (existing) existing.remove();
+  const dialog = document.createElement("dialog");
+  dialog.id = "zb-confirm-dialog";
+  dialog.setAttribute("aria-labelledby", "zb-confirm-title");
+  dialog.className = "m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-xl backdrop:bg-black/45 backdrop:backdrop-blur-[2px]";
+  dialog.innerHTML = `
+    <div class="space-y-2">
+      <h2 id="zb-confirm-title" class="text-base font-bold text-foreground">${escapeHtml(title)}</h2>
+      <p class="text-xs leading-relaxed text-muted-foreground">${escapeHtml(message)}</p>
+    </div>
+    <form method="dialog" class="mt-5 flex flex-wrap justify-end gap-2">
+      <button type="submit" value="cancel" autofocus class="btn" data-variant="outline" data-size="sm">取消</button>
+      <button type="submit" value="confirm" class="btn bg-destructive text-white hover:opacity-90" data-size="sm">${escapeHtml(confirmLabel)}</button>
+    </form>`;
+  document.body.append(dialog);
+  return new Promise((resolve) => {
+    dialog.addEventListener(
+      "close",
+      () => {
+        resolve(dialog.returnValue === "confirm");
+        dialog.remove();
+      },
+      { once: true }
+    );
+    dialog.showModal();
+  });
+};
+
+// Intercept every HTMX hx-confirm across the app with our crisp custom confirmation dialog
+document.addEventListener("htmx:confirm", (event) => {
+  const detail = (event as CustomEvent<{ question?: string; issueRequest: (skipConfirmation?: boolean) => void }>).detail;
+  if (!detail?.question) return;
+  event.preventDefault();
+  const isReset = /重置/.test(detail.question);
+  const isUndo = /撤销/.test(detail.question);
+  const title = isReset ? "确认重置示例数据" : isUndo ? "确认撤销修改" : "确认删除操作";
+  const label = isReset ? "确认重置" : isUndo ? "确认撤销" : "确认删除";
+  void window.zbConfirm(title, detail.question, label).then((ok) => {
+    if (ok) detail.issueRequest(true);
+  });
+});
 window.zbCopyPreview = review => void copyVisible("export-preview",review ? "已复制审阅内容，仍有交付冲突。" : "已复制导出内容。");
 installAutoRiskScan();
 installDramaShowcase();
@@ -593,39 +639,39 @@ window.zbCreateProject = async (event: Event, form: HTMLFormElement) => {
 
   const loaderCfg = isGate
     ? {
-        title: "正在解析《豪门认亲：别动我保洁养母》剧本与视频素材…",
-        subtitle: "短剧出海工作台 · 剧本与视频轨初始化",
+        title: "正在解析短剧剧本与视频素材…",
+        subtitle: "短剧出海工作台 · 素材解析与设定整理",
         stages: [
-          "解析 46 句中文字幕时间轴与跨集剧情大纲",
-          "绑定中式原片视频轨（01:59）并抽取 10 组场景关键帧",
-          "提炼核心人物关系、#23→#37→#38 伏笔链与不可改设定",
-          "装配 01 资料与设定核验工作台",
+          "解析原始字幕时间轴与剧情大纲",
+          "绑定原片视频轨并抽取场景关键帧",
+          "梳理人物关系、身份设定与剧情主线",
+          "装配资料与设定核验工作台",
         ],
         minStepMs: 740,
       }
     : isDingtalk
       ? {
-          title: "正在解析钉钉 DingTalk A1 原始素材与待审推广初稿…",
-          subtitle: "产品出海工作台 · 官方原件与初稿逐句对账",
+          title: "正在解析产品原始素材与待审文案…",
+          subtitle: "产品出海工作台 · 官方原件与初稿对账",
           stages: [
-            "读取钉钉官方硬件参数表、快速了解与北美待审推广初稿",
-            "执行数值对账：识别连续录音（100h vs 45h）与存储（64GB vs 32GB）冲突",
-            "隔离无依据绝对化宣称（全球最强 / 秒杀 Plaud / 永不泄露）",
-            "载入官方产品图并装配 01 事实核验与实时海报预览",
+            "读取已提交的原始产品文档与宣传文案",
+            "比对核心规格口径并识别潜在冲突",
+            "筛查未证实宣称与目标市场合规风险",
+            "载入产品视觉素材并装配核验工作台",
           ],
           minStepMs: 740,
         }
       : scenario === "drama"
         ? {
-            title: `正在解析短剧《${name}》字幕与核心设定…`,
+            title: `正在解析短剧《${name}》素材与设定…`,
             subtitle: "短剧出海工作台 · 素材解析引擎",
-            stages: ["读取上传字幕 / 剧本文本并拆句校验时间码", "提取角色称谓与核心冲突设定", "装配 01 资料与设定核验清单"],
+            stages: ["读取上传字幕与剧本文本并校验时间码", "提取角色关系与核心剧情设定", "装配资料与设定核验清单"],
             minStepMs: 600,
           }
         : {
             title: `正在解析「${name}」原始产品素材…`,
             subtitle: "产品出海工作台 · 规格提取与对账引擎",
-            stages: ["读取已上传原始文档与推广文案", "提取可核验规格参数并检查口径冲突", "装配 01 事实核验与实时矢量海报底座"],
+            stages: ["读取已上传原始文档与推广文案", "提取可核验规格参数并检查口径冲突", "装配事实核验与实时海报工作台"],
             minStepMs: 600,
           };
 
@@ -667,12 +713,25 @@ window.zbCreateProject = async (event: Event, form: HTMLFormElement) => {
   );
 };
 
-// Smooth AI Step Progression (with optional lightweight Gemini/OpenAI call)
-window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
+// Smooth AI Step Progression with Strict Step-Gate Enforcement & Non-Spoiler Stage Copy
+window.zbAdvanceStep = async (projectId: string, nextStep: StepKey, currentStep?: StepKey) => {
   const p = store.get(projectId);
-  if (p.scenario === "product" && nextStep === "content") {
-    const blockers = productBlockers(p).length;
-    if (blockers && !(await confirmProductRisk(blockers))) return;
+  const stepOrder: StepKey[] = ["materials", "insights", "review", "content"];
+  const activeStep: StepKey =
+    currentStep ?? stepOrder[Math.max(0, stepOrder.indexOf(nextStep) - 1)] ?? "materials";
+  const blocker = store.getStepBlockers(p, activeStep);
+  if (blocker.blocked) {
+    showToast(blocker.reason);
+    if (blocker.focusSelector) {
+      const targetEl = document.querySelector<HTMLElement>(blocker.focusSelector);
+      if (targetEl) {
+        if (targetEl instanceof HTMLDetailsElement) targetEl.open = true;
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        targetEl.classList.add("ring-2", "ring-destructive", "ring-offset-2");
+        window.setTimeout(() => targetEl.classList.remove("ring-2", "ring-destructive", "ring-offset-2"), 2000);
+      }
+    }
+    return;
   }
   const isGate = p.id === GATE;
   const isDingtalk = p.id === "dingtalk-a1";
@@ -684,26 +743,26 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
     },
     insights: isGate
       ? {
-          title: "正在分析知乎短剧出海语境与时间轴体检…",
-          subtitle: "知乎跨文化语境转译 · 46 句对白体检",
+          title: "正在分析知乎跨文化语境与时间轴…",
+          subtitle: "知乎跨文化语境转译",
           stages: [
-            "汇总已核验人物设定与 46 句中式原片台词",
-            "检索知乎短剧出海高赞讨论（全家福 / 后门 / 林家姓氏）",
-            "执行全集时间轴健康体检与人物称谓一致性锁定",
-            "生成本地化转译策略与知乎原帖线索卡",
+            "汇总已核验人物设定与原片台词",
+            "检索知乎短剧出海相关语境讨论",
+            "执行字幕时间轴健康体检与角色称谓整理",
+            "生成本地化转译策略与原帖线索",
           ],
           minStepMs: 660,
         }
       : isDingtalk
         ? {
-            title: "正在检索知乎跨文化语境（钉钉 DingTalk A1）…",
-            subtitle: "知乎社区共识 · 北美硬件出海避坑库",
+            title: "正在分析知乎跨文化语境…",
+            subtitle: "知乎社区共识 · 出海语境转译",
             stages: [
-              "汇总已拍板硬件参数（45h 录音 / 60 天待机 / 64GB·32GB）",
-              "检索知乎「美国录音双方同意法」与「AI 招聘合规」高赞讨论",
-              "生成「无感记录 / 候选人性格洞察 / 核武器级装备」四段证据卡",
+              "汇总已确认的产品事实与原始资料",
+              "按核心术语检索知乎出海实操讨论",
+              "生成本地化转译策略与证据卡",
             ],
-            minStepMs: 720,
+            minStepMs: 700,
           }
         : {
             title: "正在分析知乎跨文化语境…",
@@ -714,62 +773,45 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
             ],
             minStepMs: 620,
           },
-    review: isGate
-      ? {
-          title: `正在执行 ${MARKET_META[p.market].short} 双引擎法规与礼节排查…`,
-          subtitle: "北美 TikTok / ReelShort 平台与文化冲突体检",
-          stages: [
-            "加载北美平台投放红线与片尾收费披露规范",
-            "执行 5 维文化礼节与价值观 DEI 扫描",
-            "定位 EP08 字幕 #26 父亲逼女儿表态冲突并生成双改写方案",
-          ],
-          minStepMs: 680,
-        }
-      : isDingtalk
-        ? {
-            title: `正在执行 ${MARKET_META[p.market].short} 双引擎合规排查…`,
-            subtitle: "美国 FTC 255 · 加州刑法典 §632 · EEOC 合规守门",
-            stages: [
-              "加载美国 FTC 255、录音双方同意法与 AI 招聘监管条款",
-              "对标原始硬件参数表执行数值守门与 5 维礼节扫描",
-              "生成可一键应用的合规改写与州级免责脚注方案",
-            ],
-            minStepMs: 700,
-          }
-        : {
-            title: `正在执行 ${MARKET_META[p.market].short} 双引擎合规排查…`,
-            stages: [`加载 ${MARKET_META[p.market].short} 当地广告法条款`, "执行 5 维礼节与风俗禁忌扫描", "生成可一键应用的改写方案"],
-            minStepMs: 640,
-          },
+    review: {
+      title: `正在执行 ${MARKET_META[p.market].short} 合规与礼节排查…`,
+      subtitle: p.scenario === "drama" ? "平台规范与文化语境双引擎体检" : "广告法规与当地礼节双引擎体检",
+      stages: [
+        `加载 ${MARKET_META[p.market].short} 目标市场监管与平台规则`,
+        "扫描文案与台词中的合规红线及文化礼节风险",
+        "整理待处理项并生成可选改写方案",
+      ],
+      minStepMs: 680,
+    },
     content: isGate
       ? {
-          title: "正在生成《豪门认亲》中美双版成片与翻拍工作台…",
-          subtitle: "场景改编 · 双片视频合成与因果链校验",
+          title: "正在生成场景改编与双语成片工作台…",
+          subtitle: "场景改编 · 字幕与双版成片同步",
           stages: [
-            "应用已启用的知乎语境转译规则与第 3 步改法",
-            "生成 46 句美式本地化台词并校验 CPS 语速与 #23→#37→#38 伏笔链",
-            "合成美式翻拍版成片（us.mp4）并与中式原片（cn.mp4）对齐双轨时码",
-            "装配中美成片放映厅、原片译制与海外翻拍三模式工作台",
+            "应用已启用的知乎转译规则与排查方案",
+            "优化目标语台词节奏、读速与前后伏笔衔接",
+            "同步双版视频轨道与逐句时间轴",
+            "装配成片放映厅与场景改编工作台",
           ],
-          minStepMs: 820,
+          minStepMs: 800,
         }
       : isDingtalk
         ? {
-            title: "正在生成 DingTalk A1 英文广告文案与商业海报…",
-            subtitle: "成稿守门 · 官方产品图与高清多画幅渲染",
+            title: "正在生成英文广告文案与商业海报…",
+            subtitle: "成稿守门 · 多画幅海报实时渲染",
             stages: [
-              "融合已拍板硬件规格、知乎转译规则与北美合规改写",
-              "撰写合规英文主标题、三核心卖点与录音同意免责脚注",
-              "载入官方旗舰版产品图并渲染 4:5 / 1:1 / 16:9 高清商业海报",
-              "执行实时风控守门并解锁多格式交付包导出",
+              "融合已核验规格事实、知乎转译与合规改写方案",
+              "生成目标市场英文广告文案与免责声明",
+              "载入产品视觉素材并渲染多画幅商业海报",
+              "执行成稿风控守门并准备交付包",
             ],
-            minStepMs: 780,
+            minStepMs: 760,
           }
         : {
-            title: p.scenario === "drama" ? "正在生成海外双语 SRT 字幕与 9:16 视频示意图…" : "正在生成英文广告文案与海报…",
+            title: p.scenario === "drama" ? "正在生成海外双语字幕与放映厅预览…" : "正在生成英文广告文案与海报…",
             stages:
               p.scenario === "drama"
-                ? ["应用启用中的知乎语境规则与第 3 步改法", "优化海外台词节奏与 CPS 语速", "同步生成 / 匹配 9:16 放映厅视频示意图"]
+                ? ["应用启用中的知乎语境规则与排查方案", "优化海外台词节奏与字幕读速", "同步匹配竖屏放映厅场景预览"]
                 : ["融合已确认事实与转译规则", "撰写目标市场英文广告文案", "实时渲染高清宣传海报"],
             minStepMs: 700,
           },
@@ -860,8 +902,8 @@ window.zbRescanWithAi = async (projectId: string, reviewTab: ReviewTab) => {
   const p = store.get(projectId);
   let aiCount = 0;
   await runWithAiTransition(
-    `正在调用 AI 按 ${MARKET_META[p.market].short} 规则深度重扫…`,
-    ["读取当前最新文案与字幕", "调用 AI 校验当地法规与平台红线", "更新 5 维礼节习俗排查清单"],
+    `正在按 ${MARKET_META[p.market].short} 规则重新扫描当前内容…`,
+    ["读取当前最新文案与字幕", "校验目标市场法规与平台要求", "更新礼节与风俗排查清单"],
     async () => {
       if (p.scenario === "drama" && hasLiveLlm()) {
         const res = await runDramaRiskScan(projectId);

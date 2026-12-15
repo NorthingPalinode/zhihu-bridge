@@ -35,7 +35,7 @@ function findingCard(p: ProjectData, finding: Finding, tab: ReviewTab): string {
   const linkUrl = productFindingLink(p, finding);
   const citeLabel = finding.zhihuCite?.trim() || (tab === "adlaw" ? "查看知乎合规检索" : "查看知乎礼节检索");
   const isPost = Boolean(finding.zhihuUrl && /zhihu\.com\/(question|p\/|answer|zvideo)|zhuanlan\.zhihu\.com/.test(finding.zhihuUrl) && !/\/search\?/.test(finding.zhihuUrl));
-  return `<article class="zb-ev-card ${tone}">
+  return `<article ${blocker ? 'data-finding-blocker="1"' : ""} class="zb-ev-card ${tone}">
     <div class="zb-ev-card-head">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
         <span class="zb-chip"${blocker ? ' style="background:var(--danger);color:#fff"' : ""}>${icon(blocker ? "alert" : done ? "check" : "shield", "size-3")}<span>${status}</span></span>
@@ -66,7 +66,7 @@ function findingCard(p: ProjectData, finding: Finding, tab: ReviewTab): string {
       </div>
 
       <div class="zb-ev-step is-fix">
-        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 选择合规处理方案</span></div>
+        <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 选择合规处理方案（支持随时切换，海报实时更新）</span></div>
         <div class="mt-1.5 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
           ${finding.options.map((option) => {
             const checked = finding.selectedOption === option.id;
