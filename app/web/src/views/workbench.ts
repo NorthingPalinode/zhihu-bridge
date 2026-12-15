@@ -214,7 +214,7 @@ export function renderWorkbench(
         </div>
         <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
           ${modes}
-          ${drama&&!studioView?`<button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="/hx/workbench/${p.id}/${remakeRoute(p.id)}" hx-target="#main-view"><span class="max-sm:hidden">海外</span>翻拍</button>`:""}
+          ${drama&&!studioView&&store.isStepUnlocked(p,"content")?`<button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="/hx/workbench/${p.id}/${remakeRoute(p.id)}" hx-target="#main-view"><span class="max-sm:hidden">海外</span>翻拍</button>`:""}
           ${p.scenario === "drama" ? `<button type="button" class="btn" data-variant="outline" data-size="sm" data-assistant-trigger aria-controls="zb-assistant-panel" aria-expanded="false" aria-label="AI 小助手" title="AI 小助手">${icon("sparkles","size-4")} <span class="max-lg:hidden">小助手</span></button>` : ""}
           ${hasRightPanel ? p.scenario === "drama" ? `<button type="button" class="btn" data-size="sm" data-variant="outline" data-right-panel-toggle aria-controls="workspace-right-panel" aria-expanded="false">
               <span data-right-panel-label class="max-sm:sr-only">展开预览</span><span aria-hidden="true" class="sm:hidden">预览</span>

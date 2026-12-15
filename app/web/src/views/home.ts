@@ -21,9 +21,9 @@ function renderStepPills(p: ProjectData): string {
     <div class="flex flex-wrap items-center gap-1">
       ${STEP_LABELS.map(([key, label]) => {
         const unlocked = store.isStepUnlocked(p, key);
-        if (p.id===GATE) {
-          const done=key==="review"?store.openCount(p)===0:key!=="content";
-          return `<button type="button" class="zb-chip zb-chip-mono cursor-pointer hover:underline ${done?"zb-tone-ok":"zb-tone-info"}" hx-get="/hx/workbench/${p.id}/${stepRoute(p,key)}" hx-target="#main-view">${done?icon("check","size-2.5"):""}${key==="content"?"04 场景改编":label}</button>`;
+        if (p.id === GATE && unlocked) {
+          const done = key === "review" ? store.openCount(p) === 0 : key !== "content";
+          return `<button type="button" class="zb-chip zb-chip-mono cursor-pointer hover:underline ${done ? "zb-tone-ok" : "zb-tone-info"}" hx-get="/hx/workbench/${p.id}/${stepRoute(p, key)}" hx-target="#main-view">${done ? icon("check", "size-2.5") : ""}${key === "content" ? "04 场景改编" : label}</button>`;
         }
         return `<span class="zb-chip zb-chip-mono ${unlocked ? "zb-tone-ok" : "zb-tone-neutral"}">${unlocked ? icon("check", "size-2.5") : icon("lock", "size-2.5")}<span>${label}</span></span>`;
       }).join("")}
@@ -80,7 +80,8 @@ function dramaThumb(p: ProjectData): string {
 function projectCard(p: ProjectData, featured = false): string {
   const pct = store.progressPct(p);
   const open = store.openCount(p);
-  const targetStep = featured ? "films" : stepRoute(p,nextResumeStep(p));
+  const gateReady = featured && store.isStepUnlocked(p, "content");
+  const targetStep = gateReady ? "films" : stepRoute(p, nextResumeStep(p));
   const go = `hx-get="/hx/workbench/${p.id}/${targetStep}" hx-target="#main-view" hx-swap="innerHTML"`;
   return `
     <article class="${featured ? "zb-featured-drama " : ""}surface-card zb-lift group flex min-w-0 flex-col overflow-hidden rounded-2xl">
@@ -107,7 +108,7 @@ function projectCard(p: ProjectData, featured = false): string {
         </div>
         <div class="flex items-center justify-between gap-2 border-t border-border pt-3">
           <div class="flex items-center gap-1.5">
-            ${featured?`<button type="button" class="btn" data-variant="primary" data-size="sm" hx-get="/hx/workbench/${p.id}/films" hx-target="#main-view">中美成片 ${icon("arrowRight","size-3.5")}</button><button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="/hx/workbench/${p.id}/remake" hx-target="#main-view">翻拍拆解</button>`:`<button type="button" ${go} class="btn" data-variant="outline" data-size="sm">
+            ${gateReady?`<button type="button" class="btn" data-variant="primary" data-size="sm" hx-get="/hx/workbench/${p.id}/films" hx-target="#main-view">中美成片 ${icon("arrowRight","size-3.5")}</button><button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="/hx/workbench/${p.id}/remake" hx-target="#main-view">翻拍拆解</button>`:`<button type="button" ${go} class="btn" data-variant="outline" data-size="sm">
               <span>进入工作台</span>
               ${icon("arrowRight", "size-3.5")}
             </button>`}

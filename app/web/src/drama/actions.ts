@@ -723,6 +723,10 @@ window.zbApplyDramaSample = (presetId: string) => {
   setVal("proj-lang", preset.targetLang);
   setVal("proj-platform", preset.platform);
   setVal("proj-tone", preset.tone);
+  setVal("proj-mock-preset", "");
+  document.querySelectorAll<HTMLButtonElement>("[data-featured-preset]").forEach((btn) => {
+    btn.classList.remove("border-primary", "ring-2", "ring-primary/35", "bg-secondary/45");
+  });
 
   const hidden = document.getElementById("proj-files-json") as HTMLInputElement | null;
   if (hidden) hidden.value = JSON.stringify(preset.files);

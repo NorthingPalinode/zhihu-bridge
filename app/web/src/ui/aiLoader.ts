@@ -6,6 +6,13 @@ export interface LoaderStage {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+export interface AiTransitionOptions {
+  /** Minimum ms spent displaying each visual stage so multi-step progress is clearly readable. */
+  minStepMs?: number;
+  /** Optional subtitle override below the loader title. */
+  subtitle?: string;
+}
+
 /**
  * Restrained Zhihu-Blue AI Processing Overlay.
  * Runs smooth visual stages while awaiting an optional lightweight AI API call.
@@ -13,12 +20,13 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function runWithAiTransition<T>(
   title: string,
   stages: string[],
-  work: () => Promise<T>
+  work: () => Promise<T>,
+  opts?: AiTransitionOptions
 ): Promise<T> {
   const root = document.getElementById("ai-loader-root");
   if (!root) return work();
 
-  const engine = activeEngineLabel();
+  const engine = opts?.subtitle || activeEngineLabel();
   const start = performance.now();
 
   root.innerHTML = `
@@ -91,11 +99,11 @@ export async function runWithAiTransition<T>(
   // Run actual async work in parallel with refined staged visual pacing; always clear overlay on throw
   const workPromise = work();
   workPromise.catch(() => {});
-  const stepMs = Math.max(260, Math.round(840 / Math.max(stages.length, 1)));
+  const stepMs = Math.max(opts?.minStepMs ?? 260, Math.round(840 / Math.max(stages.length, 1)));
 
   try {
     for (let i = 0; i < stages.length; i++) {
-      setStage(i, Math.min(88, Math.round(((i + 0.5) / stages.length) * 85) + 10));
+      setStage(i, Math.min(92, Math.round(((i + 0.65) / stages.length) * 82) + 12));
       await wait(stepMs);
     }
 
@@ -104,7 +112,7 @@ export async function runWithAiTransition<T>(
 
     // Brief completion beat so user sees 100% checkmarks
     const elapsed = performance.now() - start;
-    await wait(elapsed < 700 ? 220 : 140);
+    await wait(opts?.minStepMs ? 360 : elapsed < 700 ? 220 : 140);
 
     const overlay = document.getElementById("ai-loader-overlay");
     if (overlay) {

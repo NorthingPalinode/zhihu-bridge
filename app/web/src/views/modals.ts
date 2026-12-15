@@ -44,14 +44,13 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
     "选择项目类型，上传文件或直接粘贴内容。",
     `
       <form
-        hx-post="/hx/projects/create"
-        hx-target="#main-view"
-        hx-swap="innerHTML"
+        onsubmit="window.zbCreateProject?.(event, this); return false;"
         class="space-y-4"
       >
+        <input id="proj-mock-preset" type="hidden" name="mockPreset" value="" />
         <div class="space-y-1.5">
           <label for="proj-name" class="text-xs font-medium text-foreground">项目名称</label>
-          <input id="proj-name" name="name" type="text" required placeholder="${defaultScenario === "drama" ? "例如：《逆袭千金》第 2 集" : "例如：DJI Osmo Action 5 Pro 北美投放"}" class="input w-full" />
+          <input id="proj-name" name="name" type="text" required placeholder="${defaultScenario === "drama" ? "例如：《豪门认亲：别动我保洁养母》" : "例如：钉钉 DingTalk A1 · AI 录音卡首次出海北美"}" class="input w-full" />
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
@@ -61,7 +60,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
               id="proj-scenario"
               name="scenario"
               class="select w-full"
-              onchange="var t=document.getElementById('proj-text'),d=document.getElementById('proj-draft-section'),p=document.getElementById('proj-evidence-picks'),s=document.getElementById('proj-drama-samples'); if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '可补充粘贴原始产品参数、研发说明或知乎评测长文（留空亦可仅靠上方上传的文件）'; if(d) d.classList.toggle('hidden', this.value==='drama'); if(p) p.classList.toggle('hidden', this.value==='drama'); if(s) s.classList.toggle('hidden', this.value!=='drama'); window.zbChangeUploadScenario?.(this);"
+              onchange="var t=document.getElementById('proj-text'),d=document.getElementById('proj-draft-section'),p=document.getElementById('proj-evidence-picks'),s=document.getElementById('proj-drama-samples'),df=document.getElementById('proj-drama-featured'),pf=document.getElementById('proj-product-samples'),mp=document.getElementById('proj-mock-preset'); if(mp) mp.value=''; if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '可补充粘贴原始产品参数、研发说明或知乎评测长文（留空亦可仅靠上方上传的文件）'; if(d) d.classList.toggle('hidden', this.value==='drama'); if(p) p.classList.toggle('hidden', this.value==='drama'); if(s) s.classList.toggle('hidden', this.value!=='drama'); if(df) df.classList.toggle('hidden', this.value!=='drama'); if(pf) pf.classList.toggle('hidden', this.value==='drama'); window.zbChangeUploadScenario?.(this);"
             >
               <option value="drama" ${!isProduct ? "selected" : ""}>${SCENARIO_META.drama.label}</option>
               <option value="product" ${isProduct ? "selected" : ""}>${SCENARIO_META.product.label}</option>
@@ -97,7 +96,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
             </select>
           </label>
           <div class="sm:col-span-3 grid gap-2 text-xs leading-relaxed text-muted-foreground">
-            <label>制作阶段<select name="productionStage" class="select w-full">${stageOptions()}</select></label>
+            <label>制作阶段<select id="proj-stage" name="productionStage" class="select w-full">${stageOptions()}</select></label>
             <label class="flex items-start gap-2"><input class="mt-0.5" name="dramaSync" type="checkbox" value="yes">
               <span>同步到当前工作台后端。默认仅存此浏览器，清理浏览器数据会丢失本地项目。</span></label>
             ${hasLiveLlm() ? `<label class="flex items-start gap-2"><input class="mt-0.5" name="automaticDrama" type="checkbox" value="yes">
@@ -105,9 +104,49 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
           </div>
         </fieldset>
 
+        <!-- Featured Live Demo Pack: Drama (《豪门认亲：别动我保洁养母》 with mock bilingual video tracks) -->
+        <div id="proj-drama-featured" class="${isProduct ? "hidden" : ""} rounded-xl border border-primary/35 bg-[var(--info-soft)]/55 p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">${icon("sparkles", "size-3.5 text-primary")}<span>主推演示素材 · 含中美双版成片视频（Mock 素材）</span></span>
+            <span class="zb-chip zb-tone-info text-[10px]">北美 US · 46 句 + 双片视频</span>
+          </div>
+          <button
+            type="button"
+            data-featured-preset="gate"
+            onclick="window.zbApplyGateDramaPreset?.()"
+            class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-primary/30 bg-card px-3 py-2.5 text-left transition-all hover:border-primary hover:bg-secondary/35"
+          >
+            <div class="min-w-0 space-y-0.5">
+              <div class="text-xs font-bold text-foreground">《豪门认亲：别动我保洁养母》EP08 · 正门揭牌</div>
+              <div class="text-[11px] text-muted-foreground leading-snug">一键载入 46 句原片 SRT、跨集大纲与中式原片视频轨（01:59），一步步动画演示四步工作流与中美成片交付。</div>
+            </div>
+            <span class="btn shrink-0" data-variant="primary" data-size="xs">一键载入</span>
+          </button>
+        </div>
+
+        <!-- Featured Live Demo Pack: Product (钉钉 DingTalk A1 original materials) -->
+        <div id="proj-product-samples" class="${isProduct ? "" : "hidden"} rounded-xl border border-primary/35 bg-[var(--info-soft)]/55 p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">${icon("sparkles", "size-3.5 text-primary")}<span>主推演示素材 · 原始官方文件 + 待审北美初稿</span></span>
+            <span class="zb-chip zb-tone-info text-[10px]">北美 US · 3 份原始文件</span>
+          </div>
+          <button
+            type="button"
+            data-featured-preset="dingtalk-a1"
+            onclick="window.zbApplyDingtalkPreset?.()"
+            class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-primary/30 bg-card px-3 py-2.5 text-left transition-all hover:border-primary hover:bg-secondary/35"
+          >
+            <div class="min-w-0 space-y-0.5">
+              <div class="text-xs font-bold text-foreground">钉钉 DingTalk A1 · AI 录音卡首次出海北美</div>
+              <div class="text-[11px] text-muted-foreground leading-snug">一键载入官方硬件参数表、快速了解与待审北美推广初稿（对应 product_materials/DingTalk_A1/），动画演示从新建到海报交付全流程。</div>
+            </div>
+            <span class="btn shrink-0" data-variant="primary" data-size="xs">一键载入</span>
+          </button>
+        </div>
+
         <!-- Built-in Real SRT Sample Packs for Judges (Drama only) -->
         <details id="proj-drama-samples" class="${isProduct ? "hidden" : ""} space-y-2 rounded-xl border border-primary/25 bg-secondary/25 p-3">
-          <summary class="cursor-pointer text-sm font-medium">没有剧本？从 ${DRAMA_SAMPLE_PRESETS.length} 组 SRT 示例中选择</summary>
+          <summary class="cursor-pointer text-sm font-medium">更多剧本样例：从 ${DRAMA_SAMPLE_PRESETS.length} 组 SRT 示例中选择</summary>
           <div class="grid gap-1.5 sm:grid-cols-2">
             ${DRAMA_SAMPLE_PRESETS.map(
               (preset) => `

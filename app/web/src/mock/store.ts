@@ -1,8 +1,8 @@
 import type { ConflictProfile, ProductionStage } from "../drama/conflict";
-import { gateProject, GATE, migrateGate, upgradeGate, archiveKey } from "../drama/remake/project";
+import { gateProject, GATE, GATE_NAME, migrateGate, position, upgradeGate, archiveKey } from "../drama/remake/project";
 import { key as remakeKey } from "../drama/remake/storage";
 import { isPlaceholder, type Adaptation, type ScanState } from "../drama/adaptation/model";
-import { buildHeirDemo, refreshHeirDemo } from "../drama/demoHeir";
+import { refreshHeirDemo } from "../drama/demoHeir";
 import { buildDramaScenesForPack, detectDramaScenePackId, getDramaPackCover } from "../drama/scenePacks";
 import { localizeCompliancePreview } from "../engine/complianceI18n";
 import {
@@ -27,6 +27,7 @@ import { applyProductFinding, scanProductCompliance, type ProductCopyKey } from 
 import { productComplianceReport, productRiskLines } from "../product/report";
 import { demoProductInsights, normalizeProductInsights } from "../product/insights";
 import { demoFacts, demoPosterLayout, demoSources } from "../product/demo";
+import { DINGTALK_A1_PROJECT } from "../product/realDemoDingtalk";
 import { REAL_PRODUCT_PROJECTS } from "../product/realDemos";
 import { extractProductFacts, isFactPending, isSpecification } from "../product/facts";
 
@@ -417,6 +418,8 @@ export interface ProjectData {
   updatedAt: string;
   isDemo?: boolean;
   demoRevision?: number;
+  /** Identifies projects created/hydrated under the dynamic onboarding demo flow. */
+  demoOnboardingVersion?: number;
   /** The local draft and its debounced copy on the server carry the same edit revision. */
   dramaSavedAt?: number;
   unlockedSteps?: StepKey[];
@@ -450,7 +453,9 @@ export interface ProjectData {
   culturalFindings: CulturalFinding[];
 }
 
-const STORAGE_KEY = "zb-projects-v5";
+const STORAGE_KEY = "zb-projects-v6-demo";
+const DEMO_ONBOARDING_VERSION = 6;
+const STATIC_INITIAL_IDS = new Set(["dji-action-5-pro", "shokz-openfit-2", "pulsering-x1"]);
 
 /** Older saves carry copy that named the third-party model vendor; keep persisted text about Zhihu only. */
 const LEGACY_VENDOR = "硅基流动";
@@ -493,7 +498,7 @@ const RETIRED_DEMOS = new Set(["ringconn-gen2"]);
 const UNLISTED_DEMOS = new Set(["pulsering-x1"]);
 
 const INITIAL_PROJECTS: ProjectData[] = [
-  ...REAL_PRODUCT_PROJECTS,
+  ...REAL_PRODUCT_PROJECTS.filter((p) => p.id !== "dingtalk-a1"),
   {
     id: "pulsering-x1",
     name: "PulseRing X1 智能戒指 · 出海广告与海报",
@@ -525,8 +530,6 @@ const INITIAL_PROJECTS: ProjectData[] = [
     adLawFindings: [],
     culturalFindings: [],
   },
-  gateProject(),
-  buildHeirDemo(),
 ];
 
 class ProjectStore {
@@ -573,13 +576,12 @@ class ProjectStore {
               },
             };
           });
-          // 为已有本地缓存的旧会话平滑补入真实出海案例，保持置顶；已下线的示例（RingConn）从旧缓存中移除
+          // 已下线的示例（RingConn）从旧缓存中移除；仅保留当前会话的静态与动态新建项目
           this.projects = this.projects.filter((p) => !(p.isDemo && RETIRED_DEMOS.has(p.id)));
           const existingIds = new Set(this.projects.map((p) => p.id));
-          if (!existingIds.has(GATE)) this.projects.unshift(gateProject());
-          const missingReal = REAL_PRODUCT_PROJECTS.filter((p) => !existingIds.has(p.id));
-          if (missingReal.length > 0 && this.projects.some((p) => p.id === "pulsering-x1")) {
-            this.projects = [...structuredClone(missingReal), ...this.projects];
+          const missingStatic = REAL_PRODUCT_PROJECTS.filter((p) => p.id !== "dingtalk-a1" && !existingIds.has(p.id));
+          if (missingStatic.length > 0) {
+            this.projects = [...this.projects, ...structuredClone(missingStatic)];
           }
           this.projects.forEach(stripLegacyVendorCopy);
           return;
@@ -628,7 +630,11 @@ class ProjectStore {
       // ahead of an older copy of that same project, and finish the interrupted sync.
       const byId = new Map<string, ProjectData>();
       for (const proj of data.projects) {
-        if (proj && typeof proj.id === "string") {
+        if (
+          proj &&
+          typeof proj.id === "string" &&
+          (proj.demoOnboardingVersion === DEMO_ONBOARDING_VERSION || STATIC_INITIAL_IDS.has(proj.id))
+        ) {
           clearObsoleteScan(proj);
           byId.set(proj.id, proj.id===GATE ? upgradeGate(proj) : refreshHeirDemo(proj));
         }
@@ -682,6 +688,9 @@ class ProjectStore {
   resetDefaults(): void {
     for (const p of this.projects) {
       try { if(p.id===GATE)localStorage.removeItem(archiveKey); localStorage.removeItem(remakeKey(p.id)); localStorage.removeItem("zb-drama-mode:"+p.id); } catch { /* storage unavailable */ }
+      if (!STATIC_INITIAL_IDS.has(p.id) && !p.browserOnly && typeof fetch !== "undefined") {
+        fetch(`/api/projects/${encodeURIComponent(p.id)}`, { method: "DELETE", headers: visitorHeaders() }).catch(() => {});
+      }
     }
     this.projects = structuredClone(INITIAL_PROJECTS);
     this.save();
@@ -801,7 +810,7 @@ class ProjectStore {
 
   // --- Step Unlock & Fact CRUD ---
   isStepUnlocked(p: ProjectData, step: StepKey): boolean {
-    if (p.isDemo && p.scenario === "drama") return true;
+    if (p.isDemo && p.scenario === "drama" && !p.unlockedSteps) return true;
     const list = p.unlockedSteps ?? ["materials"];
     return list.includes(step);
   }
@@ -1510,7 +1519,7 @@ class ProjectStore {
     const fact = p?.facts.find((item) => item.id === factId && item.kind === "conflict");
     if (!p || !fact) return false;
     if (optionId === "restore-original" && p.isDemo && p.id === "dingtalk-a1" && factId === "a1-f-runtime") {
-      const original = INITIAL_PROJECTS.find(item => item.id === p.id)?.facts.find(f => f.id === factId);
+      const original = DINGTALK_A1_PROJECT.facts.find(f => f.id === factId);
       if (!original || !fact.selectedOption) return false;
       p.facts[p.facts.indexOf(fact)] = structuredClone(original);
       p.updatedAt = "已撤回录音时长选择";
@@ -1616,6 +1625,31 @@ class ProjectStore {
     return true;
   }
 
+  ensureDynamicDemo(id: typeof GATE | "dingtalk-a1", unlockAll = false): ProjectData {
+    const existing = this.projects.find((p) => p.id === id);
+    if (existing) {
+      if (unlockAll) {
+        existing.unlockedSteps = ["materials", "insights", "review", "content"];
+        this.save(existing.id);
+      }
+      return existing;
+    }
+    if (id === GATE) {
+      return this.createProject(GATE_NAME, "drama", "US", "", [], "", [], {
+        productionStage: "overseas_remake",
+        lang: "en",
+        platform: "tiktok",
+        tone: "强冲突快节奏",
+        mockPreset: "gate",
+        unlockAll,
+      });
+    }
+    return this.createProject(DINGTALK_A1_PROJECT.name, "product", "US", "", [], "", [], {
+      mockPreset: "dingtalk-a1",
+      unlockAll,
+    });
+  }
+
   createProject(
     name: string,
     scenario: ScenarioKey,
@@ -1624,10 +1658,84 @@ class ProjectStore {
     uploadedFiles: UploadedFilePayload[] = [],
     draftText = "",
     draftFiles: UploadedFilePayload[] = [],
-    dramaSettings?: { productionStage?: ProductionStage; lang?: LangKey; platform?: PlatformKey; tone?: string; sync?: boolean }
+    dramaSettings?: {
+      productionStage?: ProductionStage;
+      lang?: LangKey;
+      platform?: PlatformKey;
+      tone?: string;
+      sync?: boolean;
+      mockPreset?: string;
+      unlockAll?: boolean;
+    }
   ): ProjectData {
-    const id = `proj-${Date.now().toString(36)}${scenario === "product" ? "-" + Math.random().toString(36).slice(2, 9) : ""}`;
     const cleanName = name.trim() || (scenario === "drama" ? "未命名短剧" : "未命名产品广告");
+    const fileNamesJoined = [...uploadedFiles, ...draftFiles].map((f) => f.name).join(" ");
+    const sampleCorpus = [cleanName, fileNamesJoined, rawText.slice(0, 1500), draftText.slice(0, 1000),
+      ...uploadedFiles.map((f) => (f.content ?? "").slice(0, 800)),
+      ...draftFiles.map((f) => (f.content ?? "").slice(0, 800)),
+    ].join("\n");
+
+    const isGateMatch =
+      scenario === "drama" &&
+      (dramaSettings?.mockPreset === "gate" ||
+        /豪门认亲|保洁养母|陈秀兰|正门\s*[·_-]\s*第\s*8\s*集|\bcn\.srt\b/i.test(sampleCorpus) ||
+        (/拍全家福|全家福/.test(sampleCorpus) && /走后门/.test(sampleCorpus)));
+
+    if (isGateMatch) {
+      const base = gateProject();
+      base.name = cleanName || GATE_NAME;
+      base.market = market;
+      base.targetLang = dramaSettings?.lang ?? "en";
+      base.platform = dramaSettings?.platform ?? "tiktok";
+      base.tone = dramaSettings?.tone || "强冲突快节奏";
+      base.productionStage = dramaSettings?.productionStage ?? "overseas_remake";
+      base.updatedAt = "刚刚创建";
+      base.demoOnboardingVersion = DEMO_ONBOARDING_VERSION;
+      base.unlockedSteps = dramaSettings?.unlockAll ? ["materials", "insights", "review", "content"] : ["materials"];
+      if (!dramaSettings?.unlockAll && base.facts[2]) {
+        base.facts[2].status = "pending";
+      }
+      try {
+        localStorage.removeItem(remakeKey(GATE));
+        localStorage.removeItem("zb-drama-mode:" + GATE);
+        position(GATE, 0);
+      } catch {
+        // storage unavailable
+      }
+      this.projects = [base, ...this.projects.filter((p) => p.id !== GATE)];
+      this.save(base.id);
+      return base;
+    }
+
+    const isDingtalkMatch =
+      scenario === "product" &&
+      (dramaSettings?.mockPreset === "dingtalk-a1" ||
+        /dingtalk[\s_-]*a1|钉钉.{0,8}a1|BES2800|AI\s*录音卡.{0,12}出海/i.test(sampleCorpus));
+
+    if (isDingtalkMatch) {
+      const base = structuredClone(DINGTALK_A1_PROJECT);
+      base.name = cleanName || DINGTALK_A1_PROJECT.name;
+      base.market = market;
+      base.updatedAt = "刚刚创建";
+      base.demoOnboardingVersion = DEMO_ONBOARDING_VERSION;
+      base.unlockedSteps = dramaSettings?.unlockAll ? ["materials", "insights", "review", "content"] : ["materials"];
+      const hasUploaded = uploadedFiles.length > 0 || draftFiles.length > 0 || Boolean(rawText.trim()) || Boolean(draftText.trim());
+      const hasDraftHint =
+        dramaSettings?.mockPreset === "dingtalk-a1" ||
+        draftFiles.length > 0 ||
+        Boolean(draftText.trim()) ||
+        uploadedFiles.some((f) => f.role === "draft" || /初稿|推广|非官方|100\s*小时|秒杀\s*Plaud/i.test(`${f.name}\n${f.content ?? ""}`)) ||
+        /100\s*小时|秒杀\s*Plaud|永不泄露/.test(rawText);
+      if (hasUploaded && !hasDraftHint) {
+        base.sources = base.sources.filter((s) => s.role !== "draft");
+        base.facts = base.facts.filter((f) => f.kind !== "conflict" && f.kind !== "unverified_claim");
+      }
+      this.projects = [base, ...this.projects.filter((p) => p.id !== "dingtalk-a1")];
+      this.save(base.id);
+      return base;
+    }
+
+    const id = `proj-${Date.now().toString(36)}${scenario === "product" ? "-" + Math.random().toString(36).slice(2, 9) : ""}`;
     const meta = SCENARIO_META[scenario];
     const allFiles = scenario === "product"
       ? [
@@ -1736,6 +1844,7 @@ class ProjectStore {
       tone: scenario === "drama" ? dramaSettings?.tone || DEFAULT_TONE : "克制专业",
       ...(scenario === "drama" ? { productionStage: dramaSettings?.productionStage ?? "dub", targetLang, platform, browserOnly: !dramaSettings?.sync, needsAiFactExtraction: combinedRaw.length >= 10 } : {}),
       updatedAt: "刚刚创建",
+      demoOnboardingVersion: DEMO_ONBOARDING_VERSION,
       unlockedSteps: ["materials"],
       sources,
       facts: extractedFacts,

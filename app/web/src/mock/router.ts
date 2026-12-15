@@ -90,6 +90,7 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
       draftFiles = [];
     }
     const draftText = bodyParams.get("draftText") ?? "";
+    const mockPreset = bodyParams.get("mockPreset") ?? undefined;
     const proj = store.createProject(
       bodyParams.get("name") ?? "",
       scenario,
@@ -104,7 +105,8 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
         lang: (Object.keys(LANG_META) as LangKey[]).find((key) => key === bodyParams.get("targetLang")),
         platform: (Object.keys(PLATFORM_META) as PlatformKey[]).find((key) => key === bodyParams.get("platform")),
         tone: bodyParams.get("tone") ?? undefined,
-      } : undefined
+        mockPreset,
+      } : { mockPreset }
     );
     if (scenario === "drama") allowAutomaticDramaAnalysis(proj.id, bodyParams.get("automaticDrama") === "yes");
     const hasDraft = (Array.isArray(draftFiles) && draftFiles.length > 0) || Boolean(draftText.trim());
@@ -127,7 +129,11 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   if (method === "GET" && wbMatch) {
     const [, projectId, stepRaw] = wbMatch;
     const requested = VALID_STEPS.includes(stepRaw as StepKey) ? (stepRaw as StepKey) : "materials";
-    const p = store.list().find((project) => project.id === projectId);
+    let p = store.list().find((project) => project.id === projectId);
+    if (!p && (projectId === GATE || projectId === "dingtalk-a1")) {
+      const deep = stepRaw === "films" || stepRaw === "remake" || stepRaw === "content";
+      p = store.ensureDynamicDemo(projectId, deep);
+    }
     if (!p) return { html: renderProjectsPage(), toast: "找不到项目" };
     if (stepRaw === "films" && p.id === GATE) return {html:renderWorkbench(p.id,"content",{films:true})}
     if ((stepRaw === "remake" || stepRaw === "retell") && p.scenario === "drama") {

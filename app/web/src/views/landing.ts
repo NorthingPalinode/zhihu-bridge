@@ -348,7 +348,7 @@ export function renderLanding(): string {
               </button>
               <button type="button" hx-get="/hx/workbench/heir-gate/remake" hx-target="#main-view" hx-swap="innerHTML"
                 class="btn zb-remake-open" data-variant="ghost" data-size="sm">《正门》翻拍工作台</button>
-              <button type="button" class="btn zb-demo-open" data-variant="ghost" data-size="sm" hx-get="/hx/workbench/heir-ep01/content" hx-target="#main-view">34 句译制示例</button>
+              <button type="button" class="btn zb-demo-open" data-variant="ghost" data-size="sm" hx-get="/hx/workbench/heir-gate/content" hx-target="#main-view">原片译制视图</button>
             </div>
           </div>
         </section>
@@ -370,7 +370,7 @@ export function renderLanding(): string {
               </button>
               <button type="button" hx-get="/hx/workbench/dingtalk-a1/materials" hx-target="#main-view" hx-swap="innerHTML"
                 class="btn" data-variant="ghost" data-size="sm">钉钉 A1 案例</button>
-              <button type="button" hx-get="/hx/workbench/dji-osmo-action5/materials" hx-target="#main-view" hx-swap="innerHTML"
+              <button type="button" hx-get="/hx/workbench/dji-action-5-pro/materials" hx-target="#main-view" hx-swap="innerHTML"
                 class="btn" data-variant="ghost" data-size="sm">大疆 Action 5 案例</button>
             </div>
           </div>

@@ -1,6 +1,9 @@
-import { rememberStudio, stepRoute } from "./drama/remake/project";
+import { GATE, GATE_NAME, gateProject, rememberStudio, stepRoute } from "./drama/remake/project";
+import { stages } from "./drama/conflict";
 import { matchDramaScenesWithAi, runDramaAiTranslation, syncDramaView } from "./drama/actions";
-import { automaticDramaAnalysis } from "./drama/permissions";
+import { allowAutomaticDramaAnalysis, automaticDramaAnalysis } from "./drama/permissions";
+import { A1_SOURCES } from "./product/realDemoDingtalk.sources";
+import { DINGTALK_A1_PROJECT } from "./product/realDemoDingtalk";
 import "./styles.css";
 import { installAutoRiskScan, riskScanKey, runDramaRiskScan } from "./drama/riskScan";
 import { installDramaShowcase } from "./views/landingDrama";
@@ -10,7 +13,7 @@ import htmx from "htmx.org";
 import { callLlmChat, getBackendCapabilities, hasLiveLlm, hydrateBackendCapabilities } from "./engine/llm";
 import { type UploadedFilePayload } from "./engine/parser";
 import { installHtmxMockAdapter } from "./mock/htmxAdapter";
-import { LANG_META, MARKET_META, store, type ReviewTab, type StepKey } from "./mock/store";
+import { LANG_META, MARKET_META, PLATFORM_META, store, type LangKey, type MarketKey, type PlatformKey, type ReviewTab, type ScenarioKey, type StepKey } from "./mock/store";
 import { runWithAiTransition } from "./ui/aiLoader";
 import { copyVisible } from "./ui/copyVisible";
 import { mountAiAssistant } from "./ui/assistant";
@@ -55,6 +58,9 @@ declare global {
     zbReadDraftFiles: (input: HTMLInputElement) => Promise<void>;
     zbRemoveModalFile: (role: "evidence" | "draft", index: number) => void;
     zbSyncModalModeBadge: () => void;
+    zbApplyGateDramaPreset: () => void;
+    zbApplyDingtalkPreset: () => void;
+    zbCreateProject: (event: Event, form: HTMLFormElement) => Promise<void>;
     zbTriggerWorkbenchUpload: (projectId: string, role: "evidence" | "draft", accept: string, category: string) => void;
     zbAppendProjectFiles: (projectId: string, input: HTMLInputElement) => Promise<void>;
     zbReconcileTry: (projectId: string, findingId: string) => void;
@@ -451,111 +457,396 @@ window.zbAppendProjectFiles = async (projectId: string, input: HTMLInputElement)
   );
 };
 
+window.zbApplyGateDramaPreset = () => {
+  const sample = gateProject();
+  const setVal = (id: string, val: string) => {
+    const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+    if (el) el.value = val;
+  };
+  setVal("proj-name", GATE_NAME);
+  setVal("proj-market", "US");
+  setVal("proj-lang", "en");
+  setVal("proj-platform", "tiktok");
+  setVal("proj-tone", "强冲突快节奏");
+  setVal("proj-stage", "overseas_remake");
+  setVal("proj-mock-preset", "gate");
+
+  const files: UploadedFilePayload[] = [
+    ...sample.sources.map((s) => ({
+      name: s.name,
+      size: s.size,
+      type: s.type.toUpperCase(),
+      content: s.content ?? "",
+      category: s.name.endsWith(".srt") ? "原片字幕" : "跨集大纲",
+    })),
+    {
+      name: "正门_中式原片_cn.mp4",
+      size: "9.5 MB",
+      type: "MP4",
+      content: "",
+      category: "Mock 原片视频轨",
+    },
+  ];
+  const hidden = document.getElementById("proj-files-json") as HTMLInputElement | null;
+  if (hidden) hidden.value = JSON.stringify(files);
+  const label = document.getElementById("proj-file-label");
+  if (label) label.textContent = "已载入《豪门认亲：别动我保洁养母》原片字幕 + 大纲 + Mock 视频轨（可继续追加）";
+  renderModalFileChips("evidence", files);
+
+  const textarea = document.getElementById("proj-text") as HTMLTextAreaElement | null;
+  if (textarea) textarea.value = sample.sources[0]?.content ?? "";
+
+  document.querySelectorAll<HTMLButtonElement>("[data-drama-sample]").forEach((btn) => {
+    btn.classList.remove("border-primary", "ring-1", "ring-primary/35", "bg-secondary/45");
+  });
+  const featBtn = document.querySelector<HTMLButtonElement>('[data-featured-preset="gate"]');
+  featBtn?.classList.add("border-primary", "ring-2", "ring-primary/35", "bg-secondary/45");
+
+  showToast("已载入《豪门认亲：别动我保洁养母》Mock 视频与 46 句原片素材，点击「创建并进入工作台」开始动态演示");
+};
+
+window.zbApplyDingtalkPreset = () => {
+  const setVal = (id: string, val: string) => {
+    const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+    if (el) el.value = val;
+  };
+  setVal("proj-name", DINGTALK_A1_PROJECT.name);
+  setVal("proj-market", "US");
+  setVal("proj-mock-preset", "dingtalk-a1");
+
+  const evidenceFiles: UploadedFilePayload[] = A1_SOURCES.filter((s) => s.role !== "draft").map((s) => ({
+    name: s.name,
+    size: s.size,
+    type: s.type,
+    content: s.content ?? "",
+    status: "parsed",
+    role: "evidence",
+    category: s.category ?? "原始产品素材",
+  }));
+  const draftFiles: UploadedFilePayload[] = A1_SOURCES.filter((s) => s.role === "draft").map((s) => ({
+    name: s.name,
+    size: s.size,
+    type: s.type,
+    content: s.content ?? "",
+    status: "parsed",
+    role: "draft",
+    category: s.category ?? "待审宣传文案",
+  }));
+
+  const evHidden = document.getElementById("proj-files-json") as HTMLInputElement | null;
+  if (evHidden) evHidden.value = JSON.stringify(evidenceFiles);
+  const drHidden = document.getElementById("proj-draft-files-json") as HTMLInputElement | null;
+  if (drHidden) drHidden.value = JSON.stringify(draftFiles);
+
+  const label = document.getElementById("proj-file-label");
+  if (label) label.textContent = `已载入 ${evidenceFiles.length} 份钉钉官方原始文档（可继续追加本地文件）`;
+  renderModalFileChips("evidence", evidenceFiles);
+  renderModalFileChips("draft", draftFiles);
+  window.zbSyncModalModeBadge?.();
+
+  const featBtn = document.querySelector<HTMLButtonElement>('[data-featured-preset="dingtalk-a1"]');
+  featBtn?.classList.add("border-primary", "ring-2", "ring-primary/35", "bg-secondary/45");
+
+  showToast("已载入钉钉 DingTalk A1 原始官方素材与模拟推广初稿，点击「创建并进入工作台」开始动态演示");
+};
+
+window.zbCreateProject = async (event: Event, form: HTMLFormElement) => {
+  event.preventDefault();
+  const fd = new FormData(form);
+  const name = String(fd.get("name") ?? "").trim();
+  if (!name) {
+    form.reportValidity();
+    return;
+  }
+  const scenario: ScenarioKey = fd.get("scenario") === "drama" ? "drama" : "product";
+  const mkRaw = String(fd.get("market") ?? "US");
+  const market: MarketKey = mkRaw === "GCC" || mkRaw === "JP" || mkRaw === "EU" ? mkRaw : "US";
+  const rawText = String(fd.get("rawText") ?? "");
+  const draftText = String(fd.get("draftText") ?? "");
+  const mockPreset = String(fd.get("mockPreset") ?? "").trim() || undefined;
+
+  let uploadedFiles: UploadedFilePayload[] = [];
+  let draftFiles: UploadedFilePayload[] = [];
+  try {
+    const parsed = JSON.parse(String(fd.get("filesJson") ?? "[]"));
+    if (Array.isArray(parsed)) uploadedFiles = parsed;
+  } catch {
+    uploadedFiles = [];
+  }
+  try {
+    const parsed = JSON.parse(String(fd.get("draftFilesJson") ?? "[]"));
+    if (Array.isArray(parsed)) draftFiles = parsed;
+  } catch {
+    draftFiles = [];
+  }
+
+  const probe = [name, rawText.slice(0, 600), draftText.slice(0, 400), ...uploadedFiles.map((f) => f.name), ...draftFiles.map((f) => f.name)].join("\n");
+  const isGate = scenario === "drama" && (mockPreset === "gate" || /豪门认亲|保洁养母|陈秀兰|正门\s*[·_-]\s*第\s*8\s*集|\bcn\.srt\b/i.test(probe));
+  const isDingtalk = scenario === "product" && (mockPreset === "dingtalk-a1" || /dingtalk[\s_-]*a1|钉钉.{0,8}a1|BES2800|录音卡/i.test(probe));
+
+  const modalRoot = document.getElementById("modal-root");
+  if (modalRoot) modalRoot.innerHTML = "";
+
+  const loaderCfg = isGate
+    ? {
+        title: "正在解析《豪门认亲：别动我保洁养母》剧本与视频素材…",
+        subtitle: "短剧出海工作台 · 剧本与视频轨初始化",
+        stages: [
+          "解析 46 句中文字幕时间轴与跨集剧情大纲",
+          "绑定中式原片视频轨（01:59）并抽取 10 组场景关键帧",
+          "提炼核心人物关系、#23→#37→#38 伏笔链与不可改设定",
+          "装配 01 资料与设定核验工作台",
+        ],
+        minStepMs: 740,
+      }
+    : isDingtalk
+      ? {
+          title: "正在解析钉钉 DingTalk A1 原始素材与待审推广初稿…",
+          subtitle: "产品出海工作台 · 官方原件与初稿逐句对账",
+          stages: [
+            "读取钉钉官方硬件参数表、快速了解与北美待审推广初稿",
+            "执行数值对账：识别连续录音（100h vs 45h）与存储（64GB vs 32GB）冲突",
+            "隔离无依据绝对化宣称（全球最强 / 秒杀 Plaud / 永不泄露）",
+            "载入官方产品图并装配 01 事实核验与实时海报预览",
+          ],
+          minStepMs: 740,
+        }
+      : scenario === "drama"
+        ? {
+            title: `正在解析短剧《${name}》字幕与核心设定…`,
+            subtitle: "短剧出海工作台 · 素材解析引擎",
+            stages: ["读取上传字幕 / 剧本文本并拆句校验时间码", "提取角色称谓与核心冲突设定", "装配 01 资料与设定核验清单"],
+            minStepMs: 600,
+          }
+        : {
+            title: `正在解析「${name}」原始产品素材…`,
+            subtitle: "产品出海工作台 · 规格提取与对账引擎",
+            stages: ["读取已上传原始文档与推广文案", "提取可核验规格参数并检查口径冲突", "装配 01 事实核验与实时矢量海报底座"],
+            minStepMs: 600,
+          };
+
+  const proj = await runWithAiTransition(
+    loaderCfg.title,
+    loaderCfg.stages,
+    async () => {
+      const created = store.createProject(
+        name,
+        scenario,
+        market,
+        rawText,
+        uploadedFiles,
+        draftText,
+        draftFiles,
+        scenario === "drama"
+          ? {
+              productionStage: stages.find((s) => s.id === String(fd.get("productionStage") ?? ""))?.id,
+              sync: fd.get("dramaSync") === "yes",
+              lang: (Object.keys(LANG_META) as LangKey[]).find((key) => key === String(fd.get("targetLang") ?? "")),
+              platform: (Object.keys(PLATFORM_META) as PlatformKey[]).find((key) => key === String(fd.get("platform") ?? "")),
+              tone: String(fd.get("tone") ?? "") || undefined,
+              mockPreset,
+            }
+          : { mockPreset }
+      );
+      if (scenario === "drama") allowAutomaticDramaAnalysis(created.id, fd.get("automaticDrama") === "yes");
+      return created;
+    },
+    { minStepMs: loaderCfg.minStepMs, subtitle: loaderCfg.subtitle }
+  );
+
+  htmx.ajax("get", `/hx/workbench/${proj.id}/materials`, { target: "#main-view", swap: "innerHTML" });
+  const hasDraft = draftFiles.length > 0 || Boolean(draftText.trim()) || proj.sources.some((s) => s.role === "draft");
+  showToast(
+    scenario === "product"
+      ? `已创建「${proj.name}」（${hasDraft ? "文案审核修改模式" : "从原始素材生成文案模式"} · 共 ${proj.sources.length} 份文件）`
+      : `已创建项目「${proj.name}」（共 ${proj.sources.length} 份素材，请先核验事实后进入下一步）`
+  );
+};
+
 // Smooth AI Step Progression (with optional lightweight Gemini/OpenAI call)
 window.zbAdvanceStep = async (projectId: string, nextStep: StepKey) => {
   const p = store.get(projectId);
-  if (p.scenario === "drama" && (!automaticDramaAnalysis(projectId) || !hasLiveLlm())) {
-    if (nextStep === "insights") store.syncCorpusInsights(projectId);
-    if (nextStep === "review") store.rescanProject(projectId);
-    store.unlockStep(projectId, nextStep);
-    htmx.ajax("get", `/hx/workbench/${projectId}/${stepRoute(p,nextStep)}`, { target: "#main-view", swap: "innerHTML" });
-    return;
-  }
   if (p.scenario === "product" && nextStep === "content") {
     const blockers = productBlockers(p).length;
     if (blockers && !(await confirmProductRisk(blockers))) return;
   }
-  const stageMap: Record<StepKey, { title: string; stages: string[] }> = {
+  const isGate = p.id === GATE;
+  const isDingtalk = p.id === "dingtalk-a1";
+  const stageMap: Record<StepKey, { title: string; subtitle?: string; stages: string[]; minStepMs: number }> = {
     materials: {
       title: "正在整理项目素材与事实…",
       stages: ["读取已上传文件", "提取结构化核心设定", "准备核验清单"],
+      minStepMs: 560,
     },
-    insights: {
-      title: "正在分析知乎跨文化语境…",
-      stages: ["汇总已核验事实与原始素材",
-        p.scenario === "product" ? "按术语检索知乎讨论" : "匹配知乎高赞海外踩坑经验",
-        "生成本地化转译策略"],
-    },
-    content: {
-      title: p.scenario === "drama" ? "正在生成海外双语 SRT 字幕与 9:16 视频示意图…" : "正在生成英文广告文案与海报…",
-      stages:
-        p.scenario === "drama"
-          ? ["应用启用中的知乎语境规则与第 3 步改法", "优化海外台词节奏与 CPS 语速", "同步生成 / 匹配 9:16 放映厅视频示意图"]
-          : ["融合已确认事实与转译规则", "撰写目标市场英文广告文案", "实时渲染高清宣传海报"],
-    },
-    review: {
-      title: `正在执行 ${MARKET_META[p.market].short} 双引擎合规排查…`,
-      stages: [`加载 ${MARKET_META[p.market].short} 当地广告法条款`, "执行 5 维礼节与风俗禁忌扫描", "生成可一键应用的改写方案"],
-    },
+    insights: isGate
+      ? {
+          title: "正在分析知乎短剧出海语境与时间轴体检…",
+          subtitle: "知乎跨文化语境转译 · 46 句对白体检",
+          stages: [
+            "汇总已核验人物设定与 46 句中式原片台词",
+            "检索知乎短剧出海高赞讨论（全家福 / 后门 / 林家姓氏）",
+            "执行全集时间轴健康体检与人物称谓一致性锁定",
+            "生成本地化转译策略与知乎原帖线索卡",
+          ],
+          minStepMs: 660,
+        }
+      : isDingtalk
+        ? {
+            title: "正在检索知乎跨文化语境（钉钉 DingTalk A1）…",
+            subtitle: "知乎社区共识 · 北美硬件出海避坑库",
+            stages: [
+              "汇总已拍板硬件参数（45h 录音 / 60 天待机 / 64GB·32GB）",
+              "检索知乎「美国录音双方同意法」与「AI 招聘合规」高赞讨论",
+              "生成「无感记录 / 候选人性格洞察 / 核武器级装备」四段证据卡",
+            ],
+            minStepMs: 720,
+          }
+        : {
+            title: "正在分析知乎跨文化语境…",
+            stages: [
+              "汇总已核验事实与原始素材",
+              p.scenario === "product" ? "按术语检索知乎讨论" : "匹配知乎高赞海外踩坑经验",
+              "生成本地化转译策略",
+            ],
+            minStepMs: 620,
+          },
+    review: isGate
+      ? {
+          title: `正在执行 ${MARKET_META[p.market].short} 双引擎法规与礼节排查…`,
+          subtitle: "北美 TikTok / ReelShort 平台与文化冲突体检",
+          stages: [
+            "加载北美平台投放红线与片尾收费披露规范",
+            "执行 5 维文化礼节与价值观 DEI 扫描",
+            "定位 EP08 字幕 #26 父亲逼女儿表态冲突并生成双改写方案",
+          ],
+          minStepMs: 680,
+        }
+      : isDingtalk
+        ? {
+            title: `正在执行 ${MARKET_META[p.market].short} 双引擎合规排查…`,
+            subtitle: "美国 FTC 255 · 加州刑法典 §632 · EEOC 合规守门",
+            stages: [
+              "加载美国 FTC 255、录音双方同意法与 AI 招聘监管条款",
+              "对标原始硬件参数表执行数值守门与 5 维礼节扫描",
+              "生成可一键应用的合规改写与州级免责脚注方案",
+            ],
+            minStepMs: 700,
+          }
+        : {
+            title: `正在执行 ${MARKET_META[p.market].short} 双引擎合规排查…`,
+            stages: [`加载 ${MARKET_META[p.market].short} 当地广告法条款`, "执行 5 维礼节与风俗禁忌扫描", "生成可一键应用的改写方案"],
+            minStepMs: 640,
+          },
+    content: isGate
+      ? {
+          title: "正在生成《豪门认亲》中美双版成片与翻拍工作台…",
+          subtitle: "场景改编 · 双片视频合成与因果链校验",
+          stages: [
+            "应用已启用的知乎语境转译规则与第 3 步改法",
+            "生成 46 句美式本地化台词并校验 CPS 语速与 #23→#37→#38 伏笔链",
+            "合成美式翻拍版成片（us.mp4）并与中式原片（cn.mp4）对齐双轨时码",
+            "装配中美成片放映厅、原片译制与海外翻拍三模式工作台",
+          ],
+          minStepMs: 820,
+        }
+      : isDingtalk
+        ? {
+            title: "正在生成 DingTalk A1 英文广告文案与商业海报…",
+            subtitle: "成稿守门 · 官方产品图与高清多画幅渲染",
+            stages: [
+              "融合已拍板硬件规格、知乎转译规则与北美合规改写",
+              "撰写合规英文主标题、三核心卖点与录音同意免责脚注",
+              "载入官方旗舰版产品图并渲染 4:5 / 1:1 / 16:9 高清商业海报",
+              "执行实时风控守门并解锁多格式交付包导出",
+            ],
+            minStepMs: 780,
+          }
+        : {
+            title: p.scenario === "drama" ? "正在生成海外双语 SRT 字幕与 9:16 视频示意图…" : "正在生成英文广告文案与海报…",
+            stages:
+              p.scenario === "drama"
+                ? ["应用启用中的知乎语境规则与第 3 步改法", "优化海外台词节奏与 CPS 语速", "同步生成 / 匹配 9:16 放映厅视频示意图"]
+                : ["融合已确认事实与转译规则", "撰写目标市场英文广告文案", "实时渲染高清宣传海报"],
+            minStepMs: 700,
+          },
   };
 
   const cfg = stageMap[nextStep];
   let aiNote = "";
 
-  await runWithAiTransition(cfg.title, cfg.stages, async () => {
-    if (nextStep === "insights" && p.scenario === "product") {
-      await refreshProductInsights(p);
-      store.save();
-    } else if (nextStep === "insights") {
-      const lang = store.getTargetLang(p);
-      const langMeta = LANG_META[lang];
-      store.syncCorpusInsights(projectId);
-      if (hasLiveLlm()) {
-        try {
-          const sampleLines = (p.dramaCues ?? []).slice(0, 8).map((c) => c.zh).join(" / ");
-          const reply = await callLlmChat(
-            `Give 1 concise cultural localization tip in JSON {"term":"...","literal":"...","localized":"...","reason":"..."} (Chinese reason <= 28 chars) translating into ${langMeta.englishName} (${langMeta.label}) for ${MARKET_META[p.market].label} based on an actual idiom/slang in the input. IMPORTANT: "localized" MUST be written in ${langMeta.englishName}.`,
-            `Project: ${p.name}, Target Language: ${langMeta.englishName}, Facts: ${p.facts.map((f) => f.value).filter(Boolean).join("; ").slice(0, 220)}, Sample lines: ${sampleLines.slice(0, 320)}`,
-            200,
-            { jsonMode: true }
-          );
-          if (reply) {
-            const parsed = JSON.parse(reply.match(/\{[\s\S]*\}/)?.[0] ?? reply) as {
-              term?: string;
-              literal?: string;
-              localized?: string;
-              reason?: string;
-            };
-            if (parsed.term && parsed.localized && sampleLines.includes(parsed.term) && !p.insights.some(i => i.term === parsed.term)) {
-              store.addInsight(
-                projectId,
-                parsed.term,
-                parsed.literal || parsed.term,
-                parsed.localized,
-                parsed.reason ?? `基于台词提炼的 ${langMeta.short} 语境表达`,
-                "AI 候选 · 待核对原帖",
-                undefined,
-                "ai"
-              );
-              aiNote = `（已用 AI 提炼 ${langMeta.short} 转译建议）`;
+  await runWithAiTransition(
+    cfg.title,
+    cfg.stages,
+    async () => {
+      if (nextStep === "insights" && p.scenario === "product") {
+        await refreshProductInsights(p);
+        store.save();
+      } else if (nextStep === "insights") {
+        const lang = store.getTargetLang(p);
+        const langMeta = LANG_META[lang];
+        store.syncCorpusInsights(projectId);
+        if (!isGate && automaticDramaAnalysis(projectId) && hasLiveLlm()) {
+          try {
+            const sampleLines = (p.dramaCues ?? []).slice(0, 8).map((c) => c.zh).join(" / ");
+            const reply = await callLlmChat(
+              `Give 1 concise cultural localization tip in JSON {"term":"...","literal":"...","localized":"...","reason":"..."} (Chinese reason <= 28 chars) translating into ${langMeta.englishName} (${langMeta.label}) for ${MARKET_META[p.market].label} based on an actual idiom/slang in the input. IMPORTANT: "localized" MUST be written in ${langMeta.englishName}.`,
+              `Project: ${p.name}, Target Language: ${langMeta.englishName}, Facts: ${p.facts.map((f) => f.value).filter(Boolean).join("; ").slice(0, 220)}, Sample lines: ${sampleLines.slice(0, 320)}`,
+              200,
+              { jsonMode: true }
+            );
+            if (reply) {
+              const parsed = JSON.parse(reply.match(/\{[\s\S]*\}/)?.[0] ?? reply) as {
+                term?: string;
+                literal?: string;
+                localized?: string;
+                reason?: string;
+              };
+              if (parsed.term && parsed.localized && sampleLines.includes(parsed.term) && !p.insights.some(i => i.term === parsed.term)) {
+                store.addInsight(
+                  projectId,
+                  parsed.term,
+                  parsed.literal || parsed.term,
+                  parsed.localized,
+                  parsed.reason ?? `基于台词提炼的 ${langMeta.short} 语境表达`,
+                  "AI 候选 · 待核对原帖",
+                  undefined,
+                  "ai"
+                );
+                aiNote = `（已用 AI 提炼 ${langMeta.short} 转译建议）`;
+              }
             }
+          } catch {
+            // fallback
           }
-        } catch {
-          // fallback
+        }
+      } else if (nextStep === "review") {
+        if (p.scenario === "drama" && !p.isDemo && automaticDramaAnalysis(projectId) && hasLiveLlm() && !p.riskScan && p.riskScanKey !== riskScanKey(p)) {
+          const scanRes = await runDramaRiskScan(projectId);
+          if (!scanRes.ok) aiNote = "（扫描未完成，可重试未完成批次）";
+          else if (scanRes.count) aiNote = `（AI 标记 ${scanRes.count} 处待核对项）`;
+        }
+        store.rescanProject(projectId);
+      } else if (nextStep === "content" && p.scenario === "product" && !store.isStepUnlocked(p, "content")) {
+        store.updateProductCopy(projectId, assembleProductCopy(p, { preserveUserEdits: true }));
+      }
+      if (nextStep === "content" && p.scenario === "drama" && !store.isStepUnlocked(p, "content")) {
+        if (isGate) {
+          aiNote = "（已同步中美双版成片与 46 句逐句对照）";
+        } else if (automaticDramaAnalysis(projectId) && hasLiveLlm()) {
+          const [translated, sceneRes] = await Promise.all([runDramaAiTranslation(p), matchDramaScenesWithAi(p)]);
+          if (translated && sceneRes.generatedCount > 0) {
+            aiNote = `（已精译双语字幕并 AI 生成 ${sceneRes.generatedCount} 张 9:16 视频示意图）`;
+          } else if (translated) {
+            aiNote = "（已调用 AI 精译双语字幕并匹配 9:16 视频示意图）";
+          } else if (sceneRes.generatedCount > 0) {
+            aiNote = `（已同步 AI 生成 ${sceneRes.generatedCount} 张 9:16 视频示意图）`;
+          }
         }
       }
-    } else if (nextStep === "review") {
-      if (p.scenario === "drama" && !p.isDemo && hasLiveLlm() && !p.riskScan && p.riskScanKey !== riskScanKey(p)) {
-        const scanRes = await runDramaRiskScan(projectId);
-        if (!scanRes.ok) aiNote = "（扫描未完成，可重试未完成批次）";
-        else if (scanRes.count) aiNote = `（AI 标记 ${scanRes.count} 处待核对项）`;
-      }
-      store.rescanProject(projectId);
-    } else if (nextStep === "content" && p.scenario === "product" && !store.isStepUnlocked(p, "content")) {
-      store.updateProductCopy(projectId, assembleProductCopy(p, { preserveUserEdits: true }));
-    }
-    if (nextStep === "content" && p.scenario === "drama" && !store.isStepUnlocked(p, "content")) {
-      const [translated, sceneRes] = await Promise.all([runDramaAiTranslation(p), matchDramaScenesWithAi(p)]);
-      if (translated && sceneRes.generatedCount > 0) {
-        aiNote = `（已精译双语字幕并 AI 生成 ${sceneRes.generatedCount} 张 9:16 视频示意图）`;
-      } else if (translated) {
-        aiNote = "（已调用 AI 精译双语字幕并匹配 9:16 视频示意图）";
-      } else if (sceneRes.generatedCount > 0) {
-        aiNote = `（已同步 AI 生成 ${sceneRes.generatedCount} 张 9:16 视频示意图）`;
-      }
-    }
-    store.unlockStep(projectId, nextStep);
-  });
+      store.unlockStep(projectId, nextStep);
+    },
+    { minStepMs: cfg.minStepMs, subtitle: cfg.subtitle }
+  );
 
   htmx.ajax("get", `/hx/workbench/${projectId}/${stepRoute(p,nextStep)}`, { target: "#main-view", swap: "innerHTML" });
   showToast(`已进入下一步${aiNote}`);
