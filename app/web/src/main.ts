@@ -484,13 +484,13 @@ window.zbApplyGateDramaPreset = () => {
       size: "9.5 MB",
       type: "MP4",
       content: "",
-      category: "Mock 原片视频轨",
+      category: "原片视频轨",
     },
   ];
   const hidden = document.getElementById("proj-files-json") as HTMLInputElement | null;
   if (hidden) hidden.value = JSON.stringify(files);
   const label = document.getElementById("proj-file-label");
-  if (label) label.textContent = "已载入《豪门认亲：别动我保洁养母》原片字幕 + 大纲 + Mock 视频轨（可继续追加）";
+  if (label) label.textContent = "已载入离线案例：46 句原片字幕 + 跨集大纲 + 原片视频轨（可继续追加）";
   renderModalFileChips("evidence", files);
 
   const textarea = document.getElementById("proj-text") as HTMLTextAreaElement | null;
@@ -501,8 +501,10 @@ window.zbApplyGateDramaPreset = () => {
   });
   const featBtn = document.querySelector<HTMLButtonElement>('[data-featured-preset="gate"]');
   featBtn?.classList.add("border-primary", "ring-2", "ring-primary/35", "bg-secondary/45");
+  const cta = featBtn?.querySelector("[data-preset-cta]");
+  if (cta) cta.textContent = "已载入 ✓";
 
-  showToast("已载入《豪门认亲：别动我保洁养母》Mock 视频与 46 句原片素材，点击「创建并进入工作台」开始动态演示");
+  showToast("已载入离线案例《豪门认亲：别动我保洁养母》，点击「创建并进入工作台」开始体验");
 };
 
 window.zbApplyDingtalkPreset = () => {
@@ -546,8 +548,10 @@ window.zbApplyDingtalkPreset = () => {
 
   const featBtn = document.querySelector<HTMLButtonElement>('[data-featured-preset="dingtalk-a1"]');
   featBtn?.classList.add("border-primary", "ring-2", "ring-primary/35", "bg-secondary/45");
+  const cta = featBtn?.querySelector("[data-preset-cta]");
+  if (cta) cta.textContent = "已载入 ✓";
 
-  showToast("已载入钉钉 DingTalk A1 原始官方素材与模拟推广初稿，点击「创建并进入工作台」开始动态演示");
+  showToast("已载入离线案例「钉钉 DingTalk A1」，点击「创建并进入工作台」开始体验");
 };
 
 window.zbCreateProject = async (event: Event, form: HTMLFormElement) => {
@@ -1277,6 +1281,13 @@ installHtmxMockAdapter({
   onCloseModal: () => {
     const modalRoot = document.getElementById("modal-root");
     if (modalRoot) modalRoot.innerHTML = "";
+  },
+  onOpenModal: (html) => {
+    const modalRoot = document.getElementById("modal-root");
+    if (modalRoot) {
+      modalRoot.innerHTML = html;
+      htmx.process(modalRoot);
+    }
   },
 });
 

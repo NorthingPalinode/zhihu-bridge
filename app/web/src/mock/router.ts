@@ -24,6 +24,7 @@ export interface HxResponse {
   html: string;
   toast?: string;
   closeModal?: boolean;
+  openModalHtml?: string;
 }
 
 const VALID_STEPS: StepKey[] = ["materials", "insights", "content", "review"];
@@ -129,10 +130,20 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   if (method === "GET" && wbMatch) {
     const [, projectId, stepRaw] = wbMatch;
     const requested = VALID_STEPS.includes(stepRaw as StepKey) ? (stepRaw as StepKey) : "materials";
-    let p = store.list().find((project) => project.id === projectId);
-    if (!p && (projectId === GATE || projectId === "dingtalk-a1")) {
-      const deep = stepRaw === "films" || stepRaw === "remake" || stepRaw === "content";
-      p = store.ensureDynamicDemo(projectId, deep);
+    const p = store.list().find((project) => project.id === projectId);
+    if (!p && projectId === GATE) {
+      return {
+        html: renderProjectsPage("all"),
+        openModalHtml: renderNewProjectModal("drama"),
+        toast: "《豪门认亲：别动我保洁养母》为新建项目离线案例，请先点击「一键载入」创建项目",
+      };
+    }
+    if (!p && projectId === "dingtalk-a1") {
+      return {
+        html: renderProjectsPage("all"),
+        openModalHtml: renderNewProjectModal("product"),
+        toast: "钉钉 DingTalk A1 为新建项目离线案例，请先点击「一键载入」创建项目",
+      };
     }
     if (!p) return { html: renderProjectsPage(), toast: "找不到项目" };
     if (stepRaw === "films" && p.id === GATE) return {html:renderWorkbench(p.id,"content",{films:true})}

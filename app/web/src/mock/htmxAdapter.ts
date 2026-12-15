@@ -3,6 +3,7 @@ import { dispatchHx } from "./router";
 export interface MockAdapterHooks {
   onToast: (msg: string) => void;
   onCloseModal: () => void;
+  onOpenModal?: (html: string) => void;
 }
 
 /**
@@ -86,6 +87,7 @@ export function installHtmxMockAdapter(hooks: MockAdapterHooks): void {
         this.dispatchEvent(new ProgressEvent("loadend"));
 
         if (res.closeModal) hooks.onCloseModal();
+        if (res.openModalHtml) hooks.onOpenModal?.(res.openModalHtml);
         if (res.toast) hooks.onToast(res.toast);
       });
     }

@@ -104,11 +104,11 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
           </div>
         </fieldset>
 
-        <!-- Featured Live Demo Pack: Drama (《豪门认亲：别动我保洁养母》 with mock bilingual video tracks) -->
+        <!-- Featured Offline Creation Case: Drama (《豪门认亲：别动我保洁养母》) -->
         <div id="proj-drama-featured" class="${isProduct ? "hidden" : ""} rounded-xl border border-primary/35 bg-[var(--info-soft)]/55 p-3 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">${icon("sparkles", "size-3.5 text-primary")}<span>主推演示素材 · 含中美双版成片视频（Mock 素材）</span></span>
-            <span class="zb-chip zb-tone-info text-[10px]">北美 US · 46 句 + 双片视频</span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">${icon("sparkles", "size-3.5 text-primary")}<span>离线可用案例 · 创建后体验完整四步流程</span></span>
+            <span class="zb-chip zb-tone-info text-[10px]">北美 US · 46 句 + 双片成片</span>
           </div>
           <button
             type="button"
@@ -118,16 +118,16 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
           >
             <div class="min-w-0 space-y-0.5">
               <div class="text-xs font-bold text-foreground">《豪门认亲：别动我保洁养母》EP08 · 正门揭牌</div>
-              <div class="text-[11px] text-muted-foreground leading-snug">一键载入 46 句原片 SRT、跨集大纲与中式原片视频轨（01:59），一步步动画演示四步工作流与中美成片交付。</div>
+              <div class="text-[11px] text-muted-foreground leading-snug">一键载入 46 句原片字幕、跨集大纲与本地成片视频轨（01:59），离线状态亦可逐步演示审核与中美成片交付。</div>
             </div>
-            <span class="btn shrink-0" data-variant="primary" data-size="xs">一键载入</span>
+            <span data-preset-cta class="btn shrink-0" data-variant="primary" data-size="xs">一键载入</span>
           </button>
         </div>
 
-        <!-- Featured Live Demo Pack: Product (钉钉 DingTalk A1 original materials) -->
+        <!-- Featured Offline Creation Case: Product (钉钉 DingTalk A1) -->
         <div id="proj-product-samples" class="${isProduct ? "" : "hidden"} rounded-xl border border-primary/35 bg-[var(--info-soft)]/55 p-3 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">${icon("sparkles", "size-3.5 text-primary")}<span>主推演示素材 · 原始官方文件 + 待审北美初稿</span></span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">${icon("sparkles", "size-3.5 text-primary")}<span>离线可用案例 · 创建后体验完整四步流程</span></span>
             <span class="zb-chip zb-tone-info text-[10px]">北美 US · 3 份原始文件</span>
           </div>
           <button
@@ -138,9 +138,9 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
           >
             <div class="min-w-0 space-y-0.5">
               <div class="text-xs font-bold text-foreground">钉钉 DingTalk A1 · AI 录音卡首次出海北美</div>
-              <div class="text-[11px] text-muted-foreground leading-snug">一键载入官方硬件参数表、快速了解与待审北美推广初稿（对应 product_materials/DingTalk_A1/），动画演示从新建到海报交付全流程。</div>
+              <div class="text-[11px] text-muted-foreground leading-snug">一键载入官方硬件参数表、快速了解与待审北美推广初稿，离线状态亦可逐步演示事实对账、知乎转译与海报交付。</div>
             </div>
-            <span class="btn shrink-0" data-variant="primary" data-size="xs">一键载入</span>
+            <span data-preset-cta class="btn shrink-0" data-variant="primary" data-size="xs">一键载入</span>
           </button>
         </div>
 

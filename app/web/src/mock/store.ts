@@ -1625,31 +1625,6 @@ class ProjectStore {
     return true;
   }
 
-  ensureDynamicDemo(id: typeof GATE | "dingtalk-a1", unlockAll = false): ProjectData {
-    const existing = this.projects.find((p) => p.id === id);
-    if (existing) {
-      if (unlockAll) {
-        existing.unlockedSteps = ["materials", "insights", "review", "content"];
-        this.save(existing.id);
-      }
-      return existing;
-    }
-    if (id === GATE) {
-      return this.createProject(GATE_NAME, "drama", "US", "", [], "", [], {
-        productionStage: "overseas_remake",
-        lang: "en",
-        platform: "tiktok",
-        tone: "强冲突快节奏",
-        mockPreset: "gate",
-        unlockAll,
-      });
-    }
-    return this.createProject(DINGTALK_A1_PROJECT.name, "product", "US", "", [], "", [], {
-      mockPreset: "dingtalk-a1",
-      unlockAll,
-    });
-  }
-
   createProject(
     name: string,
     scenario: ScenarioKey,
