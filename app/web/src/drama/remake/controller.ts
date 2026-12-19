@@ -836,17 +836,58 @@ export function mountRemake(view:HTMLElement) {
     if(id==="export"){
       const conflict=()=>gateCard(p)?.conflict||d.beats.slice(0,lineCount).map(b=>promiseConflict(b.target,currentOffer(p))).find(Boolean)||brokenChains(d)[0]?.message||checkDoors(d)||(u.stale?"原片变更待同步":"")
       const block=d.demo?conflict():""
-      const dialog=openForm(host,"导出翻拍制作稿",`<p>${d.beats.length} 场 · ${d.approved.length} 场已复核。未核完的版本会标记为草稿。包含原剧、翻拍台词、镜头、场次关联和编辑判断，不含原文短摘或读者回答。</p>
-        ${u.card?`<section class="rm-advice"><b>片尾投流承诺 · 独立测试卡</b><p>${e(u.card.text)} · ${e(u.card.offer)}</p>
-          <p class="${block?"rm-break":""}">${block?"正式交付已拦截 · "+e(block)+" 可下载审阅稿。":"未发现片尾或因果冲突，仍需人工复核。"}</p>
-          <button type="button" class="rm-btn" data-offer>核对投放条件</button></section>`:""}
-        <label>格式<select name="format"><option value="html">分镜本 HTML · 可打印</option><option value="json">结构化剧本 JSON</option>${d.demo?'<option value="srt">英文审片字幕 SRT · 美版时码 / 46 句</option><option value="final" '+(block?"disabled":"")+'>正式交付 SRT · 美版 46 句</option>':""}</select></label>`,"下载",f=>{
+      const asset="/assets/drama/remake/films/"
+      const mediaSection=d.demo?`<section class="rm-export-box">
+          <b>成片视频 MP4 与独立字幕 SRT</b>
+          <div class="rm-export-row">
+            <span>中式版</span>
+            <div>
+              <a class="rm-export-link" download="豪门认亲-中式版-带字幕.mp4" href="${asset}cn.mp4">带字幕 MP4</a>
+              <a class="rm-export-link" download="豪门认亲-中式版-无字幕原片.mp4" href="${asset}cn-clean.mp4">无字幕原片 MP4</a>
+              <a class="rm-export-link" download="豪门认亲-中式版.srt" href="${asset}cn.srt">中文字幕 SRT</a>
+            </div>
+          </div>
+          <div class="rm-export-row">
+            <span>美式翻拍版</span>
+            <div>
+              <a class="rm-export-link" download="豪门认亲-美式版-带字幕.mp4" href="${asset}us.mp4">带字幕 MP4</a>
+              <a class="rm-export-link" download="豪门认亲-美式版-无字幕原片.mp4" href="${asset}us-clean.mp4">无字幕原片 MP4</a>
+              <button type="button" class="rm-export-link" data-dl-us-srt>英文字幕 SRT（同步改稿）</button>
+            </div>
+          </div>
+        </section>`:""
+      const dialog=openForm(host,"导出海报、视频与字幕",`
+        <section class="rm-export-poster">
+          <div>
+            <b>投放与剧宣海报工作台</b>
+            <small>支持 9:16 / 4:5 / 3:4 / 1:1 / 16:9 切割、剧照画面选择、台词微调与发行承诺核对</small>
+          </div>
+          <button type="button" class="rm-btn blue" data-open-poster>打开海报定制界面 →</button>
+        </section>
+        ${mediaSection}
+        <section class="rm-export-box">
+          <b>翻拍制作稿与时间轴（${d.beats.length} 场 · ${d.approved.length} 场已复核）</b>
+          ${u.card?`<div class="rm-export-offer">
+            <span>片尾投流承诺：${e(u.card.text)} · ${e(u.card.offer)}</span>
+            <p class="${block?"rm-break":""}">${block?"正式交付已拦截 · "+e(block)+" 可先下载审阅稿。":"未发现片尾或因果冲突，仍需人工复核。"}</p>
+            <button type="button" class="rm-btn" data-offer>核对投放条件</button>
+          </div>`:""}
+          <label>文档与字幕格式<select name="format"><option value="html">分镜本 HTML · 可打印</option><option value="json">结构化剧本 JSON</option>${d.demo?'<option value="srt">英文审片字幕 SRT · 美版时码 / 46 句</option><option value="final" '+(block?"disabled":"")+'>正式交付 SRT · 美版 46 句</option>':""}</select></label>
+        </section>`,"下载制作稿",f=>{
         if(value(f,"format")==="final"){
           if(!d.demo||conflict())throw Error("暂缓正式交付，请先核对冲突。")
           downloadBlob("正门-翻拍交付-v"+d.revision+".srt",new Blob([remakeSrt(d)],{type:"application/x-subrip;charset=utf-8"}));return
         }
         if(value(f,"format")==="srt"){downloadBlob("正门-翻拍审片稿-v"+d.revision+".srt",new Blob([remakeSrt(d)],{type:"application/x-subrip;charset=utf-8"}));return}
         void exportDraft(structuredClone(d),u.stale,value(f,"format"),p,u.card).catch(()=>render("导出失败，请重试或选择 JSON。"))
+      })
+      dialog.classList.add("rm-export-dialog")
+      dialog.querySelector("[data-open-poster]")?.addEventListener("click",()=>{
+        dialog.close()
+        void import("../../views/release").then(({openRelease})=>openRelease("drama",d,d.focus,false,store.get(p.id)))
+      })
+      dialog.querySelector("[data-dl-us-srt]")?.addEventListener("click",()=>{
+        downloadBlob("豪门认亲-美式版-v"+d.revision+".srt",new Blob([remakeSrt(d)],{type:"application/x-subrip;charset=utf-8"}))
       })
       dialog.querySelector("[data-offer]")?.addEventListener("click",()=>{dialog.close();handle("offer")})
       return
