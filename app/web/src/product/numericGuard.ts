@@ -1,7 +1,17 @@
 import type { ProjectData } from "../mock/store";
 import { confirmedProductFacts, isDraftEvidence } from "./evidence";
 
-type Metric = "runtime" | "weight" | "pressure" | "ingress" | "depth" | "pcb" | "effect" | "discount";
+export type Metric =
+  | "recording_runtime"
+  | "standby_runtime"
+  | "runtime"
+  | "weight"
+  | "pressure"
+  | "ingress"
+  | "depth"
+  | "pcb"
+  | "effect"
+  | "discount";
 interface Quantity {
   metric: Metric;
   raw: string;
@@ -15,8 +25,61 @@ const gramFactor: Record<string, number> = { kg: 1000, 千克: 1000, lb: 453.592
 const number = String.raw`(\d+(?:\.\d+)?)`;
 const durations = new RegExp(number + String.raw`(?:\s*[-–—~至]\s*` + number + String.raw`)?\s*[- ]?\s*(天|日|小时|分钟|days?\b|hours?\b|hrs?\b|h\b|minutes?\b|min\b)`, "gi");
 
+const RECORDING_RE = /连续录音|连续录制|录音时长|continuous\s+recording|continuous\s+record|\brecording\b/i;
+const STANDBY_RE = /待机|standby/i;
+const RUNTIME_RE = /续航|播放|听歌|battery\s+life|battery|runtime|playback/i;
+const CLAUSE_SPLIT_RE = /[,，、。；;·•\n]|(?:\s+(?:and|or|vs)\s+)|(?:\s+[&/—–]\s+)/gi;
+const CHARGE_PREFIX_RE = /(?:充电|快充|充满|charg(?:e|ing)(?:\s+for)?|full(?:\s+charge)?\s+in(?:\s+about|\s+approx\.?)?)\s*$/i;
+const CHARGE_SUFFIX_RE = /^\s*(?:充满|快充|充电|to\s+full(?:\s+charge)?|full\s+charge)/i;
+const DELTA_PREFIX_RE = /(?:缩短|减少)\s*(?:约)?\s*$/i;
+const DELTA_SUFFIX_RE = /^\s*(?:shorter|less|fewer)\b/i;
+
 function compact(value: number): string {
   return String(Number(value.toPrecision(6)));
+}
+
+function localClause(text: string, start: number, end: number): { text: string; offset: number } {
+  let clauseStart = 0;
+  let clauseEnd = text.length;
+  for (const sep of text.matchAll(CLAUSE_SPLIT_RE)) {
+    const idx = sep.index!;
+    const sepEnd = idx + sep[0].length;
+    if (sepEnd <= start) clauseStart = sepEnd;
+    else if (idx >= end) {
+      clauseEnd = idx;
+      break;
+    }
+  }
+  return { text: text.slice(clauseStart, clauseEnd), offset: clauseStart };
+}
+
+function nearestMatchDistance(clause: string, pattern: RegExp, relStart: number, relEnd: number): number {
+  let best = Infinity;
+  for (const hit of clause.matchAll(new RegExp(pattern.source, pattern.flags + "g"))) {
+    const hitStart = hit.index!;
+    const hitEnd = hitStart + hit[0].length;
+    const dist = hitEnd <= relStart ? relStart - hitEnd : hitStart >= relEnd ? hitStart - relEnd : 0;
+    if (dist < best) best = dist;
+  }
+  return best;
+}
+
+function classifyDurationMetric(clause: string, relStart: number, relEnd: number, label: string): "recording_runtime" | "standby_runtime" | "runtime" | null {
+  const recDist = nearestMatchDistance(clause, RECORDING_RE, relStart, relEnd);
+  const stbDist = nearestMatchDistance(clause, STANDBY_RE, relStart, relEnd);
+  if (recDist < Infinity || stbDist < Infinity) {
+    return recDist <= stbDist ? "recording_runtime" : "standby_runtime";
+  }
+  if (RUNTIME_RE.test(clause)) return "runtime";
+  // Fall back to fact label only when the clause itself carries no duration keyword (e.g. label="待机时长", value="60 天")
+  if (label) {
+    const labelHasRec = RECORDING_RE.test(label);
+    const labelHasStb = STANDBY_RE.test(label);
+    if (labelHasRec && !labelHasStb) return "recording_runtime";
+    if (labelHasStb && !labelHasRec) return "standby_runtime";
+    if (RUNTIME_RE.test(label)) return "runtime";
+  }
+  return null;
 }
 
 export function findQuantities(text: string, label = ""): Quantity[] {
@@ -25,15 +88,25 @@ export function findQuantities(text: string, label = ""): Quantity[] {
     results.push({ metric, raw: m[0], index: m.index!, value, display });
   };
   for (const m of text.matchAll(durations)) {
-    const prefix = text.slice(Math.max(0, m.index! - 20), m.index!);
-    const around = text.slice(Math.max(0, m.index! - 30), m.index! + m[0].length + 27);
+    const start = m.index!;
+    const end = start + m[0].length;
+    const prefix = text.slice(Math.max(0, start - 24), start);
+    const suffix = text.slice(end, Math.min(text.length, end + 24));
+    const around = text.slice(Math.max(0, start - 30), end + 27);
+    const clause = localClause(text, start, end);
     const context = label + " " + around;
-    if (/退换|退货|质保|warranty|trial|returns?/i.test(around) && !/续航|battery|见效|淡纹/i.test(around)) continue;
+    if (/退换|退货|质保|warranty|trial|returns?/i.test(around) && !/续航|battery|见效|淡纹|录音|待机|recording|standby/i.test(clause.text)) continue;
+    if (CHARGE_PREFIX_RE.test(prefix) || CHARGE_SUFFIX_RE.test(suffix)) continue;
+    if (DELTA_PREFIX_RE.test(prefix) || DELTA_SUFFIX_RE.test(suffix)) continue;
     const unit = m[3].toLowerCase();
     const values = [m[1], m[2]].filter(Boolean).map((n) => compact(Number(n) * (hourFactor[unit] ?? 1)));
-    if (/续航|播放|待机|听歌|battery|runtime|playback/i.test(context)) {
-      if (/(?:充电|快充|charg(?:e|ing)(?:\s+for)?)\s*$/i.test(prefix)) continue;
-      add("runtime", m, values.join("–"), values.join("–") + " hours");
+    const durationMetric = classifyDurationMetric(clause.text, start - clause.offset, end - clause.offset, label);
+    if (durationMetric) {
+      const asDays = durationMetric === "standby_runtime" && values.every((v) => Number(v) >= 24 && Number(v) % 24 === 0);
+      const display = asDays
+        ? values.map((v) => compact(Number(v) / 24)).join("–") + " days"
+        : values.join("–") + " hours";
+      add(durationMetric, m, values.join("–"), display);
     } else if (/见效|淡纹|抚平|起效|保湿|提亮|志愿者|肌龄|wrinkles?|results?|hydrat|radiance/i.test(context)) {
       const display = values.map((n) => compact(Number(n) / 24)).join("–") + " days";
       const endpoint = /淡纹|法令纹|抚平|wrinkles?|肌龄/i.test(context) ? "wrinkles"
@@ -50,7 +123,7 @@ export function findQuantities(text: string, label = ""): Quantity[] {
   for (const m of text.matchAll(/\bIP\s*(X?\d{1,2})\b/gi)) add("ingress", m, m[1].toUpperCase(), "IP" + m[1].toUpperCase());
   for (const m of text.matchAll(/(\d+(?:\.\d+)?)\s*[- ]?\s*(m\b|米|ft\b|feet\b)/gi)) {
     const adjacent = text.slice(Math.max(0, m.index! - 35), m.index! + m[0].length + 24);
-    if (!/防水|潜水|深|ATM|resistan|depth|submer|underwater|diving/i.test(label + adjacent)) continue;
+    if (!/防水|潜水|深|ATM|waterproof|resistan|depth|submer|underwater|div(?:e|ing)/i.test(label + adjacent)) continue;
     const metres = compact(Number(m[1]) * (/ft|feet/i.test(m[2]) ? 0.3048 : 1));
     add("depth", m, metres, metres + " m");
   }
@@ -67,8 +140,16 @@ export function findQuantities(text: string, label = ""): Quantity[] {
 }
 
 const names: Record<Metric, string> = {
-  runtime: "续航", weight: "重量", pressure: "防水等级", ingress: "IP 防护等级",
-  depth: "水深", pcb: "PCB 层数", effect: "起效时间", discount: "折扣",
+  recording_runtime: "连续录音时长",
+  standby_runtime: "待机时长",
+  runtime: "续航",
+  weight: "重量",
+  pressure: "防水等级",
+  ingress: "IP 防护等级",
+  depth: "水深",
+  pcb: "PCB 层数",
+  effect: "起效时间",
+  discount: "折扣",
 };
 
 const qualifiers = /(?:无|尚未|未获|不含|未确认|未验证|暂无|不支持|未经|无证据表明|does not|not|no)\s*$/i;

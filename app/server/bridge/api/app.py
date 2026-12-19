@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Literal, Optional
 
 import httpx
 from fastapi import FastAPI, Request
@@ -18,10 +19,12 @@ from ..adapters.zhihu import ZhihuClient
 from ..config import Settings
 from ..core.store import Store
 from ..workbench.ai_api import register_ai_api
+from ..workbench.drama_zip import register_drama_zip_api
 from .public_guard import install_public_guard
 from ..workbench.ecosystem_api import register_ecosystem_api
 from ..workbench.poster_ai import register_poster_ai_api
 from ..workbench.product_api import register_product_api
+from ..workbench.runtime_api import register_runtime_api
 from ..workbench.zhihu_oauth import oauth_configured, register_zhihu_oauth
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -37,6 +40,40 @@ class AppDeps:
     siliconflow: SiliconFlowClient
     ark: ArkImageClient
     zhihu_auth_failed: bool = False
+    last_diagnostics: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    def get_runtime_mode(self) -> Literal["offline", "online"]:
+        saved = self.store.get_setting("runtime_mode")
+        if saved in ("offline", "online"):
+            return saved  # type: ignore[return-value]
+        return "offline" if self.settings.runtime_mode_default == "offline" else "online"
+
+    def is_offline(self) -> bool:
+        return self.get_runtime_mode() == "offline"
+
+    def set_runtime_mode(self, mode: str) -> Literal["offline", "online"]:
+        clean = (mode or "").strip().lower()
+        if clean not in ("offline", "online"):
+            raise ValueError(f"unsupported runtime mode: {mode}")
+        self.store.set_setting("runtime_mode", clean)
+        return clean  # type: ignore[return-value]
+
+    def record_diagnostic(
+        self,
+        service: str,
+        ok: bool,
+        detail: str,
+        latency_ms: Optional[int] = None,
+    ) -> dict[str, Any]:
+        entry: dict[str, Any] = {
+            "ok": bool(ok),
+            "detail": str(detail),
+            "checkedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        if latency_ms is not None:
+            entry["latencyMs"] = int(latency_ms)
+        self.last_diagnostics[service] = entry
+        return entry
 
 
 def build_deps(
@@ -48,9 +85,15 @@ def build_deps(
 ) -> AppDeps:
     cfg = settings or Settings()
     store = Store(cfg.db_path)
-    zhihu = ZhihuClient(cfg, store, transport=zhihu_transport)
-    siliconflow = SiliconFlowClient(cfg, store, transport=siliconflow_transport)
-    ark = ArkImageClient(cfg, transport=ark_transport)
+
+    def _is_offline() -> bool:
+        saved = store.get_setting("runtime_mode")
+        mode = saved if saved in ("offline", "online") else cfg.runtime_mode_default
+        return mode == "offline"
+
+    zhihu = ZhihuClient(cfg, store, transport=zhihu_transport, offline_check=_is_offline)
+    siliconflow = SiliconFlowClient(cfg, store, transport=siliconflow_transport, offline_check=_is_offline)
+    ark = ArkImageClient(cfg, transport=ark_transport, offline_check=_is_offline)
     return AppDeps(settings=cfg, store=store, zhihu=zhihu, siliconflow=siliconflow, ark=ark)
 
 
@@ -89,24 +132,32 @@ def create_app(settings: Optional[Settings] = None, deps: Optional[AppDeps] = No
             "zhihuSearchCap": settings.budget_zhihu_search_cap,
             "ok": True,
             "status": "ok",
+            "runtimeMode": active_deps.get_runtime_mode(),
             "llmProvider": view["llmProvider"],
-            "siliconflowConfigured": active_deps.siliconflow.enabled,
+            "siliconflowConfigured": active_deps.siliconflow.configured,
+            "siliconflowLive": active_deps.siliconflow.enabled,
             "siliconflowModel": view["siliconflowModel"],
             "siliconflowImageModel": view["siliconflowImageModel"],
             "supportedImageModels": [{"id": mid, "label": label} for mid, label in SUPPORTED_IMAGE_MODELS],
             "zhihuLive": active_deps.zhihu.enabled,
             "zhihuOauthConfigured": oauth_configured(),
             "zhihuSecretConfigured": view["zhihuSecretConfigured"],
-            "llmKeyConfigured": view["llmKeyConfigured"] or active_deps.siliconflow.enabled,
-            "arkPosterConfigured": active_deps.ark.enabled,
+            "llmKeyConfigured": view["llmKeyConfigured"] or active_deps.siliconflow.configured,
+            "arkPosterConfigured": active_deps.ark.configured,
+            "arkPosterLive": active_deps.ark.enabled,
             "arkImageModel": active_deps.ark.model,
         }
 
+    register_runtime_api(app)
     register_product_api(app)
+    register_drama_zip_api(app)
     register_ai_api(app)
     register_ecosystem_api(app)
     register_poster_ai_api(app)
     register_zhihu_oauth(app)
+
+    active_deps.settings.assets_dir.mkdir(parents=True, exist_ok=True)
+    app.mount("/var-assets", StaticFiles(directory=active_deps.settings.assets_dir), name="var_assets")
 
     dist: Path = active_deps.settings.web_dist
     if (dist / "index.html").exists():

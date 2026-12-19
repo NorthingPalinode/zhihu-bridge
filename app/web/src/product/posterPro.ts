@@ -18,7 +18,7 @@ export { productPosterThemes } from "./posterThemes";
 
 export type ProductPosterLayout = "editorial" | "split-visual" | "minimal-spec";
 export const productPosterRatios = [
-  ["portrait", "4:5 竖版"], ["square", "1:1 方图"], ["landscape", "16:9 横版"],
+  ["portrait", "4:5 竖版"], ["story", "9:16 竖屏"], ["square", "1:1 方形"], ["landscape", "16:9 横版"],
 ] as const;
 /** Layout keys are kept from the first poster generation so saved projects still resolve. */
 export const productPosterLayouts = [
@@ -42,7 +42,13 @@ export function productPosterSize(ratio: PosterRatio) {
 export async function inlinePosterAssets(svgMarkup: string): Promise<string> {
   const urls = [...new Set([...svgMarkup.matchAll(/href="(\/api\/assets\/[^"]+)"/g)].map((m) => m[1]))];
   for (const url of urls) {
-    const blob = await (await fetch(url)).blob();
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`海报图片加载失败（HTTP ${resp.status}）`);
+    const contentType = resp.headers.get("content-type") ?? "";
+    if (contentType && !contentType.startsWith("image/") && !contentType.includes("octet-stream")) {
+      throw new Error("海报资源返回非图片内容，请重新生成海报后再导出");
+    }
+    const blob = await resp.blob();
     const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
@@ -193,24 +199,45 @@ interface Placed { svg: string; height: number }
 
 const n = (value: number) => Number(value.toFixed(2));
 
-/** Wraps text into a box, shrinking until it fits. Returns the SVG and the height actually used. */
+/** Wraps text into a box, shrinking until it fits (with a >=10px minimum floor to prevent infinite loops). */
 function layoutText(text: string, box: Box, fontSize: number, color: string, weight = 400,
   align: "start" | "middle" | "end" = "start", family = font, vcenter = align === "middle"): Placed {
-  if (!text.trim()) return { svg: "", height: 0 };
-  for (let size = fontSize; ; size *= 0.89) {
-    const lines = wrapMeasuredText(text, box.w - 5, size, weight, family).map((line) => {
+  if (!text.trim() || box.w <= 6 || box.h <= 4) return { svg: "", height: 0 };
+  const minSize = Math.min(fontSize, 10);
+  const maxWidth = Math.max(10, box.w - 5);
+  for (let size = fontSize; ; size = Math.max(minSize, size * 0.89)) {
+    const rawLines = wrapMeasuredText(text, maxWidth, size, weight, family).map((line) => {
       const metrics = canvasMetrics(line, size, weight, family);
       return {
         line,
-        width: metrics?.width ?? measure(line, size, weight, family),
+        width: Math.min(maxWidth, metrics?.width ?? measure(line, size, weight, family)),
         ascent: Math.max(size * 0.93, metrics?.fontBoundingBoxAscent ?? 0, metrics?.actualBoundingBoxAscent ?? 0),
         descent: Math.max(size * 0.27, metrics?.fontBoundingBoxDescent ?? 0, metrics?.actualBoundingBoxDescent ?? 0),
       };
     });
     const gap = Math.max(1.5, size * 0.06);
+    const totalHeight = rawLines.reduce((sum, line) => sum + line.ascent + line.descent, 0) + Math.max(0, rawLines.length - 1) * gap;
+    const atFloor = size <= minSize + 0.01;
+    if (!atFloor && (totalHeight > box.h || rawLines.some((line) => measure(line.line, size, weight, family) > maxWidth))) continue;
+    let lines = rawLines;
+    if (totalHeight > box.h && lines.length > 1) {
+      const kept: typeof rawLines = [];
+      let acc = 0;
+      for (const item of lines) {
+        const nextH = acc + (kept.length ? gap : 0) + item.ascent + item.descent;
+        if (kept.length && nextH > box.h) break;
+        kept.push(item);
+        acc = nextH;
+      }
+      if (kept.length < lines.length) {
+        const last = kept[kept.length - 1];
+        const clipped = last.line.length > 2 ? last.line.slice(0, -1) + "…" : last.line;
+        kept[kept.length - 1] = { ...last, line: clipped, width: Math.min(maxWidth, measure(clipped, size, weight, family)) };
+      }
+      lines = kept;
+    }
     const height = lines.reduce((sum, line) => sum + line.ascent + line.descent, 0) + Math.max(0, lines.length - 1) * gap;
-    if (height > box.h || lines.some((line) => line.width > box.w - 5)) continue;
-    let y = box.y + (vcenter ? (box.h - height) / 2 : 0);
+    let y = box.y + (vcenter ? Math.max(0, (box.h - height) / 2) : 0);
     const x = align === "middle" ? box.x + box.w / 2 : align === "end" ? box.x + box.w - 2 : box.x + 2;
     const svg = lines.map(({ line, width, ascent, descent }) => {
       const baseline = y + ascent;
@@ -290,6 +317,8 @@ function productArt(copy: ProductAdCopy, project: PosterContext, uid: string, bo
     symbol = `<path d="M-45-20h43v12l-7 15h-28l-8-15zM-4-14h61v13H-4zM-30 7h13v13h-13z"/><path d="M-49 35h50l-12 20h-27zM-44-33h43v6h-43z"/>`;
   } else if (/\b(headphones?|earbuds?|headsets?|earphones?|shokz|openfit|openrun)\b|耳机|耳機/i.test(identity)) {
     symbol = `<path d="M-49 10v-13a49 49 0 0198 0v13h-9V-3a40 40 0 00-80 0v13zM-48 15h18v36h-10l-8-11zM48 15H30v36h10l8-11z"/>`;
+  } else if (/\b(dingtalk|recorder|voice\s*recorder)\b|钉钉|釘釘|录音卡|錄音卡|录音笔/i.test(identity)) {
+    symbol = `<rect x="-34" y="-54" width="68" height="108" rx="10"/><rect x="-22" y="-38" width="44" height="28" rx="4" fill="${paint.bg}"/><circle cx="0" cy="20" r="14" fill="${paint.bg}"/><circle cx="0" cy="20" r="6"/>`;
   } else if (/\b(action|camera|osmo|dji)\b|相机|相機/i.test(identity)) {
     symbol = `<rect x="-54" y="-32" width="108" height="72" rx="14"/><circle cx="-18" cy="4" r="22" fill="${paint.bg}"/><circle cx="-18" cy="4" r="13"/>`;
   } else if (/ring|戒指|指輪/i.test(identity)) {
@@ -627,9 +656,11 @@ export const aiPosterTemplates = [
 ] as const;
 export const defaultAiPosterTemplate = "spotlight";
 
-export function posterSubject(copy: ProductAdCopy, project: PosterContext): "camera" | "audio" | "ring" | "watch" | "generic" {
+export function posterSubject(copy: ProductAdCopy, project: PosterContext): "camera" | "audio" | "ring" | "watch" | "recorder" | "generic" {
   const identity = [project.name, copy.brand, copy.eyebrow].filter(Boolean).join(" ");
   if (/\b(action|camera|osmo|gopro|insta360)\b|相机|相機/i.test(identity)) return "camera";
+  if (/\b(dingtalk|recorder|voice\s*recorder)\b|钉钉|釘釘|录音卡|錄音卡|录音笔|\bdingtalk\s*a1\b/i.test(identity) ||
+      (/\bA1\b/.test(identity) && /录音|voice|meeting|note/i.test(identity))) return "recorder";
   if (/\b(headphones?|earbuds?|headsets?|earphones?|shokz|openfit|openrun|buds)\b|耳机|耳機/i.test(identity)) return "audio";
   if (/\bring\b|ringconn|pulse[ -]?ring|戒指|指輪/i.test(identity)) return "ring";
   if (/\bwatch\b|手表|手錶/i.test(identity)) return "watch";
@@ -685,13 +716,42 @@ export function defaultAiPosterText(copy: ProductAdCopy): AiPosterText {
   };
 }
 
+const localConceptTemplates: Record<string, { theme: PosterTheme; layout: ProductPosterLayout; tag: string }> = {
+  spotlight: { theme: "dark-editorial", layout: "editorial", tag: "CONCEPT · SPOTLIGHT" },
+  action: { theme: "sunset-promo", layout: "split-visual", tag: "CONCEPT · ACTION" },
+  tech: { theme: "zhihu-blue", layout: "minimal-spec", tag: "CONCEPT · TECH X-RAY" },
+  macro: { theme: "warm-luxury", layout: "editorial", tag: "CONCEPT · MACRO" },
+  "studio-white": { theme: "clean-light", layout: "minimal-spec", tag: "CONCEPT · MINIMAL STUDIO" },
+  aurora: { theme: "cyber-neon", layout: "split-visual", tag: "CONCEPT · AURORA" },
+};
+
+export function isLocalConceptPoster(record?: AiPosterRecord): boolean {
+  return Boolean(record?.assetUrl?.startsWith("local-concept:"));
+}
+
 export function aiPosterFor(copy: ProductAdCopy): AiPosterRecord | undefined {
   return copy.posterSource === "vector" ? undefined : copy.aiPosters?.[copy.posterRatio];
 }
 
-/** The poster the app shows and exports: the AI poster for this ratio when chosen, else the vector layout. */
+/** The poster the app shows and exports: the AI or local-concept poster for this ratio when chosen, else the vector layout. */
 export function buildPosterSvg(copy: ProductAdCopy, uid = "product-poster", project: PosterContext = {}): string {
   const ai = aiPosterFor(copy);
+  if (ai && isLocalConceptPoster(ai)) {
+    const style = localConceptTemplates[ai.template] ?? localConceptTemplates.spotlight;
+    const text = copy.aiPosterText ?? defaultAiPosterText(copy);
+    const conceptCopy: ProductAdCopy = {
+      ...copy,
+      brand: text.name || copy.brand,
+      eyebrow: copy.eyebrow || style.tag,
+      headline: text.headline || copy.headline,
+      bullets: text.badges.length ? text.badges : copy.bullets,
+      cta: text.cta || copy.cta,
+      posterTheme: style.theme,
+      posterLayout: style.layout,
+    };
+    const svg = buildProductPosterSvg(conceptCopy, uid, project);
+    return svg.replace("<svg ", `<svg data-ai-poster="${escapeXml(ai.template)}" data-local-concept="1" `);
+  }
   if (!ai || !/^\/api\/assets\/[A-Za-z0-9._-]+$/.test(ai.assetUrl)) return buildProductPosterSvg(copy, uid, project);
   const [w, h] = dimensions[copy.posterRatio] ?? dimensions.portrait;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeXml(copy.brand)} AI poster" data-ai-poster="${escapeXml(ai.template)}"><image href="${ai.assetUrl}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/></svg>`;

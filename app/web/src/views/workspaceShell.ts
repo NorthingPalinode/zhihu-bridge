@@ -4,6 +4,7 @@ import { MARKET_META, SCENARIO_META, store, type ProjectData, type ScenarioKey, 
 import { isFactPending } from "../product/facts";
 import { escapeHtml } from "../ui/html";
 import { icon, themeIcon } from "../ui/icons";
+import { renderRuntimeModeButton } from "./modals";
 
 const SCENARIOS = ["drama", "product"] as const;
 const NAV_ITEM = "zb-nav-item flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors";
@@ -91,6 +92,7 @@ export function renderWorkspaceShell(opts: WorkspaceShellOptions & (
         </nav>
 
         <div class="flex shrink-0 flex-col gap-1 border-t border-white/10 p-3">
+          ${renderRuntimeModeButton("sidebar")}
           ${renderZhihuAuthChip("sidebar")}
           <button type="button" data-theme-toggle class="btn justify-start text-[#c4d7f2]" data-variant="ghost" data-size="sm"
             aria-label="切换深浅色模式" title="切换深浅色模式">${themeIcon()}<span data-sidebar-label>深浅色切换</span></button>

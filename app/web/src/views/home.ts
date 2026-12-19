@@ -227,7 +227,7 @@ export function renderProjectsPage(filter: "all" | ScenarioKey = "all"): string 
           <button
             type="button"
             hx-post="/hx/projects/reset"
-            hx-confirm="确认重置示例数据吗？将清空当前已新建的离线案例与本地修改，恢复到仅含 2 个内置案例的初始状态。"
+            hx-confirm="确认重置示例数据吗？将清空当前已新建的示例项目与本地修改，恢复到仅含内置案例的初始状态。"
             hx-target="#main-view"
             hx-swap="innerHTML"
             class="cursor-pointer transition-colors hover:text-primary"

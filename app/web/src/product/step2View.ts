@@ -176,13 +176,13 @@ function renderRule(p: ProjectData, base: string, rule: InsightItem, copy: Produ
 }
 
 export function renderProductInsightsStep(p: ProjectData): string {
-  const base = "/hx/workbench/" + esc(p.id) + "/insights";
+  const base = "/hx/workbench/" + encodeURIComponent(p.id) + "/insights";
   const items = normalizeProductInsights(p.insights);
   const enabled = items.filter((rule) => rule.enabled).length;
   const scan = scanProductInsights(p);
   const copy = assembleProductCopy(p, { preserveUserEdits: true });
   return `
-    <section class="space-y-4">
+    <section class="space-y-4" data-insights-step="${esc(p.id)}">
       ${renderBanner(p, scan, items)}
       <header class="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div class="flex flex-wrap items-center gap-2">

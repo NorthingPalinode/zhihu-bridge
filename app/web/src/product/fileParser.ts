@@ -16,7 +16,7 @@ function describe(file: File): UploadedFilePayload {
 
 function offline(payload: UploadedFilePayload): UploadedFilePayload {
   const note = payload.type === "PDF"
-    ? "扫描件或离线模式无法直接读取 PDF，请粘贴文字补录"
+    ? "扫描件或加密 PDF 暂无法直接解析，请粘贴文字补录"
     : "文档解析服务暂不可用，请粘贴 Word 正文补录";
   return { ...payload, status: "unsupported", note };
 }

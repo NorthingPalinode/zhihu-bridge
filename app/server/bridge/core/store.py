@@ -50,6 +50,10 @@ class Store:
             CREATE TABLE IF NOT EXISTS ai_cache(
               kind TEXT NOT NULL, cache_key TEXT NOT NULL, payload TEXT NOT NULL, fetched_at REAL NOT NULL,
               PRIMARY KEY(kind, cache_key));
+            CREATE TABLE IF NOT EXISTS app_settings(
+              key TEXT PRIMARY KEY,
+              value TEXT NOT NULL,
+              updated_at TEXT NOT NULL);
             """
         )
 
@@ -226,3 +230,21 @@ class Store:
                 "ON CONFLICT(kind, cache_key) DO UPDATE SET payload=excluded.payload, fetched_at=excluded.fetched_at",
                 (kind, cache_key, json.dumps(payload, ensure_ascii=False), self.clock()),
             )
+
+    # ---------- 应用配置持久化 ----------
+    def get_setting(self, key: str, default: Optional[str] = None) -> Optional[str]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT value FROM app_settings WHERE key=?", (key,)
+            ).fetchone()
+        return row[0] if row else default
+
+    def set_setting(self, key: str, value: str) -> str:
+        updated_at = datetime.fromtimestamp(self.clock(), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO app_settings(key, value, updated_at) VALUES(?,?,?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                (key, str(value), updated_at),
+            )
+        return str(value)

@@ -1,3 +1,4 @@
+import { getBackendCapabilities, isOfflineMode } from "../engine/llm";
 import type { ProductBulletTrace, ProjectData, RedTeamReport } from "../mock/store";
 import { escapeHtml } from "../ui/html";
 import { icon } from "../ui/icons";
@@ -25,15 +26,16 @@ function traceBody(trace: ProductBulletTrace, edited = false) {
 export function renderProductGuard(p: ProjectData) {
   const warnings = scanProductCopyGuard(p);
   if (!warnings.length) return `<div class="zb-guide zb-tone-ok font-semibold">${icon("shield", "mt-0.5 size-4")}<span>✓ 实时风控守门：0 违禁词 · 参数与 Step 1 事实一致</span></div>`;
+  const pid = encodeURIComponent(p.id);
   return `<div class="zb-tone-danger space-y-2 rounded-xl border border-[color-mix(in_srgb,var(--danger)_40%,transparent)] bg-[var(--danger-soft)] px-3 py-2.5 text-xs" data-product-guard-alert>
     <p class="flex items-center gap-1.5 font-bold text-[var(--danger-ink)]">${icon("alert", "size-3.5")}实时风控守门 · ${warnings.length} 项告警</p>
     <ul class="space-y-2">${warnings.map((item) => {
       const label = productFieldLabel(item.fieldKey);
       return `<li class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-2">
         <div class="min-w-0 break-words"><p class="font-semibold text-[var(--danger-ink)]">${label} · <mark class="zb-hit">${escapeHtml(item.excerpt)}</mark></p><p class="mt-0.5 text-muted-foreground">${escapeHtml(item.reason)}</p></div>
-        <button type="button" ${button} hx-post="/hx/workbench/${p.id}/product/guard/fix?id=${encodeURIComponent(item.id)}" ${hx}>一键换回安全表达</button></li>`;
+        <button type="button" ${button} hx-post="/hx/workbench/${pid}/product/guard/fix?id=${encodeURIComponent(item.id)}" ${hx}>${escapeHtml(item.fixLabel || "一键换回安全表达")}</button></li>`;
     }).join("")}</ul>
-    <button type="button" ${button} hx-get="/hx/workbench/${p.id}/review" ${hx}>返回 03 复查</button>
+    <button type="button" ${button} hx-get="/hx/workbench/${pid}/review" ${hx}>返回 03 复查</button>
   </div>`;
 }
 
@@ -50,7 +52,7 @@ function renderTelemetry(p: ProjectData) {
   return `<div class="zb-banner px-4 py-3.5 sm:px-5" aria-label="生态遥测">
     <div class="grid grid-cols-1 gap-2 @lg:grid-cols-3">
       ${cell("守门状态", `<span data-telemetry="ok" class="flex min-w-0 items-baseline gap-1.5"><span class="zb-live-dot self-center" style="--dot:#4ade80" aria-hidden="true"></span><span class="zb-num text-xl">0</span><span class="truncate text-[11px] font-semibold text-[#cfe1ff]">违禁词 · 参数一致</span></span>
-        <span data-telemetry="alert" class="flex min-w-0 items-baseline gap-1.5"><span class="zb-live-dot self-center" style="--dot:#f87171" aria-hidden="true"></span><span class="zb-num text-xl text-[#fca5a5]">${warnings || "!"}</span><span class="truncate text-[11px] font-semibold text-[#cfe1ff]">处告警 · 见下方一键换回</span></span>`)}
+        <span data-telemetry="alert" class="flex min-w-0 items-baseline gap-1.5"><span class="zb-live-dot self-center" style="--dot:#f87171" aria-hidden="true"></span><span class="zb-num text-xl text-[#fca5a5]" data-telemetry-count>${warnings}</span><span class="truncate text-[11px] font-semibold text-[#cfe1ff]">处告警 · 见下方一键换回</span></span>`)}
       ${cell("Red-Team 评分", score === undefined
         ? `<span class="zb-num text-xl text-[#9db5d8]">—</span><span class="truncate text-[11px] font-semibold text-[#cfe1ff]">尚未压力测试</span>`
         : `<span class="zb-num text-xl" style="color:${scoreTone}">${score}</span><span class="text-[11px] font-semibold text-[#cfe1ff]">/100 可信度</span>`)}
@@ -62,6 +64,16 @@ function renderTelemetry(p: ProjectData) {
 function renderRedTeam(p: ProjectData, report: RedTeamReport) {
   const score = report.overallScore;
   const tone = score >= 80 ? "zb-tone-ok" : score >= 60 ? "zb-tone-warn" : "zb-tone-danger";
+  const caps = getBackendCapabilities();
+  const dynamicModel = !isOfflineMode() && caps.siliconflowConfigured && caps.siliconflowModel
+    ? caps.siliconflowModel.split("/").pop()
+    : "";
+  const modeLabel = report.mode === "offline"
+    ? "AI 三角色预检"
+    : report.mode === "heuristic"
+      ? "规则预检"
+      : dynamicModel ? `${dynamicModel} 三角色模拟` : "AI 三角色模拟";
+  const idAttr = escapeHtml(p.id);
   return `
     <section id="product-redteam-panel" class="surface-card space-y-4 rounded-2xl p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -74,7 +86,7 @@ function renderRedTeam(p: ProjectData, report: RedTeamReport) {
             <p class="mt-0.5 break-words text-xs text-muted-foreground">${escapeHtml(report.summary)}</p>
           </div>
         </div>
-        <span class="zb-chip ${report.mode === "heuristic" ? "zb-tone-neutral" : "zb-tone-info"}">${icon("sparkles", "size-3")}${report.mode === "heuristic" ? "规则预检" : "DeepSeek 三角色模拟"}</span>
+        <span class="zb-chip ${report.mode === "heuristic" || report.mode === "offline" ? "zb-tone-neutral" : "zb-tone-info"}">${icon("sparkles", "size-3")}${escapeHtml(modeLabel)}</span>
       </div>
       <div class="zb-meter ${tone}" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, score))}%;background:var(--tone)"></span></div>
       <div class="grid gap-3 @3xl:grid-cols-3">
@@ -99,9 +111,9 @@ function renderRedTeam(p: ProjectData, report: RedTeamReport) {
             <div class="flex flex-wrap items-center gap-2 pt-0.5">
               ${r.applied
                 ? `<span class="zb-chip zb-tone-ok">${icon("check", "size-3")}已采纳并刷新海报</span>`
-                : `<button type="button" ${button} onclick="window.zbApplyRedTeamFix?.('${p.id}', '${escapeHtml(r.id)}')">一键采纳改写</button>`}
+                : `<button type="button" ${button} onclick="window.zbApplyRedTeamFix?.('${idAttr}', '${escapeHtml(r.id)}')">一键采纳改写</button>`}
               ${r.zhihuTopic ? `<button type="button" class="btn h-8 whitespace-nowrap" data-variant="ghost" data-size="sm"
-                onclick="window.zbQueueZhihuTopic?.('${p.id}', '${escapeHtml(r.id)}')">带回知乎提问</button>` : ""}
+                onclick="window.zbQueueZhihuTopic?.('${idAttr}', '${escapeHtml(r.id)}')">带回知乎提问</button>` : ""}
             </div>
           </article>`;
         }).join("")}
@@ -112,7 +124,8 @@ function renderRedTeam(p: ProjectData, report: RedTeamReport) {
 export function renderProductContentStep(p: ProjectData): string {
   const c = p.productCopy;
   if (!c) return `<p class="text-muted-foreground">请先生成英文广告文案</p>`;
-  const base = "/hx/workbench/" + p.id + "/product";
+  const base = "/hx/workbench/" + encodeURIComponent(p.id) + "/product";
+  const idAttr = escapeHtml(p.id);
   const outdated = c.syncedFingerprint !== computeProductUpstreamFingerprint(p);
   const edited = new Set(c.userEditedFields);
   const disclaimerSource = p.adLawFindings.find((item) => item.market === p.market && item.injectDisclaimer &&
@@ -138,7 +151,7 @@ export function renderProductContentStep(p: ProjectData): string {
             <span class="zb-chip zb-tone-info">已上传宣传推广文案</span>
           </div>
           <button type="button" class="btn h-7 whitespace-nowrap" data-variant="primary" data-size="xs"
-            onclick="window.zbAiGenerateOrAuditProduct?.('${p.id}')">${icon("sparkles", "size-3")}AI 审核并修改原推广文案</button>
+            onclick="window.zbAiGenerateOrAuditProduct?.('${idAttr}')">${icon("sparkles", "size-3")}AI 审核并修改原推广文案</button>
         </div>
         <details class="rounded-lg border border-border bg-card/90 px-2.5 py-1.5 text-muted-foreground">
           <summary class="cursor-pointer font-medium text-foreground">展开对照：您上传的原始宣传推广文案</summary>
@@ -151,10 +164,10 @@ export function renderProductContentStep(p: ProjectData): string {
           <p class="mt-0.5 text-muted-foreground">系统将完全基于已核验的原始产品素材与知乎转译策略，为您从零撰写合规的海外宣传推广文案。</p>
         </div>
         <button type="button" class="btn h-7 whitespace-nowrap" data-variant="primary" data-size="xs"
-          onclick="window.zbAiGenerateOrAuditProduct?.('${p.id}')">${icon("sparkles", "size-3")}AI 根据原始素材生成推广文案</button>
+          onclick="window.zbAiGenerateOrAuditProduct?.('${idAttr}')">${icon("sparkles", "size-3")}AI 根据原始素材生成推广文案</button>
       </div>`;
   return `
-    <section data-product-studio="${p.id}" class="min-w-0 space-y-4">
+    <section data-product-studio="${idAttr}" class="min-w-0 space-y-4">
       ${renderTelemetry(p)}
       <div class="surface-card min-w-0 space-y-4 rounded-2xl p-4 sm:p-5">
         <header class="flex flex-wrap items-center justify-between gap-2">
@@ -163,9 +176,9 @@ export function renderProductContentStep(p: ProjectData): string {
             <button type="button" ${button} data-right-panel-toggle data-right-panel-open-only aria-controls="workspace-right-panel"
               aria-expanded="false">展开实时海报预览</button>
             <button type="button" id="product-redteam-btn" ${button}
-              onclick="window.zbRunProductRedTeam?.('${p.id}')">${icon("shield", "size-3.5")}海外受众压力测试</button>
+              onclick="window.zbRunProductRedTeam?.('${idAttr}')">${icon("shield", "size-3.5")}海外受众压力测试</button>
             <button type="button" class="btn zb-btn-glow h-8 whitespace-nowrap" data-variant="primary" data-size="sm"
-              onclick="window.zbAiRewriteProduct?.('${p.id}')">${icon("sparkles", "size-3.5")}AI 一键润色</button>
+              onclick="window.zbAiRewriteProduct?.('${idAttr}')">${icon("sparkles", "size-3.5")}AI 一键润色</button>
           </div>
         </header>
         ${modeBanner}

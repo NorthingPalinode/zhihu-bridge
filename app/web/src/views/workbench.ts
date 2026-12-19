@@ -19,6 +19,7 @@ import {
 import { icon } from "../ui/icons";
 import { escapeHtml } from "../ui/html";
 import { renderZhihuLoopBar } from "../zhihu/loopBar";
+import { renderRuntimeModeButton } from "./modals";
 import { renderWorkspaceShell, workspaceMenuButton } from "./workspaceShell";
 import { isFactPending } from "../product/facts";
 import { renderProductMaterialsStep } from "../product/step1View";
@@ -59,7 +60,7 @@ export function renderWorkbench(
   const nextStep = STEPS[stepIdx + 1];
   const scMeta = SCENARIO_META[p.scenario];
   const automatic = p.scenario === "drama" && automaticDramaAnalysis(p.id);
-  const nextLabel = nextStep?.key === "content" ? drama ? nextMode==="films"?"场景改编 · 中美成片":nextMode==="remake"?"场景改编 · 海外翻拍":"场景改编 · 原片译制" : "文案与海报" : nextStep?.label;
+  const nextLabel = nextStep?.key === "content" ? drama ? (nextMode==="films"||nextMode==="remake")?"场景改编 · 海外翻拍":"场景改编 · 原片译制" : "文案与海报" : nextStep?.label;
 
   let body = "";
   if (step === "materials") body = p.scenario === "product" ? renderProductMaterialsStep(p) : renderMaterialsStep(p);
@@ -90,21 +91,44 @@ export function renderWorkbench(
       : badgeLabel === "可导出"
         ? "本步已完成，可进入下一步"
         : badgeLabel;
+  const reviewOpenCount =
+    step === "review"
+      ? [...store.getAdLawFindings(p), ...store.getCulturalFindings(p)].filter((f) => !f.selectedOption).length
+      : 0;
+  const reviewApplyBestBtn =
+    step === "review" && reviewOpenCount > 0
+      ? `<button
+          type="button"
+          data-footer-apply-best
+          hx-post="/hx/workbench/${encodeURIComponent(p.id)}/review/apply-best?tab=${opts?.reviewTab ?? "adlaw"}"
+          hx-target="#main-view"
+          hx-swap="innerHTML show:none"
+          class="btn whitespace-nowrap"
+          data-variant="outline"
+          data-size="sm"
+        >
+          ${icon("sparkles", "size-3.5")}
+          <span>一键采纳推荐方案 (${reviewOpenCount})</span>
+        </button>`
+      : "";
   const nextBar = nextStep ? `
     <div data-step-footer class="sticky bottom-0 z-10 border-t border-border bg-[color-mix(in_srgb,var(--background)_88%,transparent)] px-4 py-3 backdrop-blur-md sm:px-6 ${hasRightPanel ? "sm:pr-44 xl:pr-6" : "sm:pr-44"}">
       <div class="flex items-center justify-between gap-3">
         <p class="zb-chip ${blockerInfo.blocked ? "zb-tone-danger" : statusTone} min-w-0 max-sm:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span class="truncate">${escapeHtml(footerStatus)}</span></p>
-        <button
-          type="button"
-          data-step-next
-          ${blockerInfo.blocked ? 'data-step-blocked="1"' : ""}
-          onclick="window.zbAdvanceStep?.('${p.id}', '${nextStep.key}', '${step}')"
-          class="btn ${blockerInfo.blocked ? "opacity-85" : "zb-btn-glow"} max-sm:w-full whitespace-nowrap"
-          data-variant="${blockerInfo.blocked ? "outline" : "primary"}"
-        >
-          <span>${blockerInfo.blocked ? `待处理 ${blockerInfo.count} 项 · ` : ""}下一步：${nextLabel}</span>
-          ${icon(blockerInfo.blocked ? "lock" : "arrowRight", "size-4")}
-        </button>
+        <div class="flex items-center gap-2 max-sm:w-full">
+          ${reviewApplyBestBtn}
+          <button
+            type="button"
+            data-step-next
+            ${blockerInfo.blocked ? 'data-step-blocked="1"' : ""}
+            onclick="window.zbAdvanceStep?.('${p.id}', '${nextStep.key}', '${step}')"
+            class="btn ${blockerInfo.blocked ? "opacity-85" : "zb-btn-glow"} max-sm:flex-1 whitespace-nowrap"
+            data-variant="${blockerInfo.blocked ? "outline" : "primary"}"
+          >
+            <span>${blockerInfo.blocked ? `待处理 ${blockerInfo.count} 项 · ` : ""}下一步：${nextLabel}</span>
+            ${icon(blockerInfo.blocked ? "lock" : "arrowRight", "size-4")}
+          </button>
+        </div>
       </div>
     </div>` : "";
 
@@ -127,7 +151,7 @@ export function renderWorkbench(
         <label class="zb-strategy-field">
           <span class="zb-strategy-label max-xl:sr-only">语种</span>
           <select name="targetLang" aria-label="目标语种" class="select zb-strategy-select w-[5.8rem]">
-            ${Object.entries(LANG_META).map(([lang, meta]) => `<option value="${lang}" ${lang === store.getTargetLang(p) ? "selected" : ""}>${meta.label}</option>`).join("")}
+            <option value="en" selected>英语（EN）</option>
           </select>
         </label>
         <label class="zb-strategy-field">
@@ -148,9 +172,8 @@ export function renderWorkbench(
   const studioRoute = films?"films":remake?remakeRoute(p.id):step;
   const routeTo = (key:StepKey)=>key==="content" && studioView ? studioRoute : stepRoute(p,key);
   const modes = studioView ? `<div class="zb-drama-modes" role="group" aria-label="场景改编方式">
-    ${p.id===GATE?`<button type="button" aria-label="中美成片" aria-pressed="${films}" ${films?"disabled":'hx-get="/hx/workbench/heir-gate/films" hx-target="#main-view"'}><span>中美</span>成片</button>`:""}
-    <button type="button" aria-label="原片译制" aria-pressed="${!remake&&!films}" ${!remake&&!films?"disabled":`hx-get="/hx/workbench/${p.id}/content" hx-target="#main-view"`}><span>原片</span>译制</button>
-    <button type="button" aria-label="海外翻拍" aria-pressed="${remake}" ${remake?"disabled":`hx-get="/hx/workbench/${p.id}/${remakeRoute(p.id)}" hx-target="#main-view"`}><span>海外</span>翻拍</button>
+    <button type="button" aria-label="原片译制" title="保原片画面，改多语种字幕与交付（直接保存至当前项目）" aria-pressed="${!remake&&!films}" ${!remake&&!films?"disabled":`hx-get="/hx/workbench/${p.id}/content" hx-target="#main-view"`}><span>原片</span>译制</button>
+    <button type="button" aria-label="海外翻拍" title="可改剧情与镜头，含中美成片连看与跨集伏笔核查（翻拍稿独立存本机）" aria-pressed="${remake||films}" ${remake?"disabled":`hx-get="/hx/workbench/${p.id}/${remakeRoute(p.id)}" hx-target="#main-view"`}><span>海外</span>翻拍</button>
   </div>` : "";
   const workflow = `
       <!-- Row 2: Unified Step Rail + Same-Position Strategy Controls -->
@@ -200,12 +223,16 @@ export function renderWorkbench(
         </div>
         ${drama && !remake && !films ? `<button type="button" class="zb-strategy-toggle" aria-expanded="false" aria-controls="zb-current-strategy" onclick="this.setAttribute('aria-expanded',this.getAttribute('aria-expanded')!=='true')">
           <span>${MARKET_META[p.market].short} · ${LANG_META[store.getTargetLang(p)].label} · ${PLATFORM_META[p.platform ?? "general"].short}</span><strong>出海设置 ${icon("chevronDown","size-3.5")}</strong></button>` : ""}
-        ${films ? '<span class="text-xs text-muted-foreground max-sm:hidden">普通话 / English · AI 短剧</span>' : remake ? `<div class="gate-market"><span data-rm-market></span><span data-rm-progress>翻拍稿仅存本机</span></div>` : strategyForm}
+        ${films ? `<div class="gate-market"><span>US · 普通话 / English · 成片连看</span></div>` : remake ? `<div class="gate-market"><span data-rm-market></span><span data-rm-progress>翻拍稿独立存本机</span></div>` : strategyForm}
       </div>
 
       <!-- Row 3: Unified Zhihu Loop Bar (从知乎来 → 用在判断里 → 回知乎去) -->
-      ${films ? "" : remake ? `<div class="gate-loop">
-        <strong>知</strong><span data-rm-notes></span><span class="gate-hint">${p.id===GATE?"编辑只改变预览字幕，保留成片原声":"原帖观点需结合剧情核对"}</span>
+      ${films ? `<div class="gate-loop">
+        <strong>知</strong><span>已关联 3 篇知乎创作线索与跨集伏笔核查</span><span class="gate-hint">当前为只读成片放映，进入审片编辑可试改字幕与核对依据</span>
+        <button type="button" class="btn" data-size="sm" data-variant="outline" data-film-evidence>核对依据</button>
+        <button type="button" class="btn" data-size="sm" data-variant="primary" data-film-edit>进入审片编辑</button>
+      </div>` : remake ? `<div class="gate-loop">
+        <strong>知</strong><span data-rm-notes></span><span class="gate-hint">${p.id===GATE?"编辑仅改变预览字幕，保留成片原声 · 与原片译制分开保存":"原帖观点需结合剧情核对 · 与原片译制分开保存"}</span>
         <button class="btn" data-size="sm" data-variant="outline" data-rm="tab-2">核对依据</button>
         <button class="btn" data-size="sm" data-variant="primary" data-rm="recap">写知乎复盘</button>
       </div>` : renderZhihuLoopBar(p)}`;
@@ -218,10 +245,11 @@ export function renderWorkbench(
           <div class="flex min-w-0 items-center gap-2">
             <h1 class="min-w-0 truncate text-base font-extrabold tracking-[-0.02em] text-foreground sm:text-lg" title="${escapeHtml(p.name)}">${p.id===GATE ? `<span class="hidden sm:inline">${escapeHtml(p.name)}</span><span class="sm:hidden">《豪门认亲》</span>` : escapeHtml(p.name)}</h1>
             <span class="zb-chip zb-tone-info shrink-0 max-lg:hidden">${scMeta.short}</span>
-            <span ${remake ? "data-rm-status" : studioView&&!films ? "data-delivery-status" : ""} class="zb-chip ${remake||films?"zb-tone-info":statusTone} shrink-0 max-lg:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span data-count>${films?"双版成片":badgeLabel}</span></span>
+            <span ${remake ? "data-rm-status" : studioView&&!films ? "data-delivery-status" : ""} class="zb-chip ${remake||films?"zb-tone-info":statusTone} shrink-0 max-lg:hidden"><span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-[var(--tone)]"></span><span data-count>${films?"成片连看":badgeLabel}</span></span>
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          ${renderRuntimeModeButton("header")}
           ${modes}
           ${drama&&!studioView&&store.isStepUnlocked(p,"content")?`<button type="button" class="btn" data-variant="outline" data-size="sm" hx-get="/hx/workbench/${p.id}/${remakeRoute(p.id)}" hx-target="#main-view"><span class="max-sm:hidden">海外</span>翻拍</button>`:""}
           ${p.scenario === "drama" ? `<button type="button" class="btn" data-variant="outline" data-size="sm" data-assistant-trigger aria-controls="zb-assistant-panel" aria-expanded="false" aria-label="AI 小助手" title="AI 小助手">${icon("sparkles","size-4")} <span class="max-lg:hidden">小助手</span></button>` : ""}
@@ -247,13 +275,13 @@ export function renderWorkbench(
           }
           <button
             type="button"
-            ${films?'data-film-download aria-label="下载成片与字幕"':remake?'data-rm="export"':`hx-get="/hx/modal/export/${p.id}" hx-target="#modal-root" hx-swap="innerHTML"`}
+            ${films?'data-film-download aria-label="导出成片与字幕" title="下载中美成片 MP4、SRT 字幕与时间轴"':remake?'data-rm="export" title="导出翻拍制作稿、SRT 字幕与审片本"':`hx-get="/hx/modal/export/${p.id}" hx-target="#modal-root" hx-swap="innerHTML" title="导出字幕与交付包"`}
             class="btn whitespace-nowrap ${nextStep ? "" : "zb-btn-glow"}"
             data-variant="${nextStep ? "outline" : "primary"}"
             data-size="sm"
           >
             ${icon("download", "size-3.5")}
-            <span class="sr-only sm:not-sr-only">${films?"下载成片":remake?"导出制作稿":"导出交付包"}</span>
+            <span class="sr-only sm:not-sr-only">导出</span>
           </button>
         </div>
       </div>

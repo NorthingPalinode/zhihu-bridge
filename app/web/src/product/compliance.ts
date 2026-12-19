@@ -1,6 +1,6 @@
 import claims from "../../../fixtures/workbench/claim_rules.json";
 import type { AdLawFinding, ComplianceOption, CulturalDim, CulturalFinding, MarketKey, ProductAdCopy, ProjectData } from "../mock/store";
-import { confirmedProductFacts, zhihuSearchUrl } from "./evidence";
+import { confirmedProductFacts, isDraftEvidence, zhihuSearchUrl } from "./evidence";
 import { findQuantities, numericEvidence } from "./numericGuard";
 
 export type ProductCategory = "hardware" | "skincare" | "appliance" | "general";
@@ -22,6 +22,7 @@ const misleadingClause: Record<MarketKey, string> = {
   EU: "EU Omnibus Directive 2019/2161",
 };
 const wellnessDisclaimer = "For general wellness use only. Not a medical device.";
+const recordingConsentDisclaimer = "Recording laws vary by state (including California Penal Code §632). Notify all participants and obtain prior consent before recording.";
 const negated = /(?:尚未|未曾|未获|未申请|未通过|未|没有|无|不具备|不属于|非|禁止|严禁|不得|不能|勿|避免|\b(?:never|not|no|without|not yet|lack(?:s|ing)?))\s*(?:["“「『]|宣称|承诺|使用|通过|获得|出现|提交|申请|(?:claim|seek|receive|use|an|a)\s+|\s){0,8}$/i;
 
 export function detectProductCategory(p: ProjectData): ProductCategory {
@@ -146,7 +147,10 @@ const legalRules = [
   { key: "medical", pattern: /(?:\d+\s*天)?(?:抚平法令纹|逆转肌龄)|clinically proven to (?:cure|treat)|(?:cures?|treats?) (?:eczema|acne)/i, reason: "需核对功效及资质依据", level: "high" },
   // 「### 1、」是 Markdown 标题加编号，不是排名宣称
   { key: "ranking", pattern: /(?:^|(?<=[^\w#]))#\s?1\b(?![、.．])|\bnumber[- ]one\b/i, reason: "排名宣称缺少可核验的比较依据", level: "high" },
-  { key: "absolute", pattern: /零刺激|zero irritation|全天候无风险/i, reason: "无法用有限测试支持对所有用户的保证", level: "high" },
+  { key: "absolute", pattern: /零刺激|zero irritation|全天候无风险|永不泄露|绝对安全|绝对隐私|零误差|零故障|秒杀|永不损坏|永不进水|zero\s+errors?|never\s+leaks?|100\s*[%％]\s*secure/i, reason: "无法用有限测试支持绝对化保证或拉踩宣称", level: "high" },
+  { key: "recording-consent", pattern: /无感记录|无感录音|无痕录音|偷偷录|偷录|暗中录音|免告知录音|不打扰偷偷录|imperceptible\s+record(?:ing|s)?|covert\s+record(?:ing|s)?|secretly\s+record(?:ing|s)?|hidden\s+record(?:ing|s)?|record(?:ing)?\s+without\s+consent|stealth\s+record(?:ing|s)?/i, reason: "触犯美国加州刑法典 §632（California Penal Code §632）及多州双方/全员同意录音法；须改为事先征得与会者同意后录音", level: "high" },
+  { key: "ai-hiring", pattern: /性格洞察|MBTI|抗压能力.{0,6}(?:打分|评分|评估)|候选人.{0,12}(?:打分|评分|性格)|按分数筛人|personality\s+(?:insight|scoring|screening)|automated\s+(?:hiring|candidate)\s+screening|score\s+candidates/i, reason: "美国 EEOC 招聘反歧视指引及纽约市第 144 号地方法（NYC Local Law 144）要求自动化招聘工具接受年度偏见审计并告知候选人；欧盟 AI Act 将招聘筛选列为高风险系统", level: "high" },
+  { key: "employee-monitoring", pattern: /检测团队成员|监控员工|监听员工|员工.{0,6}(?:监控|监听)|谁在抱怨|隐蔽监控|secretly\s+monitor\s+employees?|covert\s+employee\s+monitoring|track\s+employee\s+complaints/i, reason: "纽约、康涅狄格、特拉华等州要求雇主事先书面告知员工电子监控，欧盟 GDPR 亦要求职场监控具备合法性与透明度", level: "high" },
   { key: "meta-appearance", pattern: /你是不是也脸黄暗沉|do you (?:suffer from|have) (?:dark skin|wrinkles)/i, reason: "避免在投流广告中直接断言受众的个人健康或外貌属性", level: "high" },
   { key: "eu-green", pattern: /(?:100\s*[%％]\s*)?(?:eco[- ]friendly|environmentally friendly|环保无害|绿色无污染)/i, reason: "泛化环保词需要相关依据，请改为具体、可核验的材料或环境属性", level: "high" },
   { key: "eu-prior", pattern: /\d+\s*[%％]\s*(?:off|discount)\b|折扣|立减|划线价|~~[^~]+~~|was\s+[€£]?\s*\d/i, reason: "公告降价时核对并注明前期最低价，通常为降价前至少 30 天内实际最低价", level: "high" },
@@ -177,6 +181,9 @@ export function scanProductCompliance(p: ProjectData, { copyOnly = false } = {})
     ...p.sources.flatMap((source) => draftSections(source.content ?? "", source.name)),
   ];
   const guard = numericEvidence(p);
+  const hasConfirmedDepth = confirmedProductFacts(p).some((fact) =>
+    !isDraftEvidence(p, fact) && findQuantities(fact.value.normalize("NFKC"), fact.label).some((q) => q.metric === "depth")
+  );
 
   for (const part of [...copy, ...draft]) {
     const text = part.text;
@@ -188,17 +195,38 @@ export function scanProductCompliance(p: ProjectData, { copyOnly = false } = {})
           /(?:最低|lowest).{0,45}(?:[€£]\s*\d|\d+(?:\.\d+)?\s*(?:EUR|欧元))/i.test(text)) continue;
       if (rule.key === "water" && !part.marketing) continue;
       for (const hit of positiveMatches(rule.pattern, text)) {
+        if (rule.key === "water") {
+          // Accessory names like "Waterproof Case" / "Waterproof Housing" are not a 5 ATM claim.
+          if (/^\s+(?:case|housing|shell)\b/i.test(text.slice(hit.index! + hit[0].length))) continue;
+          // Respect verified depth-rated waterproof specs (e.g., DJI 20 m / 60 m with Waterproof Case).
+          if (hasConfirmedDepth && /\b\d+(?:\.\d+)?\s*(?:m|ft|feet)\b|\d+\s*米/i.test(text)) continue;
+        }
         const medical = rule.key === "medical" || rule.key === "fda";
         const wellness = medical && p.market === "US" && category === "hardware" && rewrites[0][1].includes("wellness");
-        const blocker = medical || rule.key === "available" || rule.key === "absolute";
+        const blocker = medical || rule.key === "available" || rule.key === "absolute" || rule.key === "recording-consent";
         const clause = wellness ? "FDA General Wellness Policy"
           : medical && p.market === "US" ? "FDA 产品宣称 + FTC 广告证实要求"
           : medical && p.market === "JP" && /医疗|medical|治[疗癒]|cure|treat/i.test(hit[0]) ? "日本《药机法》第 66 条"
+          : rule.key === "recording-consent" ? (p.market === "EU" ? "欧盟 GDPR 录音知情同意 · 兼参加州刑法典 §632" : "加州刑法典 §632（California Penal Code §632）· 双方同意录音红线")
+          : rule.key === "ai-hiring" ? (p.market === "EU" ? "欧盟 AI Act 高风险招聘规范 · 兼参 EEOC / NYC Local Law 144" : "美国 EEOC 招聘反歧视指引 + NYC Local Law 144")
+          : rule.key === "employee-monitoring" ? (p.market === "EU" ? "欧盟 GDPR 职场透明告知义务" : "美国州级电子监控告知法（NY/CT/DE）")
           : rule.key === "meta-appearance" ? "Meta · Personal Health and Appearance"
           : rule.key === "eu-green" ? "EU Directive 2024/825 · 环保宣称"
           : rule.key === "eu-prior" ? "EU Omnibus 2019/2161 · 价格标示指令第 6a 条" : misleadingClause[p.market];
         const treatments = rule.key === "water"
           ? options(["改用耐水表述", "Water-resistant"], ["以已确认等级为准", "See the specified water-resistance rating and operating conditions."])
+          : rule.key === "recording-consent"
+            ? options(["改为事先征得与会者同意后录音（加州刑法典 §632）", "Record meetings with participants' prior consent"], ["删除隐蔽录音表述", ""])
+          : rule.key === "ai-hiring"
+            ? options(["改为经候选人同意的面试纪要（不用于自动筛选）", "Interview notes for the hiring team with candidate consent (not used for automated screening)."], ["删除招聘性格/打分表述", ""])
+          : rule.key === "employee-monitoring"
+            ? options(["改为经团队知情同意的会议汇总", "Shared meeting summaries and action items with team awareness and consent."], ["删除员工隐蔽监控表述", ""])
+          : rule.key === "absolute" && /永不泄露|绝对安全|绝对隐私|never\s+leaks?|100\s*[%％]\s*secure/i.test(hit[0])
+            ? options(["改为客观加密与安全说明", "Encrypted data transfer and storage; see security documentation for details."], ["删去绝对化安全承诺", ""])
+          : rule.key === "absolute" && /零误差|零故障|zero\s+errors?/i.test(hit[0])
+            ? options(["删去绝对零误差/零故障宣称", "AI-assisted transcription for review and editing."], ["删去这条宣称", ""])
+          : rule.key === "absolute" && /秒杀/i.test(hit[0])
+            ? options(["改为展示可核验规格", "Explore the verified product specifications."], ["删去贬低竞品表述", ""])
           : rule.key === "ranking" || rule.key === "literal"
             ? options(["改为展示可核验规格", "Explore the product specifications."], ["去掉比较或直译措辞", ""])
           : rule.key === "runtime" ? options(["去掉未证实的续航承诺", "See the verified battery specifications for details."])
@@ -214,7 +242,7 @@ export function scanProductCompliance(p: ProjectData, { copyOnly = false } = {})
           id, market: p.market, category: "adlaw", severity: blocker ? "blocker" : rule.level === "high" ? "high" : "medium",
           clause, title: "核对“" + hit[0] + "”宣称", location: part.location, excerpt: text, reason: rule.reason,
           targetField: target, copyKey: part.slot, copyMatch: part.slot ? hit[0] : undefined,
-          injectDisclaimer: wellness ? wellnessDisclaimer : undefined,
+          injectDisclaimer: wellness ? wellnessDisclaimer : rule.key === "recording-consent" ? recordingConsentDisclaimer : undefined,
           options: treatments, selectedOption: null,
         });
         if (!copyOnly) break;
@@ -350,7 +378,10 @@ export function applyProductFinding(copy: ProductAdCopy | undefined, finding: Fi
   }
   if ("injectDisclaimer" in finding && finding.injectDisclaimer && option.id === "rewrite") {
     const old = copy.disclaimer ?? "";
-    if (!old.includes(finding.injectDisclaimer)) copy.disclaimer = [old, finding.injectDisclaimer].filter(Boolean).join(" ");
+    const alreadyCoversConsent = finding.injectDisclaimer === recordingConsentDisclaimer && /consent\s+before\s+recording|all-party\s+consent|Penal\s+Code\s*§?\s*632/i.test(old);
+    if (!old.includes(finding.injectDisclaimer) && !alreadyCoversConsent) {
+      copy.disclaimer = [old, finding.injectDisclaimer].filter(Boolean).join(" ");
+    }
   }
 }
 

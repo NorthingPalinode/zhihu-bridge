@@ -1,4 +1,4 @@
-import { callLlmChat, hasLiveLlm, loadLlmConfig } from "../engine/llm";
+import { callLlmChat, hasLiveLlm, isOfflineMode, loadLlmConfig, parseLlmJson } from "../engine/llm";
 import type { InsightItem, ProjectData } from "../mock/store";
 import { confirmedProductFacts, isDraftSource, zhihuSearchUrl } from "./evidence";
 
@@ -287,13 +287,13 @@ async function translateSpecCandidates(candidates: Candidate[]): Promise<Candida
   const missing = candidates.filter((c) => !c.localized.trim());
   if (!missing.length) return candidates;
   const english = new Map<string, string>();
-  if (hasLiveLlm()) {
+  if (!isOfflineMode() && hasLiveLlm()) {
     try {
       const reply = await callLlmChat(
         "You translate Chinese product specifications into concise US-English ad copy. Keep every number and unit exactly; convert nothing; add no claims. "
           + 'Reply with JSON only: {"items":[{"i":0,"en":"..."}]}. Each "en" is at most 90 characters.',
         missing.map((c, i) => `${i}. ${c.term}：${c.literal}`).join("\n"), 400, { jsonMode: true, temperature: 0.1 });
-      const parsed = JSON.parse(reply?.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { items?: { i?: number; en?: string }[] };
+      const parsed = parseLlmJson<{ items?: { i?: number; en?: string }[] }>(reply ?? "") ?? {};
       for (const item of parsed.items ?? []) {
         const c = typeof item.i === "number" ? missing[item.i] : undefined;
         const en = (item.en ?? "").trim();
@@ -329,6 +329,7 @@ async function generateProductInsights(p: ProjectData): Promise<void> {
     : scan.candidates;
   const candidates = await translateSpecCandidates(ranked.slice(0, p.id === "pulsering-x1" && p.isDemo ? 3 : 5));
   const pending = candidates.filter((candidate) => !custom.some((item) => item.term === candidate.term));
+  const offline = isOfflineMode();
   const accessSecret = loadLlmConfig().zhihuSecret || "";
   const generated: InsightItem[] = [];
   for (let i = 0; i < pending.length; i += 3) {
@@ -340,6 +341,7 @@ async function generateProductInsights(p: ProjectData): Promise<void> {
         ...candidate, id, sourceMode: old?.sourceMode === "ai_inferred" ? "ai_inferred" : "seed", zhihuCite: "知乎站内检索",
         zhihuUrl: zhihuSearchUrl(query), enabled: old?.enabled ?? true,
       };
+      if (offline) return base;
       try {
         const response = await fetch("/api/zhihu-search", {
           method: "POST", headers: { "Content-Type": "application/json" },

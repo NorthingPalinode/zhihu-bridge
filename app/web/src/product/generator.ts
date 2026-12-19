@@ -6,6 +6,7 @@ import { isJargonRule } from "./insights";
 import { findQuantities } from "./numericGuard";
 import { defaultPosterLayout } from "./posterPro";
 import { defaultPosterTheme } from "./posterThemes";
+import { REAL_PRODUCT_PROJECTS } from "./realDemos";
 import { readProductField, scanProductCopyGuard, writeProductField, productTextFields } from "./relapseGuard";
 
 const han = /\p{Script=Han}/u;
@@ -37,29 +38,48 @@ function factText(fact: FactItem, hasTitanium: boolean): string {
   const scope = fact.label + " " + value;
   const quantities = findQuantities(value.normalize("NFKC"), fact.label);
   const metric = (name: string) => quantities.find((quantity) => quantity.metric === name)?.raw.trim();
+  const metricEntry = (name: string) => quantities.find((quantity) => quantity.metric === name);
   const weight = metric("weight")?.replace(/\s*(kg|g|lbs?|oz|千克|克)$/i, (_, unit) => " " + (unit === "克" ? "g" : unit === "千克" ? "kg" : unit));
   if (/Apple Health/i.test(scope) && /计划/.test(value) && /单向数据导出/.test(value)) {
     return "Exports data to Apple Health at launch; two-way sync is planned.";
   }
   if (metric("pcb")) return quantities.find((quantity) => quantity.metric === "pcb")!.value + "-layer circuit board";
-  if (metric("pressure")) return metric("pressure") + " water resistance";
-  if (metric("ingress")) return `${metric("ingress")} ingress protection`;
+  if (metric("pressure")) return english(value) && !/waterproof/i.test(value) ? english(value) : metric("pressure") + " water resistance";
+  if (metric("ingress")) return english(value) || `${metric("ingress")} ingress protection`;
+  if (metric("depth") && english(value)) return english(value);
   if (weight) {
     const size = value.match(/(\d+)\s*号指围|size\s+(\d+)/i);
     return weight + (hasTitanium && /钛合金|titanium|重量冲突/i.test(scope) ? " titanium body" : " product weight") + (size ? " (size " + (size[1] || size[2]) + ")" : "");
   }
-  if (metric("runtime") && !/待.{0,12}测试|实测中|计划|expected/i.test(value)) {
-    // Preserve the editor's chosen metric. Recording and standby describe different tests.
-    if (/\b(?:continuous recording|standby)\b/i.test(value) && english(value)) return english(value);
-    const runtime = quantities.find((quantity) => quantity.metric === "runtime")!.display;
+  const recRuntime = metricEntry("recording_runtime");
+  const stbRuntime = metricEntry("standby_runtime");
+  const genRuntime = metricEntry("runtime");
+  if ((recRuntime || stbRuntime || genRuntime) && !/待.{0,12}测试|实测中|计划|expected/i.test(value)) {
+    // Preserve the editor's chosen English metric verbatim when already in English.
+    if (english(value) && /\b(?:continuous\s+recording|standby|recording|battery|playback|dolby)\b/i.test(value)) return english(value);
+    if (recRuntime && stbRuntime) {
+      return `Up to ${recRuntime.display} of continuous recording · ${stbRuntime.display} standby`;
+    }
+    if (recRuntime) return "Up to " + recRuntime.display + " of continuous recording";
+    if (stbRuntime) return "Up to " + stbRuntime.display + " of standby";
+    const runtime = genRuntime!.display;
     if (/连续录音|连续录制/.test(value)) return "Up to " + runtime + " of continuous recording";
     if (/待机/.test(value)) return "Up to " + runtime + " of standby";
     return (/[实]测|lab.test/i.test(value) ? "Lab-tested for " : "Rated for ") + runtime + " of " + (/播放|playback/i.test(value) ? "playback" : "battery life");
   }
   const pump = value.match(/(\d+(?:\.\d+)?)\s*bar\b/i);
   if (pump) return "Pump pressure rated at " + pump[1] + " bar";
-  const storage = value.match(/(\d+(?:\.\d+)?)\s*GB\b/i);
-  if (storage && /存储|storage/i.test(scope)) return storage[1] + " GB of onboard storage";
+  const storageMatches = [...value.matchAll(/(\d+(?:\.\d+)?)\s*GB\b/gi)];
+  if (storageMatches.length && /存储|storage/i.test(scope)) {
+    if (english(value)) return english(value);
+    if (storageMatches.length >= 2) {
+      if (/旗舰/.test(value) && /青春/.test(value)) {
+        return `${storageMatches[0][1]} GB (Flagship) / ${storageMatches[1][1]} GB (Youth Edition) on-device storage`;
+      }
+      return storageMatches.map((m) => `${m[1]} GB`).join(" / ") + " on-device storage";
+    }
+    return storageMatches[0][1] + " GB of onboard storage";
+  }
   if (/胜肽|玻尿酸/i.test(value)) {
     const percent = value.match(/(\d+(?:\.\d+)?)\s*%\s*植物胜肽/);
     return [/胜肽/.test(value) ? (percent ? percent[1] + "% " : "") + "plant peptides" : "", /玻尿酸/.test(value) ? "hyaluronic acid" : ""].filter(Boolean).join(" and ");
@@ -113,12 +133,20 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
   const brand = p.name.split(/\s*[·—|]|[\p{Script=Han}]/u)[0].trim()
     || p.name.split(/\s*[·—|]/u)[0].match(/[A-Za-z][A-Za-z0-9 .+-]{1,40}/)?.[0].trim()
     || "PRODUCT";
-  const eyebrow = pulse ? "Smart Ring · Kickstarter Launch" : ({ US: "North America", EU: "Europe", JP: "Japan", GCC: "Gulf Region" })[p.market] + " · Product Introduction";
+  const demoInitial = p.isDemo ? REAL_PRODUCT_PROJECTS.find((item) => item.id === p.id)?.productCopy : undefined;
+  const defaultEyebrow = pulse ? "Smart Ring · Kickstarter Launch" : ({ US: "North America", EU: "Europe", JP: "Japan", GCC: "Gulf Region" })[p.market] + " · Product Introduction";
+  const eyebrow = pulse
+    ? defaultEyebrow
+    : demoInitial?.eyebrow || (legacy?.eyebrow?.trim() && (!legacy.userEditedFields?.includes("eyebrow") || opts.preserveUserEdits) ? legacy.eyebrow.trim() : "") || defaultEyebrow;
   const points: Point[] = facts.filter((fact) => fact.label !== "产品名称").map((fact, index) => {
     const text = factText(fact, titanium);
+    const scope = fact.label + " " + text;
     const priority = pulse
       ? /PCB|主板/.test(fact.label) ? 0 : /防水/.test(fact.label) ? 1 : /重量/.test(fact.label) ? 2 : 20 + index
-      : /重量|电池|防水|成分|实测|Bar/i.test(fact.label + " " + text) ? index : 10 + index;
+      : /录音|待机|recording|standby/i.test(scope) ? -2 + index * 0.01
+      : fact.kind === "conflict" ? 0 + index * 0.01
+      : /重量|电池|防水|成分|实测|Bar|存储|storage|IP\d/i.test(scope) ? 1 + index * 0.1
+      : 10 + index;
     return { text, trace: traceFor(fact), fact, priority };
   }).filter((point) => point.text);
   const omitted = p.facts.filter((fact) => fact.kind === "conflict" && fact.selectedOption === "omit");
@@ -145,18 +173,26 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
   points.sort((a, b) => a.priority - b.priority);
   const unique = points.filter((point, index) => points.findIndex((entry) => entry.text === point.text) === index);
   const [headline, subheadline] = copyByCategory[category];
+  const nextFingerprint = computeProductUpstreamFingerprint(p);
+  const keepAiPosterText = Boolean(opts.preserveUserEdits && legacy?.syncedFingerprint === nextFingerprint && legacy?.aiPosterText);
+  const defaultCta = p.market === "JP" ? "Learn more"
+    : p.tone === "自然生活化" ? "See how it works"
+      : p.tone === "高转化口播" ? (pulse ? "Reserve your ring" : "Shop now")
+        : p.tone === "强冲突快节奏" ? "Take a closer look" : pulse ? "Reserve Early Bird" : "Explore product details";
+  const preservedCta = pulse
+    ? defaultCta
+    : demoInitial?.cta || (legacy?.cta?.trim() && (!legacy.userEditedFields?.includes("cta") || opts.preserveUserEdits) ? legacy.cta.trim() : "") || defaultCta;
+  const preservedDisclaimer = legacy?.disclaimer?.trim() || demoInitial?.disclaimer || "";
   const oldSettings = legacy ? { posterRatio: legacy.posterRatio, posterTheme: legacy.posterTheme,
     posterLayout: legacy.posterLayout, posterDesign: legacy.posterDesign, productImageDataUrl: legacy.productImageDataUrl,
     aiPosters: legacy.aiPosters, posterSource: legacy.posterSource, aiPosterTemplate: legacy.aiPosterTemplate,
-    aiPosterText: legacy.aiPosterText } : undefined;
+    ...(keepAiPosterText ? { aiPosterText: legacy.aiPosterText } : { aiPosterText: undefined }) } : undefined;
   const copy: ProductAdCopy = {
     brand: brand.toUpperCase(), eyebrow,
     // 示例项目带有人工审定的标题，优先使用；其余项目用品类默认标题，等第 4 步再生成
-    headline: pulse ? "Wellness, Designed for Everyday Wear." : (p.isDemo && legacy?.headline) || headline,
-    subheadline: (p.isDemo && legacy?.subheadline) || subheadline, bullets: [], cta: p.market === "JP" ? "Learn more"
-      : p.tone === "自然生活化" ? "See how it works"
-        : p.tone === "高转化口播" ? (pulse ? "Reserve your ring" : "Shop now")
-          : p.tone === "强冲突快节奏" ? "Take a closer look" : pulse ? "Reserve Early Bird" : "Explore product details",
+    headline: pulse ? "Wellness, Designed for Everyday Wear." : (p.isDemo && (legacy?.headline || demoInitial?.headline)) || headline,
+    subheadline: (p.isDemo && (legacy?.subheadline || demoInitial?.subheadline)) || subheadline, bullets: [], cta: preservedCta,
+    ...(preservedDisclaimer ? { disclaimer: preservedDisclaimer } : {}),
     posterRatio: "portrait", posterTheme: defaultPosterTheme, posterDesign: 3, ...oldSettings,
     posterLayout: legacy?.posterLayout ?? (p.id === "pulsering-x1" ? demoPosterLayout : defaultPosterLayout),
   };
@@ -183,8 +219,13 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
     }
     const tag = ("clause" in finding ? finding.clause : finding.dimension) + " · " + option.label;
     if ("injectDisclaimer" in finding && finding.injectDisclaimer && option.id === "rewrite") {
-      const footnotes = new Set([copy.disclaimer, finding.injectDisclaimer]);
-      copy.disclaimer = [...footnotes].filter(Boolean).join(" ");
+      const old = copy.disclaimer ?? "";
+      const alreadyCoversConsent = /Penal\s+Code\s*§?\s*632/i.test(finding.injectDisclaimer) &&
+        /consent\s+before\s+recording|all-party\s+consent|Penal\s+Code\s*§?\s*632/i.test(old);
+      if (!alreadyCoversConsent) {
+        const footnotes = new Set([old, finding.injectDisclaimer]);
+        copy.disclaimer = [...footnotes].filter(Boolean).join(" ");
+      }
     }
     if ("dimension" in finding && finding.dimension === "符号数字色彩") { copy.headline = preview || headline; continue; }
     if ("dimension" in finding && finding.dimension === "幽默与语境") { copy.cta = preview || "Learn more"; continue; }
@@ -243,12 +284,16 @@ export function assembleProductCopy(p: ProjectData, opts: { preserveUserEdits?: 
   }
   copy.subheadline = subtitle.join(" ") || copy.subheadline;
   for (const warning of scanProductCopyGuard({ ...p, productCopy: copy })) {
+    // Do not wipe a built-in demo's verified compliance disclaimer solely because a conflict fact is still pending in Step 1.
+    if (warning.fieldKey === "disclaimer" && demoInitial?.disclaimer && copy.disclaimer === demoInitial.disclaimer && warning.id.includes("-number-")) {
+      continue;
+    }
     const safeText = warning.fieldKey === "headline" ? headline : warning.fieldKey === "brand" ? "PRODUCT"
       : warning.fieldKey === "cta" ? "Learn more" : warning.fieldKey === "subheadline" ? subheadline : "";
     writeProductField(copy, warning.fieldKey, safeText);
     if (warning.fieldKey === "subheadline") copy.supplementalTraces = [];
   }
-  copy.syncedFingerprint = computeProductUpstreamFingerprint(p);
+  copy.syncedFingerprint = nextFingerprint;
   copy.userEditedFields = opts.preserveUserEdits ? [...(legacy?.userEditedFields ?? [])] : [];
   if (legacy) {
     for (const field of productTextFields) {

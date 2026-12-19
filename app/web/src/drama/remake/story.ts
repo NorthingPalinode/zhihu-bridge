@@ -18,6 +18,21 @@ export const gateAnchors=[
    {i:43,words:["our family","two of us"]},{i:45,words:["name"]}],
   [{i:25,words:["be a Lin","choose us","be my daughter"]}]
 ]
+export type MarkKind = "danger" | "warn" | "info"
+export type TimelineMark = { index: number; kind: MarkKind; tag: string; short: string; detail: string }
+export const gateTimelineMarks: TimelineMark[] = [
+  { index: 2,  kind: "info",   tag: "跨集线索", short: "买电脑",   detail: "#03 · 买电脑创业（跨第1集前史，与 #34 写代码呼应）" },
+  { index: 12, kind: "info",   tag: "跨集线索", short: "楼该姓林", detail: "#13 · 这楼总该姓林了吧（跨第5集林家冠名误判）" },
+  { index: 21, kind: "warn",   tag: "动作呼应", short: "拍全家福", detail: "#22 · 拍全家福（递黑手机把养母留在画外，与 #44 呼应）" },
+  { index: 22, kind: "danger", tag: "关键伏笔", short: "走后门",   detail: "#23 · 拍完走后门（关键修改点：删掉 back door 会导致 #37/#38 断链）" },
+  { index: 25, kind: "danger", tag: "冲突差异", short: "父亲逼选", detail: "#26 · 想进林家就跟她断了（中式姓氏门槛 vs 美式 maid 阶层羞辱）" },
+  { index: 36, kind: "warn",   tag: "伏笔回收", short: "复述后门", detail: "#37 · 刚才您让我妈走后门（原词复述 #23 逐客令）" },
+  { index: 37, kind: "warn",   tag: "伏笔回收", short: "正门揭牌", detail: "#38 · 正门从我妈名字底下过（正门揭牌回扣 #23/#37 后门）" },
+  { index: 41, kind: "info",   tag: "知乎线索", short: "二提合影", detail: "#42 · 咱拍张全家福吧（二次合影试探，衔接 #22 与 #44）" },
+  { index: 43, kind: "warn",   tag: "动作呼应", short: "递手机换位", detail: "#44 · 给我们娘俩拍一张（递银手机换位，美版 our family 依赖画面消歧）" },
+  { index: 45, kind: "warn",   tag: "镜头收束", short: "门楣入镜", detail: "#46 · 把我妈的名字也拍上（退后两步让门楣铭牌同框）" },
+]
+export const gateMarkByLine = new Map(gateTimelineMarks.map(m => [m.index, m]))
 export const lineCount=film.lines.length
 export const hasPersonToken=(text?:string)=>!!text && /\{\{\s*PERSON_[\w-]+\s*\}\}/i.test(text)
 export const filmPath="/assets/drama/remake/films/"
@@ -217,15 +232,16 @@ const references=[
 ] as const
 export const demo:Beat[]=film.lines.map(({cn,us},i)=>{
   const art=shotIndex(cn.startMs)
+  const ep=art<=1?1:art<=3?2:art<=5?3:4
   const [,role,reason,keep,shot]=shots[art]
   const focus=gateEditorial[cn.index]
-  return {location:"第 8 集 · "+role,role,art,source:cn.speaker+"　"+cn.zh,literal:translations[i],
+  return {location:`第 ${ep} 集 · `+role,role,art,source:cn.speaker+"　"+cn.zh,literal:translations[i],
     function:focus?.conflict??reason,keep:focus?.keep??keep,shot:focus?.remakeShot??shot,target:us.en,gloss:focus?.gloss??"",
     links:[...new Set(cueEdges.filter(([from])=>from===cn.index).map(([,to])=>to-1))],
     query:([22,42,44,46].includes(cn.index)?"全家福 合照 排除 养母": [23,37,38].includes(cn.index)?"小说 反转 伏笔 铺垫":cn.index===26?"亲情 血缘 养育 家人":"美国 医院 慈善晚宴 "+role)}
 })
 for(const [episode,role,speaker,zh,en,link] of references){
   const beat=demo[link-1]
-  demo.push({location:"第 "+episode+" 集 · "+role,role,source:speaker+"　"+zh,literal:en,target:en,
-    function:beat.function,keep:beat.keep,shot:"跨集大纲参考，核对与第 8 集「"+beat.role+"」的衔接。",gloss:"",links:[link-1]})
+  demo.push({location:"拓展参考 · 第 "+episode+" 集 · "+role,role,source:speaker+"　"+zh,literal:en,target:en,
+    function:beat.function,keep:beat.keep,shot:"跨集大纲参考，核对与主片「"+beat.role+"」的衔接。",gloss:"",links:[link-1]})
 }

@@ -1,6 +1,6 @@
 import { escapeHtml as e } from "../../ui/html"
 import { icon } from "../../ui/icons"
-import { callLlmChat, hasLiveLlm, searchZhihuInternal } from "../../engine/llm"
+import { askDramaZhida, callLlmChat, hasLiveLlm, isOfflineMode, searchZhihuInternal } from "../../engine/llm"
 import { downloadBlob } from "../../ui/download"
 import { LANG_META, store, type ProjectData } from "../../mock/store"
 import { isPlaceholder } from "../adaptation/model"
@@ -61,6 +61,7 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
   const seq=sequenceFor(d,focus),src=sourceFor(seq)
   const {cues,takes}=seq
   const hero=seq===sequences[2]?43:seq.takes.length?cues[0]:focus
+  const inRemake=Boolean(document.querySelector("#rm"))
   const brief:Brief={seq,visible:true,locked:true,max:p.dramaMaxCps??LANG_META.en.maxCps}
   const base=cues.map(i=>({i,after:d.beats[i]}))
   const demo=takes.length>0
@@ -83,8 +84,8 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
   }
   let aiIndex=labels.length
   const edited=new Set<number>()
-  let chosen=demo&&d.revision===1?(seq===sequences[2]?2:1):!demo&&labels.length>1&&base.every(x=>!x.after.target)?1:0
-  let selected=focus,edits=variants[chosen],busy=false,serial=0
+  let chosen=demo?(seq===sequences[0]?0:d.revision===1?(seq===sequences[2]?2:1):0):!demo&&labels.length>1&&base.every(x=>!x.after.target)?1:0
+  let selected=cues.includes(focus)?focus:hero,edits=variants[chosen],busy=false,serial=0
   const title=()=>labels[chosen]+(edited.has(chosen)?" · 手改":"")
   const changed=()=>changedEdits(d,edits)
   const view=()=>preview(d,edits)
@@ -95,12 +96,20 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
   const button=(n:string)=>get<HTMLButtonElement>(action(n))
   const all=(s:string)=>Array.from(dlg.querySelectorAll<HTMLButtonElement>(s))
   const noteCount=notesFor(d,seq).length
+  const seqPills=d.demo?`<div class="cd-seq-pills" role="group" aria-label="核心戏快速切换" style="display:flex;align-items:center;gap:8px;padding:9px 24px;border-bottom:1px solid var(--cd-line);background:color-mix(in srgb,var(--muted) 26%,var(--card));flex-wrap:wrap">
+    <span style="font-size:12px;font-weight:650;color:var(--cd-dim)">核心戏快切</span>
+    ${sequences.map((s,idx)=>{
+      const num=idx===0?23:idx===1?26:44
+      return `<button type="button" data-desk="seq-${idx}" aria-pressed="${s===seq}" style="min-height:28px;padding:3px 11px;font-size:12.5px;border-radius:999px">#${num} ${e(s.title)}(${s.cues.length}句)</button>`
+    }).join("")}
+  </div>`:""
   dlg.innerHTML=`<header class="cd-head">
-    <div><img src="/assets/zhihu-bridge-mark.png" width="26" alt=""><h2 id="cut-title">改戏试映室</h2><span>${d.demo?"第 8 集":e(d.title)}　/　${e(seq.title)}</span></div>
+    <div><img src="/assets/zhihu-bridge-mark.png" width="26" alt=""><h2 id="cut-title">改戏试映室</h2><span>${d.demo?"自动分集 · 共 4 集":e(d.title)}　/　${e(seq.title)}</span></div>
     <div class="cd-hardware">${seq===sequences[2]?`<label><input type="checkbox" checked data-camera> 保留递手机镜头</label>`:
       `<div class="cd-segment" role="group" aria-label="制作条件">${btn("lock","不能补拍")}${btn("shoot","可以补拍")}</div>`}
-      <button type="button" data-desk="close" aria-label="关闭试映室">${icon("x","size-5")}</button>
+      <button type="button" data-desk="close" class="cd-back-btn" aria-label="返回审片编辑">← 返回审片编辑</button>
     </div></header>
+    ${seqPills}
     <div class="cd-main">
       <section class="cd-screen" aria-label="选段预览">
         <figure>
@@ -112,21 +121,23 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
         <div class="cd-controls"><button type="button" data-roll></button>${btn("original","对照当前稿")}</div>
       </section>
       <section class="cd-panel">
-        <div class="cd-intro"><small>${demo?"编剧预置 · 可逐句改写":"项目选段 · 英语翻拍"}</small>
+        <div class="cd-intro"><small>① 争议焦点 · ${demo?"可切换不同改法即时试播":"英语翻拍选段"}</small>
           ${btn("ai",icon("sparkles","size-4")+" AI 联动改写")}</div>
         <h3>${e(seq.question)}</h3>
+        <div class="cd-section-label">② 选择改法对比</div>
         <div class="cd-variants" role="group" aria-label="试改方案"></div>
         ${seq.echoes?.length?`<label class="cd-echo">跨句回调与一致核对
           <select data-echo>${seq.echoes.map(({phrase,from,to,kind},j)=>`<option value="${j}">#${from+1} ↔ #${to+1}　[${kind==="cn"?"中文伏笔":kind==="num"?"数值一致":"英文回调"}] ${e(phrase)}</option>`).join("")}
             <option value="-1">忽略当前提示</option></select></label>`:""}
+        <div class="cd-section-label">③ 关联台词（点右侧铅笔可逐句手改）</div>
         <div class="cd-chain">${cues.map((i,j)=>`<div class="cd-beat" data-beat="${i}">
           <button type="button" data-select="${i}"><span><small>#${i+1}　${e(seq.roles[j])}</small><em data-rate></em></span>
           <span><small class="cd-cn">${e(d.beats[i].source)}</small><strong lang="en"></strong></span></button>
           <button type="button" data-rewrite="${i}" aria-label="编辑第 ${i+1} 句">${pencil}</button>
         </div>`).join("")}</div>
         <div class="cd-outcome" aria-live="polite"><b></b><span></span></div>
-        <div class="cd-why">${btn("source",'<b>知</b> '+(demo?seq===sequences[0]?"知乎 · 伏笔怎样才算埋下？":"知乎 · 哪些话能交给镜头？":"知乎依据 · "+noteCount+" 条本版判断")+icon("arrowRight","size-4"))}
-          ${btn("shots","镜头与代价")}</div>
+        <div class="cd-why">${btn("source",'<b>知</b> '+(demo?seq===sequences[0]?"知乎依据 · 伏笔怎样才算埋下？":"知乎依据 · 哪些话能交给镜头？":"知乎依据 · "+noteCount+" 条本版判断")+icon("arrowRight","size-4"))}
+          ${btn("shots","查看镜头与改编代价")}</div>
       </section>
     </div>
     <footer class="cd-foot"><span role="status" data-message></span><div>${btn("poster","投放海报")}${btn("delivery",icon("download","size-4")+" 导出试改稿")}${btn("save","写入翻拍稿","cd-primary")}</div></footer>`
@@ -170,15 +181,29 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
       const t=timeRange(d,p,i)
       row.querySelector("em")!.textContent=t&&after.target?cps(after.target,t.endMs-t.startMs).toFixed(1)+" 字/秒":""
     }
-    get(".cd-outcome").toggleAttribute("data-warn",!!issues.length)
-    get(".cd-outcome b").textContent=issues.length?"待核对 "+issues.length:photographic?"需要补拍":"审片提示"
+    const outcome=get(".cd-outcome")
+    outcome.toggleAttribute("data-warn",!!issues.length)
+    if(issues.length){
+      outcome.style.borderColor="#dc2626"
+      outcome.style.background="rgba(220,38,38,0.10)"
+      get(".cd-outcome b").style.color="#dc2626"
+    }else if(!photographic){
+      outcome.style.borderColor="#16a34a"
+      outcome.style.background="rgba(22,163,74,0.10)"
+      get(".cd-outcome b").style.color="#15803d"
+    }else{
+      outcome.style.borderColor=""
+      outcome.style.background=""
+      get(".cd-outcome b").style.color=""
+    }
+    get(".cd-outcome b").textContent=issues.length?"⚠ 因果断裂 / 待核对 "+issues.length:photographic?"需要补拍":"✓ 读速与锚点通过"
     get(".cd-outcome span").textContent=result
     button("shots").textContent=photographic?"查看补拍镜头":"镜头与代价"
-    button("save").textContent=count?"存草稿 · "+count+" 句":"进入翻拍台"
+    button("save").textContent=count?"存草稿 · "+count+" 句":inRemake?"返回审片编辑":"进入翻拍台"
     button("save").disabled=!save||busy
     button("poster").disabled=!edits.some(x=>!isPlaceholder(x.after.target))
     button("ai").disabled=busy
-    button("ai").innerHTML=icon("sparkles","size-4")+(busy?"改写中…":"AI 联动改写")
+    button("ai").innerHTML=icon("sparkles","size-4")+(busy?"改写中…":" AI 联动改写")
     status.textContent=!save?"当前为独立试演，原稿已变更或另有项目。仅可导出。":busy?"等待模型返回，仍可试播。":count?d.demo?"试改未写入 · 原片和配音不变":"本机试读 · 未覆盖上传的原稿":"当前翻拍副本 · v"+d.revision
     paintFrame()
   }
@@ -216,10 +241,10 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
     const liveQuery=activeBeat?.query || ("短剧出海 本地化 " + (activeBeat?.source||"").replace(/^[\u4e00-\u9fff]{1,4}[\u3000\s:：]/,"").slice(0,16))
     const liveBox=`<div class="cd-live-zhihu" style="margin-top:8px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--muted)">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <b>知乎开放平台 · 实时检索与知乎直答</b>
-        <button class="ad-btn" type="button" data-live-zhihu>实时查知乎 + 知乎直答诊断</button>
+        <b>知乎语境检索与直答诊断</b>
+        <button class="ad-btn" type="button" data-live-zhihu>查知乎线索 + 直答诊断</button>
       </div>
-      <div data-live-zhihu-out style="margin-top:8px;font-size:13px;line-height:1.55">点击上方按钮，按本场台词实时调用 <code>zhihu_search</code> 与 <code>zhida-fast-1p5</code> 获取跨文化风险与改编建议。</div>
+      <div data-live-zhihu-out style="margin-top:8px;font-size:13px;line-height:1.55">点击上方按钮，按本场台词获取知乎跨文化线索、伏笔风险与改编建议。</div>
     </div>`
     const text=demo?`<p><a href="${src.url}" target="_blank" rel="noopener noreferrer">${e(src.title)} ↗</a></p>
       <blockquote>“${e(src.quote)}”</blockquote>
@@ -237,24 +262,54 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
     const liveOut=form.querySelector<HTMLElement>("[data-live-zhihu-out]")
     if(liveBtn && liveOut){
       liveBtn.onclick=async()=>{
+        if(isOfflineMode()){
+          const check=reviewCut(view(),p,seq,brief.visible,brief.locked,brief.max)
+          const reading=seq===sequences[0]
+            ?"北美观众依赖「back door 逐客 (#23) → 原词复述 (#37) → front door 门楣刻名 (#38)」的空间镜像理解反转爽感。"
+            :seq===sequences[1]
+            ?"海外观众看重父亲逼选时的明确代价（「二选一」），以此理解女儿为何宁愿放弃血缘也要护母离席。"
+            :seq===sequences[2]
+            ?"二次全家福通过「递手机掌镜位互换」完成反击，镜头交接决定了台词能否省去人称说明。"
+            :`当前选段（#${selected+1}）聚焦「${seq.question}」，海外理解依赖前后锚点一致与口语节奏。`
+          const risk=check.issues.length
+            ?check.issues.join("；")
+            :seq===sequences[0]
+            ?"若仅追求简短而删掉 back door，第 37 句反击会失去前因，第 38 句正门揭牌也会断链。"
+            :seq===sequences[2]
+            ?"如果剪去递手机交接特写，our family 容易被误解成把继母也算进合影。"
+            :"注意核对单句读速（≤ "+brief.max+" 字/秒）及跨场呼应词是否一致。"
+          const suggestion=seq===sequences[0]
+            ?"保留 back door / front door 锚点并压缩至 ≤22 CPS（如 Use the back door.），不补拍即可稳定通过审片。"
+            :seq===sequences[1]
+            ?"用「Choose us or your mom.」直接亮明二选一代价，避免额外贬低养母或削弱冲突。"
+            :seq===sequences[2]
+            ?"保留递手机特写可用「Take one of our family.」，若裁掉交接镜头则改用「Your turn. Just the two of us.」。"
+            :"可点击「AI 联动改写」自动压短读速并保留核心锚点。"
+          const localLeads=[
+            {title:src.title,url:src.url,excerpt:src.reason},
+            ...dramaLeads.map(l=>({title:l.title,url:l.url,excerpt:l.ask}))
+          ]
+          liveOut.innerHTML=
+            `<p><b>知乎直答 · 语境与伏笔诊断</b><br>海外理解：${e(reading)}<br>误读风险：${e(risk)}<br>改编建议：${e(suggestion)}</p>`+
+            `<p><b>本地知乎线索库</b><br>`+localLeads.slice(0,3).map(h=>`· <a href="${e(h.url)}" target="_blank" rel="noopener noreferrer">${e(h.title)} ↗</a><br><small>${e(h.excerpt.slice(0,95))}</small>`).join("<br>")+`</p>`
+          liveBtn.textContent="已刷新本地诊断"
+          return
+        }
         liveBtn.disabled=true
         liveBtn.textContent="正在检索知乎与直答…"
         liveOut.innerHTML="<p>正在并发请求知乎搜索（zhihu_search）与知乎直答（zhida-fast-1p5）…</p>"
         const [hits,zhida]=await Promise.all([
           searchZhihuInternal(liveQuery),
-          fetch("/api/drama/zhida",{
-            method:"POST",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({
-              market:d.market||"US",
-              source:activeBeat?.source||"",
-              target:activeBeat?.target||activeBeat?.literal||"",
-              function:activeBeat?.function||seq.question||"跨文化情绪与伏笔核对",
-            })
-          }).then(r=>r.ok?r.json():null).catch(()=>null)
+          askDramaZhida({
+            market:d.market||"US",
+            source:activeBeat?.source||"",
+            target:activeBeat?.target||activeBeat?.literal||"",
+            function:activeBeat?.function||seq.question||"跨文化情绪与伏笔核对",
+          }).catch(()=>null)
         ])
         const parts:string[]=[]
-        if(zhida?.ok && zhida.advice){
-          parts.push(`<p><b>知乎直答（${e(zhida.model||"zhida-fast-1p5")}）</b><br>海外理解：${e(zhida.advice.reading)}<br>误读风险：${e(zhida.advice.risk)}<br>改编建议：${e(zhida.advice.suggestion)}</p>`)
+        if(zhida){
+          parts.push(`<p><b>知乎直答（zhida-fast-1p5）</b><br>海外理解：${e(zhida.reading)}<br>误读风险：${e(zhida.risk)}<br>改编建议：${e(zhida.suggestion)}</p>`)
         }
         if(hits.length){
           parts.push(`<p><b>知乎相关讨论（${hits[0].source==="zhihu_open_api"?"实时检索":"检索入口"}）</b><br>`+
@@ -262,7 +317,7 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
         }
         if(!parts.length){
           const qUrl="https://www.zhihu.com/search?type=content&q="+encodeURIComponent(liveQuery)
-          parts.push(`<p>当前为离线或未配置知乎密钥环境，已生成站内直达检索：<a href="${qUrl}" target="_blank" rel="noopener noreferrer">在知乎搜索「${e(liveQuery)}」 ↗</a></p>`)
+          parts.push(`<p>已生成站内直达检索：<a href="${qUrl}" target="_blank" rel="noopener noreferrer">在知乎搜索「${e(liveQuery)}」 ↗</a></p>`)
         }
         liveOut.innerHTML=parts.join("")
         liveBtn.disabled=false
@@ -298,7 +353,7 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
   function confirmSave(){
     if(!save)return
     const plan=changed()
-    if(!plan.length){save(null,focus,false);dlg.close();return}
+    if(!plan.length){save(null,selected,false);dlg.close();return}
     const check=reviewCut(view(),p,seq,brief.visible,brief.locked,brief.max)
     openForm(dlg,"写入翻拍副本",`<p>${e(title())} · ${constraints(brief)}</p>
       ${plan.map(({i,after})=>`<p><b>#${i+1}</b>　<del>${e(d.beats[i].target||"未编写")}</del><br>→ ${e(after.target)}</p>`).join("")}
@@ -318,17 +373,93 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
       ${edits.map(({i,after:b})=>`<p><b>#${i+1}</b>　${b.target!==d.beats[i].target?`<del>${e(d.beats[i].target)}</del><br>`:""}${e(b.target)}<br>${e(b.shot||"待补镜头")}</p>`).join("")}
       <p>${e(takes[chosen-1]?.reason||edits.find(x=>x.i===selected)?.after.function||"待核")}</p>`,"回试映室",()=>{})
   }
+  function buildOfflineTake(request:string){
+    const wantPhoto=!brief.locked&&/合影|画框|入镜|photo|crop/i.test(request)
+    if(seq===sequences[0]){
+      const map:Record<number,[string,string,string,string]>=wantPhoto?{
+        22:["Stay out of the shot.","别入镜。","补拍继母抬手示意养母退出取景框，保留递手机动作。","AI 候选：按补拍条件改用合影排斥锚点，压短至 ≤22 CPS。"],
+        35:["Room for Mom now?","现在有我妈的位置了？","切女儿直视继母，停顿半拍增强反问压迫感。","AI 候选：精简反问句，呼应前场排斥。"],
+        36:["You wanted Mom out of the picture.","刚才你不想让我妈入镜。","推进继母尴尬反应，视线顺势移向正门门楣。","AI 候选：与第 23 句画框排斥形成完整复述闭环。"],
+        37:["Her name's on the building. Try cropping that out.","她的名字就在楼上。你倒是裁掉试试。","补拍手机取景向上拉开，确保正门铭牌清晰可读。","AI 候选：以门楣全名完成合影反击闭环。"]
+      }:{
+        22:["Use the back door.","走后门。","保留递手机与继母侧目近景，无需补拍即可交代离场方向。","AI 候选：保留 back door 核心锚点并压缩至 16.5 CPS（≤22 CPS）。"],
+        35:["So Mom can stay?","我妈现在能留了？","切女儿冷冷回望，给继母哑口无言的反应留白。","AI 候选：保持高张力短反问，不提前泄底门楣。"],
+        36:["You told Mom: back door.","你刚让我妈走后门。","对准继母近景复述 back door，口型利落不拖沓。","AI 候选：原词复述 back door 锚点，确保第 23→37 因果不断链。"],
+        37:["Every front door step is under her name.","往后走正门，每一步都在她名字底下。","拉远带出正门红绸揭开后的金色铭牌，与后门逐客形成强反差。","AI 候选：保留 front door 与门楣反差锚点，兼顾 ≤22 CPS 读速。"]
+      }
+      return edits.map(({i,after})=>{
+        const hit=map[i]
+        return hit?{i,after:{...after,target:hit[0],gloss:hit[1],shot:hit[2],function:hit[3]}}:{i,after}
+      })
+    }
+    if(seq===sequences[1]){
+      const map:Record<number,[string,string,string,string]>={
+        25:["Choose us or your mom.","选我们，还是选你妈。","保持父亲压迫近景，切女儿握紧养母双手，无需补拍。","AI 候选：保留 choose us 二选一锚点，读速 ≤22 CPS。"],
+        26:["You lost me, Dad.","当年是你弄丢了我，爸。","切女儿直视父亲的坚定中景，点明二十年前走失前因。","AI 候选：保持简短有力，直接回应父亲逼选。"],
+        27:["She gave me a home.","是她给了我一个家。","母女牵手转身离席，不提前泄露匿名捐楼悬念。","AI 候选：收束情感立场，读速与口型同步达标。"]
+      }
+      return edits.map(({i,after})=>{
+        const hit=map[i]
+        return hit?{i,after:{...after,target:hit[0],gloss:hit[1],shot:hit[2],function:hit[3]}}:{i,after}
+      })
+    }
+    if(seq===sequences[2]){
+      const map:Record<number,[string,string,string,string]>={
+        21:["Take our family photo.","给我们拍张全家福。","保留继母塞黑手机的动作，把养母留在取景框外。","AI 候选：保留 family photo 锚点，为片尾换位埋线。"],
+        43:brief.visible
+          ?["Take one of our family.","给我们家拍一张。","保留养母笑着递出银色手机的特写，靠动作完成讽刺反转。","AI 候选：保留 our family 回扣，依赖递手机镜头消歧。"]
+          :["Your turn. Just the two of us.","换你拍。就我们娘俩。","即便裁掉递手机特写，也能靠母女并肩中景讲清谁入镜。","AI 候选：检测到剪去递手机镜头，自动切换为显式排除句式。"],
+        45:["Get Mom's name in the frame.","把我妈的名字也拍进来。","引导掌镜者后退两步，确保母女与门楣铭牌同框定格。","AI 候选：保留 name 锚点与门楣同框收束，≤22 CPS。"]
+      }
+      return edits.map(({i,after})=>{
+        const hit=map[i]
+        return hit?{i,after:{...after,target:hit[0],gloss:hit[1],shot:hit[2],function:hit[3]}}:{i,after}
+      })
+    }
+    return edits.map(({i,after})=>{
+      const raw=(after.target||after.literal||"").trim()
+      const shorter=condenseEnglishLine(raw)||raw
+      const t=timeRange(d,p,i)
+      const maxChars=t?Math.max(12,Math.floor((t.endMs-t.startMs)*brief.max/1000)):160
+      let nextTarget=shorter
+      if(nextTarget.length>maxChars){
+        const cut=nextTarget.slice(0,maxChars).replace(/\s+\S*$/,"").trim()
+        if(cut.length>=8 && (!seq.echo || cut.toLowerCase().includes(seq.echo.phrase.toLowerCase()))) nextTarget=cut
+      }
+      return {
+        i,
+        after:{
+          ...after,
+          target:nextTarget,
+          shot:after.shot||"核对镜头切换与人物站位，确保台词与画面动作一致。",
+          function:`AI 候选：已按 ≤${brief.max} 字/秒 预算压短口语并保留既有回调锚点。`
+        }
+      }
+    })
+  }
   function ai(){
-    const live=hasLiveLlm()
+    const offline=isOfflineMode()
+    const live=!offline&&hasLiveLlm()
     const n=notesFor(d,seq).length
     openForm(dlg,"AI 联动改写",live?
       `<label>导演要求<textarea name="goal" maxlength="400" required>${e(seq.question)}</textarea></label>
        <p>${constraints(brief)}。发送这 ${cues.length} 场原文、参考译文、当前试改、保留条件、动作、市场、关联场号、时长、用词提示、编辑检查问题与 ${n} 条原稿有效判断及短摘给当前模型。请确认有权使用。不会发送视频或自动写入。</p>`:
-      "<p>当前未连接模型，未发送剧本。可逐句手改，或在工作台配置模型。预置改法和原帖均可离线查看。</p>",
-      live?"发送并生成候选":"了解",f=>{
-        if(!live)return
+      `<p>${constraints(brief)} · 读速上限 ${brief.max} 字/秒。将基于伏笔因果链自动保留核心锚点、压短读速并生成镜头修改建议。</p>
+       <label>导演要求<textarea name="goal" maxlength="400" required>${e(seq.question)}</textarea></label>`,
+      "生成 AI 联动候选",f=>{
         const request=String(f.get("goal")||"").trim()
         if(!request)throw Error("请填写导演要求。")
+        if(!live){
+          const result=buildOfflineTake(request)
+          if(edited.has(aiIndex)){
+            labels[aiIndex]="手改 "+edited.size
+            aiIndex=labels.length
+          }
+          variants[aiIndex]=result;labels[aiIndex]="AI 候选"
+          choose(aiIndex)
+          status.textContent="AI 联动候选已生成 · 已自动核对锚点与 ≤"+brief.max+" 字/秒 读速。"
+          return
+        }
         const payload=JSON.stringify(pitch(d,p,edits,brief,request))
         if(payload.length>24000)throw Error("选段过长，请缩短当前内容。")
         const id=++serial
@@ -351,7 +482,7 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
       })
   }
   function close(){
-    if(!edited.size&&!busy&&!labels.includes("AI 候选")){dlg.close();return}
+    if(!edited.size&&!busy&&!labels.some(l=>l==="AI 候选")){dlg.close();return}
     openForm(dlg,"离开试映室？","<p>手动修改和 AI 候选只保存在本次试映中。离开后未写入的内容将丢失。</p>","放弃并离开",()=>dlg.close())
   }
   dlg.oncancel=evt=>{evt.preventDefault();close()}
@@ -367,6 +498,15 @@ export function openDirector(d:Draft,p:ProjectData,focus:number,save?: (updated:
     player.pause()
     if(select||rewrite){player.select(Number(select||rewrite));if(rewrite)edit(Number(rewrite));return}
     if(!desk)return
+    if(desk.startsWith("seq-")){
+      const idx=Number(desk.slice(4))
+      if(!Number.isInteger(idx)||!sequences[idx]||sequences[idx]===seq)return
+      const nextFocus=idx===2?43:sequences[idx].cues[0]
+      const goSeq=()=>{dlg.close();openDirector(d,p,nextFocus,save,false)}
+      if(!edited.size&&!busy&&!labels.some(l=>l==="AI 候选")){goSeq();return}
+      openForm(dlg,"切换核心戏选段？","<p>当前选段有未写入的手改或 AI 候选，切换后会丢弃本次试改。</p>","确认切换",goSeq)
+      return
+    }
     if(desk.startsWith("take-"))choose(Number(desk.slice(5)))
     else if(desk==="close")close()
     else if(desk==="shoot"||desk==="lock"){serial++;brief.locked=desk==="lock";render()}

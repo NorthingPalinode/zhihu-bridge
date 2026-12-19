@@ -119,6 +119,7 @@ def server_env() -> dict:
     env = {**local_env(), **os.environ}
     env.setdefault("LLM_PROVIDER", "disabled")
     env.setdefault("ZHIHU_LIVE_ENABLED", "false")
+    env.setdefault("BRIDGE_RUNTIME_MODE", "offline")
     env["PYTHONPATH"] = str(SERVER) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     return env
 
@@ -243,7 +244,14 @@ def main() -> int:
             ZHIHU_LIVE_ENABLED="false",
             DB_PATH=str(APP / "var" / f"smoke-{int(time.time())}.sqlite3"),
         )
-    say("模式：LLM_PROVIDER=" + env["LLM_PROVIDER"] + "，ZHIHU_LIVE_ENABLED=" + env["ZHIHU_LIVE_ENABLED"])
+    say(
+        "模式：BRIDGE_RUNTIME_MODE="
+        + env["BRIDGE_RUNTIME_MODE"]
+        + "，LLM_PROVIDER="
+        + env["LLM_PROVIDER"]
+        + "，ZHIHU_LIVE_ENABLED="
+        + env["ZHIHU_LIVE_ENABLED"]
+    )
     say("命令：" + " ".join(cmd))
 
     if not a.smoke:

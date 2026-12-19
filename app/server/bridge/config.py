@@ -40,11 +40,21 @@ def _llm_provider() -> str:
     return "disabled"
 
 
+def _runtime_mode_default() -> str:
+    explicit = (os.environ.get("BRIDGE_RUNTIME_MODE") or "").strip().lower()
+    if explicit in ("offline", "online"):
+        return explicit
+    return "offline"
+
+
 @dataclass
 class Settings:
     db_path: Path = field(default_factory=lambda: Path(os.environ.get("DB_PATH") or APP_ROOT / "var" / "bridge.sqlite3"))
     assets_dir: Path = field(default_factory=lambda: Path(os.environ.get("ASSETS_DIR") or APP_ROOT / "var" / "assets"))
     web_dist: Path = field(default_factory=lambda: Path(os.environ.get("WEB_DIST") or APP_ROOT / "web" / "dist"))
+
+    # 运行模式默认值（优先读环境变量 BRIDGE_RUNTIME_MODE，SQLite 持久化值优先级更高）
+    runtime_mode_default: str = field(default_factory=_runtime_mode_default)
 
     # 模型与生图配置（默认 AI 引擎，支持文本 + 文生图双模态）
     llm_provider: str = field(default_factory=_llm_provider)

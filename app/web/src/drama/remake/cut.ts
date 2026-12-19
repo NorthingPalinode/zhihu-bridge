@@ -1,5 +1,5 @@
 import { adjacent, brokenChains, contains, isCurrent, photoRewrite, type Draft } from "./model"
-import { demo, lineCount, type Beat } from "./story"
+import { demo, type Beat } from "./story"
 import { framing, referenceFor } from "./review"
 import film from "./films.json"
 import type { ProjectData } from "../../mock/store"
@@ -49,9 +49,10 @@ export const sequences:Sequence[]=[
     ]}
 ]
 export function sequenceFor(d:Draft,i:number):Sequence {
-  const seq=d.demo?sequences.find(s=>s.cues.includes(i)):undefined
-  if(seq)return seq
-  const limit=d.demo?lineCount:d.beats.length
+  if(d.demo){
+    return sequences.find(s=>s.cues.includes(i)) ?? sequences[0]
+  }
+  const limit=d.beats.length
   const linked=adjacent(d,i).filter(n=>n<limit).sort((a,b)=>Math.abs(i-a)-Math.abs(i-b))
   const enPairs=echoes(d,i)
   const cnPairs=cnEchoes(d,i)

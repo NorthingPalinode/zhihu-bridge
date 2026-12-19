@@ -88,6 +88,7 @@ interface TheaterCuePayload {
 
 interface TheaterPayload {
   projectId: string;
+  videoUrl?: string;
   title: string;
   channel: string;
   marketLabel: string;
@@ -357,7 +358,8 @@ function buildTheaterPayload(p: ProjectData): TheaterPayload {
     };
   });
 
-  const bilingualReady = store.isStepUnlocked(p, "content");
+  const hasTargetSubs = cues.some((c) => Boolean(c.en?.trim()));
+  const bilingualReady = store.isStepUnlocked(p, "content") || hasTargetSubs;
   const scenes: DramaScene[] = bilingualReady
     ? rawScenes.length > 0
       ? rawScenes
@@ -374,6 +376,7 @@ function buildTheaterPayload(p: ProjectData): TheaterPayload {
   return {
     projectId: p.id,
     demo: !!p.isDemo,
+    videoUrl: p.dramaVideoUrl,
     title: cleanDramaTitle(p.name),
     channel: p.channel || "TikTok / ReelShort",
     marketLabel: `${MARKET_META[p.market].short} · ${langMeta.short}`,
@@ -426,9 +429,12 @@ function renderEvidenceHtml(cue: TheaterCuePayload, data: TheaterPayload, marked
         : `共 ${markerTotal} 处提醒与转译`
       : `第 ${cue.index} / ${data.totalCues} 句`;
 
-  const literalHtml = ev.literal
-    ? `<p class="zb-ev-literal-strike">${escapeHtml(ev.literal)}</p>`
-    : `<p class="text-xs text-muted-foreground">此句无直译差异</p>`;
+  const sameAsLiteral = Boolean(ev.literal && ev.literal.trim() === ev.localized.trim());
+  const literalHtml = !ev.literal
+    ? `<p class="text-xs text-muted-foreground">此句无直译差异</p>`
+    : sameAsLiteral
+      ? `<p class="text-xs text-foreground/85">${escapeHtml(ev.literal)} <span class="text-muted-foreground">（当前仍沿用初稿，可在下方点击「改编这句与上下文」改写）</span></p>`
+      : `<p class="zb-ev-literal-strike">${escapeHtml(ev.literal)}</p>`;
 
   const misreadHtml = ev.misread
     ? `<p class="zb-ev-misread-text">${escapeHtml(ev.misread)}</p>${
@@ -603,35 +609,6 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
           点击下方时间轴上的任意字幕块，即可暂停并查看该句台词详情。
         </div>`;
 
-  const fourMarketHtml = FOUR_MARKETS.map((m) => {
-    const initialText = firstCue
-      ? firstCue.translations[m.key] || ""
-      : "";
-    return `
-      <div class="zb-th-mini-card" data-mini-lang="${m.key}">
-        <div class="zb-th-mini-screen">
-          <div class="zb-th-fallback" aria-hidden="true"></div>
-          ${
-            p.id===GATE ? `<canvas class="zb-th-mini-img" width="216" height="384" aria-hidden="true"></canvas>` : initialScene
-              ? `<img class="zb-th-mini-img is-active" data-mini-img="${m.key}" src="${escapeHtml(initialScene.src)}" alt="${escapeHtml(initialScene.label)}" onerror="this.classList.add('is-broken')" />`
-              : `<img class="zb-th-mini-img is-broken" data-mini-img="${m.key}" alt="" />`
-          }
-          <div class="zb-th-scrim" aria-hidden="true"></div>
-          <div class="zb-th-mini-badge">
-            <span class="font-mono font-bold">${m.code}</span>
-            <span class="opacity-75">${m.region}</span>
-          </div>
-          <div class="zb-th-mini-sub-wrap">
-            <div
-              class="zb-th-mini-sub${initialText ? "" : " is-missing"}"
-              data-mini-sub="${m.key}"
-              ${m.dir ? `dir="${m.dir}"` : ""}
-            >${escapeHtml(initialText || "该语种未生成")}</div>
-          </div>
-        </div>
-      </div>`;
-  }).join("");
-
   return `
     <section
       id="zb-drama-theater"
@@ -685,17 +662,6 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
         </button>
         <button id="zb-tools-toggle" class="zb-th-tool-btn" type="button" aria-expanded="false" aria-controls="zb-th-tools" onclick="this.setAttribute('aria-expanded',this.getAttribute('aria-expanded')!=='true')">工具 ${icon("chevronDown","size-3")}</button>
         <div id="zb-th-tools" class="zb-th-utilities flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            id="zb-th-btn-four-market"
-            aria-pressed="false"
-            onclick="window.zbTheaterToggleFourMarket?.()"
-            class="zb-th-tool-btn"
-          >
-            ${icon("globe", "size-3.5")}
-            <span>四市场对照</span>
-          </button>
-
           <button
             type="button"
             id="zb-th-btn-platform"
@@ -856,7 +822,7 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
                 />
 
                 `}
-                <video id="zb-th-video" class="zb-th-video${p.id===GATE?"":" hidden"}" playsinline></video>
+                <video id="zb-th-video" class="zb-th-video${p.id===GATE || p.dramaVideoUrl ? "" : " hidden"}" playsinline></video>
 
                 <!-- Cinema Top & Bottom Scrim -->
                 <div class="zb-th-scrim" aria-hidden="true"></div>
@@ -958,24 +924,6 @@ export function renderDramaTheater(p: ProjectData, opts?: { compact?: boolean })
           ></div>
         </div>
       </div>
-
-      ${compact ? "" : `<!-- Expandable 4-Market Synchronized Comparison Panel -->
-      <div id="zb-th-four-market" class="zb-th-four-market hidden" aria-label="一剧四市场实时对照">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-semibold text-foreground">一剧四市场同步对照</span>
-            <span class="text-[11px] text-muted-foreground">与主舞台同步播放，实时对比四语种本地化表现</span>
-          </div>
-          <button
-            type="button"
-            onclick="window.zbTheaterToggleFourMarket?.()"
-            class="zb-th-pill-btn"
-          >收起对照</button>
-        </div>
-        <div class="zb-th-four-grid">
-          ${fourMarketHtml}
-        </div>
-      </div>`}
 
       ${compact ? "" : '<nav class="ad-dock" aria-label="片段快捷操作"></nav>'}
       <!-- Timeline, Dynamic Stats & Transport Controls -->
@@ -1161,7 +1109,7 @@ let runtime: TheaterRuntime | null = null;
 let rafId: number | null = null;
 let videoObjectUrl: string | null = null;
 function activeVideoSource() {
-  return videoObjectUrl ?? (runtime?.data.projectId===GATE ? cleanFilm("cn") : null);
+  return videoObjectUrl ?? runtime?.data.videoUrl ?? (runtime?.data.projectId===GATE ? cleanFilm("cn") : null);
 }
 
 function attachVideo() {
@@ -1169,7 +1117,8 @@ function attachVideo() {
   if(!runtime || !vid || !src)return;
   runtime.hasVideo=true;
   vid.src=src;
-  if(!videoObjectUrl)vid.poster=filmPath+"cn.webp";
+  if(!videoObjectUrl && runtime.data.projectId===GATE)vid.poster=filmPath+"cn.webp";
+  else vid.removeAttribute("poster");
   vid.classList.remove("hidden");
   vid.playbackRate=runtime.speed;
   vid.currentTime=runtime.currentSec;

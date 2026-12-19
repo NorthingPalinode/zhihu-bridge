@@ -1,5 +1,6 @@
 import { icon, themeIcon } from "../ui/icons";
 import { renderDramaPhone } from "./landingDrama";
+import { renderRuntimeModeButton } from "./modals";
 import { renderZhihuAuthChip } from "../zhihu/auth";
 
 function renderCurvedSteppedArcSvg(): string {
@@ -227,6 +228,7 @@ export function renderLanding(): string {
             <button type="button" data-landing-section="landing-compliance" class="pill-nav-link cursor-pointer">市场核验</button>
           </nav>
           <div class="zb-home-controls col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-2 md:col-start-3">
+            ${renderRuntimeModeButton("header")}
             ${renderZhihuAuthChip("header")}
             <button type="button" class="btn" data-assistant-trigger data-variant="ghost" data-size="icon-sm"
               aria-controls="zb-assistant-panel" aria-expanded="false" aria-label="AI 小助手" title="AI 小助手">${icon("sparkles","size-4")}</button>

@@ -14,11 +14,26 @@ export function cutPlayer(el:HTMLElement,d:Draft,p:ProjectData,cues:number[],onS
   const still=el.querySelector<HTMLImageElement>("[data-still]")
   const status=el.querySelector<HTMLElement>("[data-media]")!
   let idx=0,playing=false,raf=0,started=0,failed=false,token=0,timeout=0
+  let pendingSeek:number|null=null
   const range=()=>timeRange(d,p,cues[idx])
   const paint=(f:number)=>progress.style.transform="scaleX("+((idx+Math.min(1,Math.max(0,f)))/cues.length)+")"
+  const networkBroken=(v:HTMLVideoElement)=>
+    Boolean(v.error) ||
+    v.networkState===HTMLMediaElement.NETWORK_NO_SOURCE ||
+    v.networkState===HTMLMediaElement.NETWORK_IDLE ||
+    (typeof navigator!=="undefined"&&navigator.onLine===false)
+  function armPlayTimeout(){
+    clearTimeout(timeout)
+    if(!video||failed||!playing)return
+    timeout=window.setTimeout(()=>{
+      if(!el.isConnected||!playing||!video||failed)return
+      if(video.readyState===0&&networkBroken(video))fallback()
+    },8000)
+  }
   function pause(){
     ++token
     playing=false
+    clearTimeout(timeout)
     cancelAnimationFrame(raf)
     raf=0
     video?.pause()
@@ -31,21 +46,28 @@ export function cutPlayer(el:HTMLElement,d:Draft,p:ProjectData,cues:number[],onS
     failed=true
     if(video){video.pause();video.hidden=true}
     if(still)still.hidden=false
-    status.textContent="视频不可用 · 剧照试读"
+    status.textContent="视频加载异常 · 剧照试读（点播放可重试）"
     started=performance.now()
     if(playing){cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
   }
   function select(i:number){
-    idx=cues.indexOf(i)
+    const found=cues.indexOf(i)
+    idx=found>=0?found:0
+    const cueIndex=cues[idx]
     const t=range()
-    if(still)still.src=framePath(d.beats[i].art??0,true)
+    if(still)still.src=framePath(d.beats[cueIndex].art??0,true)
     if(video&&!failed&&t){
-      clearTimeout(timeout)
-      video.currentTime=t.startMs/1000
-      timeout=window.setTimeout(()=>{if(video.readyState<2||video.seeking)fallback()},3800)
+      const sec=t.startMs/1000
+      if(video.readyState>=1){
+        pendingSeek=null
+        video.currentTime=sec
+      }else{
+        pendingSeek=sec
+      }
+      if(playing)armPlayTimeout()
     }
-    label.textContent="#"+(i+1)+(t?"　"+clock(t.startMs)+"."+Math.floor(t.startMs%1000/100):"　试读")
-    onSelect(i)
+    label.textContent="#"+(cueIndex+1)+(t?"　"+clock(t.startMs)+"."+Math.floor(t.startMs%1000/100):"　试读")
+    onSelect(cueIndex)
     started=performance.now()
     paint(0)
   }
@@ -66,21 +88,55 @@ export function cutPlayer(el:HTMLElement,d:Draft,p:ProjectData,cues:number[],onS
   async function roll(){
     if(playing){pause();return}
     const attempt=++token
+    if(video&&failed){
+      failed=false
+      video.hidden=false
+      if(still)still.hidden=true
+      status.textContent="正在重试加载视频…"
+      video.src=cleanFilm("us")
+      video.load()
+    }
     playing=true
     select(cues[0])
     play.textContent="Ⅱ  暂停"
     play.setAttribute("aria-pressed","true")
     if(video&&!failed){
-      try{await video.play()}catch{if(token===attempt)fallback();return}
+      armPlayTimeout()
+      try{
+        await video.play()
+        if(token===attempt&&!failed){
+          clearTimeout(timeout)
+          status.textContent=d.demo?"原画面 · 静音试改":"文本预览"
+        }
+      }catch{
+        if(token===attempt&&video.readyState===0&&networkBroken(video)){fallback();return}
+        if(token===attempt&&!playing)return
+        if(token===attempt){fallback();return}
+      }
     }
     if(token===attempt&&!raf)raf=requestAnimationFrame(tick)
   }
   if(video){
     video.onerror=fallback
-    video.onwaiting=()=>{
-      if(!playing)return
+    video.onloadedmetadata=()=>{
+      if(pendingSeek!=null&&!failed){
+        video.currentTime=pendingSeek
+        pendingSeek=null
+      }
+    }
+    video.oncanplay=()=>{
+      if(!failed){
+        clearTimeout(timeout)
+        status.textContent=d.demo?"原画面 · 静音试改":"文本预览"
+      }
+    }
+    video.onplaying=()=>{
       clearTimeout(timeout)
-      timeout=window.setTimeout(()=>{if(playing&&video.readyState<3)fallback()},3800)
+      if(!failed)status.textContent=d.demo?"原画面 · 静音试改":"文本预览"
+    }
+    video.onwaiting=()=>{
+      if(!playing||failed)return
+      armPlayTimeout()
     }
     video.muted=true
     video.src=cleanFilm("us")
@@ -90,6 +146,9 @@ export function cutPlayer(el:HTMLElement,d:Draft,p:ProjectData,cues:number[],onS
   return {pause,select,dispose:()=>{
     pause()
     clearTimeout(timeout)
-    if(video){video.onerror=null;video.onwaiting=null;video.removeAttribute("src");video.load()}
+    if(video){
+      video.onerror=null;video.onwaiting=null;video.onloadedmetadata=null;video.oncanplay=null;video.onplaying=null
+      video.removeAttribute("src");video.load()
+    }
   }}
 }

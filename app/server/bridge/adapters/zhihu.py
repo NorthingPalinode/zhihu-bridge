@@ -8,7 +8,7 @@ import html
 import re
 import time
 import unicodedata
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from urllib.parse import urlsplit
 
 import httpx
@@ -196,12 +196,21 @@ def _stringify_comment(item: Any) -> dict:
 
 
 class ZhihuClient:
-    def __init__(self, settings, store, transport: Optional[httpx.AsyncBaseTransport] = None, clock=time.time,
-                 *, access_secret: str | None = None):
+    def __init__(
+        self,
+        settings,
+        store,
+        transport: Optional[httpx.AsyncBaseTransport] = None,
+        clock=time.time,
+        *,
+        access_secret: str | None = None,
+        offline_check: Optional[Callable[[], bool]] = None,
+    ):
         self.s = settings
         self.store = store
         self.clock = clock
         self.transport = transport
+        self._offline_check = offline_check
         self.uses_personal_quota = access_secret is not None
         self._access_secret = access_secret if self.uses_personal_quota else settings.zhihu_access_secret
         self._namespace = ":personal:" + hashlib.sha256(access_secret.encode()).hexdigest() if access_secret else ""
@@ -209,15 +218,29 @@ class ZhihuClient:
         base = "https://developer.zhihu.com" if self.uses_personal_quota else settings.zhihu_api_base
         self._client = httpx.AsyncClient(base_url=base, timeout=settings.zhihu_soft_timeout_s, transport=transport)
 
+    def _is_offline(self) -> bool:
+        return bool(self._offline_check and self._offline_check())
+
     def personal(self, access_secret: str) -> ZhihuClient:
-        return ZhihuClient(self.s, self.store, self.transport, self.clock, access_secret=access_secret)
+        return ZhihuClient(
+            self.s,
+            self.store,
+            self.transport,
+            self.clock,
+            access_secret=access_secret,
+            offline_check=self._offline_check,
+        )
 
     async def close(self) -> None:
         await self._client.aclose()
 
     @property
-    def enabled(self) -> bool:
+    def configured(self) -> bool:
         return bool(self._access_secret and (self.uses_personal_quota or self.s.zhihu_live_enabled))
+
+    @property
+    def enabled(self) -> bool:
+        return self.configured and not self._is_offline()
 
     def _headers(self, *, json_content: bool = True) -> dict:
         headers = {
@@ -243,6 +266,8 @@ class ZhihuClient:
         form_data: Optional[dict] = None,
         timeout: Optional[float] = None,
     ):
+        if self._is_offline():
+            raise ZhihuError("disabled", message="当前处于离线模式，已拦截知乎外部请求")
         if not self.enabled:
             raise ZhihuError("disabled", message="知乎实时调用未启用（ZHIHU_LIVE_ENABLED=false 或未配置凭据）")
         headers = self._headers(json_content=files is None)
@@ -333,6 +358,8 @@ class ZhihuClient:
         return env.Data or {}
 
     async def _merged(self, kind: str, query: str, fetch):
+        if self._is_offline():
+            raise ZhihuError("disabled", message="当前处于离线模式，已拦截知乎外部请求")
         normalized_query = QUERY_WHITESPACE_RE.sub(" ", unicodedata.normalize("NFKC", query or "")).strip()
         key = (kind + self._namespace, normalized_query)
         cached = self.store.cache_get(*key)
@@ -488,6 +515,8 @@ class ZhihuClient:
 
     # ---------- 知乎直答（POST /v1/chat/completions） ----------
     async def zhida_ask(self, query: str, model: str = "zhida-fast-1p5", context: str = "") -> dict:
+        if self._is_offline():
+            raise ZhihuError("disabled", message="当前处于离线模式，已拦截知乎直答外部请求")
         if not self.enabled:
             raise ZhihuError("disabled", message="知乎直答未启用（请先在首页导入个人 Access Secret 或启用服务端密钥）")
         picked = model if model in ZHIDA_MODELS else "zhida-fast-1p5"

@@ -6,7 +6,7 @@ import { renderZhihuLoopBar } from "../../zhihu/loopBar";
 import { type ProjectData, type DramaScene, store, LANG_META } from "../../mock/store";
 import { escapeHtml as e } from "../../ui/html";
 import { analyzeDramaCue } from "../../engine/parser";
-import { hasLiveLlm, searchZhihuInternal } from "../../engine/llm";
+import { hasLiveLlm, isOfflineMode, searchZhihuInternal } from "../../engine/llm";
 import { experimentRecord, generateCandidate } from "./experiment";
 import { type Scene, type Mode, MODES, MODE_LABELS, cueNo, cueRange, sceneFor, sceneNotes, fingerprint,
   isOfferCue, isPlaceholder, sameScene, applyChoice, undoDecision, type Analysis, type Picture, PICTURE, pictureWarning, lastReversible, latestDecisions, repeatedQuestion } from "./model";
@@ -365,7 +365,16 @@ export function mountStudio(el:HTMLElement, p:ProjectData, controls:StudioContro
     const query = String(new FormData(form).get("query") ?? "").trim();
     if (!query) return;
     const current = search;
-    current.query = query; current.loading = true; draw();
+    current.query = query;
+    if (isOfflineMode()) {
+      current.hits = [];
+      current.loading = false;
+      current.searched = true;
+      message = "已展示相关知乎原帖线索，请点击下方卡片逐条核对。";
+      if (tab === "evidence") draw("[name=query]");
+      return;
+    }
+    current.loading = true; draw();
     const hits = await searchZhihuInternal(query);
     if (!live() || current !== search) return;
     current.hits = resultSources(hits);

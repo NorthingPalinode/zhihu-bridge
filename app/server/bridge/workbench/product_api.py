@@ -94,6 +94,67 @@ def source_tier(host: str) -> str:
     return ""
 
 
+OFFLINE_REGULATOR_SOURCES: list[dict[str, object]] = [
+    {
+        "title": "California Penal Code § 632 — Eavesdropping on Confidential Communications (Two-Party Consent)",
+        "url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=PEN&sectionNum=632.",
+        "host": "leginfo.legislature.ca.gov",
+        "tier": "official",
+        "keywords": ("632", "california", "penal", "cipa", "record", "consent", "录音", "加州"),
+    },
+    {
+        "title": "FTC Endorsement Guides (16 CFR Part 255) & Advertising Substantiation",
+        "url": "https://www.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking",
+        "host": "www.ftc.gov",
+        "tier": "official",
+        "keywords": ("ftc", "255", "endorsement", "testimonial", "substantiation", "广告", "代言", "背书"),
+    },
+    {
+        "title": "EU Declaration of Conformity (DoC) & CE Marking — Directive 2014/53/EU",
+        "url": "https://europa.eu/youreurope/business/product-requirements/compliance/technical-documentation-conformity/index_en.htm",
+        "host": "europa.eu",
+        "tier": "official",
+        "keywords": ("eu", "doc", "ce", "2014/53", "conformity", "europa", "欧盟", "合规声明"),
+    },
+    {
+        "title": "FDA General Wellness: Policy for Low Risk Devices — Guidance",
+        "url": "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/general-wellness-policy-low-risk-devices",
+        "host": "www.fda.gov",
+        "tier": "official",
+        "keywords": ("fda", "wellness", "510k", "medical", "health", "医疗", "睡眠", "健康"),
+    },
+    {
+        "title": "Japan Consumer Affairs Agency — Act against Unjustifiable Premiums and Misleading Representations (景品表示法)",
+        "url": "https://www.caa.go.jp/en/policy/representation/",
+        "host": "www.caa.go.jp",
+        "tier": "official",
+        "keywords": ("jp", "japan", "caa", "景品", "药机", "日本", "优良误认"),
+    },
+]
+
+
+def _offline_regulator_items(query: str) -> list[dict[str, str]]:
+    low = query.lower()
+
+    def _score(entry: dict[str, object]) -> int:
+        kws = entry.get("keywords") or ()
+        return sum(1 for kw in kws if str(kw) in low)
+
+    ranked = sorted(
+        enumerate(OFFLINE_REGULATOR_SOURCES),
+        key=lambda pair: (-_score(pair[1]), pair[0]),
+    )
+    return [
+        {
+            "title": str(item["title"]),
+            "url": str(item["url"]),
+            "host": str(item["host"]),
+            "tier": str(item["tier"]),
+        }
+        for _, item in ranked[:3]
+    ]
+
+
 def register_product_api(app: FastAPI) -> None:
     deps = app.state.deps
 
@@ -126,6 +187,13 @@ def register_product_api(app: FastAPI) -> None:
         query = body.query.strip()
         if not query:
             raise HTTPException(422, "请输入检索关键词")
+        if deps.is_offline():
+            return {
+                "ok": True,
+                "mode": "offline",
+                "items": _offline_regulator_items(query),
+                "note": "当前处于离线模式，已返回内置权威监管条文参考",
+            }
         if not deps.zhihu.enabled or deps.zhihu_auth_failed:
             return {"ok": True, "mode": "disabled", "items": [], "note": "全网检索未启用"}
         try:
@@ -145,6 +213,19 @@ def register_product_api(app: FastAPI) -> None:
         query = body.query.strip()
         if not query:
             raise HTTPException(422, "请输入知乎检索关键词")
+        if deps.is_offline():
+            note = "当前处于离线模式，已返回本地知乎检索入口"
+            return {
+                "ok": True,
+                "mode": "offline",
+                "note": note,
+                "items": [{
+                    "title": f"在知乎站内检索「{query[:24]}」",
+                    "url": "https://www.zhihu.com/search?" + urlencode({"type": "content", "q": query}),
+                    "excerpt": note,
+                    "source": "zhihu_search_link",
+                }],
+            }
 
         secret = body.accessSecret.strip()
         personal = deps.zhihu.personal(secret) if secret else None

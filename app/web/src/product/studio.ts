@@ -1,5 +1,5 @@
 import htmx from "htmx.org";
-import { callLlmChat, cutoutProductImage, generateProductHeroImage, hasLiveLlm } from "../engine/llm";
+import { callLlmChat, cutoutProductImage, generateProductHeroImage, hasLiveLlm, isOfflineMode, parseLlmJson } from "../engine/llm";
 import { MARKET_META, store, type ProjectData, type ReviewTab, type StepKey } from "../mock/store";
 import { runWithAiTransition } from "../ui/aiLoader";
 import { confirmedProductFacts, getDraftSourcesText, getProductWorkflowMode, isDraftEvidence } from "./evidence";
@@ -11,7 +11,7 @@ import { renderLiveGuardRecord } from "./livePanel";
 
 function refreshStudio(projectId: string) {
   if (document.querySelector("[data-product-studio]")?.getAttribute("data-product-studio") !== projectId) return;
-  htmx.ajax("get", `/hx/workbench/${projectId}/content`, { target: "#main-view", swap: "innerHTML" });
+  htmx.ajax("get", `/hx/workbench/${encodeURIComponent(projectId)}/content`, { target: "#main-view", swap: "innerHTML" });
 }
 
 export function handleProductEdit(event: Event) {
@@ -22,12 +22,18 @@ export function handleProductEdit(event: Event) {
   if (!field || !studio?.dataset.productStudio) return;
   const p = store.get(studio.dataset.productStudio);
   if (p.scenario !== "product" || !p.productCopy) return;
-  const copy = editProductFields(p.productCopy, { [field]: input.value });
+  const editedCopy = editProductFields(p.productCopy, { [field]: input.value });
+  const copy = field === "brand" || field === "headline" || field === "cta" || field.startsWith("bullet:")
+    ? { ...editedCopy, aiPosterText: undefined }
+    : editedCopy;
   store.updateProductCopy(p.id, copy);
   const preview = document.getElementById("live-poster-canvas");
   if (preview) preview.innerHTML = buildPosterSvg(copy, "live-poster", p);
   const record = document.querySelector("[data-live-guard-record]");
   if (record) record.innerHTML = renderLiveGuardRecord(p, copy);
+  const warningsCount = scanProductCopyGuard({ ...p, productCopy: copy }).length;
+  const telemetryCount = studio.querySelector<HTMLElement>("[data-telemetry-count]");
+  if (telemetryCount) telemetryCount.textContent = String(warningsCount);
   const guard = studio.querySelector<HTMLElement>("[data-product-guard]");
   if (guard) {
     const html = renderProductGuard(p);
@@ -75,6 +81,14 @@ export async function rewriteProductCopy(projectId: string, toast: (msg: string)
   const p = store.get(projectId);
   if (p.id !== projectId || p.scenario !== "product" || !p.productCopy) return;
   const before = p.productCopy;
+  if (isOfflineMode()) {
+    const warnings = scanProductCopyGuard(p);
+    refreshStudio(projectId);
+    toast(warnings.length
+      ? `已检查文案，检出 ${warnings.length} 处风控告警，请点下方按钮一键换回`
+      : "已检查文案并确认符合合规规则");
+    return;
+  }
   let message = "已检查文案。连接实时 AI 引擎后可润色英文表达";
   await runWithAiTransition(
     "正在润色英文广告与海报文案…",
@@ -88,7 +102,7 @@ export async function rewriteProductCopy(projectId: string, toast: (msg: string)
           JSON.stringify({ headline: before.headline, subheadline: before.subheadline, cta: before.cta }),
           400,
         );
-        const parsed = JSON.parse(reply?.match(/\{[\s\S]*\}/)?.[0] ?? "{}");
+        const parsed = parseLlmJson<Record<string, unknown>>(reply ?? "") ?? {};
         if (p.market !== market || p.productCopy !== before) {
           message = "文案已更新，请重新发起润色";
           return;
@@ -114,12 +128,13 @@ export async function rewriteProductCopy(projectId: string, toast: (msg: string)
           copy[field] = candidate[field];
         }
         if (rewriteFields.some((field) => copy[field] !== before[field])) {
-          store.updateProductCopy(projectId, copy);
+          store.updateProductCopy(projectId, { ...copy, aiPosterText: undefined });
           if (!message.startsWith("守门器")) message = "实时 AI 润色完成并已刷新海报";
         }
         store.recordProductGuard(p, rejected);
-      } catch {
-        message = "AI 润色未完成，已重新检查文案";
+      } catch (error) {
+        const detail = error instanceof Error && error.message ? `（${error.message}）` : "";
+        message = `AI 润色未完成${detail}，已重新检查文案`;
       }
     },
   );
@@ -144,6 +159,16 @@ export async function generateOrAuditProductCopy(projectId: string, toast: (msg:
     .slice(0, 8)
     .join("\n");
 
+  if (isOfflineMode()) {
+    const baseCopy = assembleProductCopy(p, { preserveUserEdits: false });
+    store.updateProductCopy(projectId, { ...baseCopy, aiPosterText: undefined });
+    refreshStudio(projectId);
+    toast(mode === "audit"
+      ? "已按原始素材与合规规则完成推广文案审核改写"
+      : "已按原始素材与知乎转译生成合规推广文案");
+    return;
+  }
+
   let message = mode === "audit"
     ? "已按原始素材与合规规则完成推广文案审核改写"
     : "已根据原始素材与知乎转译从零生成海外推广文案";
@@ -156,7 +181,7 @@ export async function generateOrAuditProductCopy(projectId: string, toast: (msg:
     async () => {
       const baseCopy = assembleProductCopy(p, { preserveUserEdits: false });
       if (!hasLiveLlm()) {
-        store.updateProductCopy(projectId, baseCopy);
+        store.updateProductCopy(projectId, { ...baseCopy, aiPosterText: undefined });
         return;
       }
       try {
@@ -182,15 +207,15 @@ No promotional draft was provided. Generate a compelling, compliant overseas ad 
         ].filter(Boolean).join("\n\n");
 
         const reply = await callLlmChat(systemPrompt, userPayload, 700);
-        const parsed = JSON.parse(reply?.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as {
+        const parsed = parseLlmJson<{
           headline?: string;
           subheadline?: string;
           bullets?: string[];
           cta?: string;
           disclaimer?: string;
-        };
+        }>(reply ?? "") ?? {};
 
-        const nextCopy = { ...baseCopy, bullets: [...baseCopy.bullets], userEditedFields: [] as string[] };
+        const nextCopy = { ...baseCopy, bullets: [...baseCopy.bullets], userEditedFields: [] as string[], aiPosterText: undefined };
         const rejected: NonNullable<ProjectData["productGuardHistory"]> = [];
         const cleanEn = (v: unknown) => typeof v === "string" && v.trim() && !/\p{Script=Han}/u.test(v) ? v.trim() : "";
 
@@ -231,11 +256,12 @@ No promotional draft was provided. Generate a compelling, compliant overseas ad 
             ? "AI 已对照原始素材完成推广文案审核与合规改写"
             : "AI 已基于原始素材从零生成海外推广文案并刷新海报";
         }
-      } catch {
-        store.updateProductCopy(projectId, baseCopy);
+      } catch (error) {
+        const detail = error instanceof Error && error.message ? `（${error.message}）` : "";
+        store.updateProductCopy(projectId, { ...baseCopy, aiPosterText: undefined });
         message = mode === "audit"
-          ? "已由确定性规则引擎完成推广文案合规改写"
-          : "已由确定性规则引擎依据原始素材生成推广文案";
+          ? `在线 AI 调用失败${detail}，已由确定性规则引擎完成推广文案合规改写`
+          : `在线 AI 调用失败${detail}，已由确定性规则引擎依据原始素材生成推广文案`;
       }
     }
   );
@@ -251,6 +277,10 @@ export async function generateHeroImageForProject(
 ) {
   const p = store.get(projectId);
   if (p.id !== projectId || p.scenario !== "product") return;
+  if (isOfflineMode()) {
+    toast("已启用内置官方实拍图与概念海报引擎，亦可直接上传本地产品图");
+    return;
+  }
   const promptInput = document.getElementById("hero-gen-prompt") as HTMLInputElement | null;
   const modelSelect = document.getElementById("hero-gen-model") as HTMLSelectElement | null;
   const customPrompt = promptInput?.value.trim() || "";
@@ -266,27 +296,31 @@ export async function generateHeroImageForProject(
     "正在生成产品透明主视觉…",
     ["读取已核验材质与规格", "调用文生图模型棚拍渲染", "自动去除棚拍背景并合成产品海报"],
     async () => {
-      const res = await generateProductHeroImage({
-        projectId: p.id,
-        productName: p.name,
-        facts,
-        customPrompt,
-        imageModel,
-      });
-      if (res.ok && res.dataUrl) {
-        if (store.setProductImage(projectId, res.dataUrl)) {
-          ok = true;
-          msg = res.mode === "cache" ? "已命中缓存并合成透明主视觉" : "AI 透明主视觉已生成并合成海报";
+      try {
+        const res = await generateProductHeroImage({
+          projectId: p.id,
+          productName: p.name,
+          facts,
+          customPrompt,
+          imageModel,
+        });
+        if (res.ok && res.dataUrl) {
+          if (store.setProductImage(projectId, res.dataUrl)) {
+            ok = true;
+            msg = res.mode === "cache" ? "已命中缓存并合成透明主视觉" : "AI 透明主视觉已生成并合成海报";
+          } else {
+            msg = "生成成功，但浏览器本地空间不足（已保留在后端资产目录）";
+          }
         } else {
-          msg = "生成成功，但浏览器本地空间不足（已保留在后端资产目录）";
+          msg = res.detail || msg;
         }
-      } else {
-        msg = res.detail || msg;
+      } catch (error) {
+        msg = error instanceof Error && error.message ? `产品图生成失败：${error.message}` : msg;
       }
     }
   );
   if (ok) {
-    htmx.ajax("get", `/hx/workbench/${projectId}/${step}?tab=${reviewTab}`, { target: "#main-view", swap: "innerHTML" });
+    htmx.ajax("get", `/hx/workbench/${encodeURIComponent(projectId)}/${step}?tab=${reviewTab}`, { target: "#main-view", swap: "innerHTML" });
   }
   toast(msg);
 }
@@ -306,17 +340,21 @@ export async function cutoutCurrentProductImage(
     "正在执行棚拍产品图智能去背…",
     ["分析边缘背景色", "剥离纯色背景并抗锯齿羽化", "重绘实时海报"],
     async () => {
-      const res = await cutoutProductImage(current);
-      if (res.ok && res.dataUrl) {
-        ok = store.setProductImage(projectId, res.dataUrl);
-        msg = ok ? "已完成自动去背并刷新海报" : "去背成功，但浏览器存储空间不足";
-      } else if (res.detail) {
-        msg = res.detail;
+      try {
+        const res = await cutoutProductImage(current);
+        if (res.ok && res.dataUrl) {
+          ok = store.setProductImage(projectId, res.dataUrl);
+          msg = ok ? "已完成自动去背并刷新海报" : "去背成功，但浏览器存储空间不足";
+        } else if (res.detail) {
+          msg = res.detail;
+        }
+      } catch (error) {
+        msg = error instanceof Error && error.message ? `智能去背失败：${error.message}` : msg;
       }
     }
   );
   if (ok) {
-    htmx.ajax("get", `/hx/workbench/${projectId}/${step}?tab=${reviewTab}`, { target: "#main-view", swap: "innerHTML" });
+    htmx.ajax("get", `/hx/workbench/${encodeURIComponent(projectId)}/${step}?tab=${reviewTab}`, { target: "#main-view", swap: "innerHTML" });
   }
   toast(msg);
 }

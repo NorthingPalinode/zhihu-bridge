@@ -201,11 +201,44 @@ def _extract_json_object(raw: str) -> str:
     return text
 
 
+OFFLINE_DRAMA_QUESTIONS: list[dict[str, str]] = [
+    {
+        "title": "听花岛海外拍短剧困难重重，因无法把短剧的「爽感」翻译成英文，导致沟通成本极高，你觉得应该怎么翻译？",
+        "url": "https://www.zhihu.com/question/2052898451034043848",
+    },
+    {
+        "title": "白莲花用英语怎么说？",
+        "url": "https://www.zhihu.com/question/372965873",
+    },
+    {
+        "title": "如何用英语翻译「绿茶婊」？注意请不要直译。",
+        "url": "https://www.zhihu.com/question/22342592",
+    },
+]
+
+
 def register_ecosystem_api(app: FastAPI) -> None:
     deps = app.state.deps
 
     @app.post("/api/drama/zhida")
     async def scene_advice(body: SceneAdvice):
+        if deps.is_offline():
+            prof = MARKET_PROFILES.get(body.market, MARKET_PROFILES["US"])
+            reading = f"在{prof['label']}语境下，直译「{body.target or body.source}」容易让海外观众丢失原句「{body.function}」的戏剧张力。"
+            risk = f"中式习语与潜台词直译易引发跨文化误读，需贴合{prof['label']}观众熟悉的冲突表达方式。"
+            suggestion = f"保留「{body.function}」的核心剧情作用，改用短促、口语化的目标市场地道对白，配合镜头停顿呈现反击力度。"
+            return {
+                "ok": True,
+                "mode": "offline",
+                "offline": True,
+                "answer": f"【离线本地研判 · {prof['label']}】理解：{reading} 风险：{risk} 建议：{suggestion}",
+                "advice": {
+                    "reading": reading,
+                    "risk": risk,
+                    "suggestion": suggestion,
+                },
+                "model": "local-offline-rules",
+            }
         if not deps.zhihu.enabled or deps.zhihu_auth_failed:
             return {"ok": False, "kind": "disabled"}
         try:
@@ -227,6 +260,8 @@ def register_ecosystem_api(app: FastAPI) -> None:
 
     @app.post("/api/drama/questions")
     async def drama_questions():
+        if deps.is_offline():
+            return {"ok": True, "mode": "offline", "questions": list(OFFLINE_DRAMA_QUESTIONS)}
         # Fixed query only. Never transmit drafts, notes or reading responses.
         if not deps.zhihu.enabled or deps.zhihu_auth_failed:
             return {"ok": False, "kind": "disabled"}
@@ -242,6 +277,30 @@ def register_ecosystem_api(app: FastAPI) -> None:
     @app.post("/api/product/zhihu-consensus")
     async def zhihu_consensus(body: ConsensusRequest):
         prof = MARKET_PROFILES.get(body.market, MARKET_PROFILES["US"])
+        if deps.is_offline():
+            offline_items = [
+                {
+                    "id": item.id,
+                    "term": item.term,
+                    "localized": item.localized,
+                    "reason": item.reason or f"离线模式保留面向 {prof['label']} 的本地转译规则。",
+                    "zhihuCite": f"知乎社区关于「{item.term}」的出海表达讨论（离线样本）",
+                    "zhihuUrl": _zhihu_search_url(f"{item.term} 出海 英文"),
+                    "sourceMode": "seed",
+                    "zhihuTitle": "",
+                    "zhihuExcerpt": "",
+                }
+                for item in body.terms
+            ]
+            return {
+                "ok": True,
+                "mode": "offline",
+                "consensusSummary": (
+                    f"当前处于离线模式：已使用本地语境规则为「{body.productName}」校准 {prof['label']} 表达口径，"
+                    "并为每条术语附上知乎检索入口。"
+                ),
+                "items": offline_items,
+            }
         secret = body.zhihuSecret.strip()
         z_client = deps.zhihu.personal(secret) if secret else deps.zhihu
         zhihu_evidence: dict[str, dict[str, str]] = {}
@@ -368,6 +427,11 @@ def register_ecosystem_api(app: FastAPI) -> None:
     @app.post("/api/product/redteam")
     async def product_redteam(body: RedTeamRequest):
         prof = MARKET_PROFILES.get(body.market, MARKET_PROFILES["US"])
+        if deps.is_offline():
+            offline_res = _fallback_redteam(body)
+            offline_res["mode"] = "offline"
+            offline_res["summary"] = f"当前处于离线模式：已按 {prof['label']} 市场视角完成本地规则预检。"
+            return offline_res
         sf_client = deps.siliconflow.with_key(body.apiKey) if body.apiKey.strip() else deps.siliconflow
         if not sf_client.enabled:
             return _fallback_redteam(body)
@@ -473,12 +537,32 @@ def register_ecosystem_api(app: FastAPI) -> None:
     @app.post("/api/product/zhihu-feedback")
     async def zhihu_feedback(body: ZhihuFeedbackRequest):
         prof = MARKET_PROFILES.get(body.market, MARKET_PROFILES["US"])
+        drama = body.scenario == "drama"
+        if deps.is_offline():
+            if drama:
+                topics = [
+                    "短剧出海，台词翻译最容易踩哪些文化坑？",
+                    f"国产短剧出海{prof['label']}，成语和网络黑话该怎么翻译？",
+                    "出海短剧不同国家，台词翻译需要区别对待吗？",
+                ]
+            else:
+                topics = [
+                    f"中国产品出海 {prof['label']} 广告文案有哪些容易踩雷的本地化坑？",
+                    f"{body.productName.split('·')[0].strip()} 这类产品在海外众筹或投流怎么讲卖点？",
+                    f"出海广告如何规避 {prof['label']} 当地广告法与文化习俗风险？",
+                ]
+            questions = [{"title": t, "url": _zhihu_search_url(t), "source": "zhihu_search_link"} for t in topics]
+            return {
+                "ok": True,
+                "mode": "offline",
+                "questions": questions,
+                "draft": _fallback_feedback_draft(body, questions),
+            }
         secret = body.zhihuSecret.strip()
         z_client = deps.zhihu.personal(secret) if secret else deps.zhihu
         questions: list[dict[str, str]] = []
         q_mode = "seed"
 
-        drama = body.scenario == "drama"
         query_seed = "短剧出海 字幕翻译 本地化" if drama else f"{body.productName} 出海 广告 本地化 合规"
         try:
             if z_client.enabled and (secret or not deps.zhihu_auth_failed):

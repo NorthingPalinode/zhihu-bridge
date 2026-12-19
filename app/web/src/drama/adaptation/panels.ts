@@ -138,9 +138,11 @@ export function editPanel(p:ProjectData, scene:Scene, analysis:Analysis, mode:Mo
     <button class="ad-link" data-act="generate" ${loading ? "disabled" : ""}>${icon("sparkles","size-4")}${loading ? "生成中…" : hasLiveLlm() ? "AI 改编" : "编审要求"}</button>
   </header>
   ${showOffer ? offerButton(p) : ""}
-  <div class="ad-modes" role="group" aria-label="改编程度">${MODES.map(m =>
-    scene.gateDemo && m==="remake" ? '<button type="button" data-act="open-remake" title="对照同一场戏的海外翻拍稿">海外翻拍 ↗</button>' :
-    `<button type="button" aria-pressed="${!preview && m === mode}" title="${MODE_LIMITS[m]}" data-mode="${m}">${MODE_LABELS[m]}${reviewStatus(scene,m).warn ? '<span class="ad-warn"> !</span>' : ""}</button>`).join("")}</div>
+  <div class="ad-row between">
+    <div class="ad-modes" role="group" aria-label="字幕改编幅度">${MODES.filter(m => !(scene.gateDemo && m==="remake")).map(m =>
+      `<button type="button" aria-pressed="${!preview && m === mode}" title="${MODE_LIMITS[m]}" data-mode="${m}">${MODE_LABELS[m]}${reviewStatus(scene,m).warn ? '<span class="ad-warn"> !</span>' : ""}</button>`).join("")}</div>
+    ${scene.gateDemo ? '<button type="button" class="ad-link" data-act="open-remake" title="需要改剧情或重拍镜头时，切换到海外翻拍工作台">需改剧情/镜头？去海外翻拍 ↗</button>' : ""}
+  </div>
   <div class="ad-lines${preview ? " is-trial" : ""}" aria-label="${preview ? "反例" : "候选台词"}">
     ${scene.cues.map((c,i) => {
       const line = texts[i];

@@ -55,6 +55,16 @@ export function dramaLoopStats(p:ProjectData) {
     touched.add((draft.snapshot && cues[note.beat]?.id)||"remake-"+note.beat);
     if(!stale&&isCurrent(note,draft))reviewed++;
   }
+  for (const check of Object.values(p.zhihuLeadChecks ?? {})) {
+    const url = postUrl(check.url);
+    if (!url) continue;
+    urls.add(url);
+    for (const cueIndex of check.cues ?? []) {
+      const hit = cues.find((c) => c.index === cueIndex);
+      if (hit) touched.add(hit.id);
+    }
+    reviewed++;
+  }
   return {posts:urls.size, lines:touched.size, reviewed};
 }
 

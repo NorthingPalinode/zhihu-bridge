@@ -357,6 +357,7 @@ def register_poster_ai_api(app: FastAPI) -> None:
     def list_poster_templates() -> dict:
         return {
             "ok": True,
+            "runtimeMode": deps.get_runtime_mode(),
             "configured": deps.ark.enabled,
             "model": deps.ark.model,
             "templates": [{"id": key, "label": tpl["label"], "hint": tpl["hint"]} for key, tpl in TEMPLATES.items()],
@@ -368,6 +369,18 @@ def register_poster_ai_api(app: FastAPI) -> None:
             raise HTTPException(422, "项目 ID 格式无效")
         if body.template not in TEMPLATES:
             raise HTTPException(422, "未知的海报模板")
+        if deps.is_offline():
+            msg = "当前处于离线模式，概念海报已切换本地高精引擎"
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "ok": False,
+                    "mode": "offline",
+                    "kind": "offline",
+                    "error": msg,
+                    "detail": msg,
+                },
+            )
         refs = [url.strip() for url in body.referenceImages if url.strip()]
         ref_digest = hashlib.sha256(b"".join(_decode_reference(url) for url in refs)).hexdigest()
         prompt = build_prompt(body, bool(refs))
@@ -408,6 +421,29 @@ def register_poster_ai_api(app: FastAPI) -> None:
 
         started = time.monotonic()
         sampled = _sample_drama_cues(body.cues, 16)
+        if deps.is_offline():
+            fallback = _fallback_drama_storyboard(body.title, body.market, sampled, body.count)
+            pack_id = fallback["packId"]
+            beats = fallback["beats"]
+            scenes = [
+                {
+                    "id": f"ai-sc-{idx + 1}",
+                    "src": f"/assets/drama/{pack_id}/scene-0{(idx % 4) + 1}.webp",
+                    "label": beat["label"],
+                    "prompt": beat["visualPrompt"],
+                    "generated": False,
+                }
+                for idx, beat in enumerate(beats)
+            ]
+            return {
+                "ok": True,
+                "mode": "offline",
+                "model": "local-storyboard",
+                "packId": pack_id,
+                "generatedCount": 0,
+                "scenes": scenes,
+                "elapsedMs": round((time.monotonic() - started) * 1000),
+            }
         cue_sig_src = "|".join(f"{c.index}:{c.speaker}:{c.zh}" for c in sampled)
         use_ark = deps.ark.enabled
         sf_base = (deps.settings.siliconflow_base_url or "").lower()

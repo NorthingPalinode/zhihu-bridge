@@ -142,7 +142,7 @@ export function planTimelineFixes(cues: DramaCue[], mode: "overlaps" | "all" = "
 export interface FileAuditIssue {
   id: string;
   severity: "error" | "warn";
-  type: "时间轴冲突" | "时长异常" | "空台词" | "角色称谓";
+  type: "时间轴冲突" | "时长异常" | "读速过快" | "空台词" | "角色称谓";
   cueIndexes: number[];
   summary: string;
   detail: string;
@@ -186,6 +186,32 @@ export function auditDramaFileHealth(cues: DramaCue[]): FileAuditIssue[] {
           detail: `台词「${c.zh.slice(0, 18)}」展示时间过短，建议使用方案 B 利用后方空隙补足至 ≥ 0.9s。`,
         });
       }
+      // Subtitle reading speed (CPS) check: > 22 chars/sec flagged as 读速过快 reminder
+      if (parsed.durationSec > 0) {
+        const enText = (c.en || "").trim();
+        const litText = (c.literal || "").trim();
+        const enCps = enText ? +(enText.length / parsed.durationSec).toFixed(1) : 0;
+        const litCps = litText ? +(litText.length / parsed.durationSec).toFixed(1) : 0;
+        if (enCps > 22) {
+          issues.push({
+            id: `audit-cps-${c.index}`,
+            severity: "warn",
+            type: "读速过快",
+            cueIndexes: [c.index],
+            summary: `第 #${String(c.index).padStart(2, "0")} 条读速 ${enCps} CPS（> 22 字符/秒）`,
+            detail: `台词「${c.zh.slice(0, 18)}」当前译文（${enText.length} 字符 / ${parsed.durationSec}s）读速偏快，建议在第 04 步精简字数或适度延展时长。`,
+          });
+        } else if (litCps > 22) {
+          issues.push({
+            id: `audit-cps-${c.index}`,
+            severity: "warn",
+            type: "读速过快",
+            cueIndexes: [c.index],
+            summary: `第 #${String(c.index).padStart(2, "0")} 条直译读速 ${litCps} CPS（> 22 字符/秒，现稿 ${enCps} CPS）`,
+            detail: `原直译「${litText.slice(0, 36)}」在 ${parsed.durationSec}s 内严重超速；当前稿已压缩至 ${enCps} CPS，审片时请注意留足阅读时间。`,
+          });
+        }
+      }
       // Strictly check real overlap >= 50ms (abutting cues like 03,000 -> 03,000 are NOT conflicts!)
       if (prevEnd !== null && prevEnd - parsed.startSec >= 0.05) {
         const isMultiFileReset = prevStart !== null && parsed.startSec < prevStart - 1.5;
@@ -213,47 +239,90 @@ export function auditDramaFileHealth(cues: DramaCue[]): FileAuditIssue[] {
 
 const CURATED_CHARACTERS: Record<
   string,
-  { targetName: string; roleIdentity: string; personality: string; appearance: string; voiceStyle: string; avatarTone: string }
+  {
+    targetName: string;
+    roleIdentity: string;
+    personality: string;
+    appearance: string;
+    voiceStyle: string;
+    enRoleIdentity: string;
+    enPersonality: string;
+    enAppearance: string;
+    enVoiceStyle: string;
+    avatarTone: string;
+    avatarUrl?: string;
+    avatarUrlUs?: string;
+  }
 > = {
   林晚: {
     targetName: "Evelyn",
-    roleIdentity: "女主 · 海外创业归来的科技公司创始人",
-    personality: "冷静克制、外柔内刚、关键时刻果断护母",
-    appearance: "深色剪裁利落西装裙、低马尾、眼神沉稳克制",
-    voiceStyle: "沉静利落，护母反击时寸步不让",
+    roleIdentity: "女主 · 程序员出身的科技公司创始人（前月3亿售出公司、匿名捐5千万）",
+    personality: "感恩低调、外柔内刚；平时不露身家，养母受辱时毫不妥协，反击克制精准",
+    appearance: "约28–32岁，黑色大波浪长发披肩、细巧珍珠耳坠，身穿宝蓝色缎面一字肩修身晚礼服，眉眼清雅但眼神倔强",
+    voiceStyle: "对养母温柔笃定，对生父与继母冷静收口、原话奉还",
+    enRoleIdentity: "女主（英文版）· 硅谷科技公司创始人，随养母姓 Reyes，前月3亿美元售出公司并匿名捐5千万美元建新翼",
+    enPersonality: "美式情绪表达更直接果决；面对生父与继母当众硬刚不兜圈子，护母立场鲜明凌厉",
+    enAppearance: "约30–34岁欧美知性女性，深棕色大波浪长发、蓝宝石水滴耳坠，穿宝蓝色一字肩缎面晚礼服，轮廓立体、气场干练",
+    enVoiceStyle: "美式短句直给，重音落在个人边界与家庭归属（Mom, you're my family），情绪外放不压抑",
     avatarTone: "#056DE8",
+    avatarUrl: "/assets/drama/remake/characters/linwan.webp",
+    avatarUrlUs: "/assets/drama/remake/characters/linwan-us.webp",
   },
   陈秀兰: {
     targetName: "Rosa Reyes",
-    roleIdentity: "保洁养母 · 在医院做保洁抚养女主二十年",
-    personality: "朴实善良、隐忍克制、处处替女儿着想",
-    appearance: "素雅洗旧外套或医院保洁工装、温厚慈祥、略显局促",
+    roleIdentity: "养母 · 医院保洁员，二十年前收养走散的林晚并攒钱为其买电脑",
+    personality: "质朴体面、怕给女儿添麻烦；遭贬低时轻声守住母亲身份，反转后不撒泼，递手机优雅回敬",
+    appearance: "约55–60岁，花白微卷短发、素颜无首饰，穿豆沙粉粗针织毛衣开衫配米白内搭，神态慈祥而略带拘谨",
+    voiceStyle: "温和谦逊、语速偏慢，反转递手机时一句「劳驾」自带分寸感",
+    enRoleIdentity: "养母（英文版）· 拉丁裔医院保洁员，二十年前收养走散的 Evelyn，新楼正门英文冠名为 ROSA REYES",
+    enPersonality: "温柔体面、在上流晚宴中略显局促但不失尊严；片尾借「our family」优雅回扣前文排外羞辱",
+    enAppearance: "约58–62岁拉丁裔慈母，银灰齐耳微卷短发、小巧珍珠耳钉，穿暗藕荷粉粗针织开衫内搭素雅暗纹连衣裙",
+    enVoiceStyle: "温软礼貌、举重若轻，结尾「Would you take a picture of our family?」不动声色完成反杀",
     avatarTone: "#0D9488",
-    voiceStyle: "质朴温和、略带小心翼翼的慈母口吻",
+    avatarUrl: "/assets/drama/remake/characters/xiulan.webp",
+    avatarUrlUs: "/assets/drama/remake/characters/xiulan-us.webp",
   },
   林建成: {
-    targetName: "Richard Lin",
-    roleIdentity: "亲生父亲 · 极看重家族体面与冠名声誉",
-    personality: "势利功利、专断掌控、习惯拿姓氏与身份施压",
-    appearance: "深灰高定西装、背头、表情倨傲带压迫感",
-    voiceStyle: "高高在上、习惯命令与道德施压",
+    targetName: "Richard",
+    roleIdentity: "亲生父亲 · 林家家主，自视连捐三十年医院的体面名流",
+    personality: "功利体面至上、父权掌控欲强；把认亲当头条筹码，拿「姓林资格」逼女儿与养母切割",
+    appearance: "约52–56岁，两鬓霜白、眉骨深邃，穿炭灰色西装礼服配白衬衫、暗酒红丝质领带与口袋巾，神情冷峻威严",
+    voiceStyle: "前段意气风发爱撑场面，冲突时骤然严厉施压，真相揭晓后失语错愕",
+    enRoleIdentity: "生父（英文版）· 洛杉矶上流社会富豪，连捐三十年医院，把慈善晚宴与认女当头版公关秀",
+    enPersonality: "美式阶级优越感更外放强势；直接以「the maid（女佣）」羞辱养母，逼女儿在富豪血缘与底层养母间二选一",
+    enAppearance: "约55岁欧美富豪，银灰背头短发、轮廓硬朗，穿黑色无尾晚礼服（Tuxedo）配白衬衫与黑色领结",
+    enVoiceStyle: "强硬专断、极具阶层压迫感（Be my daughter or leave with the maid），真相反转时表情彻底失控",
     avatarTone: "#475569",
+    avatarUrl: "/assets/drama/remake/characters/jiancheng.webp",
+    avatarUrlUs: "/assets/drama/remake/characters/jiancheng-us.webp",
   },
   方琴: {
     targetName: "Victoria",
-    roleIdentity: "继母 · 强势排外、主导全家福的豪门女主人",
-    personality: "尖酸刻薄、虚荣爱面子、擅长当众羞辱下位者",
-    appearance: "珠宝华服晚宴礼裙、精致妆容、神态轻蔑",
-    voiceStyle: "绵里藏针、语气轻蔑且具排斥感",
+    roleIdentity: "继母 · 盯紧「新楼姓林」与全家福主位的豪门女主人",
+    personality: "极度势利、捧高踩低、变脸极快；先嘲讽保洁与程序员，见五千万冠名后立刻堆笑套近乎",
+    appearance: "约46–50岁，一丝不苟的黑发低盘发、红唇珍珠耳坠，穿香槟金暗花蕾丝立领改良旗袍配多层珍珠项链",
+    voiceStyle: "前半句绵里藏针轻蔑发令（「拍完走后门」），后半段热络赔笑（「哎哟，兰姐」）反差极大",
+    enRoleIdentity: "继母（英文版）· 洛杉矶豪门社交名媛，盯紧医院新翼冠名权与晚宴镜头主位",
+    enPersonality: "典型美剧式刻薄势利贵妇，当众踩低保洁与程序员，见5千万美元冠名后瞬间切换夸张虚伪的社交笑脸",
+    enAppearance: "约48–52岁欧美金发贵妇，精致金发盘发、酒红唇妆，穿香槟米色露肩缎面晚礼服配三层白珍珠项链与珍珠耳坠",
+    enVoiceStyle: "美式上流社交腔夹杂尖刻鄙夷（You scrub toilets here / She's a programmer!），变脸讨好时语调热络夸张",
     avatarTone: "#B91C1C",
+    avatarUrl: "/assets/drama/remake/characters/fangqin.webp",
+    avatarUrlUs: "/assets/drama/remake/characters/fangqin-us.webp",
   },
   周院长: {
-    targetName: "Director Vance",
-    roleIdentity: "医院院长 · 五千万匿名捐赠与正门冠名见证人",
-    personality: "专业克制、公正稳重、揭晓真相时气场从容",
-    appearance: "深色正装与院徽胸针、金丝眼镜、仪态端方",
-    voiceStyle: "庄重清晰、富有公信力的正式播报口吻",
+    targetName: "James",
+    roleIdentity: "受捐医院院长 · 五千万匿名捐款与「陈秀兰综合楼」冠名唯一知情见证人",
+    personality: "儒雅稳重、公事公办、尊重实干行善者；关键时刻用准确数字和事实一锤定音",
+    appearance: "约50–55岁，短发戴细边圆框眼镜；办公室穿白大褂配蓝领带，晚宴换深藏蓝正装、灰蓝领带与左襟白胸花",
+    voiceStyle: "语气温和有礼但掷地有声，称呼女主「林总」瞬间反转全场局势",
+    enRoleIdentity: "院长（英文版）· 非裔医院院长，唯一提前知晓 Evelyn 匿名捐款5千万美元并以养母姓名命名新翼的见证人",
+    enPersonality: "沉稳大气、专业体面、极具美式权威公信力；不参与口角，直接用正式尊称与捐款事实扭转全场",
+    enAppearance: "约50岁非裔男院长，利落短发短须；诊室穿白大褂内搭蓝色手术服与黑领结，晚宴换黑色晚礼服配黑领结",
+    enVoiceStyle: "浑厚稳健、正式清晰，以「Miss Reyes, wait!」拦住母女并当众宣布5千万捐款与3亿美元公司估值",
     avatarTone: "#1D4ED8",
+    avatarUrl: "/assets/drama/remake/characters/zhou.webp",
+    avatarUrlUs: "/assets/drama/remake/characters/zhou-us.webp",
   },
 };
 
@@ -278,7 +347,13 @@ export function extractCharacterProfiles(cues: DramaCue[], lang: LangKey = "en")
           personality: preset.personality,
           appearance: preset.appearance,
           voiceStyle: preset.voiceStyle,
+          enRoleIdentity: preset.enRoleIdentity,
+          enPersonality: preset.enPersonality,
+          enAppearance: preset.enAppearance,
+          enVoiceStyle: preset.enVoiceStyle,
           avatarTone: preset.avatarTone,
+          avatarUrl: preset.avatarUrl,
+          avatarUrlUs: preset.avatarUrlUs,
           lineCount,
         };
       }
@@ -791,7 +866,7 @@ export const PLATFORM_LEGAL_RULES: LegalRule[] = [
     severity: "blocker",
     pattern: /(医疗级[^\n。！,，]{0,10}|medical[- ]?grade|clinical[- ]?grade|3\s*天抚平法令纹|逆转肌龄|根治)/i,
     clauseByMarket: {
-      US: "US FTC `255 & FDA General Wellness Policy",
+      US: "US FTC §255 & FDA General Wellness Policy",
       JP: "日本《药机法》第 66 条（夸大疗效禁止）",
       EU: "EU Cosmetics Regulation (EC) No 1223/2009",
       GCC: "UAE MOHAP Medical Advertising Rules",
@@ -814,7 +889,7 @@ export const PLATFORM_LEGAL_RULES: LegalRule[] = [
     pattern: /(全网最强|行业第一|吊打[^\n。！,，]{0,10}|100%\s*保证见效|世界第一|绝对有效)/i,
     clauseByMarket: {
       JP: "日本《景品表示法》第 5 条 · 优良误认",
-      US: "US FTC Endorsement Guides `255",
+      US: "US FTC Endorsement Guides §255",
       EU: "EU Unfair Commercial Practices Directive",
       GCC: "UAE Media Council · Art. 19",
       default: "Advertising Substantiation Rules",

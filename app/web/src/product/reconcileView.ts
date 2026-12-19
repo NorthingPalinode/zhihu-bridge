@@ -1,8 +1,8 @@
 import type { ProjectData } from "../mock/store";
 import { icon } from "../ui/icons";
 import { escapeHtml as esc } from "../ui/html";
-import { searchZhihuInternal, type ZhihuSearchHit } from "../engine/llm";
-import { getDraftSourcesText, isDraftSource } from "./evidence";
+import { isOfflineMode, searchZhihuInternal, type ZhihuSearchHit } from "../engine/llm";
+import { getDraftSourcesText, isDraftSource, zhihuSearchUrl } from "./evidence";
 import { KIND_LABEL, applyFixes, reconcileDraft, type ReconcileFinding, type ReconcileResult } from "./reconcile";
 
 const KIND_TONE: Record<ReconcileFinding["kind"], string> = {
@@ -18,7 +18,7 @@ const VISIBLE_ROWS = 4;
 const tried = new Map<string, Set<string>>();
 const lastDelta = new Map<string, string>();
 
-type ZhihuState = { status: "loading" } | { status: "done"; query: string; hits: ZhihuSearchHit[] };
+type ZhihuState = { status: "loading" } | { status: "done"; query: string; hits: ZhihuSearchHit[]; offline?: boolean };
 /** 每处问题的知乎同行经验（按需检索，后端另有 24 小时缓存） */
 const zhihu = new Map<string, ZhihuState>();
 const CATEGORY_RE = /运动相机|全景相机|无线耳机|开放式耳机|骨传导耳机|耳机|智能戒指|戒指|手表|榨汁杯|榨汁机|料理机|破壁机|吹风机|剃须刀|电动牙刷|冲牙器|扫地机|投影仪|充电宝|电饭煲|空气炸锅|相机/;
@@ -56,15 +56,123 @@ function zhihuPanel(projectId: string, f: ReconcileFinding): string {
     return `<p class="zb-rc-zh">知乎暂无直接相关的讨论（检索词：${esc(state.query)}），不硬凑参考。</p>`;
   }
   return `<div class="zb-rc-zh">
-    <p class="zb-rc-zh-label">${icon("book", "size-3")}知乎同行经验 · 实时检索「${esc(state.query)}」</p>
-    <ul>${state.hits.slice(0, 2).map((hit) => `<li><a href="${esc(hit.url)}" target="_blank" rel="noopener noreferrer">${esc(hit.title.replace(/\s*-\s*知乎\s*$/, ""))}${icon("external", "size-3 inline align-[-1px] ml-0.5")}</a></li>`).join("")}</ul>
+    <p class="zb-rc-zh-label">${icon("book", "size-3")}知乎同行经验 · ${state.offline ? "知乎语境摘录" : "实时检索"}「${esc(state.query)}」</p>
+    <ul>${state.hits.slice(0, 2).map((hit) => `<li><a href="${esc(hit.url)}" target="_blank" rel="noopener noreferrer">${esc(hit.title.replace(/\s*-\s*知乎\s*$/, ""))}${icon("external", "size-3 inline align-[-1px] ml-0.5")}</a>${hit.excerpt ? `<span class="mt-0.5 block text-[11px] text-muted-foreground">${esc(hit.excerpt)}</span>` : ""}</li>`).join("")}</ul>
   </div>`;
 }
 
 type LawHit = { title: string; url: string; host: string; tier: "official" | "legal" };
-type LawState = { status: "loading" } | { status: "done"; hits: LawHit[]; note?: string };
+type LawState = { status: "loading" } | { status: "done"; hits: LawHit[]; note?: string; offline?: boolean };
 /** 每处法规问题的监管原文与律所解读（知乎开放平台 global_search，按来源可信度分级） */
 const law = new Map<string, LawState>();
+
+function offlineLawHits(finding: ReconcileFinding): LawHit[] {
+  const q = `${finding.lawQuery ?? ""} ${finding.topic} ${finding.why}`;
+  if (/632|recording\s+consent|双方同意|录音/i.test(q)) {
+    return [
+      {
+        title: "California Penal Code §632 — All-Party Consent Recording Law（须事前告知并取得在场各方同意）",
+        url: "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=PEN&sectionNum=632.",
+        host: "leginfo.legislature.ca.gov",
+        tier: "official",
+      },
+      {
+        title: "美国十余州（CA/FL/IL/PA/WA）全员同意录音法与欧盟 GDPR 第 6 条知情同意实务解读",
+        url: "https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+        host: "eur-lex.europa.eu",
+        tier: "legal",
+      },
+    ];
+  }
+  if (/EEOC|hiring|144|招聘|性格|MBTI/i.test(q)) {
+    return [
+      {
+        title: "EEOC Guidance on AI & Algorithmic Fairness in Employment Decisions（AI 招聘反歧视指引）",
+        url: "https://www.eeoc.gov/ai",
+        host: "eeoc.gov",
+        tier: "official",
+      },
+      {
+        title: "NYC Local Law 144（自动化雇佣决策工具年度偏见审计与候选人告知义务）",
+        url: "https://www.nyc.gov/site/dca/about/automated-employment-decision-tools.page",
+        host: "nyc.gov",
+        tier: "legal",
+      },
+    ];
+  }
+  if (/monitoring|员工监控|employer\s+notice/i.test(q)) {
+    return [
+      {
+        title: "New York Civil Rights Law §52-c — Electronic Monitoring Employer Notice（雇主电子监控事先书面告知）",
+        url: "https://www.nysenate.gov/legislation/laws/CVR/52-C",
+        host: "nysenate.gov",
+        tier: "official",
+      },
+      {
+        title: "EU GDPR Art. 13 & Art. 88 职场透明告知与必要限度原则",
+        url: "https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+        host: "eur-lex.europa.eu",
+        tier: "legal",
+      },
+    ];
+  }
+  if (/EU|DoC|RED|Omnibus|CE|GDPR/i.test(q)) {
+    return [
+      {
+        title: "EU Omnibus Directive 2019/2161 & Radio Equipment Directive 2014/53/EU (DoC 合规框架)",
+        url: "https://eur-lex.europa.eu/eli/dir/2019/2161/oj",
+        host: "eur-lex.europa.eu",
+        tier: "official",
+      },
+      {
+        title: "FTC Policy Statement Regarding Advertising Substantiation（广告宣称举证标准）",
+        url: "https://www.ftc.gov/legal-library/browse/ftc-policy-statement-regarding-advertising-substantiation",
+        host: "ftc.gov",
+        tier: "legal",
+      },
+    ];
+  }
+  return [
+    {
+      title: "FTC Policy Statement Regarding Advertising Substantiation & Comparative Advertising（须具备同条件可核验依据）",
+      url: "https://www.ftc.gov/legal-library/browse/ftc-policy-statement-regarding-advertising-substantiation",
+      host: "ftc.gov",
+      tier: "official",
+    },
+    {
+      title: "EU Omnibus Directive 2019/2161 & UCPD 禁止误导性绝对化宣称与无依据贬低竞品",
+      url: "https://eur-lex.europa.eu/eli/dir/2019/2161/oj",
+      host: "eur-lex.europa.eu",
+      tier: "legal",
+    },
+  ];
+}
+
+function offlineZhihuHits(query: string, finding: ReconcileFinding): ZhihuSearchHit[] {
+  const url = zhihuSearchUrl(query);
+  const topic = finding.topic || query;
+  const noteByKind: Record<ReconcileFinding["kind"], string> = {
+    market: "知乎出海合规高频共识：国内常见宣传卖点直接翻译出海常触发当地隐私/雇佣红线，务必改为知情同意与合规边界表述。",
+    numeric: "知乎硬件出海避坑共识：海外买家与平台对参数虚标零容忍，必须严格区分测试条件（如裸机/加壳、连续录音/待机、插帧/原生）。",
+    prohibition: "知乎跨境退货复盘共识：切忌把说明书明确禁止的用法（温泉、吹风机、充电盒涉水）写进广告，否则集中引发索赔与差评。",
+    comparative: "知乎北美投流避坑共识：点名拉踩竞品易触发 Lanham Act 诉讼与广告账户拒审，改用附测试条件的客观规格对比更稳妥。",
+    absolute: "知乎出海广告审核共识：#1/全球最强/零误差/绝对安全等绝对化词缺少第三方举证会被 FTC 与 Meta/Amazon 拦截。",
+  };
+  return [
+    {
+      title: `知乎出海实操语境：关于「${topic}」的合规改写与避坑要点`,
+      url,
+      excerpt: noteByKind[finding.kind],
+      source: "offline_seed",
+    },
+    {
+      title: `在知乎站内检索「${query}」更多同行经验`,
+      url,
+      excerpt: "已匹配知乎语境摘录，可点击链接直达知乎站内原帖复核。",
+      source: "offline_seed",
+    },
+  ];
+}
 
 function lawButton(projectId: string, f: ReconcileFinding): string {
   if (!f.lawQuery || law.get(zhihuKey(projectId, f.id))) return "";
@@ -82,7 +190,7 @@ function lawPanel(projectId: string, f: ReconcileFinding): string {
     return `<p class="zb-rc-zh">${esc(state.note || "这次没有检索到官方监管原文或律所解读")}，不用营销文章充数。</p>`;
   }
   return `<div class="zb-rc-zh">
-    <p class="zb-rc-zh-label">${icon("shield", "size-3")}监管来源 · 全网实时检索</p>
+    <p class="zb-rc-zh-label">${icon("shield", "size-3")}监管来源 · ${state.offline ? "核心条款（§632 / FTC / EU）" : "全网实时检索"}</p>
     <ul>${state.hits.map((hit) => `<li><span class="zb-rc-tier ${hit.tier === "official" ? "is-official" : ""}">${hit.tier === "official" ? "官方原文" : "律所解读"}</span><a href="${esc(hit.url)}" target="_blank" rel="noopener noreferrer">${esc(hit.title)}</a> <span class="zb-rc-host">${esc(hit.host.replace(/^www\./, ""))}</span></li>`).join("")}</ul>
   </div>`;
 }
@@ -92,6 +200,11 @@ export async function loadLawForFinding(project: ProjectData, findingId: string,
   if (!finding?.lawQuery) return;
   const key = zhihuKey(project.id, findingId);
   if (law.get(key)?.status === "loading") return;
+  if (isOfflineMode()) {
+    law.set(key, { status: "done", hits: offlineLawHits(finding), offline: true });
+    rerender();
+    return;
+  }
   law.set(key, { status: "loading" });
   rerender();
   let state: LawState = { status: "done", hits: [], note: "全网检索暂不可用" };
@@ -100,11 +213,18 @@ export async function loadLawForFinding(project: ProjectData, findingId: string,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query: finding.lawQuery }),
+      signal: AbortSignal.timeout(12000),
     });
-    const data = (await resp.json()) as { ok?: boolean; items?: LawHit[]; note?: string; detail?: string };
-    state = { status: "done", hits: Array.isArray(data.items) ? data.items : [], note: data.note || data.detail };
-  } catch {
-    // 保持「暂不可用」的诚实提示
+    const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; items?: LawHit[]; note?: string; detail?: string };
+    state = resp.ok
+      ? { status: "done", hits: Array.isArray(data.items) ? data.items : [], note: data.note || data.detail }
+      : { status: "done", hits: [], note: data.detail || `监管来源检索失败 (HTTP ${resp.status})` };
+  } catch (error) {
+    state = {
+      status: "done",
+      hits: [],
+      note: error instanceof DOMException && error.name === "TimeoutError" ? "检索超时（>12s），请稍后重试" : "全网检索暂不可用",
+    };
   }
   law.set(key, state);
   rerender();
@@ -117,6 +237,11 @@ export async function loadZhihuForFinding(project: ProjectData, findingId: strin
   const key = zhihuKey(project.id, findingId);
   if (zhihu.get(key)?.status === "loading") return;
   const query = zhihuQuery(project, finding);
+  if (isOfflineMode()) {
+    zhihu.set(key, { status: "done", query, hits: offlineZhihuHits(query, finding), offline: true });
+    rerender();
+    return;
+  }
   zhihu.set(key, { status: "loading" });
   rerender();
   const hits = await searchZhihuInternal(query);

@@ -1,5 +1,5 @@
 import { postUrl, type ScanPart, type Source } from "./adaptation/model";
-import { callLlmChat, hasLiveLlm, searchZhihuInternal } from "../engine/llm";
+import { callLlmChat, hasLiveLlm, isOfflineMode, parseLlmJson, searchZhihuInternal } from "../engine/llm";
 import {
   LANG_META, MARKET_META, PLATFORM_META, store, riskScanKey,
   type AdLawFinding, type CulturalDim, type CulturalFinding, type DramaCue, type InsightItem, type ProjectData,
@@ -48,10 +48,11 @@ export function parseRisks(reply:string,batch:DramaCue[]) {
   const body = reply.trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
   let parsed:unknown[] = [];
   let complete = false;
-  try {
-    const result = JSON.parse(body);
-    if (Array.isArray(result)) { parsed = result; complete = true; }
-  } catch {
+  const parsedJson = parseLlmJson<unknown>(reply);
+  if (Array.isArray(parsedJson)) {
+    parsed = parsedJson;
+    complete = true;
+  } else {
     // Keep complete candidates from a truncated response without marking the batch finished.
     for (const chunk of body.match(/\{[^{}]*\}/g) ?? []) {
       try { parsed.push(JSON.parse(chunk)); } catch { /* trailing fragment */ }
@@ -96,6 +97,7 @@ const searchLink = (q: string) => `https://www.zhihu.com/search?type=content&q=$
 export interface RiskScanResult {
   ok: boolean;
   count: number;
+  offline?: boolean;
   error?: string;
 }
 
@@ -103,7 +105,14 @@ const inFlight = new Map<string,Promise<RiskScanResult>>();
 export function runDramaRiskScan(projectId:string):Promise<RiskScanResult> {
   const p = store.list("drama").find(project => project.id === projectId);
   if (!p?.dramaCues?.length) return Promise.resolve({ok:false,count:0,error:"没有可扫描的台词"});
-  if (!hasLiveLlm()) return Promise.resolve({ok:false,count:0,error:"AI 暂时不可用"});
+  if (isOfflineMode() || !hasLiveLlm()) {
+    const addedCorpus = store.syncCorpusInsights(projectId);
+    store.rescanProject(projectId);
+    const findingsCount =
+      store.getAdLawFindings(p).filter((f) => !/^(law|cul)-pass/.test(f.id)).length +
+      store.getCulturalFindings(p).filter((f) => !/^(law|cul)-pass/.test(f.id)).length;
+    return Promise.resolve({ ok: true, count: addedCorpus + findingsCount, offline: true });
+  }
   const key = riskScanKey(p);
   const id = projectId+"|"+key;
   const running = inFlight.get(id);
@@ -261,13 +270,24 @@ export async function scanInBackground(projectId: string): Promise<void> {
   const run = projectId+"|"+riskScanKey(p);
   if (running.has(run)) return;
   running.add(run);
-  window.zbToast?.("AI 正在后台通读全剧，找出直译会翻车的台词…");
+  if (!isOfflineMode() && hasLiveLlm()) {
+    window.zbToast?.("AI 正在后台通读全剧，找出直译会翻车的台词…");
+  }
   try {
     const result = await runDramaRiskScan(projectId);
     if (run !== projectId+"|"+riskScanKey(p)) return;
     if (!result.ok) {
       refreshIfViewing(projectId);
       window.zbToast?.(`AI 风险扫描没有完成（${result.error ?? "暂时不可用"}），可在第 02 步重新扫描`);
+      return;
+    }
+    if (result.offline) {
+      window.zbToast?.(
+        result.count > 0
+          ? `已完成全剧合规与语境复扫，同步 ${result.count} 处语料与排查项`
+          : "已完成全剧合规与语境复扫，未发现新增高危项"
+      );
+      refreshIfViewing(projectId);
       return;
     }
     window.zbToast?.(result.count
@@ -325,7 +345,8 @@ export function renderRiskScanBar(p: ProjectData): string {
   const summary = done
     ? `AI 已通读全剧 ${p.dramaCues!.length} 句：${ai.length} 条台词转译建议（已采用 ${on} 条）${findings ? `，${findings} 处文化或投放风险在第 03 步等你决定` : ""}。`
     : incomplete ? scanProgress(p.riskScan!.parts,p.dramaCues.length)+"。保留已解析候选，可单独重试。"
-    : hasLiveLlm() ? "待完成扫描。返回建议前可继续查看原稿。" : "模型未连接，尚未完成全剧扫描。可继续手动审片。";
+    : isOfflineMode() ? "点击「立即扫描」执行全剧法规与文化误读复扫。"
+    : hasLiveLlm() ? "待完成扫描。返回建议前可继续查看原稿。" : "未检测到在线模型，点击「立即扫描」将使用本地规则引擎复扫。";
   return `
     <div class="surface-card flex flex-col gap-3 rounded-xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <p class="text-xs leading-relaxed text-muted-foreground"><span class="mr-1.5 font-semibold text-foreground">AI 全剧风险扫描</span>${summary}</p>

@@ -48,8 +48,13 @@ export function matrix(d:Draft,u:Ui){
   const warning=(list:typeof issues)=>list.map(x=>`<div class="rm-loss">${[x.at,...x.affected].map(k=>"#"+(k+1)).join(" ──✕──> ")}　${e(x.message)}</div>`).join("")
   const missing=plan.some(x=>!x.after.target.trim())
   const risk=door&&mode==="remake"?"具体的后门与正门被替换，须确认是否允许改动这一红线。":edit&&mode==="adapt"?edit.localTradeoff:edit&&mode==="remake"?(i===25?edit.remakeTradeoff:"若取景框被裁掉，观众可能看不清母女才是合影主角。"):""
-  return `<section class="rm-matrix" aria-label="多方案改编与剧情联动">
-    <header><h2>② 多方案改编与剧情联动</h2><span>#${i+1} · ${e(b.role)}　/　${u.stage.name}</span></header>
+  return `<details class="rm-matrix-drawer" ${u.matrixOpen?"open":""}>
+    <summary class="rm-matrix-summary">
+      <span><strong>多方案改编与剧情联动</strong><em>A 保真译制 · B 文化适配 · C 深度本土化</em></span>
+      <span class="rm-matrix-meta">#${i+1} · ${e(b.role)} · ${u.stage.name}<b class="rm-matrix-chevron">${u.matrixOpen?"收起 ▴":"展开对比 ▾"}</b></span>
+    </summary>
+    <section class="rm-matrix" aria-label="多方案改编与剧情联动">
+    <header><h2>多方案改编与剧情联动</h2><span>#${i+1} · ${e(b.role)}　/　${u.stage.name}</span></header>
     <div class="rm-fixes">${stages.map(s=>`<section class="${s.mode===mode?"picked":""}">
       <button class="rm-tier" data-rm="tier-${s.mode}" type="button" aria-pressed="${s.mode===mode}">
         <strong>${s.letter} · ${s.plan}</strong>${s.id===u.stage.id?"<em>当前阶段推荐</em>":""}
@@ -82,5 +87,6 @@ export function matrix(d:Draft,u:Ui){
         ${risk?e(" · "+risk):""}<div>人工核对红线　${e(d.snapshot&&u.immutable||b.keep)}</div></section>
       <section><h3>06　哪些画面需要重新生成或拍摄</h3>${e(shot)}</section>
     </div>
-  </section>`
+  </section>
+  </details>`
 }

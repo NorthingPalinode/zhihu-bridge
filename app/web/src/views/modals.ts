@@ -1,11 +1,258 @@
 import { stageOptions } from "../drama/conflict";
 import { inspectDelivery } from "../drama/adaptation/delivery";
-import { hasLiveLlm } from "../engine/llm";
+import {
+  getBackendCapabilities,
+  getRuntimeMode,
+  hasLiveLlm,
+  type ConnectivityTestResult,
+} from "../engine/llm";
 import { cueNo } from "../drama/adaptation/model";
 import { DRAMA_SAMPLE_PRESETS } from "../drama/sampleLibrary";
-import { DEFAULT_TONE, LANG_META, MARKET_META, PLATFORM_META, TONE_OPTIONS, SCENARIO_META, store, type MarketKey, type ScenarioKey } from "../mock/store";
+import { DEFAULT_TONE, MARKET_META, PLATFORM_META, TONE_OPTIONS, SCENARIO_META, store, type MarketKey, type ScenarioKey } from "../mock/store";
 import { icon } from "../ui/icons";
 import { escapeHtml } from "./home";
+
+const GEAR_SVG = '<svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
+
+export function renderRuntimeModeButton(placement: "header" | "sidebar" = "header"): string {
+  if (placement === "sidebar") {
+    return `
+      <button
+        type="button"
+        data-open-settings
+        data-runtime-mode-btn="sidebar"
+        onclick="window.zbOpenSettings?.()"
+        class="btn justify-start gap-2 text-[#c4d7f2] hover:bg-white/10"
+        data-variant="ghost"
+        data-size="sm"
+        title="设置"
+        aria-label="设置"
+      >
+        ${GEAR_SVG}
+        <span data-sidebar-label class="truncate">设置</span>
+      </button>`;
+  }
+  return `
+    <button
+      type="button"
+      data-open-settings
+      data-runtime-mode-btn="header"
+      onclick="window.zbOpenSettings?.()"
+      class="btn gap-1.5"
+      data-variant="ghost"
+      data-size="sm"
+      title="设置"
+      aria-label="设置"
+    >
+      ${GEAR_SVG}
+      <span class="hidden sm:inline">设置</span>
+    </button>`;
+}
+
+const CHECK_LABELS: Record<string, string> = {
+  localServer: "本地工作台后端",
+  server: "本地工作台后端",
+  llm: "大模型推理引擎",
+  zhihu: "知乎语境检索",
+  image: "AI 商业生图",
+};
+
+export function renderSettingsModal(testResult?: ConnectivityTestResult | null, testing = false): string {
+  const mode = getRuntimeMode();
+  const caps = getBackendCapabilities();
+  const llmReady = Boolean(caps.siliconflowConfigured || caps.llmKeyConfigured);
+  const imageReady = Boolean(caps.arkPosterConfigured || caps.siliconflowConfigured);
+  const modelName = caps.siliconflowModel || "deepseek-chat";
+  const imageModelName = caps.arkPosterConfigured
+    ? caps.arkImageModel || "Seedream"
+    : caps.siliconflowImageModel || "Kwai-Kolors/Kolors";
+
+  const statusPill = (ok: boolean, okText: string, offText: string) =>
+    `<span class="zb-chip ${ok ? "zb-tone-ok" : "zb-tone-neutral"} text-[11px]">${escapeHtml(ok ? okText : offText)}</span>`;
+
+  const checksHtml = testing
+    ? `<div class="rounded-xl border border-primary/30 bg-secondary/30 p-3.5 text-xs text-foreground flex items-center gap-2.5">
+        <span class="inline-block size-2.5 rounded-full bg-primary animate-pulse shrink-0"></span>
+        <span>正在检测本地服务、大模型推理响应耗时、知乎能力与生图接口连通性…</span>
+      </div>`
+    : testResult
+      ? `<div class="rounded-xl border ${testResult.ok ? "border-emerald-500/35 bg-emerald-500/8" : "border-amber-500/40 bg-amber-500/8"} p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-foreground">${escapeHtml(testResult.summary)}</span>
+            <span class="zb-chip ${testResult.ok ? "zb-tone-ok" : "zb-tone-warn"} text-[10.5px]">${testResult.ok ? "检测通过" : "存在告警"}</span>
+          </div>
+          <div class="grid gap-1.5 sm:grid-cols-2">
+            ${Object.entries(testResult.checks)
+              .map(([k, item]) => {
+                const label = CHECK_LABELS[k] || k;
+                const badge = item.skipped
+                  ? `<span class="zb-chip zb-tone-neutral text-[10px]">已跳过</span>`
+                  : item.ok
+                    ? `<span class="zb-chip zb-tone-ok text-[10px]">正常${typeof item.latencyMs === "number" ? ` · ${item.latencyMs}ms` : ""}</span>`
+                    : `<span class="zb-chip zb-tone-danger text-[10px]">不可用</span>`;
+                return `
+                  <div class="rounded-lg border border-border/70 bg-card/85 px-2.5 py-2 text-[11px] space-y-1">
+                    <div class="flex items-center justify-between gap-1.5">
+                      <span class="font-semibold text-foreground">${escapeHtml(label)}</span>
+                      ${badge}
+                    </div>
+                    <p class="text-muted-foreground leading-snug">${escapeHtml(item.detail)}${item.model ? `（${escapeHtml(item.model)}）` : ""}</p>
+                  </div>`;
+              })
+              .join("")}
+          </div>
+        </div>`
+      : `<div class="rounded-xl border border-dashed border-border bg-muted/20 px-3.5 py-3 text-xs text-muted-foreground">
+          点击右侧「一键测试连通性」，验证当前运行模式下的后端服务、大模型推理耗时与知乎/生图配置状态。
+        </div>`;
+
+  return `
+    <div id="settings-modal" data-modal-backdrop class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+      <div class="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl border border-border bg-card shadow-lg overflow-hidden">
+        <div class="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4">
+          <div class="min-w-0">
+            <h2 id="settings-modal-title" class="text-base font-semibold text-foreground truncate">系统设置 · 运行模式与引擎诊断</h2>
+            <p class="text-xs text-muted-foreground mt-0.5">在「离线彩排模式」与「在线大模型模式」间一键切换；所有密钥仅存于服务端环境变量，浏览器不暴露明文。</p>
+          </div>
+          <button
+            type="button"
+            onclick="window.zbCloseSettings?.()"
+            class="btn shrink-0"
+            data-variant="ghost"
+            data-size="icon-sm"
+            aria-label="关闭设置弹窗"
+          >${icon("x", "size-4")}</button>
+        </div>
+
+        <div class="p-5 overflow-y-auto space-y-5">
+          <!-- Mode Dual Cards -->
+          <section class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold text-foreground">运行模式选择</h3>
+              <span class="zb-chip ${mode === "online" ? "zb-tone-warn" : "zb-tone-ok"} text-[11px]">
+                当前：${mode === "online" ? "在线模式 · 真实大模型 API" : "离线模式 · 零外网请求"}
+              </span>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                data-mode-card="offline"
+                aria-pressed="${mode === "offline"}"
+                onclick="window.zbSetRuntimeMode?.('offline')"
+                class="flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all cursor-pointer ${
+                  mode === "offline"
+                    ? "border-emerald-500 bg-emerald-500/8 ring-2 ring-emerald-500/30"
+                    : "border-border bg-muted/20 hover:border-primary/45 hover:bg-muted/35"
+                }"
+              >
+                <div class="flex w-full items-center justify-between gap-2">
+                  <span class="text-sm font-bold text-foreground">离线模式</span>
+                  <span class="zb-chip zb-tone-ok text-[10px]">彩排推荐 · 零外网</span>
+                </div>
+                <p class="text-xs leading-relaxed text-muted-foreground">
+                  全流程走本地确定性引擎、内置知乎原帖线索、矢量海报与双版成片，前端前置拦截外网请求，演示零卡顿、零红框报错。
+                </p>
+                <span class="text-[11px] font-semibold ${mode === "offline" ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}">
+                  ${mode === "offline" ? "✓ 当前生效中" : "点击切换至离线模式"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-mode-card="online"
+                aria-pressed="${mode === "online"}"
+                onclick="window.zbSetRuntimeMode?.('online')"
+                class="flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all cursor-pointer ${
+                  mode === "online"
+                    ? "border-amber-500 bg-amber-500/10 ring-2 ring-amber-500/30"
+                    : "border-border bg-muted/20 hover:border-primary/45 hover:bg-muted/35"
+                }"
+              >
+                <div class="flex w-full items-center justify-between gap-2">
+                  <span class="text-sm font-bold text-foreground">在线模式</span>
+                  <span class="zb-chip zb-tone-warn text-[10px]">真实大模型 API</span>
+                </div>
+                <p class="text-xs leading-relaxed text-muted-foreground">
+                  启用服务端代理的大模型推理、实时知乎检索、AI 分镜与商业海报生成；若某接口超时或未配置，将自动提示并安全回退。
+                </p>
+                <span class="text-[11px] font-semibold ${mode === "online" ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}">
+                  ${mode === "online" ? "✓ 当前生效中" : "点击切换至在线模式"}
+                </span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Server Capabilities Snapshot (No plaintext keys) -->
+          <section class="space-y-2.5">
+            <h3 class="text-xs font-semibold text-foreground">服务端能力状态（只读 · 密钥已脱敏保护）</h3>
+            <div class="grid gap-2.5 sm:grid-cols-2">
+              <div class="rounded-xl border border-border bg-muted/20 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-foreground">文本推理模型</div>
+                  <div class="text-[11px] font-mono text-muted-foreground truncate">${escapeHtml(modelName)}</div>
+                </div>
+                ${statusPill(llmReady, "已配置", "未配置")}
+              </div>
+              <div class="rounded-xl border border-border bg-muted/20 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-foreground">知乎开放能力</div>
+                  <div class="text-[11px] text-muted-foreground truncate">${caps.zhihuLive ? "支持实时检索与知乎直答" : "使用内置原帖与本地语料"}</div>
+                </div>
+                ${statusPill(caps.zhihuLive, "已接通", "内置线索")}
+              </div>
+              <div class="rounded-xl border border-border bg-muted/20 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-foreground">AI 商业生图</div>
+                  <div class="text-[11px] font-mono text-muted-foreground truncate">${escapeHtml(imageModelName)}</div>
+                </div>
+                ${statusPill(imageReady, "已配置", "矢量模式")}
+              </div>
+              <div class="rounded-xl border border-border bg-muted/20 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-foreground">当前生效策略</div>
+                  <div class="text-[11px] text-muted-foreground truncate">${mode === "offline" ? "离线锁死 · 零外网调用" : llmReady ? "在线实时推理已就绪" : "在线但缺少服务端 Key"}</div>
+                </div>
+                ${statusPill(mode === "offline" || llmReady, "状态正常", "待配置 Key")}
+              </div>
+            </div>
+          </section>
+
+          <!-- Connectivity Check -->
+          <section class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold text-foreground">连通性自检</h3>
+              <button
+                type="button"
+                id="zb-btn-test-connectivity"
+                ${testing ? "disabled" : ""}
+                onclick="window.zbTestConnectivity?.()"
+                class="btn"
+                data-variant="primary"
+                data-size="xs"
+              >
+                ${icon("refresh", "size-3.5")}
+                <span>${testing ? "正在测试…" : "一键测试连通性"}</span>
+              </button>
+            </div>
+            <div id="zb-settings-check-result">
+              ${checksHtml}
+            </div>
+          </section>
+
+          <div class="flex items-center justify-end gap-2 pt-1 border-t border-border">
+            <button
+              type="button"
+              onclick="window.zbCloseSettings?.()"
+              class="btn"
+              data-variant="outline"
+              data-size="sm"
+            >完成</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
 
 export type ExportTab = "primary" | "compliance" | "glossary";
 
@@ -60,7 +307,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
               id="proj-scenario"
               name="scenario"
               class="select w-full"
-              onchange="var t=document.getElementById('proj-text'),d=document.getElementById('proj-draft-section'),p=document.getElementById('proj-evidence-picks'),df=document.getElementById('proj-drama-featured'),pf=document.getElementById('proj-product-samples'),mp=document.getElementById('proj-mock-preset'); if(mp) mp.value=''; if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '可补充粘贴原始产品参数、研发说明或知乎评测长文（留空亦可仅靠上方上传的文件）'; if(d) d.classList.toggle('hidden', this.value==='drama'); if(p) p.classList.toggle('hidden', this.value==='drama'); if(df) df.classList.toggle('hidden', this.value!=='drama'); if(pf) pf.classList.toggle('hidden', this.value==='drama'); window.zbChangeUploadScenario?.(this);"
+              onchange="var t=document.getElementById('proj-text'),d=document.getElementById('proj-draft-section'),p=document.getElementById('proj-evidence-picks'),df=document.getElementById('proj-drama-featured'),pf=document.getElementById('proj-product-samples'),zg=document.getElementById('proj-zip-guide'),mp=document.getElementById('proj-mock-preset'); if(mp) mp.value=''; if(t) t.placeholder = this.value==='drama' ? '可直接粘贴标准 SRT 时间轴，或按行输入：\\n管家：三年之期已到，恭迎大小姐回府！\\n继母：还不快跪下磕头认错！' : '可补充粘贴原始产品参数、研发说明或知乎评测长文（留空亦可仅靠上方上传的文件）'; if(d) d.classList.toggle('hidden', this.value==='drama'); if(p) p.classList.toggle('hidden', this.value==='drama'); if(df) df.classList.toggle('hidden', this.value!=='drama'); if(pf) pf.classList.toggle('hidden', this.value==='drama'); if(zg) zg.classList.toggle('hidden', this.value!=='drama'); window.zbChangeUploadScenario?.(this);"
             >
               <option value="drama" ${!isProduct ? "selected" : ""}>${SCENARIO_META.drama.label}</option>
               <option value="product" ${isProduct ? "selected" : ""}>${SCENARIO_META.product.label}</option>
@@ -79,8 +326,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
           <label class="space-y-1 text-xs font-medium text-foreground">
             <span>目标语种</span>
             <select id="proj-lang" name="targetLang" class="select w-full">
-              <option value="">按地区推荐</option>
-              ${Object.entries(LANG_META).map(([key, meta]) => `<option value="${key}">${meta.label}</option>`).join("")}
+              <option value="en" selected>英语（EN · 当前支持）</option>
             </select>
           </label>
           <label class="space-y-1 text-xs font-medium text-foreground">
@@ -107,7 +353,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
         <!-- Featured Offline Creation Case: Drama (《豪门认亲：别动我保洁养母》) -->
         <div id="proj-drama-featured" class="${isProduct ? "hidden" : ""} rounded-xl border border-primary/35 bg-[var(--info-soft)]/55 p-3 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">${icon("sparkles", "size-3.5 text-primary")}<span>离线可用案例 · 创建后体验完整四步流程</span></span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">${icon("sparkles", "size-3.5 text-primary")}<span>内置完整案例 · 创建后体验完整四步流程</span></span>
             <span class="zb-chip zb-tone-info text-[10px]">北美 US · 46 句 + 双片成片</span>
           </div>
           <button
@@ -118,7 +364,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
           >
             <div class="min-w-0 space-y-0.5">
               <div class="text-xs font-bold text-foreground">《豪门认亲：别动我保洁养母》EP08 · 正门揭牌</div>
-              <div class="text-[11px] text-muted-foreground leading-snug">一键载入 46 句原片字幕、跨集大纲与本地成片视频轨（01:59），离线状态亦可逐步演示审核与中美成片交付。</div>
+              <div class="text-[11px] text-muted-foreground leading-snug">一键载入 46 句原片字幕、跨集大纲与双版成片视频轨（01:59），创建后即可逐步体验审核与中美成片交付。</div>
             </div>
             <span data-preset-cta class="btn shrink-0" data-variant="primary" data-size="xs">一键载入</span>
           </button>
@@ -127,7 +373,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
         <!-- Featured Offline Creation Case: Product (钉钉 DingTalk A1) -->
         <div id="proj-product-samples" class="${isProduct ? "" : "hidden"} rounded-xl border border-primary/35 bg-[var(--info-soft)]/55 p-3 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">${icon("sparkles", "size-3.5 text-primary")}<span>离线可用案例 · 创建后体验完整四步流程</span></span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">${icon("sparkles", "size-3.5 text-primary")}<span>内置完整案例 · 创建后体验完整四步流程</span></span>
             <span class="zb-chip zb-tone-info text-[10px]">北美 US · 3 份原始文件</span>
           </div>
           <button
@@ -138,7 +384,7 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
           >
             <div class="min-w-0 space-y-0.5">
               <div class="text-xs font-bold text-foreground">钉钉 DingTalk A1 · AI 录音卡首次出海北美</div>
-              <div class="text-[11px] text-muted-foreground leading-snug">一键载入官方硬件参数表、快速了解与待审北美推广初稿，离线状态亦可逐步演示事实对账、知乎转译与海报交付。</div>
+              <div class="text-[11px] text-muted-foreground leading-snug">一键载入官方硬件参数表、快速了解与待审北美推广初稿，创建后即可逐步体验事实对账、知乎转译与海报交付。</div>
             </div>
             <span data-preset-cta class="btn shrink-0" data-variant="primary" data-size="xs">一键载入</span>
           </button>
@@ -183,19 +429,40 @@ export function renderNewProjectModal(defaultScenario: ScenarioKey = "drama"): s
             class="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-card/80 px-4 py-3 text-center cursor-pointer hover:border-primary/50 hover:bg-secondary/30 transition-colors"
           >
             <span class="text-primary">${icon("upload", "size-4")}</span>
-            <span id="proj-file-label" class="text-xs font-medium text-foreground">点击选择一份或多份 ${!isProduct ? ".srt / .md / .txt / .csv" : "原始素材文件（不限类别对应格式）"}</span>
-            <span id="proj-format-note" class="text-[11px] text-muted-foreground">${isProduct ? "支持 .pdf / .docx / .md / .txt / .csv" : "支持中文或双语字幕，已有译文会保留"}</span>
+            <span id="proj-file-label" class="text-xs font-medium text-foreground">点击选择 ${!isProduct ? ".zip 原始素材包，或单/多份 .srt / .md / .txt / .csv" : "一份或多份原始素材文件（不限类别对应格式）"}</span>
+            <span id="proj-format-note" class="text-[11px] text-muted-foreground">${isProduct ? "支持 .pdf / .docx / .md / .txt / .csv" : "支持直接上传整包 .zip 自动解包字幕、大纲、证件照与原片 MP4"}</span>
             <input
               id="proj-file-input"
               type="file"
               multiple
-              accept="${!isProduct ? ".srt,.md,.txt,.csv" : ".srt,.md,.txt,.csv,.docx,.pdf"}"
+              accept="${!isProduct ? ".zip,.srt,.md,.txt,.csv" : ".srt,.md,.txt,.csv,.docx,.pdf"}"
               class="sr-only"
               onchange="window.zbReadUploadFiles?.(this)"
             />
             <input id="proj-files-json" type="hidden" name="filesJson" value="[]" />
+            <input id="proj-zip-meta" type="hidden" name="zipMetaJson" value="" />
           </label>
+          <div id="proj-zip-summary" class="hidden rounded-lg border border-primary/30 bg-[var(--info-soft)]/55 px-3 py-2 text-[11px] text-foreground"></div>
           <div id="proj-file-list" class="flex flex-wrap gap-1.5 empty:hidden pt-0.5"></div>
+          <details id="proj-zip-guide" class="${isProduct ? "hidden" : ""} rounded-lg border border-border/80 bg-card/75 px-3 py-2 text-[11px]">
+            <summary class="flex cursor-pointer items-center justify-between gap-2 font-semibold text-foreground select-none">
+              <span>📦 上传 ZIP 素材包推荐目录格式（上传后自动识别解包）</span>
+              <span class="text-[10.5px] font-normal text-primary">展开/收起示例</span>
+            </summary>
+            <div class="mt-2 space-y-1.5 border-t border-border/60 pt-2 text-muted-foreground leading-relaxed">
+              <pre class="overflow-x-auto rounded-md bg-muted/45 px-2.5 py-2 font-mono text-[10.5px] leading-relaxed text-foreground">剧名_完整原始素材.zip
+├── 剧名_完整字幕.srt              # 必选 · 标准时间轴中文对白
+├── 剧名_剧情大纲与前情脉络.md      # 推荐 · 自动提炼核心事实与前因后果
+├── 剧名_分时段剧情与人物调度.md    # 推荐 · 自动对齐各时段冲突与镜头
+├── 剧名_人物设定.md               # 推荐 · 自动填充角色身份/性格/造型/口吻
+├── 角色证件照/                    # 可选 · 按角色名/拼音自动匹配定妆证件照
+│   └── linwan.webp / xiulan.webp ...
+└── 原片视频/                      # 可选 · 优先载入无字幕干净轨用于放映
+    ├── 剧名_中文原片_无字幕干净轨.mp4
+    └── 剧名_中文原片_字幕版.mp4</pre>
+              <p class="text-[10.5px]">说明：目录层级与文件名支持灵活识别，只要包含 <code class="font-mono">.srt</code> 即可自动建档；若同时包含大纲、人物设定、证件照与原片 MP4，系统会自动完成绑定，后续任何步骤修改均会联动生效。</p>
+            </div>
+          </details>
           <div class="space-y-1 pt-1">
             <label for="proj-text" class="text-[11px] font-medium text-muted-foreground">${!isProduct ? "短剧字幕 / 剧本内容" : "或直接粘贴原始产品资料（可选）"}</label>
             <textarea

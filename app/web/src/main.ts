@@ -10,7 +10,21 @@ import { installDramaShowcase } from "./views/landingDrama";
 import { installZhihuAuth } from "./zhihu/auth";
 import "./zhihu/giveBack";
 import htmx from "htmx.org";
-import { callLlmChat, getBackendCapabilities, hasLiveLlm, hydrateBackendCapabilities } from "./engine/llm";
+import {
+  callLlmChat,
+  fetchRuntimeConfig,
+  getBackendCapabilities,
+  getRuntimeMode,
+  hasLiveLlm,
+  hydrateBackendCapabilities,
+  isOfflineMode,
+  parseLlmJson,
+  setRuntimeMode,
+  testRuntimeConnectivity,
+  type ConnectivityTestResult,
+  type RuntimeMode,
+} from "./engine/llm";
+import { renderRuntimeModeButton, renderSettingsModal } from "./views/modals";
 import { type UploadedFilePayload } from "./engine/parser";
 import { installHtmxMockAdapter } from "./mock/htmxAdapter";
 import { LANG_META, MARKET_META, PLATFORM_META, store, type LangKey, type MarketKey, type PlatformKey, type ReviewTab, type ScenarioKey, type StepKey } from "./mock/store";
@@ -82,6 +96,10 @@ declare global {
     zbAiRewriteProduct: (projectId: string) => Promise<void>;
     zbAiGenerateOrAuditProduct: (projectId: string) => Promise<void>;
     zbAiTranslateDrama: (projectId: string) => Promise<void>;
+    zbOpenSettings: () => Promise<void>;
+    zbCloseSettings: () => void;
+    zbSetRuntimeMode: (mode: RuntimeMode) => Promise<void>;
+    zbTestConnectivity: () => Promise<void>;
   }
 }
 
@@ -233,7 +251,7 @@ window.zbDownloadPosterPdf = async (filename, svgHtml, ratio) => {
   }
 };
 
-async function readFilesAsPayloads(fileList: FileList): Promise<UploadedFilePayload[]> {
+async function readFilesAsPayloads(fileList: FileList | File[]): Promise<UploadedFilePayload[]> {
   const arr = Array.from(fileList);
   return Promise.all(
     arr.map(
@@ -315,13 +333,13 @@ window.zbRemoveModalFile = (role: "evidence" | "draft", index: number) => {
 
 window.zbChangeUploadScenario = (select: HTMLSelectElement) => {
   const name = select.form?.querySelector<HTMLInputElement>("#proj-name");
-  if (name) name.placeholder = select.value === "drama" ? "例如：《逆袭千金》第 2 集" : "例如：DJI Osmo Action 5 Pro 北美投放";
+  if (name) name.placeholder = select.value === "drama" ? "例如：《豪门认亲：别动我保洁养母》" : "例如：DJI Osmo Action 5 Pro 北美投放";
   const drama = select.value === "drama";
   const heading = select.form?.querySelector("#proj-source-heading");
   const format = select.form?.querySelector("#proj-format-note");
   const paste = select.form?.querySelector('label[for="proj-text"]');
   if (heading) heading.textContent = drama ? "上传剧本或字幕（可多选或追加）" : "① 原始产品素材";
-  if (format) format.textContent = drama ? "支持中文或双语字幕，已有译文会保留" : "支持 .pdf / .docx / .md / .txt / .csv";
+  if (format) format.textContent = drama ? "支持直接上传整包 .zip 自动解包字幕、大纲、证件照与原片 MP4" : "支持 .pdf / .docx / .md / .txt / .csv";
   if (paste) paste.textContent = drama ? "短剧字幕 / 剧本内容" : "或直接粘贴原始产品资料（可选）";
   const fields = select.form?.querySelector<HTMLFieldSetElement>("#proj-drama-settings");
   if (fields) {
@@ -329,13 +347,65 @@ window.zbChangeUploadScenario = (select: HTMLSelectElement) => {
     fields.classList.toggle("hidden", fields.disabled);
   }
   const input = select.form?.querySelector<HTMLInputElement>("#proj-file-input");
-  if (input) input.accept = select.value === "drama" ? ".srt,.md,.txt,.csv" : PRODUCT_FILE_ACCEPT;
+  if (input) input.accept = select.value === "drama" ? ".zip,.srt,.md,.txt,.csv" : PRODUCT_FILE_ACCEPT;
   const label = select.form?.querySelector("#proj-file-label");
   const stored = select.form?.querySelector<HTMLInputElement>("#proj-files-json");
-  if (label && stored?.value === "[]") label.textContent = "点击选择文件（" + input?.accept + "）";
+  if (label && stored?.value === "[]") {
+    label.textContent = drama
+      ? "点击选择 .zip 原始素材包，或单/多份 .srt / .md / .txt / .csv"
+      : "点击选择一份或多份原始素材文件（不限类别对应格式）";
+  }
 };
 
 // Multi-file FileReader for New Project modal (evidence materials)
+async function parseDramaZipFile(file: File): Promise<{
+  suggestedName: string;
+  files: UploadedFilePayload[];
+  portraits: { name: string; stem: string; size?: string; url: string }[];
+  videos: { name: string; url: string; isClean?: boolean; size?: string }[];
+  primaryVideoUrl?: string;
+}> {
+  const resp = await fetch(`/api/drama/parse-zip?filename=${encodeURIComponent(file.name)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: file,
+  });
+  let payload: Record<string, unknown> = {};
+  try {
+    payload = (await resp.json()) as Record<string, unknown>;
+  } catch {
+    payload = {};
+  }
+  if (!resp.ok || !payload.ok) {
+    throw new Error(String(payload.detail || payload.message || `ZIP 解析失败（HTTP ${resp.status}）`));
+  }
+  const rawFiles = Array.isArray(payload.files) ? (payload.files as Record<string, unknown>[]) : [];
+  const files: UploadedFilePayload[] = rawFiles
+    .filter((f) => String(f.category || "") !== "readme")
+    .map((f) => ({
+      name: String(f.name || "未命名文件"),
+      type: String(f.type || "txt").toUpperCase(),
+      content: String(f.content || ""),
+      size: String(f.size || "0 B"),
+      status: "parsed" as const,
+      category: String(f.category || "doc"),
+    }));
+  const portraits = Array.isArray(payload.portraits)
+    ? (payload.portraits as { name: string; stem: string; size?: string; url: string }[])
+    : [];
+  const videos = Array.isArray(payload.videos)
+    ? (payload.videos as { name: string; url: string; isClean?: boolean; size?: string }[])
+    : [];
+  return {
+    suggestedName: String(payload.suggestedName || file.name.replace(/\.zip$/i, "")),
+    files,
+    portraits,
+    videos,
+    primaryVideoUrl: typeof payload.primaryVideoUrl === "string" ? payload.primaryVideoUrl : undefined,
+  };
+}
+
+// Read uploaded files in New Project modal (supports .zip auto-unpack for drama + PDF/DOCX for product)
 window.zbReadUploadFiles = async (input: HTMLInputElement) => {
   if (!input.files || input.files.length === 0) return;
   const selected = Array.from(input.files);
@@ -343,6 +413,8 @@ window.zbReadUploadFiles = async (input: HTMLInputElement) => {
   const scenario = form?.querySelector<HTMLSelectElement>("#proj-scenario");
   const product = scenario?.value === "product";
   const hidden = document.getElementById("proj-files-json") as HTMLInputElement | null;
+  const zipMetaEl = document.getElementById("proj-zip-meta") as HTMLInputElement | null;
+  const zipSummaryEl = document.getElementById("proj-zip-summary") as HTMLElement | null;
   const label = document.getElementById("proj-file-label");
   const textarea = document.getElementById("proj-text") as HTMLTextAreaElement | null;
   const category = input.dataset.uploadCategory || "";
@@ -350,9 +422,7 @@ window.zbReadUploadFiles = async (input: HTMLInputElement) => {
   delete input.dataset.uploadCategory;
   delete input.dataset.uploadRole;
   if (product) input.accept = PRODUCT_FILE_ACCEPT;
-  // Name the project after the first file when the user has not typed one (they can still edit it).
   const nameInput = form?.querySelector<HTMLInputElement>("#proj-name");
-  if (nameInput && !nameInput.value.trim()) nameInput.value = selected[0].name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
 
   let existing: UploadedFilePayload[] = [];
   try {
@@ -360,8 +430,20 @@ window.zbReadUploadFiles = async (input: HTMLInputElement) => {
   } catch {
     existing = [];
   }
-  let newFiles: UploadedFilePayload[];
+  let zipMeta: {
+    portraits: { name: string; stem: string; url: string }[];
+    videos: { name: string; url: string; isClean?: boolean; size?: string }[];
+    primaryVideoUrl?: string;
+  } = { portraits: [], videos: [] };
+  try {
+    if (zipMetaEl?.value) zipMeta = { portraits: [], videos: [], ...JSON.parse(zipMetaEl.value) };
+  } catch {
+    zipMeta = { portraits: [], videos: [] };
+  }
+
+  let newFiles: UploadedFilePayload[] = [];
   if (product) {
+    if (nameInput && !nameInput.value.trim()) nameInput.value = selected[0].name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
     const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
     input.disabled = true;
     if (submit) submit.disabled = true;
@@ -385,18 +467,63 @@ window.zbReadUploadFiles = async (input: HTMLInputElement) => {
     }
     if (!input.isConnected) return;
   } else {
-    newFiles = await readFilesAsPayloads(input.files);
+    const zipFiles = selected.filter((f) => /\.zip$/i.test(f.name));
+    const regularFiles = selected.filter((f) => !/\.zip$/i.test(f.name));
+    if (zipFiles.length > 0) {
+      const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+      input.disabled = true;
+      if (submit) submit.disabled = true;
+      if (label) label.textContent = "正在自动解包 ZIP 原始素材…";
+      try {
+        for (const zf of zipFiles) {
+          const res = await parseDramaZipFile(zf);
+          newFiles.push(...res.files);
+          zipMeta.portraits.push(...res.portraits);
+          zipMeta.videos.push(...res.videos);
+          if (res.primaryVideoUrl && !zipMeta.primaryVideoUrl) zipMeta.primaryVideoUrl = res.primaryVideoUrl;
+          if (nameInput && !nameInput.value.trim() && res.suggestedName) {
+            nameInput.value = res.suggestedName.replace(/_/g, "：");
+          }
+        }
+      } catch (error) {
+        if (label) label.textContent = "点击选择 .zip 素材包或单/多份文本文件";
+        showToast(error instanceof Error ? error.message : "ZIP 解包失败");
+        return;
+      } finally {
+        input.disabled = false;
+        if (submit) submit.disabled = false;
+        input.value = "";
+      }
+      if (!input.isConnected) return;
+    }
+    if (regularFiles.length > 0) {
+      if (nameInput && !nameInput.value.trim()) nameInput.value = regularFiles[0].name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+      newFiles.push(...(await readFilesAsPayloads(regularFiles)));
+    }
   }
   const merged = [...existing, ...newFiles];
   if (hidden) hidden.value = JSON.stringify(merged);
-  if (label) label.textContent = `已选择 ${merged.length} 份文件（可继续点击追加）`;
+  if (zipMetaEl && (zipMeta.portraits.length || zipMeta.videos.length || zipMeta.primaryVideoUrl)) {
+    zipMetaEl.value = JSON.stringify(zipMeta);
+    if (zipSummaryEl) {
+      const parts = [
+        `${merged.length} 份文稿`,
+        zipMeta.portraits.length ? `${zipMeta.portraits.length} 张角色证件照` : "",
+        zipMeta.videos.length ? `${zipMeta.videos.length} 条原片视频${zipMeta.primaryVideoUrl ? "（已自动绑定无字幕干净轨）" : ""}` : "",
+      ].filter(Boolean);
+      zipSummaryEl.textContent = `✓ ZIP 已自动解包并识别：${parts.join(" · ")}`;
+      zipSummaryEl.classList.remove("hidden");
+    }
+  }
+  if (label) label.textContent = `已解析 ${merged.length} 份文稿${zipMeta.portraits.length ? ` · ${zipMeta.portraits.length} 张证件照` : ""}${zipMeta.videos.length ? ` · ${zipMeta.videos.length} 条视频` : ""}（可继续追加）`;
   renderModalFileChips("evidence", merged);
   if (textarea && !product) {
-    const joined = merged.map((f) => f.content).filter(Boolean).join("\n\n");
+    const srtFirst = merged.find((f) => /\.srt$/i.test(f.name))?.content;
+    const joined = srtFirst || merged.map((f) => f.content).filter(Boolean).join("\n\n");
     if (joined) textarea.value = joined.slice(0, 10000);
   }
   input.value = "";
-  showToast(`已读取 ${newFiles.length} 份原始素材（共 ${merged.length} 份）`);
+  showToast(`已自动解析 ${newFiles.length} 份原始素材${zipMeta.portraits.length ? `、${zipMeta.portraits.length} 张证件照` : ""}${zipMeta.videos.length ? `与 ${zipMeta.videos.length} 条原片视频` : ""}`);
 };
 
 // Separate promotional draft uploader in New Project modal
@@ -454,8 +581,9 @@ window.zbTriggerWorkbenchUpload = (_projectId: string, role: "evidence" | "draft
 };
 
 // Append additional files directly inside Step 1 Materials
-window.zbAppendProjectFiles = async (projectId: string, input: HTMLInputElement) => {
+window.zbAppendProjectFiles = async (rawProjectId: string, input: HTMLInputElement) => {
   if (!input.files || input.files.length === 0) return;
+  const projectId = decodeURIComponent(rawProjectId);
   const product = store.get(projectId).scenario === "product";
   const role: "evidence" | "draft" = input.dataset.uploadRole === "draft" ? "draft" : "evidence";
   const category = input.dataset.uploadCategory || (role === "draft" ? "待审宣传文案" : "");
@@ -482,7 +610,34 @@ window.zbAppendProjectFiles = async (projectId: string, input: HTMLInputElement)
     }
     if (!store.list("product").some((p) => p.id === projectId)) return;
   } else {
-    files = await readFilesAsPayloads(input.files);
+    const selected = Array.from(input.files);
+    const zipFiles = selected.filter((f) => /\.zip$/i.test(f.name));
+    const regularFiles = selected.filter((f) => !/\.zip$/i.test(f.name));
+    files = [];
+    if (zipFiles.length > 0) {
+      input.disabled = true;
+      showToast("正在自动解包 ZIP 短剧素材…");
+      try {
+        for (const zf of zipFiles) {
+          const res = await parseDramaZipFile(zf);
+          files.push(...res.files);
+          store.applyDramaZipAssets(projectId, {
+            portraits: res.portraits,
+            videos: res.videos,
+            primaryVideoUrl: res.primaryVideoUrl,
+          });
+        }
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : "ZIP 解包失败");
+        return;
+      } finally {
+        input.disabled = false;
+        input.value = "";
+      }
+    }
+    if (regularFiles.length > 0) {
+      files.push(...(await readFilesAsPayloads(regularFiles)));
+    }
   }
   store.appendSources(projectId, files);
   input.value = "";
@@ -517,26 +672,38 @@ window.zbApplyGateDramaPreset = () => {
   setVal("proj-stage", "overseas_remake");
   setVal("proj-mock-preset", "gate");
 
-  const files: UploadedFilePayload[] = [
-    ...sample.sources.map((s) => ({
-      name: s.name,
-      size: s.size,
-      type: s.type.toUpperCase(),
-      content: s.content ?? "",
-      category: s.name.endsWith(".srt") ? "原片字幕" : "跨集大纲",
-    })),
-    {
-      name: "正门_中式原片_cn.mp4",
-      size: "9.5 MB",
-      type: "MP4",
-      content: "",
-      category: "原片视频轨",
-    },
-  ];
+  const files: UploadedFilePayload[] = sample.sources.map((s) => ({
+    name: s.name,
+    size: s.size,
+    type: s.type.toUpperCase(),
+    content: s.content ?? "",
+    category: s.name.endsWith(".srt") ? "原片字幕" : "剧集文稿",
+  }));
+  const zipMeta = {
+    portraits: [
+      { name: "linwan.webp", stem: "linwan", size: "128 KB", url: "/assets/drama/remake/characters/linwan.webp" },
+      { name: "xiulan.webp", stem: "xiulan", size: "118 KB", url: "/assets/drama/remake/characters/xiulan.webp" },
+      { name: "jiancheng.webp", stem: "jiancheng", size: "124 KB", url: "/assets/drama/remake/characters/jiancheng.webp" },
+      { name: "fangqin.webp", stem: "fangqin", size: "132 KB", url: "/assets/drama/remake/characters/fangqin.webp" },
+      { name: "zhou.webp", stem: "zhou", size: "115 KB", url: "/assets/drama/remake/characters/zhou.webp" },
+    ],
+    videos: [
+      { name: "正门_中文原片_无字幕干净轨.mp4", size: "9.5 MB", url: "/assets/drama/remake/films/cn-clean.mp4", isClean: true },
+      { name: "正门_美式翻拍_无字幕干净轨.mp4", size: "9.2 MB", url: "/assets/drama/remake/films/us-clean.mp4", isClean: true },
+    ],
+    primaryVideoUrl: "/assets/drama/remake/films/cn-clean.mp4",
+  };
   const hidden = document.getElementById("proj-files-json") as HTMLInputElement | null;
   if (hidden) hidden.value = JSON.stringify(files);
+  const zipMetaEl = document.getElementById("proj-zip-meta") as HTMLInputElement | null;
+  if (zipMetaEl) zipMetaEl.value = JSON.stringify(zipMeta);
+  const zipSummaryEl = document.getElementById("proj-zip-summary") as HTMLElement | null;
+  if (zipSummaryEl) {
+    zipSummaryEl.textContent = "✓ 示例素材已装配：4 份文稿 · 5 张角色证件照 · 2 条成片视频（已自动绑定无字幕干净轨）";
+    zipSummaryEl.classList.remove("hidden");
+  }
   const label = document.getElementById("proj-file-label");
-  if (label) label.textContent = "已载入离线案例：46 句原片字幕 + 跨集大纲 + 原片视频轨（可继续追加）";
+  if (label) label.textContent = "已载入示例素材：4 文稿 · 5 证件照 · 2 视频（可继续追加）";
   renderModalFileChips("evidence", files);
 
   const textarea = document.getElementById("proj-text") as HTMLTextAreaElement | null;
@@ -550,7 +717,7 @@ window.zbApplyGateDramaPreset = () => {
   const cta = featBtn?.querySelector("[data-preset-cta]");
   if (cta) cta.textContent = "已载入 ✓";
 
-  showToast("已载入离线案例《豪门认亲：别动我保洁养母》，点击「创建并进入工作台」开始体验");
+  showToast("已载入示例项目《豪门认亲：别动我保洁养母》，点击「创建并进入工作台」开始体验");
 };
 
 window.zbApplyDingtalkPreset = () => {
@@ -597,7 +764,7 @@ window.zbApplyDingtalkPreset = () => {
   const cta = featBtn?.querySelector("[data-preset-cta]");
   if (cta) cta.textContent = "已载入 ✓";
 
-  showToast("已载入离线案例「钉钉 DingTalk A1」，点击「创建并进入工作台」开始体验");
+  showToast("已载入示例项目「钉钉 DingTalk A1」，点击「创建并进入工作台」开始体验");
 };
 
 window.zbCreateProject = async (event: Event, form: HTMLFormElement) => {
@@ -679,6 +846,17 @@ window.zbCreateProject = async (event: Event, form: HTMLFormElement) => {
     loaderCfg.title,
     loaderCfg.stages,
     async () => {
+      let zipMeta: {
+        portraits?: { name: string; stem: string; size?: string; url: string }[];
+        videos?: { name: string; size?: string; url: string; isClean?: boolean }[];
+        primaryVideoUrl?: string;
+      } | undefined;
+      try {
+        const rawZipMeta = String(fd.get("zipMetaJson") ?? "").trim();
+        if (rawZipMeta) zipMeta = JSON.parse(rawZipMeta);
+      } catch {
+        zipMeta = undefined;
+      }
       const created = store.createProject(
         name,
         scenario,
@@ -695,6 +873,7 @@ window.zbCreateProject = async (event: Event, form: HTMLFormElement) => {
               platform: (Object.keys(PLATFORM_META) as PlatformKey[]).find((key) => key === String(fd.get("platform") ?? "")),
               tone: String(fd.get("tone") ?? "") || undefined,
               mockPreset,
+              zipMeta,
             }
           : { mockPreset }
       );
@@ -706,10 +885,19 @@ window.zbCreateProject = async (event: Event, form: HTMLFormElement) => {
 
   htmx.ajax("get", `/hx/workbench/${proj.id}/materials`, { target: "#main-view", swap: "innerHTML" });
   const hasDraft = draftFiles.length > 0 || Boolean(draftText.trim()) || proj.sources.some((s) => s.role === "draft");
+  const dramaAssetTotal =
+    proj.sources.length + (proj.dramaUploadedPortraits?.length ?? 0) + (proj.dramaUploadedVideos?.length ?? 0);
+  const dramaAssetDetail = [
+    `${proj.sources.length} 文稿`,
+    proj.dramaUploadedPortraits?.length ? `${proj.dramaUploadedPortraits.length} 证件照` : "",
+    proj.dramaUploadedVideos?.length ? `${proj.dramaUploadedVideos.length} 视频` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   showToast(
     scenario === "product"
       ? `已创建「${proj.name}」（${hasDraft ? "文案审核修改模式" : "从原始素材生成文案模式"} · 共 ${proj.sources.length} 份文件）`
-      : `已创建项目「${proj.name}」（共 ${proj.sources.length} 份素材，请先核验事实后进入下一步）`
+      : `已创建项目「${proj.name}」（共 ${dramaAssetTotal} 项素材：${dramaAssetDetail}，请先核验事实后进入下一步）`
   );
 };
 
@@ -841,13 +1029,13 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey, currentStep?
               { jsonMode: true }
             );
             if (reply) {
-              const parsed = JSON.parse(reply.match(/\{[\s\S]*\}/)?.[0] ?? reply) as {
+              const parsed = parseLlmJson<{
                 term?: string;
                 literal?: string;
                 localized?: string;
                 reason?: string;
-              };
-              if (parsed.term && parsed.localized && sampleLines.includes(parsed.term) && !p.insights.some(i => i.term === parsed.term)) {
+              }>(reply);
+              if (parsed?.term && parsed.localized && sampleLines.includes(parsed.term) && !p.insights.some(i => i.term === parsed.term)) {
                 store.addInsight(
                   projectId,
                   parsed.term,
@@ -901,11 +1089,14 @@ window.zbAdvanceStep = async (projectId: string, nextStep: StepKey, currentStep?
 window.zbRescanWithAi = async (projectId: string, reviewTab: ReviewTab) => {
   const p = store.get(projectId);
   let aiCount = 0;
+  const offline = isOfflineMode();
   await runWithAiTransition(
-    `正在按 ${MARKET_META[p.market].short} 规则重新扫描当前内容…`,
+    offline
+      ? `正在按 ${MARKET_META[p.market].short} 规则复扫当前内容…`
+      : `正在按 ${MARKET_META[p.market].short} 规则重新扫描当前内容…`,
     ["读取当前最新文案与字幕", "校验目标市场法规与平台要求", "更新礼节与风俗排查清单"],
     async () => {
-      if (p.scenario === "drama" && hasLiveLlm()) {
+      if (p.scenario === "drama" && !offline && hasLiveLlm()) {
         const res = await runDramaRiskScan(projectId);
         if (res.ok) aiCount = res.count;
       }
@@ -913,7 +1104,13 @@ window.zbRescanWithAi = async (projectId: string, reviewTab: ReviewTab) => {
     }
   );
   htmx.ajax("get", `/hx/workbench/${projectId}/review?tab=${reviewTab}`, { target: "#main-view", swap: "innerHTML" });
-  showToast(aiCount > 0 ? `AI 已重新扫描并检出 ${aiCount} 处高风险/转译项` : "已完成最新内容合规与礼节扫描");
+  showToast(
+    offline
+      ? "已完成规则与礼节复扫"
+      : aiCount > 0
+        ? `AI 已重新扫描并检出 ${aiCount} 处高风险/转译项`
+        : "已完成最新内容合规与礼节扫描"
+  );
 };
 
 document.addEventListener("input", handleProductEdit);
@@ -1080,6 +1277,11 @@ function hashToHxUrl(hash: string): string {
 
 const desktopWorkspace = window.matchMedia("(min-width: 64rem)");
 let sidebarCollapsed = false;
+try {
+  sidebarCollapsed = localStorage.getItem("zb-sidebar-collapsed") === "1";
+} catch {
+  sidebarCollapsed = false;
+}
 
 function syncSidebarCollapse(shell: HTMLElement): void {
   const toggle = shell.querySelector<HTMLButtonElement>("[data-workspace-collapse]");
@@ -1391,6 +1593,11 @@ mainView.addEventListener("click", (event) => {
     selectLiveTab(target.closest('[data-live-tab="changes"]') ? "changes" : "poster");
   } else if (target.closest("[data-workspace-collapse]")) {
     sidebarCollapsed = !sidebarCollapsed;
+    try {
+      localStorage.setItem("zb-sidebar-collapsed", sidebarCollapsed ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
     syncSidebarCollapse(shell);
     revealActiveWorkbenchTab();
   } else if (target.closest("[data-workspace-drawer-open]")) {
@@ -1457,48 +1664,81 @@ document.getElementById("modal-root")?.addEventListener("click", (e) => {
   }
 });
 
-// Continuous 2-Act Liu Kanshan Hero Animation + Smooth 60fps Mouse-Tracking 3D Parallax
-const HERO_STORY_SEQUENCE: { act: "left" | "center" | "right"; duration: number }[] = [
-  { act: "left", duration: 3400 },
-  { act: "center", duration: 850 },
-  { act: "right", duration: 3400 },
-  { act: "center", duration: 850 },
-];
+// Global Runtime Mode & Settings Modal Controls
+let lastConnectivityTest: ConnectivityTestResult | null = null;
+let connectivityTesting = false;
 
-let storyStep = 0;
-let heroPointerActive = false;
-let targetNx = 0;
-let targetNy = 0;
-let curNx = 0;
-let curNy = 0;
-
-function setHeroAct(act: "left" | "center" | "right"): void {
-  const stage = document.getElementById("hero-story-stage");
-  if (!stage || stage.dataset.heroAct === act) return;
-  stage.dataset.heroAct = act;
-  const fLeft = document.getElementById("kanshan-f-left");
-  const fCenter = document.getElementById("kanshan-f-center");
-  const fRight = document.getElementById("kanshan-f-right");
-  const ripple = document.getElementById("hero-tap-ripple");
-
-  if (fLeft) fLeft.style.opacity = act === "left" ? "1" : "0";
-  if (fCenter) fCenter.style.opacity = act === "center" ? "1" : "0";
-  if (fRight) fRight.style.opacity = act === "right" ? "1" : "0";
-  if (ripple) ripple.style.display = act === "left" ? "block" : "none";
+function refreshRuntimeModeButtons(): void {
+  document.querySelectorAll<HTMLElement>("[data-runtime-mode-btn]").forEach((btn) => {
+    const placement = btn.dataset.runtimeModeBtn === "sidebar" ? "sidebar" : "header";
+    btn.outerHTML = renderRuntimeModeButton(placement);
+  });
 }
 
-function tickHeroStory(): void {
-  const cur = HERO_STORY_SEQUENCE[storyStep % HERO_STORY_SEQUENCE.length];
-  if (!heroPointerActive && document.getElementById("hero-story-stage")) {
-    setHeroAct(cur.act);
+function redrawSettingsModalIfOpen(): void {
+  const modalRoot = document.getElementById("modal-root");
+  if (!modalRoot || !document.getElementById("settings-modal")) return;
+  modalRoot.innerHTML = renderSettingsModal(lastConnectivityTest, connectivityTesting);
+  htmx.process(modalRoot);
+}
+
+window.zbOpenSettings = async () => {
+  const modalRoot = document.getElementById("modal-root");
+  if (!modalRoot) return;
+  modalRoot.innerHTML = renderSettingsModal(lastConnectivityTest, connectivityTesting);
+  htmx.process(modalRoot);
+  await fetchRuntimeConfig();
+  refreshRuntimeModeButtons();
+  redrawSettingsModalIfOpen();
+};
+
+window.zbCloseSettings = () => {
+  const modalRoot = document.getElementById("modal-root");
+  if (modalRoot) modalRoot.innerHTML = "";
+};
+
+window.zbSetRuntimeMode = async (mode: RuntimeMode) => {
+  const res = await setRuntimeMode(mode);
+  lastConnectivityTest = null;
+  refreshRuntimeModeButtons();
+  redrawSettingsModalIfOpen();
+  if (!res.ok) {
+    showToast(res.error || "运行模式切换失败");
+    return;
   }
-  storyStep = (storyStep + 1) % HERO_STORY_SEQUENCE.length;
-  window.setTimeout(tickHeroStory, cur.duration);
-}
+  showToast(
+    res.runtimeMode === "offline"
+      ? "已切换至「离线模式」（彩排推荐 · 零外网请求）"
+      : "已切换至「在线模式」（真实大模型 API）"
+  );
+  const current = hashToHxUrl(window.location.hash);
+  if (current.startsWith("/hx/workbench/") || current.startsWith("/hx/projects")) {
+    htmx.ajax("get", current, { target: "#main-view", swap: "innerHTML show:none" });
+  }
+};
 
-window.setTimeout(tickHeroStory, 300);
+window.zbTestConnectivity = async () => {
+  if (connectivityTesting) return;
+  connectivityTesting = true;
+  redrawSettingsModalIfOpen();
+  try {
+    lastConnectivityTest = await testRuntimeConnectivity();
+    showToast(lastConnectivityTest.summary);
+  } finally {
+    connectivityTesting = false;
+    refreshRuntimeModeButtons();
+    redrawSettingsModalIfOpen();
+  }
+};
 
-// Delegated mouse-tracking on the Hero zone: smooth 3D tilt + gaze-following Liu Kanshan + curved grid shutter wave
+window.addEventListener("zb-runtime-mode-change", () => {
+  refreshRuntimeModeButtons();
+  redrawSettingsModalIfOpen();
+});
+
+// Landing Hero Curved Grid Pointer Wave (only active when #hero-curved-grid is mounted; zero 60fps idle rAF!)
+let heroPointerActive = false;
+
 function updateHeroGridForPointer(clientX: number | null, clientY: number | null): void {
   const svg = document.getElementById("hero-curved-grid");
   if (!svg) return;
@@ -1537,13 +1777,11 @@ function updateHeroGridForPointer(clientX: number | null, clientY: number | null
   });
 }
 
-// Ambient staggered tile-shutter ripple (exact tars.pro-inspired living grid motion)
 function tickAmbientGridTiles(): void {
   const svg = document.getElementById("hero-curved-grid");
   if (svg) {
     const tiles = Array.from(svg.querySelectorAll<SVGPathElement>(".zb-grid-tile"));
     if (tiles.length > 0) {
-      // Pick 6–8 tiles to gently open/breathe with staggered random delays
       const openCount = 7;
       const chosen = new Set<number>();
       while (chosen.size < Math.min(openCount, tiles.length)) {
@@ -1567,9 +1805,9 @@ function tickAmbientGridTiles(): void {
       });
     }
   }
-  window.setTimeout(tickAmbientGridTiles, 1650);
+  window.setTimeout(tickAmbientGridTiles, 2400);
 }
-window.setTimeout(tickAmbientGridTiles, 260);
+window.setTimeout(tickAmbientGridTiles, 400);
 
 window.addEventListener("pointermove", (e) => {
   const zone = document.getElementById("hero-interactive-zone");
@@ -1583,60 +1821,31 @@ window.addEventListener("pointermove", (e) => {
   if (!inside) {
     if (heroPointerActive) updateHeroGridForPointer(null, null);
     heroPointerActive = false;
-    targetNx = 0;
-    targetNy = 0;
     return;
   }
   heroPointerActive = true;
-  targetNx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
-  targetNy = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
-
-  if (targetNx < -0.22) setHeroAct("left");
-  else if (targetNx > 0.22) setHeroAct("right");
-  else setHeroAct("center");
-
   updateHeroGridForPointer(e.clientX, e.clientY);
 });
-
-function animateHeroParallax(): void {
-  curNx += (targetNx - curNx) * 0.12;
-  curNy += (targetNy - curNy) * 0.12;
-
-  const rig = document.getElementById("hero-3d-rig");
-  if (rig) {
-    const rotY = +(curNx * 16).toFixed(2);
-    const rotX = +(-curNy * 10).toFixed(2);
-    const tx = +(curNx * 16).toFixed(2);
-    const ty = +(curNy * 9).toFixed(2);
-    rig.style.transform = `translate3d(${tx}px, ${ty}px, 0) rotateY(${rotY}deg) rotateX(${rotX}deg)`;
-
-    const leftProp = document.getElementById("hero-prop-left");
-    const rightProp = document.getElementById("hero-prop-right");
-    if (leftProp) leftProp.style.transform = `translate3d(${(curNx * 6).toFixed(1)}px, calc(-50% + ${(curNy * 5).toFixed(1)}px), 24px)`;
-    if (rightProp) rightProp.style.transform = `translate3d(${(curNx * 6).toFixed(1)}px, calc(-50% + ${(curNy * 5).toFixed(1)}px), 24px)`;
-  }
-  window.requestAnimationFrame(animateHeroParallax);
-}
-window.requestAnimationFrame(animateHeroParallax);
 
 const initialUrl = hashToHxUrl(window.location.hash);
 htmx.ajax("get", initialUrl, { target: "#main-view", swap: "innerHTML" });
 mountAiAssistant({ onToast: showToast });
 
-// 异步同步后端能力状态与 SQLite 持久化项目，不阻塞首屏渲染
+// 异步同步后端能力状态与 SQLite 持久化项目，不阻塞首屏渲染；仅在远端确有新数据或能力变更时重绘
 const capsSignature = () => {
   const c = getBackendCapabilities();
-  return [c.siliconflowConfigured, c.arkPosterConfigured, c.zhihuLive, c.zhihuSearchLeft].join("|");
+  return [getRuntimeMode(), c.siliconflowConfigured, c.llmKeyConfigured, c.arkPosterConfigured, c.zhihuLive, c.zhihuSearchLeft].join("|");
 };
 const capsBefore = capsSignature();
 void Promise.all([hydrateBackendCapabilities(), store.hydrateFromBackend()]).then(([, hydrated]) => {
-  // The first render happens before /api/health answers. Redraw workspace views only when something the
-  // view depends on actually changed (engine status, saved projects, poster panel), so first-time public
-  // visitors see the real status without disturbing anything they already opened.
   const changed = capsSignature() !== capsBefore;
-  if (!changed && !hydrated && !document.getElementById("ai-poster-panel")) return;
+  if (changed) {
+    refreshRuntimeModeButtons();
+    redrawSettingsModalIfOpen();
+  }
+  if (!hydrated && !(changed && document.getElementById("ai-poster-panel"))) return;
   const current = hashToHxUrl(window.location.hash);
   if (current.startsWith("/hx/projects") || current.startsWith("/hx/workbench/")) {
-    htmx.ajax("get", current, { target: "#main-view", swap: "innerHTML" });
+    htmx.ajax("get", current, { target: "#main-view", swap: "innerHTML show:none" });
   }
 });

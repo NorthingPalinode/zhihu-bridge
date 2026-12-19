@@ -29,6 +29,8 @@ _POLICY: list[tuple[str, str, str]] = [
     ("POST", "/api/product/cutout-image", "cpu"),
     ("POST", "/api/product/parse-files", "cpu"),
     ("POST", "/api/ai/config/test", "config"),
+    ("POST", "/api/runtime/mode", "config"),
+    ("POST", "/api/runtime/test", "config"),
     ("PUT", "/api/projects/", "write"),
     ("DELETE", "/api/projects/", "write"),
 ]

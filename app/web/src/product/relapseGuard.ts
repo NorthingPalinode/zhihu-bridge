@@ -45,6 +45,7 @@ export interface ProductGuardWarning {
   reason: string;
   safeReplacement: string;
   replacementValue: string;
+  fixLabel?: string;
 }
 
 export function scanProductCopyGuard(p: ProjectData): ProductGuardWarning[] {
@@ -55,17 +56,26 @@ export function scanProductCopyGuard(p: ProjectData): ProductGuardWarning[] {
     if (!fieldKey) return [];
     const value = readProductField(p.productCopy!, fieldKey);
     const excerpt = finding.copyMatch || finding.excerpt;
+    const isRecordingConsent = finding.id.includes("law-recording-consent");
     const safeReplacement = /^waterproof$/i.test(excerpt) && !confirmedProductFacts(p).some((fact) =>
       findQuantities(fact.value, fact.label).some((quantity) => ["pressure", "ingress", "depth"].includes(quantity.metric)))
       ? "See the product specifications for operating conditions." : finding.options[0].preview;
-    const fragment = /^water-resistant$/i.test(safeReplacement) && /^waterproof$/i.test(excerpt);
+    const fragment = (/^water-resistant$/i.test(safeReplacement) && /^waterproof$/i.test(excerpt)) || isRecordingConsent;
     const replaceFragment = fragment ||
-      ("category" in finding && finding.category === "numeric_guard" && /^[\d.]+(?:–[\d.]+)?\s*(?:g|m|ATM|IP|hours)\b|^IP\w+$|^\d+-layer PCB$/i.test(safeReplacement));
+      ("category" in finding && finding.category === "numeric_guard" && /^[\d.]+(?:–[\d.]+)?\s*(?:g|m|ATM|IP|hours|days|h)\b|^IP\w+$|^\d+-layer PCB$/i.test(safeReplacement));
     const normalized = normalizeGuardText(value);
     const replacementValue = replaceFragment && normalized.includes(excerpt)
       ? normalized.replaceAll(excerpt, safeReplacement)
       : safeReplacement;
-    return [{ id: finding.id, fieldKey, excerpt, reason: finding.reason, safeReplacement, replacementValue }];
+    return [{
+      id: finding.id,
+      fieldKey,
+      excerpt,
+      reason: finding.reason,
+      safeReplacement,
+      replacementValue,
+      ...(isRecordingConsent ? { fixLabel: "一键改回事先征得同意" } : {}),
+    }];
   });
 }
 

@@ -1,4 +1,6 @@
 import { postUrl } from "../drama/adaptation/model";
+import { GATE } from "../drama/remake/project";
+import { gateLeads } from "../drama/remake/story";
 import { renderRiskScanBar } from "../drama/riskScan";
 import { renderDramaTheater } from "../drama/theater";
 import { localizeCompliancePreview } from "../engine/complianceI18n";
@@ -40,19 +42,21 @@ function renderCharacterStudioCard(p: ProjectData, step: "materials" | "insights
   const lang = store.getTargetLang(p);
   const langMeta = LANG_META[lang];
   const characters = store.getCharacters(p);
-  const personalityPresets = ["冷静克制·果断护母", "朴实隐忍·温厚善良", "强势锋利·重利施压", "尖酸虚荣·排外傲慢", "公正稳重·气场从容"];
-  const appearancePresets = ["深色利落西装裙·低马尾", "素雅保洁工装·温厚神态", "深灰高定西装·背头倨傲", "华服珠宝礼裙·妆容冷艳", "正装院徽·金丝眼镜"];
+  const personalityPresets = ["外柔内刚·克制反击", "质朴体面·以柔克刚", "功利体面·父权施压", "捧高踩低·变脸极快", "儒雅稳重·事实定音"];
+  const appearancePresets = ["宝蓝一字肩礼服·黑长卷发", "豆沙粉针织开衫·花白短卷发", "炭灰西装·酒红领带·两鬓霜白", "香槟金旗袍·盘发多层珍珠", "藏蓝西装白胸花·圆框眼镜"];
+  const enPersonalityPresets = ["直给果决·情绪外放护母", "温和有礼·双关反杀", "阶级优越·言语施压", "美剧势利贵妇·秒切假笑", "沉稳权威·事实镇场"];
+  const enAppearancePresets = ["宝蓝礼服·深棕卷发蓝宝石耳坠", "暗藕荷粉开衫·银灰卷发珍珠钉", "黑无尾礼服黑领结·银灰背头", "香槟露肩缎面裙·金发盘发三层珍珠", "黑礼服黑领结·非裔短须院长"];
 
   return `
     <section class="surface-card rounded-2xl p-4 sm:p-5 space-y-4" data-character-studio>
       <div class="flex flex-wrap items-start justify-between gap-2.5">
         <div class="space-y-0.5 min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-sm font-bold text-foreground">② 角色身份、性格与形象设定</h2>
-            <span class="zb-chip zb-tone-info">已生成 <span class="zb-num">${characters.length}</span> 位角色</span>
-            <span class="zb-chip zb-tone-ok">离线可编辑 · 全流程同步</span>
+            <h2 class="text-sm font-bold text-foreground">② 角色证件照与中英双版设定卡</h2>
+            <span class="zb-chip zb-tone-info">已建档 <span class="zb-num">${characters.length}</span> 位角色</span>
+            <span class="zb-chip zb-tone-ok">中英设定可分别编辑</span>
           </div>
-          <p class="text-[11px] text-muted-foreground">根据剧情身份自动梳理核心角色；无需联网即可自由修改性格特质、形象造型与目标语译名，改动会实时同步至后续步骤。</p>
+          <p class="text-[11px] text-muted-foreground">支持分别维护中文原版与英文翻拍版的人物定位、性格张力、造型与口吻（英文版设定均以中文标注）；点击证件照或卡片内页签即可切换。</p>
         </div>
         <button
           type="button"
@@ -62,39 +66,67 @@ function renderCharacterStudioCard(p: ProjectData, step: "materials" | "insights
           class="btn shrink-0 whitespace-nowrap"
           data-variant="outline"
           data-size="xs"
-        >${icon("sparkles", "size-3")}<span>离线补全角色卡</span></button>
+        >${icon("sparkles", "size-3")}<span>从剧本补全角色档</span></button>
       </div>
 
-      <div class="grid gap-3 @2xl:grid-cols-2">
+      <div class="grid gap-3.5 @2xl:grid-cols-2">
         ${characters
           .map((ch, idx) => {
             const fid = `char-card-${step}-${idx}`;
             const tone = ch.avatarTone || "#056DE8";
+            const idCode = `CAST-${String(idx + 1).padStart(2, "0")}`;
+            const hasDual = Boolean(ch.avatarUrlUs || ch.enRoleIdentity || ch.enAppearance || ch.enPersonality);
+            const switchFn = `var f=this.closest('form');if(!f)return;var m=this.dataset.charVer;f.dataset.charMode=m;f.querySelectorAll('[data-char-pane]').forEach(function(el){el.classList.toggle('hidden',el.dataset.charPane!==m)});f.querySelectorAll('[data-char-ver]').forEach(function(b){var on=b.dataset.charVer===m;b.setAttribute('aria-pressed',String(on));if(b.classList.contains('zb-char-tab')){b.classList.toggle('bg-primary',on);b.classList.toggle('text-primary-foreground',on);b.classList.toggle('text-muted-foreground',!on);}if(b.classList.contains('zb-char-photo')){b.classList.toggle('ring-2',on);b.classList.toggle('ring-primary',on);b.classList.toggle('opacity-75',!on);}});`;
+            const portrait = ch.avatarUrl
+              ? `<div class="flex shrink-0 items-center gap-1.5">
+                  <button type="button" data-char-ver="cn" aria-pressed="true" onclick="${switchFn}" title="点击查看/编辑中文原版设定" class="zb-char-photo relative h-[5.5rem] w-[4.15rem] shrink-0 cursor-pointer overflow-hidden rounded-xl border border-border/90 bg-muted p-0 shadow-xs ring-2 ring-primary transition-all">
+                    <img src="${escapeHtml(ch.avatarUrl)}" alt="${escapeHtml(ch.speaker)} 中文版证件照" loading="lazy" class="h-full w-full object-cover object-top" />
+                    <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-1 py-0.5 text-center font-mono text-[9px] font-semibold tracking-wider text-white/95">中文 · ${idCode.slice(-2)}</span>
+                  </button>
+                  ${
+                    ch.avatarUrlUs
+                      ? `<button type="button" data-char-ver="en" aria-pressed="false" onclick="${switchFn}" title="点击查看/编辑英文翻拍版设定" class="zb-char-photo relative h-[5.5rem] w-[4.15rem] shrink-0 cursor-pointer overflow-hidden rounded-xl border border-border/90 bg-muted p-0 opacity-75 shadow-xs transition-all hover:opacity-100">
+                          <img src="${escapeHtml(ch.avatarUrlUs)}" alt="${escapeHtml(ch.targetName)} 英文版证件照" loading="lazy" class="h-full w-full object-cover object-top" />
+                          <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-1 py-0.5 text-center font-mono text-[9px] font-semibold tracking-wider text-white/95">英文 · ${idCode.slice(-2)}</span>
+                        </button>`
+                      : ""
+                  }
+                </div>`
+              : `<div aria-hidden="true" class="relative flex h-[5.5rem] w-[4.15rem] shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-border/80 text-white shadow-xs" style="background:linear-gradient(160deg,${escapeHtml(tone)},color-mix(in srgb,${escapeHtml(tone)} 62%,#091529))">
+                  <span class="text-xl font-extrabold leading-none">${escapeHtml(ch.speaker.slice(0, 1))}</span>
+                  <span class="mt-1.5 font-mono text-[9px] tracking-wider text-white/80">${idCode}</span>
+                </div>`;
             return `
             <form
               id="${fid}"
+              data-char-mode="cn"
               hx-post="/hx/workbench/${p.id}/characters/save?step=${step}"
               hx-target="#main-view"
               hx-swap="innerHTML show:none"
               class="rounded-xl border border-border bg-card/85 p-3.5 space-y-2.5 text-xs transition-colors hover:border-primary/40"
             >
               <input type="hidden" name="speaker" value="${escapeHtml(ch.speaker)}" />
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <span aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-xl text-sm font-extrabold text-white shadow-xs" style="background:${escapeHtml(tone)}">${escapeHtml(ch.speaker.slice(0, 1))}</span>
-                  <div class="min-w-0">
+              <div class="flex items-start justify-between gap-2.5">
+                <div class="flex items-start gap-3 min-w-0">
+                  ${portrait}
+                  <div class="min-w-0 space-y-1 pt-0.5">
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span class="text-sm font-bold text-foreground">${escapeHtml(ch.speaker)}</span>
                       <span class="zb-chip zb-tone-neutral font-mono text-[10px]">${escapeHtml(ch.targetName)}</span>
                       <span class="text-[10px] text-muted-foreground">${ch.lineCount ? `${ch.lineCount} 句台词` : "自定义角色"}</span>
                     </div>
-                    <p class="mt-0.5 text-[11px] text-muted-foreground truncate" title="${escapeHtml(ch.roleIdentity ?? "")}">${escapeHtml(ch.roleIdentity || "核心剧情角色")}</p>
+                    <p class="text-[11px] leading-snug text-foreground/85"><span class="font-semibold text-primary">中版：</span>${escapeHtml(ch.roleIdentity || "核心剧情角色")}</p>
+                    ${
+                      hasDual
+                        ? `<p class="text-[11px] leading-snug text-muted-foreground line-clamp-2" title="${escapeHtml(ch.enRoleIdentity || ch.enAppearance || "")}"><span class="font-semibold text-foreground/80">英版：</span>${escapeHtml(ch.enRoleIdentity || ch.enAppearance || "可点击切换到英文版单独设定")}</p>`
+                        : `<p class="text-[10.5px] leading-snug text-muted-foreground line-clamp-2" title="${escapeHtml(ch.appearance ?? "")}">${escapeHtml(ch.appearance || "")}</p>`
+                    }
                   </div>
                 </div>
                 <button
                   type="button"
                   hx-post="/hx/workbench/${p.id}/characters/delete?step=${step}&speaker=${encodeURIComponent(ch.speaker)}"
-                  hx-confirm="确认移除角色「${escapeHtml(ch.speaker)}」吗？移除后可重新点击「离线补全角色卡」恢复。"
+                  hx-confirm="确认移除角色「${escapeHtml(ch.speaker)}」吗？移除后可重新点击「从剧本补全角色档」恢复。"
                   hx-target="#main-view"
                   hx-swap="innerHTML show:none"
                   class="btn text-muted-foreground hover:text-destructive shrink-0"
@@ -105,41 +137,79 @@ function renderCharacterStudioCard(p: ProjectData, step: "materials" | "insights
                 >${icon("trash", "size-3.5")}</button>
               </div>
 
-              <div class="grid gap-2 sm:grid-cols-2">
-                <label class="space-y-1">
+              <div class="flex items-center justify-between gap-2 border-y border-border/60 py-1.5">
+                <div class="inline-flex rounded-lg border border-border/80 bg-muted/45 p-0.5" role="group" aria-label="${escapeHtml(ch.speaker)}设定版本切换">
+                  <button type="button" data-char-ver="cn" aria-pressed="true" onclick="${switchFn}" class="zb-char-tab cursor-pointer rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground transition-colors">中文原版设定</button>
+                  <button type="button" data-char-ver="en" aria-pressed="false" onclick="${switchFn}" class="zb-char-tab cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground">英文翻拍设定</button>
+                </div>
+                <span class="text-[10.5px] text-muted-foreground">双版独立保存</span>
+              </div>
+
+              <!-- 中文原版设定表单区 -->
+              <div data-char-pane="cn" class="space-y-2.5">
+                <label class="block space-y-1">
                   <span class="text-[10.5px] font-medium text-muted-foreground">${langMeta.short}固定译名</span>
                   <input name="targetName" type="text" value="${escapeHtml(ch.targetName)}" class="input h-7 w-full text-xs" />
                 </label>
-                <label class="space-y-1">
-                  <span class="text-[10.5px] font-medium text-muted-foreground">身份定位</span>
-                  <input name="roleIdentity" type="text" value="${escapeHtml(ch.roleIdentity ?? "")}" placeholder="如：女主 / 保洁养母" class="input h-7 w-full text-xs" />
+
+                <label class="block space-y-1">
+                  <span class="text-[10.5px] font-medium text-muted-foreground">中文版身份定位</span>
+                  <textarea name="roleIdentity" rows="2" placeholder="如：女主 / 保洁养母" class="textarea min-h-[2.75rem] w-full resize-y text-xs leading-relaxed">${escapeHtml(ch.roleIdentity ?? "")}</textarea>
+                </label>
+
+                <label class="block space-y-1">
+                  <span class="text-[10.5px] font-medium text-muted-foreground">中文版性格设定（点击标签可快填）</span>
+                  <textarea name="personality" rows="2" placeholder="描述中文原版角色性格与情绪反应" class="textarea min-h-[2.75rem] w-full resize-y text-xs leading-relaxed">${escapeHtml(ch.personality ?? "")}</textarea>
+                  <div class="flex flex-wrap gap-1 pt-0.5">
+                    ${personalityPresets.map((preset) => `<button type="button" onclick="var i=this.closest('form')?.querySelector('[name=personality]'); if(i){i.value='${preset}';i.focus();}" class="cursor-pointer rounded-md border border-border/80 bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-primary/50 hover:text-primary">${preset}</button>`).join("")}
+                  </div>
+                </label>
+
+                <label class="block space-y-1">
+                  <span class="text-[10.5px] font-medium text-muted-foreground">中文版形象与造型（妆造 / 服饰 / 气场）</span>
+                  <textarea name="appearance" rows="2" placeholder="描述中文原版外观、服饰与镜头形象" class="textarea min-h-[2.75rem] w-full resize-y text-xs leading-relaxed">${escapeHtml(ch.appearance ?? "")}</textarea>
+                  <div class="flex flex-wrap gap-1 pt-0.5">
+                    ${appearancePresets.map((preset) => `<button type="button" onclick="var i=this.closest('form')?.querySelector('[name=appearance]'); if(i){i.value='${preset}';i.focus();}" class="cursor-pointer rounded-md border border-border/80 bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-primary/50 hover:text-primary">${preset}</button>`).join("")}
+                  </div>
+                </label>
+
+                <label class="block space-y-1">
+                  <span class="text-[10.5px] font-medium text-muted-foreground">中文版台词口吻</span>
+                  <textarea name="voiceStyle" rows="2" placeholder="角色中文台词语气与节奏" class="textarea min-h-[2.75rem] w-full resize-y text-xs leading-relaxed">${escapeHtml(ch.voiceStyle)}</textarea>
                 </label>
               </div>
 
-              <label class="block space-y-1">
-                <span class="flex items-center justify-between gap-2 text-[10.5px] font-medium text-muted-foreground">
-                  <span>性格设定（点击右侧标签可快填）</span>
-                </span>
-                <input name="personality" type="text" value="${escapeHtml(ch.personality ?? "")}" placeholder="描述角色性格特质与情绪反应" class="input h-7 w-full text-xs" />
-                <div class="flex flex-wrap gap-1 pt-0.5">
-                  ${personalityPresets.map((preset) => `<button type="button" onclick="var i=this.closest('form')?.querySelector('input[name=personality]'); if(i){i.value='${preset}';i.focus();}" class="cursor-pointer rounded-md border border-border/80 bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-primary/50 hover:text-primary">${preset}</button>`).join("")}
-                </div>
-              </label>
-
-              <label class="block space-y-1">
-                <span class="text-[10.5px] font-medium text-muted-foreground">形象与造型（妆造 / 服饰 / 气场）</span>
-                <input name="appearance" type="text" value="${escapeHtml(ch.appearance ?? "")}" placeholder="描述角色外观、服饰与镜头形象" class="input h-7 w-full text-xs" />
-                <div class="flex flex-wrap gap-1 pt-0.5">
-                  ${appearancePresets.map((preset) => `<button type="button" onclick="var i=this.closest('form')?.querySelector('input[name=appearance]'); if(i){i.value='${preset}';i.focus();}" class="cursor-pointer rounded-md border border-border/80 bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-primary/50 hover:text-primary">${preset}</button>`).join("")}
-                </div>
-              </label>
-
-              <div class="flex items-end gap-2 pt-0.5">
-                <label class="min-w-0 flex-1 space-y-1">
-                  <span class="text-[10.5px] font-medium text-muted-foreground">台词口吻</span>
-                  <input name="voiceStyle" type="text" value="${escapeHtml(ch.voiceStyle)}" placeholder="角色说话语气与节奏" class="input h-7 w-full text-xs" />
+              <!-- 英文翻拍版设定表单区（用中文写明英文版设定） -->
+              <div data-char-pane="en" class="hidden space-y-2.5">
+                <label class="block space-y-1">
+                  <span class="text-[10.5px] font-medium text-muted-foreground">英文版身份与文化背景（中文说明）</span>
+                  <textarea name="enRoleIdentity" rows="2" placeholder="用中文写明英文翻拍版的角色身份与文化差异" class="textarea min-h-[2.75rem] w-full resize-y text-xs leading-relaxed">${escapeHtml(ch.enRoleIdentity ?? "")}</textarea>
                 </label>
-                <button type="submit" class="btn h-7 shrink-0 whitespace-nowrap" data-variant="primary" data-size="xs">保存角色</button>
+
+                <label class="block space-y-1">
+                  <span class="text-[10.5px] font-medium text-muted-foreground">英文版性格张力（点击标签可快填）</span>
+                  <textarea name="enPersonality" rows="2" placeholder="用中文描述英文版角色性格、冲突与表达方式" class="textarea min-h-[2.75rem] w-full resize-y text-xs leading-relaxed">${escapeHtml(ch.enPersonality ?? "")}</textarea>
+                  <div class="flex flex-wrap gap-1 pt-0.5">
+                    ${enPersonalityPresets.map((preset) => `<button type="button" onclick="var i=this.closest('form')?.querySelector('[name=enPersonality]'); if(i){i.value='${preset}';i.focus();}" class="cursor-pointer rounded-md border border-border/80 bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-primary/50 hover:text-primary">${preset}</button>`).join("")}
+                  </div>
+                </label>
+
+                <label class="block space-y-1">
+                  <span class="text-[10.5px] font-medium text-muted-foreground">英文版形象与造型（中文说明选角、妆造与礼服）</span>
+                  <textarea name="enAppearance" rows="2" placeholder="用中文描述英文版演员外貌、发型、服饰与气场" class="textarea min-h-[2.75rem] w-full resize-y text-xs leading-relaxed">${escapeHtml(ch.enAppearance ?? "")}</textarea>
+                  <div class="flex flex-wrap gap-1 pt-0.5">
+                    ${enAppearancePresets.map((preset) => `<button type="button" onclick="var i=this.closest('form')?.querySelector('[name=enAppearance]'); if(i){i.value='${preset}';i.focus();}" class="cursor-pointer rounded-md border border-border/80 bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:border-primary/50 hover:text-primary">${preset}</button>`).join("")}
+                  </div>
+                </label>
+
+                <label class="block space-y-1">
+                  <span class="text-[10.5px] font-medium text-muted-foreground">英文版台词口吻与本土化策略（中文说明）</span>
+                  <textarea name="enVoiceStyle" rows="2" placeholder="用中文描述英文台词节奏、用词与本土化风格" class="textarea min-h-[2.75rem] w-full resize-y text-xs leading-relaxed">${escapeHtml(ch.enVoiceStyle ?? "")}</textarea>
+                </label>
+              </div>
+
+              <div class="flex items-center justify-end pt-0.5">
+                <button type="submit" class="btn h-7 shrink-0 whitespace-nowrap" data-variant="primary" data-size="xs">保存双版设定</button>
               </div>
             </form>`;
           })
@@ -147,7 +217,7 @@ function renderCharacterStudioCard(p: ProjectData, step: "materials" | "insights
       </div>
 
       <details class="rounded-xl border border-dashed border-border bg-muted/20 px-3.5 py-2.5 text-xs">
-        <summary class="cursor-pointer font-semibold text-primary">+ 新增自定义角色（离线可用）</summary>
+        <summary class="cursor-pointer font-semibold text-primary">+ 新增自定义角色</summary>
         <form
           hx-post="/hx/workbench/${p.id}/characters/add?step=${step}"
           hx-target="#main-view"
@@ -171,7 +241,6 @@ function renderCharacterStudioCard(p: ProjectData, step: "materials" | "insights
 export function renderMaterialsStep(p: ProjectData): string {
   const confirmed = p.facts.filter((f) => f.status === "confirmed").length;
   const pendingFacts = p.facts.length - confirmed;
-  const cuesCount = (p.dramaCues ?? []).length;
   const marketCultural = p.culturalFindings.filter((f) => f.market === p.market);
   const marketAdLaw = p.adLawFindings.filter((f) => f.market === p.market);
   const rsInsights = p.insights.filter((i) => i.id.startsWith("rs-"));
@@ -181,8 +250,25 @@ export function renderMaterialsStep(p: ProjectData): string {
     marketAdLaw.filter((f) => !f.selectedOption).length +
     rsInsights.filter((i) => !i.enabled).length;
 
+  const uploadedPortraits = p.dramaUploadedPortraits ?? (p.id === "heir-gate"
+    ? [
+        { name: "linwan.webp", url: "/assets/drama/remake/characters/linwan.webp" },
+        { name: "xiulan.webp", url: "/assets/drama/remake/characters/xiulan.webp" },
+        { name: "jiancheng.webp", url: "/assets/drama/remake/characters/jiancheng.webp" },
+        { name: "fangqin.webp", url: "/assets/drama/remake/characters/fangqin.webp" },
+        { name: "zhou.webp", url: "/assets/drama/remake/characters/zhou.webp" },
+      ]
+    : []);
+  const uploadedVideos = p.dramaUploadedVideos ?? (p.id === "heir-gate"
+    ? [
+        { name: "豪门认亲_中文原片_无字幕干净轨.mp4", size: "9.0 MB", url: "/assets/drama/remake/films/cn-clean.mp4", isClean: true },
+        { name: "豪门认亲_中文原片_字幕版.mp4", size: "9.0 MB", url: "/assets/drama/remake/films/cn.mp4", isClean: false },
+      ]
+    : []);
+  const totalAssetsCount = p.sources.length + uploadedPortraits.length + uploadedVideos.length;
+
   const tiles = [
-    statTile("zb-tone-info", "已解析素材", String(p.sources.length), cuesCount ? `${cuesCount} 句字幕台词` : "等待导入台词"),
+    statTile("zb-tone-info", "已解析素材", String(totalAssetsCount), `${p.sources.length} 文稿${uploadedPortraits.length ? ` · ${uploadedPortraits.length} 证件照` : ""}${uploadedVideos.length ? ` · ${uploadedVideos.length} 视频` : ""}`),
     statTile(pendingFacts ? "zb-tone-warn" : "zb-tone-ok", "待确认设定", String(pendingFacts), pendingFacts ? `已确认 ${confirmed}/${p.facts.length}` : "已全部确认"),
     statTile(openRisks ? "zb-tone-danger" : aiRiskTotal ? "zb-tone-info" : "zb-tone-ok", "复核标记", String(aiRiskTotal),
       openRisks ? `${openRisks} 处待处理` : aiRiskTotal ? "已处理现有标记" : "暂无标记"),
@@ -219,10 +305,6 @@ export function renderMaterialsStep(p: ProjectData): string {
         <div class="grid grid-cols-3 gap-2.5 sm:gap-3">${tiles.join("")}</div>
         ${!p.isDemo ? `<p class="text-xs text-muted-foreground" data-drama-privacy>${p.browserOnly ? "仅保存在此浏览器，请及时导出备份" : "已启用工作台后端同步"} · ${automaticDramaAnalysis(p.id) ? "已允许自动分析，刷新后关闭" : "自动分析已关闭，可手动调用 AI 或检索知乎"}</p>` : ""}
         ${guide}
-        ${!p.isDemo&&cuesCount&&store.getTargetLang(p)==="en"?`<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
-          <span class="text-sm"><strong>先试改一场戏</strong>　用自己的台词试读，比较英文稿，再做宣发海报。</span>
-          <button type="button" data-cut-upload="${escapeHtml(p.id)}" class="btn" data-variant="primary" data-size="sm">改戏试映室 ${icon("arrowRight","size-4")}</button>
-        </div>`:""}
       </div>
 
       ${conflictCard(p)}
@@ -231,7 +313,7 @@ export function renderMaterialsStep(p: ProjectData): string {
           <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
             <div class="flex items-center gap-2">
               <h2 class="text-sm font-bold text-foreground whitespace-nowrap">原始素材</h2>
-              <span class="zb-chip zb-tone-info">${p.sources.length} 份</span>
+              <span class="zb-chip zb-tone-info">共 ${totalAssetsCount} 项</span>
             </div>
             <label class="btn cursor-pointer whitespace-nowrap" data-variant="outline" data-size="xs">
               ${icon("plus", "size-3")}
@@ -239,7 +321,7 @@ export function renderMaterialsStep(p: ProjectData): string {
               <input
                 type="file"
                 multiple
-                accept=".srt,.md,.txt,.csv"
+                accept=".zip,.srt,.md,.txt,.csv"
                 class="sr-only"
                 onchange="window.zbAppendProjectFiles?.('${p.id}', this)"
               />
@@ -249,20 +331,84 @@ export function renderMaterialsStep(p: ProjectData): string {
             ${p.sources
               .map(
                 (s) => `
-              <div class="flex items-center gap-3 p-3.5">
-                <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--navy)] font-mono text-[10px] font-bold text-white dark:bg-secondary dark:text-secondary-foreground">
-                  ${escapeHtml(s.type)}
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="truncate text-[13px] font-semibold text-foreground" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>
-                  <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span class="font-mono">${escapeHtml(s.size)}</span>
-                    <span class="zb-chip zb-tone-ok">已解析</span>
+              <details class="group">
+                <summary class="flex cursor-pointer list-none items-center gap-3 p-3.5 transition-colors hover:bg-muted/30">
+                  <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--navy)] font-mono text-[10px] font-bold uppercase text-white dark:bg-secondary dark:text-secondary-foreground">
+                    ${escapeHtml(s.type)}
                   </div>
-                </div>
-              </div>`
+                  <div class="min-w-0 flex-1">
+                    <div class="truncate text-[13px] font-semibold text-foreground" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>
+                    <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <span class="font-mono">${escapeHtml(s.size)}</span>
+                      <span class="zb-chip zb-tone-ok">已解析</span>
+                      <span class="text-[10px] text-primary/80 group-open:hidden">点开预览</span>
+                    </div>
+                  </div>
+                </summary>
+                <pre class="max-h-48 overflow-auto border-t border-border/60 bg-muted/25 px-3.5 py-2.5 text-[11px] leading-relaxed whitespace-pre-wrap text-foreground/85">${escapeHtml((s.content ?? "").slice(0, 1600))}${(s.content ?? "").length > 1600 ? "\n…（完整内容请下载素材包查看）" : ""}</pre>
+              </details>`
               )
               .join("")}
+            ${
+              uploadedPortraits.length > 0
+                ? `<div class="p-3.5 space-y-2 bg-muted/15">
+                    <div class="flex items-center justify-between gap-2 text-[11px]">
+                      <span class="font-semibold text-foreground">角色证件照</span>
+                      <span class="font-mono text-muted-foreground">${uploadedPortraits.length} 张 · 已绑定角色卡</span>
+                    </div>
+                    <div class="grid grid-cols-5 gap-1.5">
+                      ${uploadedPortraits
+                        .map(
+                          (img) => `<figure class="space-y-0.5 text-center" title="${escapeHtml(img.name)}">
+                          <img src="${escapeHtml(img.url)}" alt="${escapeHtml(img.name)}" loading="lazy" class="aspect-[3/4] w-full rounded-md border border-border object-cover object-top bg-muted" />
+                          <figcaption class="truncate font-mono text-[9.5px] text-muted-foreground">${escapeHtml(img.name.replace(/\.[^.]+$/, ""))}</figcaption>
+                        </figure>`
+                        )
+                        .join("")}
+                    </div>
+                  </div>`
+                : ""
+            }
+            ${
+              uploadedVideos.length > 0
+                ? `<div class="p-3.5 space-y-2 bg-muted/10">
+                    <div class="flex items-center justify-between gap-2 text-[11px]">
+                      <span class="font-semibold text-foreground">原片视频轨</span>
+                      <span class="font-mono text-muted-foreground">${uploadedVideos.length} 条</span>
+                    </div>
+                    <div class="space-y-1.5">
+                      ${uploadedVideos
+                        .map(
+                          (v) => `<div class="flex items-center gap-2.5 rounded-lg border border-border/70 bg-card/90 px-2.5 py-2">
+                          <div class="flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--navy)] font-mono text-[9.5px] font-bold text-white">MP4</div>
+                          <div class="min-w-0 flex-1">
+                            <div class="truncate text-[11.5px] font-semibold text-foreground" title="${escapeHtml(v.name)}">${escapeHtml(v.name)}</div>
+                            <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+                              ${v.size ? `<span class="font-mono">${escapeHtml(v.size)}</span>` : ""}
+                              ${v.isClean ? `<span class="zb-chip zb-tone-ok text-[9.5px]">当前放映轨</span>` : `<span class="zb-chip zb-tone-neutral text-[9.5px]">原片参考</span>`}
+                            </div>
+                          </div>
+                        </div>`
+                        )
+                        .join("")}
+                    </div>
+                  </div>`
+                : ""
+            }
+            ${
+              p.id === "heir-gate"
+                ? `<div class="bg-[var(--info-soft)]/55 p-3.5 space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-semibold text-foreground">导出原始素材包</span>
+                      <span class="font-mono text-[10.5px] text-muted-foreground">SRT · 大纲 · 证件照</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                      <a download="豪门认亲_别动我保洁养母_中文原始素材包.zip" href="/assets/drama/remake/heir-gate-source-pack.zip" class="btn flex-1 justify-center whitespace-nowrap" data-variant="outline" data-size="xs">${icon("download", "size-3.5")}<span>下载文稿与证件照 (.zip)</span></a>
+                      <a download="豪门认亲_中文原片.mp4" href="/assets/drama/remake/films/cn-clean.mp4" class="btn whitespace-nowrap" data-variant="outline" data-size="xs">原片 MP4</a>
+                    </div>
+                  </div>`
+                : ""
+            }
           </div>
         </aside>
 
@@ -362,25 +508,30 @@ ${devErrorHtml}
                     hx-post="/hx/workbench/${p.id}/facts/${f.id}/update"
                     hx-target="#main-view"
                     hx-swap="innerHTML show:none"
-                    class="hidden space-y-2.5 rounded-xl border border-primary/35 bg-[var(--info-soft)]/45 p-3"
+                    class="hidden space-y-2.5 rounded-xl border border-primary/35 bg-[var(--info-soft)]/45 p-3.5"
                   >
-                    <div class="grid gap-2 sm:grid-cols-12">
-                      <input
-                        name="label"
-                        type="text"
-                        required
-                        value="${escapeHtml(f.label)}"
-                        placeholder="项名称"
-                        class="input sm:col-span-4 text-sm"
-                      />
-                      <input
-                        name="value"
-                        type="text"
-                        required
-                        value="${escapeHtml(f.value)}"
-                        placeholder="矫正后的事实或设定内容"
-                        class="input sm:col-span-8 text-sm"
-                      />
+                    <div class="space-y-2">
+                      <label class="block space-y-1">
+                        <span class="text-[11px] font-medium text-muted-foreground">设定项名称</span>
+                        <input
+                          name="label"
+                          type="text"
+                          required
+                          value="${escapeHtml(f.label)}"
+                          placeholder="项名称"
+                          class="input h-8 w-full text-sm font-semibold"
+                        />
+                      </label>
+                      <label class="block space-y-1">
+                        <span class="text-[11px] font-medium text-muted-foreground">事实与设定正文（完整多行编辑）</span>
+                        <textarea
+                          name="value"
+                          rows="3"
+                          required
+                          placeholder="矫正后的事实或设定内容"
+                          class="textarea min-h-[4.5rem] w-full resize-y text-[13px] leading-relaxed"
+                        >${escapeHtml(f.value)}</textarea>
+                      </label>
                     </div>
                     <div class="flex items-center justify-end gap-2">
                       <button
@@ -638,8 +789,13 @@ export function renderInsightsStep(p: ProjectData): string {
     .filter((idx) => dramaCues.some((c) => c.index === idx))
     .sort((a, b) => a - b);
 
-  const hasMultiEpReset = auditIssues.some((i) => i.type.includes("归零") || i.summary.includes("多集"));
-  const hasShortCue = auditIssues.some((i) => i.type.includes("过短") || i.summary.includes("短轴"));
+  const hasMultiEpReset = auditIssues.some(
+    (i) => i.summary.includes("归零") || i.summary.includes("多文件") || i.summary.includes("多集")
+  );
+  const hasShortCue = auditIssues.some(
+    (i) => i.type === "时长异常" || i.summary.includes("< 0.8s") || i.summary.includes("过短") || i.summary.includes("短轴")
+  );
+  const cpsIssuesCount = auditIssues.filter((i) => i.type === "读速过快").length;
   const firstOverlapFix = fixPlanOverlaps[0];
   const firstShortFix = fixPlanAll.find((f) => f.actionLabel.includes("拉长") || f.actionLabel.includes("补齐"));
   const cueA = firstOverlapFix
@@ -729,7 +885,7 @@ export function renderInsightsStep(p: ProjectData): string {
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-semibold text-foreground">文件与时间戳前置体检</span>
               <span class="badge" data-variant="${auditIssues.length === 0 ? "secondary" : "destructive"}">
-                ${auditIssues.length === 0 ? `已实测 ${dramaCues.length} 条时间戳 · 0 处待处理` : `实测检出 ${auditIssues.length} 处时间戳异常`}
+                ${auditIssues.length === 0 ? `已实测 ${dramaCues.length} 条时间戳 · 0 处待处理` : `实测检出 ${auditIssues.length} 处异常${cpsIssuesCount > 0 ? `（含 ${cpsIssuesCount} 处读速 > 22 CPS）` : ""}`}
               </span>
               ${ignoredCount > 0 ? `<span class="badge" data-variant="outline">已忽略 ${ignoredCount} 处</span>` : ""}
               ${Object.keys(rowHistory).length > 0 ? `<span class="badge" data-variant="outline">已校准 ${Object.keys(rowHistory).length} 条</span>` : ""}
@@ -807,6 +963,7 @@ export function renderInsightsStep(p: ProjectData): string {
                       .map((iss) => {
                         const targetIdx = iss.cueIndexes[0];
                         const targetCue = dramaCues.find((c) => c.index === targetIdx);
+                        const isCps = iss.type === "读速过快";
                         const fixAction = iss.type === "时长异常" ? "planB" : "planA";
                         const fixLabel = iss.type === "时长异常" ? "补足时长（方案 B）" : "修复冲突（方案 A）";
                         return `
@@ -819,7 +976,7 @@ export function renderInsightsStep(p: ProjectData): string {
                           <span class="block text-[11px] text-muted-foreground">${escapeHtml(iss.detail)}</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                          ${targetCue ? `<button
+                          ${targetCue && !isCps ? `<button
                             type="button"
                             hx-post="/hx/workbench/${p.id}/timeline/cue/${targetCue.index}?action=${fixAction}"
                             hx-target="#main-view"
@@ -837,7 +994,7 @@ export function renderInsightsStep(p: ProjectData): string {
                             data-variant="outline"
                             data-size="xs"
                           >忽略此条</button>
-                          ${targetCue ? `<button
+                          ${targetCue && !isCps ? `<button
                             type="button"
                             hx-post="/hx/workbench/${p.id}/drama/${targetCue.id}/delete?step=insights"
                             hx-confirm="确认永久删除第 #${String(targetCue.index).padStart(2, "0")} 条字幕「${escapeHtml(targetCue.zh.slice(0, 18))}」吗？删除后将同步重排全集编号与放映厅预览。"
@@ -1010,8 +1167,8 @@ export function renderInsightsStep(p: ProjectData): string {
             <span class="text-[11px] text-muted-foreground">展开编辑角色 ${langMeta.short} 译名、性格、形象与口吻</span>
           </summary>
           <div class="border-t border-border p-4 space-y-2.5">
-            <p class="text-[11px] text-muted-foreground">此处与第 01 步角色设定双向同步；修改性格、形象或固定译名后，离线工作台各步骤将保持完全一致。</p>
-            <div class="divide-y divide-border rounded-lg border border-border overflow-hidden">
+            <p class="text-[11px] text-muted-foreground">此处与第 01 步角色设定双向同步；修改性格、形象或固定译名后，工作台各步骤将保持完全一致。</p>
+            <div class="divide-y divide-border rounded-xl border border-border overflow-hidden">
               ${characters
                 .map(
                   (ch) => `
@@ -1019,22 +1176,59 @@ export function renderInsightsStep(p: ProjectData): string {
                   hx-post="/hx/workbench/${p.id}/characters/save?step=insights"
                   hx-target="#main-view"
                   hx-swap="innerHTML show:none"
-                  class="p-3 space-y-2 bg-card text-xs"
+                  class="p-3.5 space-y-2.5 bg-card text-xs"
                 >
                   <input type="hidden" name="speaker" value="${escapeHtml(ch.speaker)}" />
-                  <div class="grid gap-2 sm:grid-cols-12 items-center">
-                    <div class="sm:col-span-3 flex items-center gap-1.5 min-w-0">
-                      <span class="font-semibold text-foreground truncate">${escapeHtml(ch.speaker)}</span>
-                      <span class="text-[10px] text-muted-foreground shrink-0">${ch.lineCount}句</span>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      ${
+                        ch.avatarUrl
+                          ? `<img src="${escapeHtml(ch.avatarUrl)}" alt="${escapeHtml(ch.speaker)}" class="h-10 w-8 shrink-0 rounded-md border border-border object-cover object-top" />`
+                          : ""
+                      }
+                      ${
+                        ch.avatarUrlUs
+                          ? `<img src="${escapeHtml(ch.avatarUrlUs)}" alt="${escapeHtml(ch.targetName)}" class="h-10 w-8 shrink-0 rounded-md border border-primary/35 object-cover object-top" />`
+                          : ""
+                      }
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span class="text-[13px] font-bold text-foreground">${escapeHtml(ch.speaker)}</span>
+                          <span class="text-[10.5px] text-muted-foreground">${ch.lineCount} 句</span>
+                        </div>
+                        <p class="text-[11px] text-muted-foreground truncate max-w-[26rem]">${escapeHtml(ch.roleIdentity || "核心剧情角色")}</p>
+                      </div>
                     </div>
-                    <input name="targetName" type="text" value="${escapeHtml(ch.targetName)}" placeholder="${langMeta.short}固定译名" class="input h-7 sm:col-span-3 text-xs" />
-                    <input name="voiceStyle" type="text" value="${escapeHtml(ch.voiceStyle)}" placeholder="角色口吻" class="input h-7 sm:col-span-4 text-xs" />
-                    <button type="submit" class="btn sm:col-span-2 justify-center" data-variant="outline" data-size="xs">保存同步</button>
+                    <div class="flex items-center gap-2">
+                      <label class="flex items-center gap-1.5">
+                        <span class="text-[10.5px] text-muted-foreground whitespace-nowrap">${langMeta.short}译名</span>
+                        <input name="targetName" type="text" value="${escapeHtml(ch.targetName)}" placeholder="${langMeta.short}固定译名" class="input h-7 w-32 text-xs font-mono" />
+                      </label>
+                      <button type="submit" class="btn h-7 whitespace-nowrap" data-variant="primary" data-size="xs">保存同步</button>
+                    </div>
                   </div>
-                  <div class="grid gap-2 sm:grid-cols-2">
-                    <input name="personality" type="text" value="${escapeHtml(ch.personality ?? "")}" placeholder="性格设定" class="input h-7 text-xs" />
-                    <input name="appearance" type="text" value="${escapeHtml(ch.appearance ?? "")}" placeholder="形象造型" class="input h-7 text-xs" />
+                  <div class="grid gap-2.5 sm:grid-cols-2">
+                    <label class="block space-y-1">
+                      <span class="text-[10.5px] font-medium text-muted-foreground">性格设定</span>
+                      <textarea name="personality" rows="2" placeholder="性格设定" class="textarea min-h-[2.9rem] w-full resize-y text-xs leading-relaxed">${escapeHtml(ch.personality ?? "")}</textarea>
+                    </label>
+                    <label class="block space-y-1">
+                      <span class="text-[10.5px] font-medium text-muted-foreground">形象与造型</span>
+                      <textarea name="appearance" rows="2" placeholder="形象造型" class="textarea min-h-[2.9rem] w-full resize-y text-xs leading-relaxed">${escapeHtml(ch.appearance ?? "")}</textarea>
+                    </label>
                   </div>
+                  <label class="block space-y-1">
+                    <span class="text-[10.5px] font-medium text-muted-foreground">台词口吻</span>
+                    <textarea name="voiceStyle" rows="2" placeholder="角色口吻" class="textarea min-h-[2.6rem] w-full resize-y text-xs leading-relaxed">${escapeHtml(ch.voiceStyle)}</textarea>
+                  </label>
+                  ${
+                    ch.enAppearance || ch.enPersonality
+                      ? `<div class="rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                          <span class="font-semibold text-foreground/85">英文翻拍版同步设定（${escapeHtml(ch.targetName)}）：</span>
+                          ${escapeHtml([ch.enPersonality, ch.enAppearance].filter(Boolean).join("｜"))}
+                        </div>`
+                      : ""
+                  }
                 </form>`
                 )
                 .join("")}
@@ -1046,6 +1240,183 @@ export function renderInsightsStep(p: ProjectData): string {
       }
 
       ${renderRiskScanBar(p)}
+
+      ${(() => {
+        if (!isDrama) return "";
+        const leadChecks = p.zhihuLeadChecks ?? {};
+        const leads =
+          p.id === GATE
+            ? gateLeads.map((lead, idx) => ({
+                key: `gate-lead-${idx + 1}`,
+                title: lead.title,
+                url: lead.url,
+                cues: [...lead.lines],
+                ask: lead.ask,
+                defaultExcerpt:
+                  idx === 0
+                    ? "欧美平台短剧（如 ReelShort）中，物理空间排斥与取景框位置（谁拿相机、谁被赶出正门）比抽象客套更具戏剧冲击，动作与台词必须同步成对呼应。"
+                    : idx === 1
+                      ? "短剧「爽感」的核心是前文屈辱原词在反转高潮的精确复述（如 back door → front door），若压缩字数时删去核心锚点词会导致后文反转断链。"
+                      : "面向美国都市受众时，中式家族姓氏门槛（如「姓林资格」）压迫感偏弱，可按翻拍深度在保留姓氏或转为清晰二选一/阶层对照之间权衡。",
+              }))
+            : Array.from(
+                new Map(
+                  p.insights
+                    .filter((ins) => Boolean(postUrl(ins.zhihuUrl)))
+                    .map((ins, idx) => [
+                      postUrl(ins.zhihuUrl),
+                      {
+                        key: `lead-${idx + 1}`,
+                        title: ins.zhihuTitle || ins.zhihuCite || `知乎讨论：${ins.term}`,
+                        url: postUrl(ins.zhihuUrl),
+                        cues: dramaCues
+                          .filter((c) => (ins.sourceQuote ? c.zh === ins.sourceQuote : c.zh.includes(ins.term)))
+                          .map((c) => c.index),
+                        ask: `核对该原帖观点是否适用于本剧「${ins.term}」语境，并记录采纳或反对理由。`,
+                        defaultExcerpt: ins.zhihuExcerpt || ins.reason || "",
+                      },
+                    ])
+                ).values()
+              );
+        if (!leads.length) return "";
+        const uniqueCueSet = new Set(leads.flatMap((l) => l.cues));
+        const checkedCount = leads.filter((l) => Boolean(leadChecks[l.key])).length;
+        const stanceMeta: Record<"support" | "against" | "conditional", { label: string; tone: string }> = {
+          support: { label: "支持采纳", tone: "zb-tone-ok" },
+          conditional: { label: "附条件采纳", tone: "zb-tone-info" },
+          against: { label: "反对 / 不采纳", tone: "zb-tone-warn" },
+        };
+        return `
+        <!-- Step 02 Interactive Zhihu Source-Post Lead Verification (3 posts -> 8 cues) -->
+        <section class="surface-card rounded-2xl p-4 sm:p-5 space-y-3.5" data-zhihu-leads-section>
+          <div class="flex flex-wrap items-start justify-between gap-2.5">
+            <div class="space-y-0.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-sm font-bold text-foreground">知乎原帖线索核对（${leads.length} 篇原帖 → ${uniqueCueSet.size} 句台词）</h2>
+                <span class="zb-chip ${checkedCount > 0 ? "zb-tone-ok" : "zb-tone-info"}">已核对 <span class="zb-num">${checkedCount}/${leads.length}</span> 篇</span>
+              </div>
+              <p class="text-[11px] text-muted-foreground">展开原帖线索摘录，判断其对本剧台词的适用立场（支持 / 反对 / 附条件采纳）并写明结论；保存后实时同步顶栏「已核对」计数与第 04 步依据。</p>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            ${leads
+              .map((lead, idx) => {
+                const saved = leadChecks[lead.key];
+                const curStance = saved?.stance ?? "support";
+                const cueSnippets = lead.cues
+                  .map((num) => {
+                    const hit = dramaCues.find((c) => c.index === num);
+                    return hit ? `#${String(num).padStart(2, "0")} ${hit.zh.slice(0, 14)}` : `#${String(num).padStart(2, "0")}`;
+                  })
+                  .join(" ｜ ");
+                return `
+              <details data-drawer-id="zhihu-lead-${idx + 1}" class="rounded-xl border ${saved ? "border-emerald-500/40 bg-emerald-500/5" : "border-border bg-card"} overflow-hidden" ${idx === 0 && !saved ? "open" : ""}>
+                <summary class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3 cursor-pointer select-none hover:bg-muted/25 list-none">
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="zb-ev-zhihu-mark" aria-hidden="true">知</span>
+                      <span class="text-xs font-bold text-foreground">${escapeHtml(lead.title)}</span>
+                      ${
+                        saved
+                          ? `<span class="zb-chip ${stanceMeta[saved.stance].tone} text-[10px]">${icon("check", "size-3")}已核对 · ${stanceMeta[saved.stance].label}</span>`
+                          : `<span class="zb-chip zb-tone-neutral text-[10px]">待核对</span>`
+                      }
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1 text-[10.5px] text-muted-foreground">
+                      <span class="font-medium text-foreground/80">关联台词：</span>
+                      ${lead.cues.map((n) => `<span class="rounded bg-primary/10 px-1.5 py-0.5 font-mono font-semibold text-primary">#${String(n).padStart(2, "0")}</span>`).join("")}
+                      <span class="truncate max-w-full opacity-80">${escapeHtml(cueSnippets)}</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <a href="${escapeHtml(lead.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[11px] font-semibold text-primary hover:underline whitespace-nowrap">查看原帖 ↗</a>
+                    <span class="text-[11px] text-muted-foreground">展开核对</span>
+                  </div>
+                </summary>
+
+                <form
+                  hx-post="/hx/workbench/${p.id}/zhihu-leads/save"
+                  hx-target="#main-view"
+                  hx-swap="innerHTML show:none"
+                  class="border-t border-border/80 bg-muted/15 p-3.5 space-y-3 text-xs"
+                >
+                  <input type="hidden" name="leadKey" value="${escapeHtml(lead.key)}" />
+                  <input type="hidden" name="url" value="${escapeHtml(lead.url)}" />
+                  <input type="hidden" name="title" value="${escapeHtml(lead.title)}" />
+                  <input type="hidden" name="cues" value="${lead.cues.join(",")}" />
+
+                  <div class="rounded-lg border border-primary/20 bg-card px-3 py-2 space-y-1">
+                    <div class="text-[11px] font-semibold text-primary">核对要点</div>
+                    <p class="text-[11.5px] text-foreground/90 leading-relaxed">${escapeHtml(lead.ask)}</p>
+                  </div>
+
+                  <label class="block space-y-1">
+                    <span class="text-[11px] font-medium text-muted-foreground">原帖线索摘录（可按实际阅读补充或修订）</span>
+                    <textarea name="excerpt" rows="2" required class="textarea w-full bg-card text-xs leading-relaxed">${escapeHtml(saved?.excerpt || lead.defaultExcerpt)}</textarea>
+                  </label>
+
+                  <div class="space-y-1.5">
+                    <span class="block text-[11px] font-medium text-muted-foreground">编辑立场判断</span>
+                    <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="原帖核对立场">
+                      ${([
+                        ["support", "支持采纳"],
+                        ["conditional", "附条件采纳"],
+                        ["against", "反对 / 不采纳"],
+                      ] as const)
+                        .map(
+                          ([val, label]) => `
+                        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
+                          curStance === val ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-foreground hover:bg-muted/40"
+                        }">
+                          <input type="radio" name="stance" value="${val}" ${curStance === val ? "checked" : ""} class="accent-primary" />
+                          <span>${label}</span>
+                        </label>`
+                        )
+                        .join("")}
+                    </div>
+                  </div>
+
+                  <label class="block space-y-1">
+                    <span class="text-[11px] font-medium text-muted-foreground">核对结论与改稿指引</span>
+                    <input
+                      type="text"
+                      name="note"
+                      value="${escapeHtml(saved?.note || "")}"
+                      placeholder="例如：采纳动作呼应思路，#23 必须保留 back door 以衔接 #37/#38 反击"
+                      class="input w-full bg-card text-xs"
+                    />
+                  </label>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span class="text-[10.5px] text-muted-foreground">${saved ? `上次核对：${escapeHtml(saved.checkedAt)}` : "提交后将计入顶栏知乎核对闭环"}</span>
+                    <div class="flex items-center gap-1.5">
+                      ${
+                        saved
+                          ? `<button
+                              type="button"
+                              hx-post="/hx/workbench/${p.id}/zhihu-leads/remove?leadKey=${encodeURIComponent(lead.key)}"
+                              hx-target="#main-view"
+                              hx-swap="innerHTML show:none"
+                              class="btn"
+                              data-variant="ghost"
+                              data-size="xs"
+                            >撤回核对</button>`
+                          : ""
+                      }
+                      <button type="submit" class="btn" data-variant="primary" data-size="xs">
+                        ${icon("check", "size-3")}
+                        <span>${saved ? "更新核对结论" : "记录核对结论"}</span>
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </details>`;
+              })
+              .join("")}
+          </div>
+        </section>`;
+      })()}
 
       <header class="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div class="flex flex-wrap items-center gap-2">
@@ -1543,7 +1914,6 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
   const width = (n: number) => (total ? ((n / total) * 100).toFixed(2) + "%" : "0%");
   const marketInfo = MARKET_META[p.market];
   const platInfo = PLATFORM_META[p.platform ?? "general"];
-  const activeList = reviewTab === "adlaw" ? lawList : culList;
 
   let guide = `<div class="zb-guide zb-tone-ok">${icon("check", "mt-0.5 size-4 shrink-0")}<span><strong>已处理当前排查项</strong>：点击底部「下一步」，进入场景改编，复核上下文与镜头。</span></div>`;
   if (blockers) {
@@ -1609,13 +1979,41 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
             </a>
           </div>
 
+          ${(() => {
+            const isPassCard = /^(law|cul)-pass/.test(f.id);
+            const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]+/g, "").trim();
+            const localizedOpts = f.options.map((opt) => ({
+              opt,
+              preview: opt.preview ? localizeCompliancePreview(opt.id, opt.preview, lang) : "",
+            }));
+            const distinctPreviews = new Set(localizedOpts.map((x) => norm(x.preview || x.opt.label)));
+            const hasDistinctChoices = !isPassCard && localizedOpts.length >= 2 && distinctPreviews.size >= 2;
+
+            if (!hasDistinctChoices) {
+              const activeOpt = localizedOpts.find((x) => x.opt.id === f.selectedOption) ?? localizedOpts[0];
+              return `
           <div class="zb-ev-step is-fix">
-            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>${example ? "词库示例 · 仅记录处理方向，不替换整句" : "选择处理方案（支持随时切换，字幕与预览实时更新）"}（${escapeHtml(langMeta.short)}）</span></div>
-            <div class="mt-1.5 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
-              ${f.options
-                .map((opt) => {
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>排查结论</span></div>
+            <p class="mt-1 flex items-center gap-1.5 text-xs font-medium text-[var(--ok-ink)]">
+              ${icon("check", "size-3.5 shrink-0")}
+              <span>${isPassCard ? "未检出需处理的违规或限流问题，无需选择改写方案，可直接进入下一步。" : `当前方案已就绪，无需重复选择${activeOpt?.preview ? `（${escapeHtml(activeOpt.preview)}）` : ""}。`}</span>
+            </p>
+          </div>`;
+            }
+
+            const literalHint = (idx: number, label: string) => {
+              if (label.includes("直译") || label.includes("保留")) return `<span class="zb-chip zb-tone-warn text-[10px]">直译 / 原版</span>`;
+              if (label.includes("推荐") || idx === 1) return `<span class="zb-chip zb-tone-ok text-[10px]">改写推荐</span>`;
+              return `<span class="zb-chip zb-tone-info text-[10px]">可选改写</span>`;
+            };
+
+            return `
+          <div class="zb-ev-step is-fix">
+            <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>${example ? "词库示例 · 仅记录处理方向，不替换整句" : "直译 vs 改写对照（点击切换，右侧放映厅字幕与第 04 步实时联动）"}（${escapeHtml(langMeta.short)}）</span></div>
+            <div class="mt-1.5 grid gap-2.5" role="group" aria-label="处理方案">
+              ${localizedOpts
+                .map(({ opt, preview: localizedPreview }, optIdx) => {
                   const on = f.selectedOption === opt.id;
-                  const localizedPreview = opt.preview ? localizeCompliancePreview(opt.id, opt.preview, lang) : "";
                   return `
                   <button
                     type="button"
@@ -1626,15 +2024,19 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
                     class="zb-option"
                   >
                     <span aria-hidden="true" class="zb-radio"></span>
-                    <span class="min-w-0 flex-1 break-words">
-                      <span class="block text-sm font-semibold text-foreground">${escapeHtml(opt.label)}</span>
-                      ${localizedPreview ? `<span ${isRtl ? 'dir="rtl"' : ""} class="mt-1 block text-xs leading-relaxed text-muted-foreground ${isRtl ? "text-right" : ""}">${escapeHtml(localizedPreview)}</span>` : ""}
+                    <span class="min-w-0 flex-1 break-words space-y-1">
+                      <span class="flex flex-wrap items-center gap-1.5">
+                        ${literalHint(optIdx, opt.label)}
+                        <span class="text-sm font-semibold text-foreground">${escapeHtml(opt.label)}</span>
+                      </span>
+                      ${localizedPreview ? `<span ${isRtl ? 'dir="rtl"' : ""} class="block rounded-md border border-border/60 bg-muted/30 px-2.5 py-1.5 font-mono text-xs leading-relaxed text-foreground ${isRtl ? "text-right" : ""}">${escapeHtml(localizedPreview)}</span>` : ""}
                     </span>
                   </button>`;
                 })
                 .join("")}
             </div>
-          </div>
+          </div>`;
+          })()}
         </div>
       </article>`;
   };
@@ -1694,7 +2096,7 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
       </details>
 
       <div id="review-tabs-anchor" class="flex flex-wrap items-center justify-between gap-2.5">
-        <div role="group" aria-label="排查类别" class="zb-seg-group">
+        <div role="group" aria-label="排查类别" class="zb-seg-group @4xl:hidden">
           <button
             type="button"
             hx-get="/hx/workbench/${p.id}/review?tab=adlaw"
@@ -1710,7 +2112,12 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
             hx-swap="innerHTML"
             aria-pressed="${reviewTab === "customs"}"
             class="zb-seg-tab"
-          >当地礼节习俗排查 (${culList.length})${openCul ? `<span aria-hidden="true" class="size-1.5 rounded-full bg-[var(--warn)]"></span>` : ""}</button>
+          >文化误读与礼节 (${culList.length})${openCul ? `<span aria-hidden="true" class="size-1.5 rounded-full bg-[var(--warn)]"></span>` : ""}</button>
+        </div>
+
+        <div class="hidden @4xl:flex items-center gap-2 text-xs text-muted-foreground">
+          <span class="zb-chip zb-tone-info">双栏同屏对照</span>
+          <span>左栏目标市场法规与平台红线 · 右栏文化误读排查（直译 vs 改写实时联动放映厅）</span>
         </div>
 
         <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
@@ -1744,9 +2151,35 @@ export function renderReviewStep(p: ProjectData, reviewTab: ReviewTab = "adlaw")
         </div>
       </div>
 
-      <div class="space-y-3.5">
-        ${activeList.map((f) => renderFindingCard(f, reviewTab === "adlaw" ? "adlaw" : "customs")).join("") ||
-          `<p class="surface-card flex items-center gap-2 rounded-2xl p-5 text-sm text-muted-foreground">${icon("check", "size-4 text-[var(--ok)]")}当前剧集内容未命中此类排查规则。</p>`}
+      <!-- Dual-Column Split Layout on Desktop (Left: Ad Law & Platform Redlines | Right: Cultural Misreading Literal vs Rewrite) -->
+      <div class="grid gap-4 @4xl:grid-cols-2 items-start" data-review-dual-columns>
+        <div class="space-y-3 ${reviewTab === "adlaw" ? "" : "max-@4xl:hidden"}" data-review-col="adlaw">
+          <header class="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/35 px-3.5 py-2.5">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-primary">${icon("shield", "size-4")}</span>
+              <h2 class="text-xs font-bold text-foreground truncate">目标市场法规与平台红线扫描</h2>
+            </div>
+            <span class="zb-chip ${openLaw ? "zb-tone-warn" : "zb-tone-ok"} text-[11px] shrink-0">${openLaw ? `${openLaw} 待处理` : `${lawList.length} 项已通过`}</span>
+          </header>
+          <div class="space-y-3.5">
+            ${lawList.map((f) => renderFindingCard(f, "adlaw")).join("") ||
+              `<p class="surface-card flex items-center gap-2 rounded-2xl p-5 text-sm text-muted-foreground">${icon("check", "size-4 text-[var(--ok)]")}当前剧集内容未命中目标市场法规或平台红线。</p>`}
+          </div>
+        </div>
+
+        <div class="space-y-3 ${reviewTab === "customs" ? "" : "max-@4xl:hidden"}" data-review-col="customs">
+          <header class="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-secondary/35 px-3.5 py-2.5">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-primary">${icon("globe", "size-4")}</span>
+              <h2 class="text-xs font-bold text-foreground truncate">文化误读排查（直译 vs 改写对照）</h2>
+            </div>
+            <span class="zb-chip ${openCul ? "zb-tone-warn" : "zb-tone-ok"} text-[11px] shrink-0">${openCul ? `${openCul} 待处理` : `${culList.length} 项已选定`}</span>
+          </header>
+          <div class="space-y-3.5">
+            ${culList.map((f) => renderFindingCard(f, "customs")).join("") ||
+              `<p class="surface-card flex items-center gap-2 rounded-2xl p-5 text-sm text-muted-foreground">${icon("check", "size-4 text-[var(--ok)]")}当前剧集内容未检出待处理的文化误读项。</p>`}
+          </div>
+        </div>
       </div>
 
       <ul aria-label="五维礼节状态" class="zb-header bottom-3 z-10 grid grid-cols-2 gap-1.5 rounded-2xl border border-border p-1.5 text-xs @2xl:grid-cols-5 lg:sticky">

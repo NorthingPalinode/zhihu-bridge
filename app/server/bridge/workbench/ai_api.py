@@ -175,6 +175,14 @@ def register_ai_api(app: FastAPI) -> None:
     # ---------------- AI 引擎 + 知乎连通性检测 ----------------
     @app.post("/api/ai/config/test")
     async def test_ai_config(body: ConfigTestBody):
+        if deps.is_offline():
+            return {
+                "ok": True,
+                "mode": "offline",
+                "siliconflow": {"ok": True, "skipped": True, "detail": "离线模式已拦截"},
+                "zhihu": {"ok": True, "skipped": True, "detail": "离线模式已拦截"},
+                "supportedImageModels": [{"id": mid, "label": label} for mid, label in SUPPORTED_IMAGE_MODELS],
+            }
         sf_client = deps.siliconflow.with_key(body.apiKey) if body.apiKey.strip() else deps.siliconflow
         sf_result: dict[str, Any]
         if sf_client.enabled:
@@ -214,6 +222,12 @@ def register_ai_api(app: FastAPI) -> None:
     # ---------------- AI 引擎文本对话代理 ----------------
     @app.post("/api/ai/chat")
     async def ai_chat(body: AiChatBody):
+        if deps.is_offline():
+            msg = "当前处于离线模式，已拦截外部大模型请求"
+            return JSONResponse(
+                status_code=200,
+                content={"ok": False, "mode": "offline", "kind": "offline", "error": msg, "detail": msg},
+            )
         own_key = bool(body.apiKey.strip())
         sf_client = deps.siliconflow.with_key(body.apiKey) if own_key else deps.siliconflow
         model = body.model or None
@@ -250,6 +264,12 @@ def register_ai_api(app: FastAPI) -> None:
     async def generate_product_hero(body: GenerateHeroBody):
         if not SAFE_ID_RE.match(body.projectId):
             raise HTTPException(422, "项目 ID 格式无效")
+        if deps.is_offline():
+            msg = "当前处于离线模式，已拦截AI生图请求"
+            return JSONResponse(
+                status_code=200,
+                content={"ok": False, "mode": "offline", "kind": "offline", "error": msg, "detail": msg},
+            )
 
         target_model = (body.imageModel or deps.settings.siliconflow_image_model or DEFAULT_IMAGE_MODEL).strip()
         cache_sig = hashlib.sha256(
@@ -280,6 +300,19 @@ def register_ai_api(app: FastAPI) -> None:
                     "ok": False,
                     "kind": "disabled",
                     "detail": "尚未配置 AI 引擎 API Key，请在侧栏「AI 引擎配置」填入 Key 或配置环境变量 SILICONFLOW_API_KEY",
+                },
+            )
+        if "deepseek.com" in (deps.settings.siliconflow_base_url or "").lower():
+            if sf_client is not deps.siliconflow:
+                await sf_client.close()
+            msg = "当前文本引擎（deepseek.com）不支持文生图，请上传产品实拍图使用本地智能抠图，或配置支持文生图的 SiliconFlow / 火山引擎方舟接口"
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "ok": False,
+                    "kind": "unsupported_provider",
+                    "error": msg,
+                    "detail": msg,
                 },
             )
 

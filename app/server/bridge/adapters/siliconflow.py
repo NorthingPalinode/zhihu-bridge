@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from urllib.parse import urlsplit
 
 import httpx
@@ -76,31 +76,48 @@ class SiliconFlowClient:
         *,
         transport: Optional[httpx.BaseTransport] = None,
         api_key: Optional[str] = None,
+        offline_check: Optional[Callable[[], bool]] = None,
     ):
         self.s = settings
         self.store = store
         self._transport = transport
         self._api_key = (api_key if api_key is not None else settings.siliconflow_api_key).strip()
+        self._offline_check = offline_check
         self._client = httpx.AsyncClient(
             base_url=settings.siliconflow_base_url,
             timeout=settings.llm_timeout_s,
             transport=transport,
         )
 
+    def _is_offline(self) -> bool:
+        return bool(self._offline_check and self._offline_check())
+
+    @property
+    def configured(self) -> bool:
+        return bool(self._api_key)
+
     @property
     def enabled(self) -> bool:
-        return bool(self._api_key)
+        return bool(self._api_key) and not self._is_offline()
 
     def with_key(self, api_key: str) -> "SiliconFlowClient":
         clean = (api_key or "").strip()
         if not clean or clean == self._api_key:
             return self
-        return SiliconFlowClient(self.s, self.store, transport=self._transport, api_key=clean)
+        return SiliconFlowClient(
+            self.s,
+            self.store,
+            transport=self._transport,
+            api_key=clean,
+            offline_check=self._offline_check,
+        )
 
     async def close(self) -> None:
         await self._client.aclose()
 
     def _headers(self) -> dict[str, str]:
+        if self._is_offline():
+            raise SiliconFlowError("disabled", "当前处于离线模式，已拦截外部 AI 引擎请求")
         if not self._api_key:
             raise SiliconFlowError("disabled", "未配置 AI 引擎 API Key（SILICONFLOW_API_KEY）")
         return {
@@ -156,11 +173,14 @@ class SiliconFlowClient:
         temperature: float = 0.3,
         json_mode: bool = False,
         cache_namespace: Optional[str] = None,
+        use_cache: bool = True,
     ) -> tuple[str, str]:
         """返回正文和来源。文本代理保留截断标记，不缓存不完整的正文。"""
+        if self._is_offline():
+            raise SiliconFlowError("disabled", "当前处于离线模式，已拦截外部 AI 引擎请求")
         target_model = (model or self.s.siliconflow_model or DEFAULT_TEXT_MODEL).strip()
         cache_key = None
-        if cache_namespace:
+        if use_cache and cache_namespace:
             digest = hashlib.sha256(
                 f"{target_model}|{json_mode}|{system_prompt}|{user_prompt}".encode("utf-8")
             ).hexdigest()
@@ -235,6 +255,8 @@ class SiliconFlowClient:
         negative_prompt: str = "text, watermark, logo, words, cluttered background, table, hands, low quality, blurry, shadows on floor",
     ) -> tuple[bytes, str]:
         """调用AI 引擎文生图并下载原始 PNG/JPEG 字节。返回 (raw_bytes, model_used)。"""
+        if self._is_offline():
+            raise SiliconFlowError("disabled", "当前处于离线模式，已拦截外部 AI 生图请求")
         target_model = (model or self.s.siliconflow_image_model or DEFAULT_IMAGE_MODEL).strip()
         steps = 8 if "turbo" in target_model.lower() else 20
         body: dict[str, Any] = {

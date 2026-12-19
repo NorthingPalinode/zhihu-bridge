@@ -180,15 +180,24 @@ function reviewBanner(p: ProjectData, review: ExportReview) {
     const target = [step, ...(step === "content" ? ["review"] as const : []), "insights", "materials"] as const;
     return target.find((item) => store.isStepUnlocked(p, item)) ?? "materials";
   };
+  const focusByStep: Record<StepKey, string> = {
+    materials: '[data-conflict-pending="1"], [data-source-unreadable="1"]',
+    insights: "[data-rule-id]",
+    review: '[data-finding-blocker="1"]',
+    content: "[data-product-guard-alert], [data-product-guard]",
+  };
   return `<aside class="space-y-1 rounded-lg bg-muted px-3 py-2 text-sm">
     <p class="font-medium">可继续下载与复制，请在投放前复核</p>
     ${!p.productCopy ? '<p class="text-muted-foreground">文案尚未生成</p>' : ""}
-    ${groups.filter(([count]) => count).map(([count, label, step, risk]) => `
+    ${groups.filter(([count]) => count).map(([count, label, step, risk]) => {
+      const targetStep = route(step);
+      return `
       <div class="flex flex-wrap items-center gap-x-2">
         <span class="${risk ? "text-destructive" : "text-muted-foreground"}">${count} 项${label}</span>
-        <a class="font-medium text-primary hover:underline" data-export-fix href="#/workbench/${esc(p.id)}/${route(step)}"
+        <a class="font-medium text-primary hover:underline" data-export-fix data-fix-focus="${esc(focusByStep[targetStep])}" href="#/workbench/${encodeURIComponent(p.id)}/${targetStep}"
           aria-label="去处理${label}">去处理</a>
-      </div>`).join("")}
+      </div>`;
+    }).join("")}
   </aside>`;
 }
 
@@ -216,16 +225,8 @@ function posterPanel(copy: ProductAdCopy, project: ProjectData) {
             </div>
           </div>`;
         }).join("")}
-        <div class="space-y-1 rounded-lg border border-border p-2.5">
-          <p class="text-sm font-medium">9:16 竖屏 Story/Reels <span class="text-xs text-muted-foreground">1080×1920</span></p>
-          <div class="flex flex-wrap gap-2">
-            ${exportButton("png", "2× 高清 PNG", { ratio: "story", aria: "9:16 竖屏 Story 2× 高清 PNG" })}
-            ${exportButton("svg", "矢量 SVG", { ratio: "story", aria: "9:16 竖屏 Story 矢量 SVG" })}
-            ${exportButton("pdf", "高清 PDF", { ratio: "story", aria: "9:16 竖屏 Story 高清 PDF" })}
-          </div>
-        </div>
         <div class="flex flex-wrap gap-2">
-          ${exportButton("all-png", "一键下载全部 3 种画幅 PNG", { primary: true })}
+          ${exportButton("all-png", `一键下载全部 ${productPosterRatios.length} 种画幅 PNG`, { primary: true })}
           ${exportButton("zip-kit", icon("download", "size-3.5") + " 导出全平台 ZIP 投放包")}
         </div>
       </div>
@@ -285,7 +286,7 @@ export function renderProductExportModal(projectId: string, rawTab: string | nul
     <div data-product-export="${esc(p.id)}" class="min-w-0 space-y-3">
       <nav aria-label="交付内容" class="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:grid-cols-4">
         ${tabs.map(([key, label]) => `<button type="button" id="product-export-tab-${key}"
-          aria-pressed="${tab === key}" hx-get="/hx/modal/export/${esc(p.id)}?tab=${key}" hx-target="#modal-root" hx-swap="innerHTML"
+          aria-pressed="${tab === key}" hx-get="/hx/modal/export/${encodeURIComponent(p.id)}?tab=${key}" hx-target="#modal-root" hx-swap="innerHTML"
           class="min-h-9 cursor-pointer rounded-md px-2 py-1 text-xs font-medium transition-colors
           ${tab === key ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-card hover:text-foreground"}">${label}</button>`).join("")}
       </nav>
@@ -307,6 +308,27 @@ function safeFilename(id: string) {
 }
 
 export async function handleProductExportAction(event: MouseEvent, toast: (message: string) => void) {
+  const fixLink = (event.target as HTMLElement).closest<HTMLAnchorElement>("[data-product-export] [data-export-fix]");
+  if (fixLink) {
+    const selector = fixLink.dataset.fixFocus;
+    if (selector) {
+      const focusTarget = () => {
+        const el = document.querySelector<HTMLElement>(selector);
+        if (!el) return false;
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+        el.focus({ preventScroll: true });
+        el.classList.add("ring-2", "ring-primary");
+        setTimeout(() => el.classList.remove("ring-2", "ring-primary"), 1800);
+        return true;
+      };
+      requestAnimationFrame(() => {
+        if (!focusTarget()) setTimeout(() => { focusTarget(); }, 260);
+      });
+    }
+    return;
+  }
+
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-product-export-action]");
   const panel = button?.closest<HTMLElement>("[data-product-export]");
   const p = panel && store.get(panel.dataset.productExport ?? "");
@@ -332,6 +354,16 @@ export async function handleProductExportAction(event: MouseEvent, toast: (messa
   }
 
   const copy = p.productCopy;
+  const aiModeActive = Boolean(copy && (copy.posterSource === "ai" || (copy.posterSource !== "vector" && Object.keys(copy.aiPosters ?? {}).length > 0)));
+  const fallbackNote = (ratiosExported: PosterRatio[]) => {
+    if (!copy || !aiModeActive) return "";
+    const missing = ratiosExported.filter((r) => !copy.aiPosters?.[r]);
+    if (!missing.length) return "";
+    if (ratiosExported.length === 1) return "（该画幅未单独生成概念海报，已使用高精矢量版式兜底）";
+    const labels = missing.map((r) => productPosterRatios.find(([k]) => k === r)?.[1] ?? r).join("、");
+    return `（${labels} 未单独生图，已使用高精矢量版式兜底）`;
+  };
+
   if (action === "zip-kit") {
     if (!copy) return;
     button.disabled = true;
@@ -345,7 +377,7 @@ export async function handleProductExportAction(event: MouseEvent, toast: (messa
         { name: "02-compliance-report.md", data: enc.encode(productComplianceReport(p, review)) },
         { name: "03-zhihu-feedback-draft.md", data: enc.encode(knowledge.full) },
       ];
-      const allRatios: PosterRatio[] = ["portrait", "square", "landscape", "story"];
+      const allRatios: PosterRatio[] = productPosterRatios.map(([key]) => key);
       for (const ratioKey of allRatios) {
         const svg = buildPosterSvg({ ...copy, posterRatio: ratioKey }, "export-poster", p);
         if (ratioKey === copy.posterRatio) {
@@ -359,9 +391,10 @@ export async function handleProductExportAction(event: MouseEvent, toast: (messa
       }
       const zipBlob = buildZipBlob(entries);
       downloadBlob(`${filename}-campaign-kit.zip`, zipBlob);
-      toast("已打包下载全平台 ZIP 投放包（4 画幅 2× PNG + SVG + 3 份文档）");
-    } catch {
-      toast("ZIP 打包失败，请稍后重试");
+      toast(`已打包下载全平台 ZIP 投放包（4 画幅 2× PNG + SVG + 3 份文档）${fallbackNote(allRatios)}`);
+    } catch (error) {
+      const detail = error instanceof Error && error.message ? `：${error.message}` : "";
+      toast(`ZIP 打包失败${detail}`);
     } finally {
       button.disabled = false;
       button.removeAttribute("aria-busy");
@@ -369,8 +402,7 @@ export async function handleProductExportAction(event: MouseEvent, toast: (messa
     return;
   }
 
-  const extraStory = button.dataset.ratio === "story" ? (["story", "9:16 竖屏 Story"] as const) : undefined;
-  const ratio = productPosterRatios.find(([key]) => key === button.dataset.ratio) ?? extraStory;
+  const ratio = productPosterRatios.find(([key]) => key === button.dataset.ratio);
   const sizes: readonly (readonly [PosterRatio, string])[] = action === "all-png" ? productPosterRatios : ratio ? [ratio] : [];
   if (!copy || !sizes.length) return;
   const buttons = [...panel.querySelectorAll<HTMLButtonElement>('[data-product-export-action="png"], [data-product-export-action="svg"], [data-product-export-action="pdf"], [data-product-export-action="all-png"], [data-product-export-action="zip-kit"]')];
@@ -386,9 +418,11 @@ export async function handleProductExportAction(event: MouseEvent, toast: (messa
       downloadBlob(filename + "-poster-" + key + "." + extension, blob);
       completed++;
     }
-    toast(completed > 1 ? "已发起 3 张海报下载，请查看浏览器下载列表" : "已发起海报下载");
-  } catch {
-    toast(completed ? "已发起 " + completed + " 张下载，其余可逐张重试" : "海报导出失败，请重试");
+    const note = fallbackNote(sizes.map(([key]) => key));
+    toast(completed > 1 ? `已发起 ${completed} 张海报下载，请查看浏览器下载列表${note}` : `已发起海报下载${note}`);
+  } catch (error) {
+    const detail = error instanceof Error && error.message ? `：${error.message}` : "";
+    toast(completed ? `已发起 ${completed} 张下载，其余失败${detail}` : `海报导出失败${detail}`);
   } finally {
     buttons.forEach((item) => { item.disabled = false; });
     button.removeAttribute("aria-busy");

@@ -1,3 +1,4 @@
+import { parseLlmJson } from "../engine/llm"
 import type { ProjectData } from "../mock/store"
 import { escapeHtml as e } from "../ui/html"
 
@@ -59,9 +60,10 @@ export function localProfile(lines:string[]):ConflictProfile {
   }
 }
 export function parseProfile(raw:string):ConflictProfile {
-  const data=JSON.parse(raw)
-  if(!data||Object.keys(data).length!==keys.length||keys.some(k=>typeof data[k]!=="string"||!data[k].trim()||data[k].length>600))throw Error("分析格式无效")
-  return {...data,origin:"ai"}
+  const data=parseLlmJson<Record<string, unknown>>(raw)
+  if(!data||typeof data!=="object"||Array.isArray(data)||keys.some(k=>typeof data[k]!=="string"||!(data[k] as string).trim()||(data[k] as string).length>600))throw Error("分析格式无效")
+  const clean=Object.fromEntries(keys.map(k=>[k,(data[k] as string).trim()])) as Record<keyof typeof dimensions,string>
+  return {...clean,origin:"ai"}
 }
 export function conflictCard(p:ProjectData){
   const profile=p.conflictProfile??localProfile(scriptLines(p))

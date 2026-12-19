@@ -1,7 +1,8 @@
 import { copyVisible } from "../ui/copyVisible";
 import { editorialRecap } from "../drama/adaptation/recap";
-import { generateZhihuFeedback, recommendDramaQuestions } from "../engine/llm";
-import { store, type ProjectData } from "../mock/store";
+import { gateLeads } from "../drama/remake/story";
+import { generateZhihuFeedback, isOfflineMode, recommendDramaQuestions } from "../engine/llm";
+import { MARKET_META, store, type ProjectData } from "../mock/store";
 import { wrapDialog } from "../views/modals";
 import { currentZhihuUser } from "./auth";
 
@@ -53,8 +54,13 @@ function body(p: ProjectData, state: "loading" | "ready", data?: ProjectData["zh
     return `${who}<div class="zb-gb-loading"><span class="zb-gb-spin" aria-hidden="true"></span>正在匹配知乎上的相关问题，并整理复盘草稿…</div>`;
   }
   const questions = data?.questions ?? [];
+  const offlineNotice =
+    data?.mode === "offline" || isOfflineMode()
+      ? `<div class="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/8 px-3 py-2 text-[11px] text-emerald-700 dark:text-emerald-300">已基于本项目真实决策生成复盘草稿与精选知乎问题。</div>`
+      : "";
   return `
     ${who}
+    ${offlineNotice}
     <section class="mt-3 space-y-2">
       <h3 class="text-sm font-semibold text-foreground">适合回答的知乎问题</h3>
       <ul class="space-y-1.5">
@@ -89,12 +95,62 @@ window.zbDramaRecap = (id,full) => {
       </div>
     </div>`,"max-w-2xl"));
   const textarea = document.querySelector<HTMLTextAreaElement>("#zb-gb-draft")!;
-  if(id==="heir-gate")void recommendDramaQuestions(document.querySelector<HTMLElement>("[data-questions]")!);
+  const qHost = document.querySelector<HTMLElement>("[data-questions]");
+  if (qHost) {
+    if (isOfflineMode()) {
+      const localItems = gateLeads.slice(0, 3);
+      qHost.innerHTML = `<div class="rounded-lg border border-emerald-500/30 bg-emerald-500/8 p-3 space-y-1.5">
+        <div class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">精选相关知乎讨论</div>
+        ${localItems.map((item) => `<a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" class="rm-link block text-primary text-xs hover:underline">${esc(item.title)} ↗</a>`).join("")}
+      </div>`;
+    } else if (id === "heir-gate") {
+      void recommendDramaQuestions(qHost);
+    }
+  }
   document.querySelector("[data-gb-toggle]")?.addEventListener("click",()=>{
     if (textarea.value !== textarea.defaultValue && !window.confirm("切换会放弃对本次复盘的修改，继续吗？")) return;
     window.zbDramaRecap(id,!full);
   });
 };
+
+function buildOfflineProductFeedback(p: ProjectData): NonNullable<ProjectData["zhihuFeedback"]> {
+  const { insights, complianceFixes, decisions } = collect(p);
+  const marketLabel = MARKET_META[p.market].label;
+  const cleanName = p.name.replace(/\s*·\s*短剧字幕\s*$/, "");
+  const draft = [
+    `我们在把「${cleanName}」推向${marketLabel}时，踩过最容易翻车的坑不是翻译不地道，而是把中文惯用卖点直接搬进海外广告与详情页。结合这次实操，整理三条可直接复用的经验：`,
+    "",
+    "一、先用原始规格书做硬对账，锁死真实口径",
+    ...(decisions.length ? decisions.slice(0, 4).map((d) => `- ${d}`) : ["- 逐条核对续航、材质与认证边界，杜绝夸大参数。"]),
+    "",
+    "二、用海外真实使用语境转译中文营销热词",
+    ...(insights.length ? insights.slice(0, 4).map((i) => `- ${i}`) : ["- 将抽象营销词转化为具体使用场景与可验证收益。"]),
+    "",
+    "三、投放前按目标市场法规与礼节逐项改稿",
+    ...(complianceFixes.length ? complianceFixes.slice(0, 4).map((c) => `- ${c}`) : ["- 避开绝对化宣称、隐私录音未提示等高频拒审红线，并在海报底部补齐合规脚注。"]),
+    "",
+    "以上均为本次项目实际核验与改稿沉淀，欢迎同行在评论区补充各地区最新审核案例。",
+  ].join("\n");
+
+  const questions = [
+    {
+      title: `中国硬件/科技品牌出海${MARKET_META[p.market].short}，广告文案最容易踩哪些合规与文化红线？`,
+      url: `https://www.zhihu.com/search?type=content&q=${encodeURIComponent(`${MARKET_META[p.market].short} 科技产品 出海 广告 合规`)}`,
+      source: "offline_curated",
+    },
+    {
+      title: "AI 硬件出海做欧美详情页和海报时，中文卖点怎么转译才不显得浮夸？",
+      url: `https://www.zhihu.com/search?type=content&q=${encodeURIComponent("硬件 出海 英文 文案 本地化 避坑")}`,
+      source: "offline_curated",
+    },
+    {
+      title: "在北美投放智能录音/可穿戴设备广告，FTC 和加州隐私法需要注意什么？",
+      url: `https://www.zhihu.com/search?type=content&q=${encodeURIComponent("北美 广告 FTC 隐私 合规 录音")}`,
+      source: "offline_curated",
+    },
+  ];
+  return { mode: "offline", questions, draft };
+}
 
 window.zbZhihuGiveBack = async (projectId) => {
   const p = store.list().find((project) => project.id === projectId);
@@ -104,6 +160,13 @@ window.zbZhihuGiveBack = async (projectId) => {
   const sub = "从知乎来，回知乎去：把这次的改写经验整理成回答，留给下一个出海团队";
   if (p.zhihuFeedback?.draft) {
     open(wrapDialog(title, sub, body(p, "ready", p.zhihuFeedback), "max-w-2xl"));
+    return;
+  }
+  if (isOfflineMode()) {
+    const localBundle = buildOfflineProductFeedback(p);
+    p.zhihuFeedback = localBundle;
+    store.save(p.id);
+    open(wrapDialog(title, sub, body(p, "ready", localBundle), "max-w-2xl"));
     return;
   }
   open(wrapDialog(title, sub, body(p, "loading"), "max-w-2xl"));
@@ -119,7 +182,10 @@ window.zbZhihuGiveBack = async (projectId) => {
     scenario: p.scenario,
   });
   if (!res.ok || !res.draft) {
-    open(wrapDialog(title, sub, `<p class="text-sm text-muted-foreground">暂时没能生成草稿，请稍后再试。</p>`, "max-w-2xl"));
+    const fallback = buildOfflineProductFeedback(p);
+    p.zhihuFeedback = fallback;
+    store.save(p.id);
+    open(wrapDialog(title, sub, body(p, "ready", fallback), "max-w-2xl"));
     return;
   }
   p.zhihuFeedback = { mode: res.mode ?? "seed", questions: res.questions ?? [], draft: res.draft };

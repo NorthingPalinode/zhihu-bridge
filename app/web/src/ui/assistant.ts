@@ -1,5 +1,5 @@
-import { callLlmChat, hasLiveLlm } from "../engine/llm";
-import { LANG_META, MARKET_META, PLATFORM_META, store } from "../mock/store";
+import { callLlmChat, hasLiveLlm, isOfflineMode } from "../engine/llm";
+import { LANG_META, MARKET_META, PLATFORM_META, store, type ProjectData } from "../mock/store";
 
 interface AssistantMessage {
   role: "user" | "assistant";
@@ -29,25 +29,29 @@ function formatReplyHtml(raw: string): string {
     .replace(/\n/g, "<br />");
 }
 
-function getActivePageContext(): { summary: string; badge: string } {
+function getActivePageContext(): { summary: string; badge: string; project?: ProjectData; step?: string } {
   const hash = window.location.hash || "#/landing";
   const m = hash.match(/^#\/workbench\/([^/?]+)\/([^/?]+)/);
+  const modeTag = "智能引擎";
   if (m) {
     const [, projectId, part] = m;
-    const step = part==="retell"?"remake":part;
+    const step = part === "retell" ? "remake" : part;
     const p = store.get(projectId);
     const stepNames: Record<string, string> = {
       materials: "01 资料与设定（核验核心事实与人物背景）",
-      insights: "02 知乎转译（时间轴体检、人物称谓一致与知乎语境语义规则）",
-      review: "03 法规与礼节排查（目标地区法规、平台防限流敏感词、5维文化礼节）",
-      remake: "04 海外翻拍（拆解剧情、比较原剧和翻拍、核对跨集影响与试读反馈）",
-      content: p.scenario === "drama" ? "04 双语字幕成品工作台（目标语精译、排版预览与导出）" : "04 英文广告与海报工作台",
+      insights: "02 知乎转译（时间轴与CPS体检、人物称谓一致、知乎原帖线索核对）",
+      review: "03 法规与礼节排查（目标地区法规、平台防限流、文化误读直译vs改写对照）",
+      remake: "04 海外翻拍（拆解剧情、比较原剧和翻拍、核对跨集伏笔与试读反馈）",
+      films: "04 双版成片连看（中美双片 46 句逐句对照与打包导出）",
+      content: p.scenario === "drama" ? "04 场景改编与双语字幕工作台（目标语精译、放映厅审片与导出）" : "04 英文广告与海报工作台",
     };
     const lang = LANG_META[store.getTargetLang(p)];
     const market = MARKET_META[p.market];
     const plat = PLATFORM_META[p.platform ?? "general"];
     return {
-      badge: `${stepNames[step]?.split("（")[0] ?? step} · ${market.short} · ${lang.short}`,
+      project: p,
+      step,
+      badge: `${modeTag} · ${stepNames[step]?.split("（")[0] ?? step} · ${market.short} · ${lang.short}`,
       summary: [
         `当前项目：${p.name}（类型：${p.scenario === "drama" ? "AI短剧" : "产品广告与海报"}）`,
         `当前步骤：${stepNames[step] ?? step}`,
@@ -58,14 +62,119 @@ function getActivePageContext(): { summary: string; badge: string } {
   }
   if (hash.startsWith("#/projects")) {
     return {
-      badge: "项目进度看板",
-      summary: "当前页面：项目进度看板（优先引导新建 AI短剧项目，也可新建产品广告海报，支持一次上传多份 .srt/.md/.txt 文件）。",
+      badge: `${modeTag} · 项目进度看板`,
+      summary: "当前页面：项目进度看板（可新建 AI短剧或产品广告项目，或直接进入内置案例工作台）。",
     };
   }
   return {
-    badge: "产品概览页",
+    badge: `${modeTag} · 产品概览页`,
     summary: "当前页面：Zhihu Bridge 产品概览首页（点击「进入工作台」可开始四步本地化流程）。",
   };
+}
+
+function buildOfflineAssistantReply(
+  userText: string,
+  quote: string,
+  hasImage: boolean,
+  ctx: ReturnType<typeof getActivePageContext>
+): string {
+  const q = `${userText}\n${quote}`.toLowerCase();
+  const p = ctx.project;
+  const header = "";
+  const imageNote = hasImage
+    ? "\n\n**图片说明**：请把截图中关注的关键句或参数粘贴给我，我可立即按规则核查。"
+    : "";
+
+  // 1. #23 后门伏笔 / CPS / 反转链
+  if (/#?23|后门|back\s*door|伏笔|37|38|cps|读速/.test(q)) {
+    return (
+      header +
+      "**#23「拍完走后门」伏笔与读速核查要点**：\n" +
+      "1. **伏笔因果链**：#23 的 `back door` 是 #37（`You told Mom to use the back door.`）与 #38（`walk under her name every time you use the front door`）的反转锚点。若为省字删掉 `back door`（改成 `go home`），后文反击将直接断链。\n" +
+      "2. **CPS 读速压字**：原直译 `Use the back door on your way out.` 在 1.09s 内高达 **31.2 CPS**（超 22 CPS 红线）；改写为 `Then use the back door.` 可压至 **21.1 CPS**，兼顾可读性与伏笔闭环。" +
+      imageNote
+    );
+  }
+
+  // 2. #26 文化误读 / 林家姓氏 / maid
+  if (/#?26|林家|姓林|maid|二选一|阶层|认亲/.test(q)) {
+    return (
+      header +
+      "**#26「想进林家，就跟她断了」文化误读对照**：\n" +
+      "• **保真直译**：`Cut her off if you want to be a Lin!`——保留姓氏，但欧美观众对「进家门/姓林」的压迫感偏弱。\n" +
+      "• **文化适配（推荐）**：`Choose us or your mom. You can't have both.`——直接点破当场二选一的残酷条件。\n" +
+      "• **深度翻拍**：`Be my daughter or go with the maid.`——强化美式阶层冲突（需同步核对画面的制服与角色情绪）。" +
+      imageNote
+    );
+  }
+
+  // 3. §632 隐私录音法规 & DingTalk A1 45h/60d 规格书
+  if (/632|隐私|录音|双同意|consent|45\s*h|60\s*d|45小时|60天|100小时|钉钉|dingtalk|a1|规格书|续航/.test(q)) {
+    return (
+      header +
+      "**产品规格与北美隐私合规硬核对**：\n" +
+      "1. **官方规格口径（DingTalk A1）**：连续录音 **45 小时**、待机 **60 天**（绝不可将初稿中夸大的「100 小时」或「秒杀竞品」带入正式海报）。\n" +
+      "2. **加州刑法 §632 双同意红线**：在加州等 Two-Party Consent 州，未经对方同意秘密录音涉嫌违法；海外宣传须避免「偷偷录音/隐蔽取证」暗示，并在海报脚注加注 `Follow local recording consent laws` 免责提示。" +
+      imageNote
+    );
+  }
+
+  // 4. 进一步精译对比
+  if (/精译|翻译|译法|风格|对比/.test(q) && quote) {
+    return (
+      header +
+      `针对引用内容「${quote.slice(0, 60)}${quote.length > 60 ? "…" : ""}」，建议按制作阶段从三档对比：\n` +
+      "1. **保真译制**：严格保留原句动作、人物称谓与具体金额，适合已拍成片 0 补拍场景。\n" +
+      "2. **文化适配**：压缩口语长度确保 CPS ≤ 22、保留核心伏笔关键词，消除海外受众直译出戏感。\n" +
+      "3. **本土翻拍**：按目标市场习俗重设冲突载体（如姓氏→二选一/阶层对比），需同步核对道具与前后场回响。\n" +
+      "" +
+      imageNote
+    );
+  }
+
+  // 5. 合规与限流解读
+  if (/合规|限流|法规|红线|礼节|tiktok|youtube|meta|ftc|fda|gcc|jp|eu/.test(q)) {
+    const market = p ? MARKET_META[p.market] : MARKET_META.US;
+    const plat = p ? PLATFORM_META[p.platform ?? "general"] : PLATFORM_META.tiktok;
+    return (
+      header +
+      `**${market.short} · ${plat.short} 核心避坑红线**：\n` +
+      `• **适用法规**：${market.lawFramework}\n` +
+      `• **平台防限流**：${plat.policyHint}\n` +
+      "• **执行建议**：第 03 步采用左栏「法规与平台红线」+ 右栏「文化误读对照」同屏核查，选定改法后将实时同步至右侧预览与第 04 步交付包。" +
+      imageNote
+    );
+  }
+
+  // 6. 流程指引 / 默认基于当前项目状态回答
+  if (p) {
+    const pendingFacts = p.facts.filter((f) => f.status === "pending").length;
+    const openRisks =
+      store.getAdLawFindings(p).filter((f) => !f.selectedOption).length +
+      store.getCulturalFindings(p).filter((f) => !f.selectedOption).length;
+    const blocker = ctx.step && ["materials", "insights", "review", "content"].includes(ctx.step)
+      ? store.getStepBlockers(p, ctx.step as "materials" | "insights" | "review" | "content")
+      : { blocked: false, reason: "" };
+    return (
+      header +
+      `**当前项目**：${p.name}（${MARKET_META[p.market].short} · ${LANG_META[store.getTargetLang(p)].short}）\n` +
+      `**当前进度**：待确认核心事实 **${pendingFacts}** 项 · 待处理合规/礼节风险 **${openRisks}** 处。\n` +
+      (blocker.blocked
+        ? `**下一步解锁提示**：${blocker.reason}\n`
+        : "**当前步骤已就绪**：可点击底部「下一步」推进流程，或直接导出交付包。\n") +
+      "你可以直接问我：`#23 后门伏笔怎么改`、`#26 文化误读怎么选`、`加州 §632 录音合规` 或 `45h/60d 规格对账`。" +
+      imageNote
+    );
+  }
+
+  return (
+    header +
+    "我可以基于知乎跨文化语境与合规规则为你解答：\n" +
+    "• **短剧出海**：#23 后门伏笔与 CPS 读速、#26 文化误读对照、四步流程指引\n" +
+    "• **产品出海**：DingTalk A1 官方 45h/60d 规格对账、加州 §632 隐私录音合规、FTC/Meta 红线\n" +
+    "如需深入分析，可直接贴出具体句号、台词或规格条款。" +
+    imageNote
+  );
 }
 
 function compressImageFile(file: File): Promise<string> {
@@ -287,7 +396,7 @@ export function mountAiAssistant(opts: AssistantMountOptions = {}): void {
           ? `<div class="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px]">
               <div class="flex items-center gap-2 min-w-0">
                 <img src="${pendingImage}" alt="待提问图片" class="size-9 rounded object-cover border border-border shrink-0" />
-                <span class="text-muted-foreground truncate">已附带图片（将连同问题一并解析）</span>
+                <span class="text-muted-foreground truncate">已附带图片（当前文本模式暂不直接识图，请附带文字说明）</span>
               </div>
               <button type="button" id="zb-rm-image" class="text-muted-foreground hover:text-foreground cursor-pointer shrink-0">✕</button>
             </div>`
@@ -403,10 +512,15 @@ export function mountAiAssistant(opts: AssistantMountOptions = {}): void {
     renderMessages();
 
     try {
-      if (!hasLiveLlm()) {
-        throw new Error("当前未连接实时 AI 引擎，请检查本地 Codex CLI 或顶栏 AI 引擎配置。");
-      }
       const ctx = getActivePageContext();
+      if (isOfflineMode()) {
+        const offlineReply = buildOfflineAssistantReply(userText, quoteToSend, Boolean(imageToSend), ctx);
+        messages.push({ role: "assistant", text: offlineReply });
+        return;
+      }
+      if (!hasLiveLlm()) {
+        throw new Error("当前尚未检测到可用的模型服务配置，请打开「设置」检查连接状态。");
+      }
       const recentHistory = messages
         .slice(-6, -1)
         .map((m) => `${m.role === "user" ? "用户" : "助手"}: ${m.quote ? `[引用:${m.quote.slice(0, 80)}] ` : ""}${m.text}`)
@@ -415,15 +529,16 @@ export function mountAiAssistant(opts: AssistantMountOptions = {}): void {
       const systemPrompt = [
         "你是 Zhihu Bridge（短剧出海改编工作台，也支持产品广告与海报）内置的右下角 AI 小助手。",
         "你的三大核心职责：",
-        "1) 平台流程指引：用简洁中文告诉创作者 01资料与设定 -> 02知乎转译(含时间轴体检/人物一致) -> 03法规与礼节排查(含一键最佳方案与平台防限流) -> 04双语字幕成品工作台 的操作要点。",
+        "1) 平台流程指引：用简洁中文告诉创作者 01资料与设定 -> 02知乎转译(含时间轴/CPS体检、人物一致与原帖核对) -> 03法规与礼节排查(含法规红线与文化误读双栏对照) -> 04场景改编与成片工作台 的操作要点。",
         "2) 进一步翻译与风格对比：当用户引用或贴出句子时，给出 2-3 种不同语气/平台风格的译法，并用中文讲清每一种之间的细微差别。",
-        "3) 自由答疑与看图解答：结合用户附带的文字或截图，精准、简洁、友好地解答（回答控制在 220 字以内，条理分明，使用中文）。",
+        "3) 自由答疑：结合用户附带的文字上下文精准、简洁、友好地解答（回答控制在 220 字以内，条理分明，使用中文）。注意：你当前只接收到文本，若用户附带截图请坦诚告知暂不支持直接看图并请对方补充文字。",
       ].join("\n");
 
       const userPrompt = [
         `【当前网页上下文】\n${ctx.summary}`,
         recentHistory ? `【最近对话】\n${recentHistory}` : "",
         quoteToSend ? `【用户在网页上划选引用的内容】\n${quoteToSend}` : "",
+        imageToSend ? "【系统提示】用户附带了一张本地截图，但当前纯文本接口无法查看图片内容，请在回复开头明确提醒用户。" : "",
         `【用户本次提问】\n${userText}`,
       ]
         .filter(Boolean)
@@ -431,17 +546,17 @@ export function mountAiAssistant(opts: AssistantMountOptions = {}): void {
 
       const reply = await callLlmChat(systemPrompt, userPrompt, 900, {
         task: "ai-assistant",
-        imageDataUrl: imageToSend || undefined,
       });
       if (!reply) throw new Error("AI 小助手返回了空回复");
-      messages.push({ role: "assistant", text: reply });
+      const finalReply = imageToSend && !/识图|看图|图片/.test(reply)
+        ? `（提示：当前为纯文本模型接口，暂无法直接识别您上传的截图内容，以下基于文字问题作答）\n\n${reply}`
+        : reply;
+      messages.push({ role: "assistant", text: finalReply });
     } catch (err) {
       const errMsg = opts.onDevError?.("AI 小助手对话", err) || (err instanceof Error ? err.message : "请求失败");
       messages.push({
         role: "assistant",
-        text: import.meta.env.DEV
-          ? `请求失败（测试期诊断）：${errMsg}\n请检查后台日志 app/web/.codex-logs/ 后重试。`
-          : "抱歉，AI 小助手暂时开小差了，请稍后重试。",
+        text: `${errMsg}\n\n提示：可打开「设置」检查模型服务配置。`,
         isError: true,
       });
     } finally {
@@ -610,9 +725,12 @@ export function mountAiAssistant(opts: AssistantMountOptions = {}): void {
     }
   });
 
-  // Keep context badge synced & dismiss any floating pill on navigation / HTMX swap
+  // Keep context badge synced & dismiss any floating pill on navigation / HTMX swap / mode change
   window.addEventListener("hashchange", () => {
     hideSelPill();
+    syncContextBadge();
+  });
+  window.addEventListener("zb-runtime-mode-change", () => {
     syncContextBadge();
   });
   document.body.addEventListener("htmx:afterSwap", () => {

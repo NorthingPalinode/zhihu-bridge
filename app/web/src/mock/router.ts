@@ -15,6 +15,7 @@ import {
   renderArchitectureModal,
   renderExportModal,
   renderNewProjectModal,
+  renderSettingsModal,
   type ExportTab,
 } from "../views/modals";
 import { renderDramaCoverModal } from "../drama/poster";
@@ -54,6 +55,9 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   }
   if (method === "GET" && path === "/hx/modal/architecture") {
     return { html: renderArchitectureModal() };
+  }
+  if (method === "GET" && path === "/hx/modal/settings") {
+    return { html: renderSettingsModal() };
   }
   const exportMatch = path.match(/^\/hx\/modal\/export\/([^/]+)$/);
   if (method === "GET" && exportMatch) {
@@ -130,20 +134,9 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   if (method === "GET" && wbMatch) {
     const [, projectId, stepRaw] = wbMatch;
     const requested = VALID_STEPS.includes(stepRaw as StepKey) ? (stepRaw as StepKey) : "materials";
-    const p = store.list().find((project) => project.id === projectId);
-    if (!p && projectId === GATE) {
-      return {
-        html: renderProjectsPage("all"),
-        openModalHtml: renderNewProjectModal("drama"),
-        toast: "《豪门认亲：别动我保洁养母》为新建项目离线案例，请先点击「一键载入」创建项目",
-      };
-    }
-    if (!p && projectId === "dingtalk-a1") {
-      return {
-        html: renderProjectsPage("all"),
-        openModalHtml: renderNewProjectModal("product"),
-        toast: "钉钉 DingTalk A1 为新建项目离线案例，请先点击「一键载入」创建项目",
-      };
+    let p = store.list().find((project) => project.id === projectId);
+    if (!p && (projectId === GATE || projectId === "dingtalk-a1")) {
+      p = store.ensureDemoProject(projectId, true);
     }
     if (!p) return { html: renderProjectsPage(), toast: "找不到项目" };
     if (stepRaw === "films" && p.id === GATE) return {html:renderWorkbench(p.id,"content",{films:true})}
@@ -250,6 +243,43 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     return { html: renderWorkbench(factDelMatch[1], "materials"), toast: "已删除该项" };
   }
 
+  // Step 02 Zhihu Source-Post Lead Verification
+  const leadSaveMatch = path.match(/^\/hx\/workbench\/([^/]+)\/zhihu-leads\/save$/);
+  if (method === "POST" && leadSaveMatch) {
+    const projectId = leadSaveMatch[1];
+    const leadKey = (bodyParams.get("leadKey") ?? "").trim();
+    const url = (bodyParams.get("url") ?? "").trim();
+    const title = (bodyParams.get("title") ?? "").trim();
+    const cuesRaw = (bodyParams.get("cues") ?? "").trim();
+    const cues = cuesRaw
+      .split(",")
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    const excerpt = bodyParams.get("excerpt") ?? "";
+    const stanceRaw = bodyParams.get("stance");
+    const stance: "support" | "against" | "conditional" =
+      stanceRaw === "against" || stanceRaw === "conditional" ? stanceRaw : "support";
+    const note = bodyParams.get("note") ?? "";
+    if (leadKey && url) {
+      store.saveZhihuLeadCheck(projectId, leadKey, { url, title, cues, excerpt, stance, note });
+    }
+    const stanceLabel = stance === "support" ? "支持采纳" : stance === "against" ? "反对/不采纳" : "附条件采纳";
+    return {
+      html: renderWorkbench(projectId, "insights"),
+      toast: `已记录原帖核对结论（${stanceLabel}），已同步至顶栏闭环与第 04 步`,
+    };
+  }
+  const leadRemoveMatch = path.match(/^\/hx\/workbench\/([^/]+)\/zhihu-leads\/remove$/);
+  if (method === "POST" && leadRemoveMatch) {
+    const projectId = leadRemoveMatch[1];
+    const leadKey = q.get("leadKey") ?? bodyParams.get("leadKey") ?? "";
+    if (leadKey) store.removeZhihuLeadCheck(projectId, leadKey);
+    return {
+      html: renderWorkbench(projectId, "insights"),
+      toast: "已撤回该原帖核对记录",
+    };
+  }
+
   // Insight CRUD
   const insEntryMatch = path.match(/^\/hx\/workbench\/([^/]+)\/insights\/entry$/);
   if (method === "POST" && insEntryMatch) {
@@ -266,13 +296,13 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
     const p = store.generateOfflineCharacters(charGenMatch[1]);
     return {
       html: renderWorkbench(charGenMatch[1], step),
-      toast: `已离线生成 ${p.characters?.length ?? 0} 位角色设定，可直接调整性格与形象`,
+      toast: `已生成 ${p.characters?.length ?? 0} 位角色设定，可直接调整性格与形象`,
     };
   }
   const charSaveMatch = path.match(/^\/hx\/workbench\/([^/]+)\/characters\/save$/);
   if (method === "POST" && charSaveMatch) {
     const step = q.get("step") === "materials" ? "materials" : "insights";
-    store.updateCharacter(
+    const updated = store.updateCharacter(
       charSaveMatch[1],
       bodyParams.get("speaker") ?? "",
       bodyParams.get("targetName") ?? "",
@@ -281,9 +311,13 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
         roleIdentity: bodyParams.get("roleIdentity") ?? undefined,
         personality: bodyParams.get("personality") ?? undefined,
         appearance: bodyParams.get("appearance") ?? undefined,
+        enRoleIdentity: bodyParams.get("enRoleIdentity") ?? undefined,
+        enPersonality: bodyParams.get("enPersonality") ?? undefined,
+        enAppearance: bodyParams.get("enAppearance") ?? undefined,
+        enVoiceStyle: bodyParams.get("enVoiceStyle") ?? undefined,
       }
     );
-    return { html: renderWorkbench(charSaveMatch[1], step), toast: "已保存角色设定并同步至全集工作台" };
+    return { html: renderWorkbench(charSaveMatch[1], step), toast: updated.updatedAt || "已保存角色设定并同步至全集工作台" };
   }
   const charAddMatch = path.match(/^\/hx\/workbench\/([^/]+)\/characters\/add$/);
   if (method === "POST" && charAddMatch) {
@@ -479,10 +513,16 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
   const applyBestMatch = path.match(/^\/hx\/workbench\/([^/]+)\/review\/apply-best$/);
   if (method === "POST" && applyBestMatch) {
     const reviewTab: ReviewTab = q.get("tab") === "customs" ? "customs" : "adlaw";
+    const proj = store.get(applyBestMatch[1]);
     const { applied } = store.applyBestCompliance(applyBestMatch[1]);
     return {
       html: renderWorkbench(applyBestMatch[1], "review", { reviewTab }),
-      toast: applied > 0 ? `已记录 ${applied} 项推荐方案，请在场景改编复核完整台词` : "没有新的可应用方案，已确认的片段不会被覆盖",
+      toast:
+        applied > 0
+          ? proj.scenario === "product"
+            ? `已一键采纳 ${applied} 项推荐方案，海外文案与海报已同步更新`
+            : `已记录 ${applied} 项推荐方案，请在场景改编复核完整台词`
+          : "当前所有排查项均已选定方案",
     };
   }
   const rescanMatch = path.match(/^\/hx\/workbench\/([^/]+)\/review\/rescan$/);
@@ -528,18 +568,14 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
         toast: market ? `已切换目标市场为 ${market}，规则已同步` : "已更新语气配置",
       };
     }
-    const lgRaw = bodyParams.get("targetLang");
-    const targetLang: LangKey | undefined =
-      lgRaw === "en" || lgRaw === "ja" || lgRaw === "ar" || lgRaw === "es" ? lgRaw : undefined;
     const plRaw = bodyParams.get("platform");
     const platform: PlatformKey | undefined =
       plRaw === "general" || plRaw === "tiktok" || plRaw === "youtube" || plRaw === "bilibili" || plRaw === "meta"
         ? plRaw
         : undefined;
 
-    // Only treat targetLang as explicitly changed if it actually differs from prevLang
-    const explicitLang = targetLang && targetLang !== prevLang ? targetLang : undefined;
-    store.updateSettings(settingsMatch[1], market, bodyParams.get("tone") ?? undefined, platform, explicitLang);
+    // 短剧场景当前严格锁定英语（EN），切换目标市场绝不调用 defaultLangForMarket 覆盖台词
+    store.updateSettings(settingsMatch[1], market, bodyParams.get("tone") ?? undefined, platform, "en");
 
     const updatedLang = store.getTargetLang(store.get(settingsMatch[1]));
     const updatedProj = store.get(settingsMatch[1]);
@@ -547,15 +583,11 @@ export function dispatchHx(method: string, rawUrl: string, bodyParams: URLSearch
       updatedLang !== prevLang && step === "content" && updatedProj.scenario === "drama" && automaticDramaAnalysis(updatedProj.id) && hasLiveLlm() &&
       Boolean(updatedProj.dramaCues?.some((cue) => cue.translations?.[updatedLang] === undefined));
     const toast =
-      explicitLang
-        ? shouldAutoTranslate
-          ? `已切换为「${LANG_META[explicitLang].label}」，正在并发精译全集字幕…`
-          : `已切换目标语种为「${LANG_META[explicitLang].label}」，请核对该语种的译稿与依据`
-        : platform && platform !== prevPlatform
-          ? `已切换发布平台为「${PLATFORM_META[platform].label}」，请按新渠道复核投放条件`
-          : market && market !== prevMarket
-            ? `已切换目标市场为 ${market}（语种同步为 ${LANG_META[updatedLang].short}），请按新市场复核`
-            : "已更新语气配置（点击 AI 精译即可按新语气重译）";
+      platform && platform !== prevPlatform
+        ? `已切换发布平台为「${PLATFORM_META[platform].label}」，请按新渠道复核投放条件`
+        : market && market !== prevMarket
+          ? `已切换目标市场为 ${market}（英语 EN 字幕已锁定保留），请按新市场复核`
+          : "已更新语气配置";
 
     return {
       html: renderWorkbench(settingsMatch[1], step, { reviewTab, autoTranslate: shouldAutoTranslate }),

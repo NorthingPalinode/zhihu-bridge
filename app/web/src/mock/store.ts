@@ -154,7 +154,7 @@ export const SCENARIO_META: Record<ScenarioKey, { label: string; short: string; 
 };
 
 export const MARKET_META: Record<MarketKey, { label: string; short: string; lawFramework: string }> = {
-  US: { label: "北美（US）", short: "北美 US", lawFramework: "美国 FTC `255 + FDA + Meta/TikTok 投流政策" },
+  US: { label: "北美（US）", short: "北美 US", lawFramework: "美国 FTC §255 + FDA + Meta/TikTok 投流政策" },
   GCC: { label: "中东（GCC）", short: "中东 GCC", lawFramework: "阿联酋 UAE 媒体委员会广告准则 + GCC 宗教内容规范" },
   JP: { label: "日本（JP）", short: "日本 JP", lawFramework: "日本《景品表示法》+《药机法》广告审查标准" },
   EU: { label: "欧盟（EU）", short: "欧盟 EU", lawFramework: "欧盟 Omnibus 消费者指令 + CE/GDPR 宣称规范" },
@@ -230,8 +230,26 @@ export interface CharacterProfile {
   roleIdentity?: string;
   personality?: string;
   appearance?: string;
+  enRoleIdentity?: string;
+  enPersonality?: string;
+  enAppearance?: string;
+  enVoiceStyle?: string;
   avatarTone?: string;
+  avatarUrl?: string;
+  avatarUrlUs?: string;
   custom?: boolean;
+  editedByUser?: boolean;
+}
+
+export interface ZhihuLeadCheck {
+  leadKey: string;
+  url: string;
+  title: string;
+  cues: number[];
+  excerpt: string;
+  stance: "support" | "against" | "conditional";
+  note: string;
+  checkedAt: string;
 }
 
 export interface TimelineRowEdit {
@@ -447,6 +465,9 @@ export interface ProjectData {
   demoOnboardingVersion?: number;
   /** The local draft and its debounced copy on the server carry the same edit revision. */
   dramaSavedAt?: number;
+  productSavedAt?: number;
+  /** Verified Zhihu source-post checks recorded in Step 02 (linked to loopBar & Step 04). */
+  zhihuLeadChecks?: Record<string, ZhihuLeadCheck>;
   unlockedSteps?: StepKey[];
   sources: SourceFile[];
   facts: FactItem[];
@@ -461,6 +482,11 @@ export interface ProjectData {
   /** Keyframes for the drama theater (built-in demos only; uploads fall back to a gradient stage). */
   dramaScenes?: DramaScene[];
   dramaCover?: string;
+  /** Uploaded local clean video URL (from ZIP auto-unpack) */
+  dramaVideoUrl?: string;
+  /** Real uploaded/bundled portraits & videos shown in Step 1 source list */
+  dramaUploadedPortraits?: { name: string; stem?: string; size?: string; url: string }[];
+  dramaUploadedVideos?: { name: string; size?: string; url: string; isClean?: boolean }[];
   /** Drama cover skin & uploaded custom cover */
   dramaPosterStyle?: DramaPosterStyle;
   dramaPosterSource?: DramaCoverSource;
@@ -647,10 +673,11 @@ class ProjectStore {
   async hydrateFromBackend(): Promise<boolean> {
     if (typeof fetch === "undefined") return false;
     try {
-      const resp = await fetch("/api/projects", { headers: visitorHeaders() });
+      const resp = await fetch("/api/projects", { headers: visitorHeaders(), signal: AbortSignal.timeout(8000) });
       if (!resp.ok) return false;
       const data = (await resp.json()) as { ok?: boolean; projects?: ProjectData[] };
       if (!data.ok || !Array.isArray(data.projects) || data.projects.length === 0) return false;
+      const beforeSnapshot = JSON.stringify(this.projects.map((p) => [p.id, p.dramaSavedAt ?? 0, p.productSavedAt ?? 0, p.updatedAt]));
       // An immediate reload may cancel a debounced PUT. Keep locally saved changes
       // ahead of an older copy of that same project, and finish the interrupted sync.
       const byId = new Map<string, ProjectData>();
@@ -671,15 +698,20 @@ class ProjectStore {
           (local.dramaSavedAt ?? 0) > (remote.dramaSavedAt ?? 0)) {
           byId.set(local.id,local);
           this.queueBackendSync(local.id);
+        } else if (local.scenario === "product" && remote.scenario === "product" &&
+          (local.productSavedAt ?? 0) > (remote.productSavedAt ?? 0)) {
+          byId.set(local.id,local);
+          this.queueBackendSync(local.id);
         }
       }
       this.projects = Array.from(byId.values()).filter((p) => !(p.isDemo && RETIRED_DEMOS.has(p.id))).map(stripLegacyVendorCopy);
+      const afterSnapshot = JSON.stringify(this.projects.map((p) => [p.id, p.dramaSavedAt ?? 0, p.productSavedAt ?? 0, p.updatedAt]));
       try {
         if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, JSON.stringify(this.projects));
       } catch {
         // ignore quota errors; SQLite holds the full payload
       }
-      return true;
+      return beforeSnapshot !== afterSnapshot;
     } catch {
       return false;
     }
@@ -690,6 +722,7 @@ class ProjectStore {
       const p = this.projects.find(row => row.id === projectId);
       if (p) clearObsoleteScan(p);
       if (p?.scenario === "drama") p.dramaSavedAt = Math.max(Date.now(),(p.dramaSavedAt ?? 0)+1);
+      if (p?.scenario === "product") p.productSavedAt = Math.max(Date.now(),(p.productSavedAt ?? 0)+1);
     }
     this.queueBackendSync(projectId);
     try {
@@ -698,6 +731,144 @@ class ProjectStore {
     } catch {
       return false;
     }
+  }
+
+  ensureDemoProject(id: "heir-gate" | "dingtalk-a1", unlockAll = true): ProjectData {
+    const existing = this.projects.find((p) => p.id === id);
+    if (existing) {
+      if (unlockAll) {
+        existing.unlockedSteps = ["materials", "insights", "review", "content"];
+      }
+      return existing;
+    }
+    if (id === GATE) {
+      const base = gateProject();
+      base.demoOnboardingVersion = DEMO_ONBOARDING_VERSION;
+      base.unlockedSteps = unlockAll ? ["materials", "insights", "review", "content"] : ["materials"];
+      base.updatedAt = "内置示例";
+      this.projects = [base, ...this.projects.filter((p) => p.id !== GATE)];
+      this.save(GATE);
+      return base;
+    }
+    const base = structuredClone(DINGTALK_A1_PROJECT);
+    base.demoOnboardingVersion = DEMO_ONBOARDING_VERSION;
+    base.unlockedSteps = unlockAll ? ["materials", "insights", "review", "content"] : ["materials"];
+    base.updatedAt = "内置示例";
+    this.projects = [base, ...this.projects.filter((p) => p.id !== "dingtalk-a1")];
+    this.save("dingtalk-a1");
+    return base;
+  }
+
+  private buildRemakeSnapshotLines(p: ProjectData): { location: string; source: string; literal: string }[] {
+    const english = this.getTargetLang(p) === "en";
+    return (p.dramaCues ?? []).map((c) => ({
+      location: "原稿 #" + c.index,
+      source: [c.speaker, c.zh].filter(Boolean).join("　"),
+      literal: (english ? c.en : c.translations?.en) || "",
+    }));
+  }
+
+  private syncRemakeDraftFromProject(
+    p: ProjectData,
+    opts?: {
+      transform?: (text: string) => string;
+      transformFields?: ("source" | "literal" | "target" | "function" | "keep" | "gloss" | "shot")[];
+      updatedCueIndices?: number[];
+    }
+  ): number {
+    if (typeof localStorage === "undefined" || p.scenario !== "drama") return 0;
+    let count = 0;
+    try {
+      const rawDraft = localStorage.getItem(remakeKey(p.id));
+      if (!rawDraft) return 0;
+      const draft = JSON.parse(rawDraft);
+      if (!draft || !Array.isArray(draft.beats)) return 0;
+      const lines = this.buildRemakeSnapshotLines(p);
+      let dirty = false;
+      const updatedSet = opts?.updatedCueIndices ? new Set(opts.updatedCueIndices) : null;
+      for (let i = 0; i < Math.min(lines.length, draft.beats.length); i++) {
+        const beat = draft.beats[i];
+        const line = lines[i];
+        if (!beat || !line) continue;
+        const oldLiteral = beat.literal;
+        if (beat.source !== line.source) {
+          beat.source = line.source;
+          dirty = true;
+        }
+        if (beat.literal !== line.literal) {
+          beat.literal = line.literal;
+          dirty = true;
+          if (updatedSet?.has(i + 1) && (!beat.target || beat.target === oldLiteral)) {
+            beat.target = line.literal;
+          }
+        }
+      }
+      if (opts?.transform && opts.transformFields?.length) {
+        for (const b of draft.beats) {
+          for (const field of opts.transformFields) {
+            if (typeof b[field] === "string") {
+              const next = opts.transform(b[field]);
+              if (next !== b[field]) {
+                b[field] = next;
+                dirty = true;
+                count++;
+              }
+            }
+          }
+        }
+      }
+      const nextSnapshot = JSON.stringify(lines);
+      if (draft.snapshot !== nextSnapshot) {
+        draft.snapshot = nextSnapshot;
+        dirty = true;
+      }
+      if (dirty) {
+        draft.revision = (draft.revision || 1) + 1;
+        localStorage.setItem(remakeKey(p.id), JSON.stringify(draft));
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return count;
+  }
+
+  saveZhihuLeadCheck(
+    projectId: string,
+    leadKey: string,
+    payload: {
+      url: string;
+      title: string;
+      cues: number[];
+      excerpt: string;
+      stance: "support" | "against" | "conditional";
+      note: string;
+    }
+  ): ProjectData {
+    const p = this.get(projectId);
+    if (!p.zhihuLeadChecks) p.zhihuLeadChecks = {};
+    p.zhihuLeadChecks[leadKey] = {
+      leadKey,
+      url: payload.url,
+      title: payload.title,
+      cues: payload.cues,
+      excerpt: payload.excerpt.trim(),
+      stance: payload.stance,
+      note: payload.note.trim(),
+      checkedAt: new Date().toISOString().slice(0, 16).replace("T", " "),
+    };
+    p.updatedAt = "已保存知乎原帖核对结论";
+    this.save(projectId);
+    return p;
+  }
+
+  removeZhihuLeadCheck(projectId: string, leadKey: string): ProjectData {
+    const p = this.get(projectId);
+    if (p.zhihuLeadChecks && p.zhihuLeadChecks[leadKey]) {
+      delete p.zhihuLeadChecks[leadKey];
+      p.updatedAt = "已撤回知乎原帖核对记录";
+      this.save(projectId);
+    }
+    return p;
   }
 
   setProductImage(projectId: string, image?: string): boolean {
@@ -768,7 +939,7 @@ class ProjectStore {
     if (!list.length) {
       list = scanComplianceRules(this.collectAllText(p), p.market, p.name, p.scenario, p.platform).adLaw;
       p.adLawFindings.push(...list);
-      this.save();
+      this.save(p.id);
     }
     return list;
   }
@@ -779,7 +950,7 @@ class ProjectStore {
     if (list.length > 0) return list;
     const scanned = scanComplianceRules(this.collectAllText(p), p.market, p.name, p.scenario, p.platform);
     p.culturalFindings.push(...scanned.cultural);
-    this.save();
+    this.save(p.id);
     return scanned.cultural;
   }
 
@@ -868,7 +1039,7 @@ class ProjectStore {
       if (p.scenario === "drama" || isSpecification(f)) f.status = "confirmed";
     }
     p.updatedAt = "已一键确认全部事实";
-    this.save();
+    this.save(projectId);
     return p;
   }
 
@@ -885,14 +1056,14 @@ class ProjectStore {
         c.zhihuUrl = url;
       }
     }
-    this.save();
+    this.save(projectId);
   }
 
   toggleFact(projectId: string, factId: string): ProjectData {
     const p = this.get(projectId);
     const f = p.facts.find((x) => x.id === factId);
     if (f && (p.scenario === "drama" || isSpecification(f))) f.status = f.status === "confirmed" ? "pending" : "confirmed";
-    this.save();
+    this.save(projectId);
     return p;
   }
 
@@ -907,7 +1078,7 @@ class ProjectStore {
         status: "confirmed",
       });
       p.updatedAt = "刚刚更新";
-      this.save();
+      this.save(projectId);
     }
     return p;
   }
@@ -916,14 +1087,76 @@ class ProjectStore {
     const p = this.get(projectId);
     const f = p.facts.find((x) => x.id === factId);
     if (f) {
+      const prevValue = f.value;
       if (label.trim()) f.label = label.trim();
       if (value.trim()) f.value = value.trim();
       f.source = f.source.includes("已矫正") ? f.source : `${f.source} · 已矫正`;
       f.status = "confirmed";
-      p.updatedAt = "已矫正核心事实";
+      const syncedCount = this.propagateFactChange(p, prevValue, f.value);
+      p.updatedAt = syncedCount > 0 ? `已矫正核心事实并同步联动 ${syncedCount} 处下游内容` : "已矫正核心事实并同步至下游上下文";
       this.save(projectId);
     }
     return p;
+  }
+
+  private propagateFactChange(p: ProjectData, prevValue: string, nextValue: string): number {
+    if (!prevValue || prevValue === nextValue) return 0;
+    let changed = 0;
+    // 1. 同步更新冲突分析卡里的不可改变事实摘要，确保第 1 步与第 4 步翻拍共享最新事实
+    if (p.conflictProfile && p.facts.length) {
+      const keyFactSummary = p.facts
+        .filter((x) => x.status === "confirmed")
+        .slice(0, 3)
+        .map((x) => `${x.label}：${x.value.slice(0, 48)}`)
+        .join("；");
+      if (keyFactSummary) p.conflictProfile.immutable = keyFactSummary;
+    }
+    // 2. 自动识别前后修改的核心专名/金额词对（如「五千万」→「八千万」、「陈秀兰综合楼」→新楼名），同步联动台词与翻拍稿
+    const extractTokens = (text: string): string[] => {
+      const out: string[] = [];
+      for (const m of text.matchAll(/「([^「」]{2,16})」/g)) out.push(m[1]);
+      for (const m of text.matchAll(/[一二两三四五六七八九十百千万亿\d.]+[万亿元美元]+/g)) out.push(m[0]);
+      return out;
+    };
+    const oldTokens = extractTokens(prevValue);
+    const newTokens = extractTokens(nextValue);
+    const pairs: [string, string][] = [];
+    if (oldTokens.length === newTokens.length) {
+      for (let i = 0; i < oldTokens.length; i++) {
+        if (oldTokens[i] !== newTokens[i]) {
+          pairs.push([oldTokens[i], newTokens[i]]);
+          // 若是带“元”的金额（如五千万元→八千万元），同步生成不含“元”的口语形式（五千万→八千万）
+          if (oldTokens[i].endsWith("元") && newTokens[i].endsWith("元")) {
+            const a = oldTokens[i].slice(0, -1), b = newTokens[i].slice(0, -1);
+            if (a.length >= 2 && b.length >= 2) pairs.push([a, b]);
+          }
+        }
+      }
+    }
+    const replaceInText = (src: string, from: string, to: string) => (src.includes(from) ? src.split(from).join(to) : src);
+    for (const [from, to] of pairs) {
+      for (const cue of p.dramaCues ?? []) {
+        const nextZh = replaceInText(cue.zh, from, to);
+        if (nextZh !== cue.zh) {
+          cue.zh = nextZh;
+          changed++;
+        }
+      }
+      for (const ins of p.insights) {
+        const nextReason = replaceInText(ins.reason, from, to);
+        if (nextReason !== ins.reason) {
+          ins.reason = nextReason;
+          changed++;
+        }
+      }
+    }
+    if (pairs.length > 0) {
+      changed += this.syncRemakeDraftFromProject(p, {
+        transform: (text) => pairs.reduce((acc, [from, to]) => replaceInText(acc, from, to), text),
+        transformFields: ["source", "function", "keep", "gloss", "shot"],
+      });
+    }
+    return changed;
   }
 
   replaceAiExtractedFacts(
@@ -973,12 +1206,13 @@ class ProjectStore {
   deleteFact(projectId: string, factId: string): ProjectData {
     const p = this.get(projectId);
     p.facts = p.facts.filter((f) => f.id !== factId);
-    this.save();
+    this.save(projectId);
     return p;
   }
 
   // --- Insight CRUD ---
   getTargetLang(p: ProjectData): LangKey {
+    if (p.scenario === "drama") return "en";
     return p.targetLang ?? defaultLangForMarket(p.market);
   }
 
@@ -1020,7 +1254,7 @@ class ProjectStore {
 
     if (step === "insights") {
       if (p.scenario === "drama") {
-        const issues = this.getActiveAuditIssues(p);
+        const issues = this.getActiveAuditIssues(p).filter((iss) => iss.type !== "读速过快");
         if (issues.length > 0) {
           return {
             blocked: true,
@@ -1077,19 +1311,35 @@ class ProjectStore {
     const extracted = extractCharacterProfiles(p.dramaCues, this.getTargetLang(p));
     const previous = new Map(p.characters?.map((character) => [character.speaker, character]));
     const extractedSpeakers = new Set(extracted.map((c) => c.speaker));
+    const isLegacyMock = (c: CharacterProfile) =>
+      !c.editedByUser &&
+      (c.targetName === "Director Vance" ||
+        c.targetName === "Richard Lin" ||
+        /深色剪裁利落西装裙|素雅洗旧外套或医院保洁工装|深灰高定西装、背头|珠宝华服晚宴礼裙|深色正装与院徽胸针/.test(c.appearance ?? ""));
     const merged = extracted.map((character) => {
       const saved = previous.get(character.speaker);
-      return saved
-        ? {
-            ...character,
-            ...saved,
-            lineCount: character.lineCount,
-            roleIdentity: saved.roleIdentity || character.roleIdentity,
-            personality: saved.personality || character.personality,
-            appearance: saved.appearance || character.appearance,
-            avatarTone: saved.avatarTone || character.avatarTone,
-          }
-        : character;
+      if (!saved) return character;
+      if (isLegacyMock(saved)) {
+        return {
+          ...character,
+          lineCount: character.lineCount,
+        };
+      }
+      return {
+        ...character,
+        ...saved,
+        lineCount: character.lineCount,
+        roleIdentity: saved.editedByUser ? (saved.roleIdentity ?? "") : (saved.roleIdentity || character.roleIdentity),
+        personality: saved.editedByUser ? (saved.personality ?? "") : (saved.personality || character.personality),
+        appearance: saved.editedByUser ? (saved.appearance ?? "") : (saved.appearance || character.appearance),
+        enRoleIdentity: saved.editedByUser ? (saved.enRoleIdentity ?? "") : (saved.enRoleIdentity || character.enRoleIdentity),
+        enPersonality: saved.editedByUser ? (saved.enPersonality ?? "") : (saved.enPersonality || character.enPersonality),
+        enAppearance: saved.editedByUser ? (saved.enAppearance ?? "") : (saved.enAppearance || character.enAppearance),
+        enVoiceStyle: saved.editedByUser ? (saved.enVoiceStyle ?? "") : (saved.enVoiceStyle || character.enVoiceStyle),
+        avatarTone: saved.avatarTone || character.avatarTone,
+        avatarUrl: saved.avatarUrl || character.avatarUrl,
+        avatarUrlUs: saved.avatarUrlUs || character.avatarUrlUs,
+      };
     });
     const customOnly = (p.characters ?? []).filter((c) => c.custom && !extractedSpeakers.has(c.speaker));
     p.characters = [...merged, ...customOnly];
@@ -1113,14 +1363,20 @@ class ProjectStore {
               personality: saved.personality?.trim() || fresh.personality,
               appearance: saved.appearance?.trim() || fresh.appearance,
               voiceStyle: saved.voiceStyle?.trim() || fresh.voiceStyle,
+              enRoleIdentity: saved.enRoleIdentity?.trim() || fresh.enRoleIdentity,
+              enPersonality: saved.enPersonality?.trim() || fresh.enPersonality,
+              enAppearance: saved.enAppearance?.trim() || fresh.enAppearance,
+              enVoiceStyle: saved.enVoiceStyle?.trim() || fresh.enVoiceStyle,
               avatarTone: saved.avatarTone || fresh.avatarTone,
+              avatarUrl: saved.avatarUrl || fresh.avatarUrl,
+              avatarUrlUs: saved.avatarUrlUs || fresh.avatarUrlUs,
             }
           : fresh;
       }),
       ...(p.characters ?? []).filter((c) => c.custom && !extractedSpeakers.has(c.speaker)),
     ];
     p.charactersGenerated = true;
-    p.updatedAt = `已生成 ${p.characters.length} 位角色设定（支持离线编辑）`;
+    p.updatedAt = `已生成 ${p.characters.length} 位角色设定`;
     this.save(projectId);
     return p;
   }
@@ -1130,21 +1386,183 @@ class ProjectStore {
     speaker: string,
     targetName: string,
     voiceStyle: string,
-    extra?: { roleIdentity?: string; personality?: string; appearance?: string }
+    extra?: {
+      roleIdentity?: string;
+      personality?: string;
+      appearance?: string;
+      enRoleIdentity?: string;
+      enPersonality?: string;
+      enAppearance?: string;
+      enVoiceStyle?: string;
+    }
   ): ProjectData {
     const p = this.get(projectId);
     const chars = this.getCharacters(p);
     const hit = chars.find((c) => c.speaker === speaker);
     if (hit) {
-      if (targetName.trim()) hit.targetName = targetName.trim();
-      if (voiceStyle.trim()) hit.voiceStyle = voiceStyle.trim();
-      if (extra?.roleIdentity !== undefined && extra.roleIdentity.trim()) hit.roleIdentity = extra.roleIdentity.trim();
-      if (extra?.personality !== undefined && extra.personality.trim()) hit.personality = extra.personality.trim();
-      if (extra?.appearance !== undefined && extra.appearance.trim()) hit.appearance = extra.appearance.trim();
+      const prevTargetName = hit.targetName;
+      const nextTargetName = targetName.trim() || prevTargetName;
+      if (targetName.trim()) hit.targetName = nextTargetName;
+      hit.voiceStyle = voiceStyle.trim();
+      if (extra?.roleIdentity !== undefined) hit.roleIdentity = extra.roleIdentity.trim();
+      if (extra?.personality !== undefined) hit.personality = extra.personality.trim();
+      if (extra?.appearance !== undefined) hit.appearance = extra.appearance.trim();
+      if (extra?.enRoleIdentity !== undefined) hit.enRoleIdentity = extra.enRoleIdentity.trim();
+      if (extra?.enPersonality !== undefined) hit.enPersonality = extra.enPersonality.trim();
+      if (extra?.enAppearance !== undefined) hit.enAppearance = extra.enAppearance.trim();
+      if (extra?.enVoiceStyle !== undefined) hit.enVoiceStyle = extra.enVoiceStyle.trim();
+      hit.editedByUser = true;
+      const synced = this.propagateCharacterRename(p, prevTargetName, nextTargetName, speaker);
       p.charactersGenerated = true;
-      p.updatedAt = `已更新角色「${speaker}」设定`;
+      p.updatedAt = synced > 0
+        ? `已更新角色「${speaker}」双版设定，并同步替换下游 ${synced} 处译名`
+        : `已更新角色「${speaker}」中英双版设定`;
       this.save(projectId);
     }
+    return p;
+  }
+
+  private propagateCharacterRename(p: ProjectData, prevName: string, nextName: string, speaker?: string): number {
+    const oldClean = (prevName || "").trim();
+    const newClean = (nextName || "").trim();
+    if (!oldClean || !newClean || oldClean === newClean) return 0;
+    const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const newFirst = newClean.split(/\s+/)[0] || newClean;
+    const oldFirst = oldClean.split(/\s+/)[0];
+    const pairs: [RegExp, string][] = [[new RegExp(`\\b${esc(oldClean)}\\b`, "gi"), newClean]];
+    if (oldFirst && newFirst && oldFirst !== oldClean && oldFirst.length >= 3 && oldFirst.toLowerCase() !== newFirst.toLowerCase()) {
+      pairs.push([new RegExp(`\\b${esc(oldFirst)}\\b`, "gi"), newFirst]);
+    }
+    // 补全 5 位角色的中文拼音/尊称/英文别名联动（大小写不敏感，支持全大写 ROSA REYES 等门楣铭牌）
+    const pinyinAliases: Record<string, string[]> = {
+      陈秀兰: ["Chen Xiulan", "Xiulan", "Rosa Reyes", "Rosa"],
+      林晚: ["Lin Wan", "Ms. Lin", "Miss Lin", "Evelyn"],
+      林建成: ["Lin Jiancheng", "Jiancheng", "Mr. Lin", "Richard"],
+      方琴: ["Fang Qin", "Victoria"],
+      周院长: ["Director Zhou", "Dean Zhou", "Dr. Zhou", "James"],
+    };
+    const seenPatterns = new Set<string>([oldClean.toLowerCase(), oldFirst?.toLowerCase() || ""]);
+    for (const alias of (speaker && pinyinAliases[speaker]) || []) {
+      const low = alias.toLowerCase();
+      if (seenPatterns.has(low) || low === newClean.toLowerCase() || low === newFirst.toLowerCase()) continue;
+      seenPatterns.add(low);
+      const isHonorific = /^(Ms\.|Miss|Mr\.|Dr\.|Director|Dean)\s+/i.test(alias);
+      const replacement = isHonorific ? newClean : alias.includes(" ") ? newClean : newFirst;
+      const boundaryEnd = /\.$/.test(alias) ? "" : "\\b";
+      pairs.push([new RegExp(`\\b${esc(alias)}${boundaryEnd}`, "gi"), replacement]);
+    }
+    const apply = (text: string): string => {
+      let out = text;
+      for (const [re, rep] of pairs) {
+        out = out.replace(re, (matched) => {
+          const letters = matched.replace(/[^A-Za-z]/g, "");
+          if (letters.length >= 2 && letters === letters.toUpperCase()) {
+            return rep.toUpperCase();
+          }
+          return rep;
+        });
+      }
+      return out;
+    };
+    let count = 0;
+    for (const cue of p.dramaCues ?? []) {
+      const nextEn = apply(cue.en);
+      if (nextEn !== cue.en) { cue.en = nextEn; count++; }
+      if (cue.literal) {
+        const nextLit = apply(cue.literal);
+        if (nextLit !== cue.literal) cue.literal = nextLit;
+      }
+      if (cue.translations?.en) {
+        const nextTr = apply(cue.translations.en);
+        if (nextTr !== cue.translations.en) cue.translations.en = nextTr;
+      }
+      if (cue.approvedText?.en) {
+        const nextAp = apply(cue.approvedText.en);
+        if (nextAp !== cue.approvedText.en) cue.approvedText.en = nextAp;
+      }
+    }
+    for (const ins of p.insights) {
+      for (const field of ["localized", "literal", "reason"] as const) {
+        if (ins[field]) {
+          const next = apply(ins[field]);
+          if (next !== ins[field]) { ins[field] = next; count++; }
+        }
+      }
+    }
+    for (const f of [...p.adLawFindings, ...p.culturalFindings]) {
+      for (const opt of f.options) {
+        if (opt.preview) {
+          const next = apply(opt.preview);
+          if (next !== opt.preview) { opt.preview = next; count++; }
+        }
+      }
+    }
+    // 实时同步第 4 步海外翻拍草稿并刷新 snapshot，防止 /remake 出现 stale 锁死
+    count += this.syncRemakeDraftFromProject(p, {
+      transform: apply,
+      transformFields: ["target", "literal", "shot"],
+    });
+    return count;
+  }
+
+  applyDramaZipAssets(
+    projectId: string,
+    zipMeta?: {
+      portraits?: { name: string; stem: string; size?: string; url: string }[];
+      videos?: { name: string; size?: string; url: string; isClean?: boolean }[];
+      primaryVideoUrl?: string;
+    }
+  ): ProjectData {
+    const p = this.get(projectId);
+    if (!zipMeta) return p;
+    if (zipMeta.primaryVideoUrl) {
+      p.dramaVideoUrl = zipMeta.primaryVideoUrl;
+    }
+    if (zipMeta.videos?.length) {
+      const existing = p.dramaUploadedVideos ?? [];
+      const seen = new Set(existing.map((v) => v.name));
+      p.dramaUploadedVideos = [...existing, ...zipMeta.videos.filter((v) => !seen.has(v.name))];
+    }
+    const portraits = zipMeta.portraits ?? [];
+    if (portraits.length > 0) {
+      const existing = p.dramaUploadedPortraits ?? [];
+      const seen = new Set(existing.map((img) => img.name));
+      p.dramaUploadedPortraits = [...existing, ...portraits.filter((img) => !seen.has(img.name))];
+      const chars = this.getCharacters(p);
+      const aliasMap: Record<string, string[]> = {
+        林晚: ["linwan", "evelyn", "林晚"],
+        陈秀兰: ["xiulan", "chenxiulan", "rosa", "陈秀兰", "养母"],
+        林建成: ["jiancheng", "linjiancheng", "richard", "林建成", "父亲"],
+        方琴: ["fangqin", "victoria", "方琴", "继母"],
+        周院长: ["zhou", "james", "周院长", "院长"],
+      };
+      for (const ch of chars) {
+        const keys = [
+          ch.speaker.toLowerCase(),
+          ch.targetName.toLowerCase().split(/\s+/)[0],
+          ...(aliasMap[ch.speaker] ?? []),
+        ].filter(Boolean);
+        const cnHit = portraits.find((img) => {
+          const stem = img.stem.toLowerCase();
+          return !stem.endsWith("-us") && !stem.endsWith("_en") && keys.some((k) => stem === k || stem.includes(k));
+        });
+        const enHit = portraits.find((img) => {
+          const stem = img.stem.toLowerCase();
+          return (stem.endsWith("-us") || stem.endsWith("_en")) && keys.some((k) => stem.includes(k));
+        });
+        if (cnHit) ch.avatarUrl = cnHit.url;
+        if (enHit) ch.avatarUrlUs = enHit.url;
+      }
+      // 对于自定义未知剧本，按剩余未绑定角色顺序兜底绑定证件照
+      const used = new Set(chars.map((c) => c.avatarUrl).filter(Boolean));
+      const freePortraits = portraits.filter((img) => !used.has(img.url) && !img.stem.toLowerCase().endsWith("-us"));
+      for (const ch of chars) {
+        if (!ch.avatarUrl && freePortraits.length > 0) {
+          ch.avatarUrl = freePortraits.shift()!.url;
+        }
+      }
+    }
+    this.save(projectId);
     return p;
   }
 
@@ -1180,6 +1598,7 @@ class ProjectStore {
       avatarTone: tones[chars.length % tones.length],
       lineCount: 0,
       custom: true,
+      editedByUser: true,
     });
     p.characters = chars;
     p.charactersGenerated = true;
@@ -1405,66 +1824,6 @@ class ProjectStore {
     return toAdd.length;
   }
 
-  private relocalizeCorpusInsightsForLang(p: ProjectData, lang: LangKey): void {
-    // Update BOTH literal & localized for all corpus/auto/starter cards to match the active language cleanly;
-    // STRICTLY preserve user's AI-generated ("ai") and manually-added ("manual") insights!
-    const starterByLang: Record<LangKey, { literal: string; localized: string }> = {
-      en: {
-        literal: "逐字直译中文长句（易超 17 字符/秒）",
-        localized: "Concise, punchy spoken English aligned with reading speed",
-      },
-      ja: {
-        literal: "中国語の長文をそのまま直訳（1秒7文字を超過しやすい）",
-        localized: "自然でテンポの良い日本語字幕（1秒7文字以内）",
-      },
-      ar: {
-        literal: "ترجمة حرفية طويلة تفوق سرعة القراءة",
-        localized: "ترجمة عربية طبيعية وسريعة الإيقاع للعرض الرأسي",
-      },
-      es: {
-        literal: "Traducción literal larga que excede el ritmo de lectura",
-        localized: "Subtítulos naturales y concisos en español",
-      },
-    };
-    for (const ins of p.insights) {
-      if (ins.origin === "ai" || ins.origin === "manual") continue;
-      const entry = IDIOM_PROVERB_CORPUS.find((e) => e.term === ins.term || e.pattern.test(ins.term));
-      if (entry) {
-        ins.literal = entry.literalByLang[lang] || entry.literal;
-        ins.localized = entry.localizedByLang[lang] || entry.localized;
-        ins.lang = lang;
-      } else if (/短剧口语节奏|卖点本地化表达|中式强冲突台词|国内爆款绝对化卖点/.test(ins.term)) {
-        ins.term = p.scenario === "drama" ? `${LANG_META[lang].short}短剧口语节奏` : `${LANG_META[lang].short}卖点本地化表达`;
-        ins.literal = starterByLang[lang].literal;
-        ins.localized = starterByLang[lang].localized;
-        ins.lang = lang;
-      }
-    }
-  }
-
-  private switchDramaLanguage(p: ProjectData, lang: LangKey): void {
-    const previous = this.getTargetLang(p);
-    if (previous === lang) return;
-    for (const cue of p.dramaCues ?? []) {
-      const translations = cue.translations ??= {};
-      translations[previous] = cue.en;
-      cue.en = cue.approvedText?.[lang] ?? translations[lang] ?? localTranslateLine(cue.zh, lang);
-      cue.complianceOptionPreview = undefined;
-      cue.complianceTag = undefined;
-      cue.complianceOptionLabel = undefined;
-      cue.note = cue.reviewSource?.[lang] ? "原文已修改，请复核译文" : cue.approvedText?.[lang] ? "已确认 · "+LANG_META[lang].short : undefined;
-    }
-    p.targetLang = lang;
-    p.dramaMaxCpl = undefined;
-    p.dramaMaxCps = undefined;
-    // A decision in a different language is not consent to replay it here.
-    for (const f of [...p.adLawFindings,...p.culturalFindings]) {
-      if (!/^(law|cul)-pass/.test(f.id)) f.selectedOption = null;
-    }
-    p.zhihuFeedback = undefined;
-    this.relocalizeCorpusInsightsForLang(p, lang);
-  }
-
   updateDramaLengthBudget(projectId: string, maxCpl?: number, maxCps?: number): ProjectData {
     const p = this.get(projectId);
     if (typeof maxCpl === "number" && Number.isFinite(maxCpl)) {
@@ -1549,7 +1908,7 @@ class ProjectStore {
     if (!p.productCopy) return p;
     p.productCopy = { ...p.productCopy, ...patch };
     p.updatedAt = "刚刚更新";
-    this.save();
+    this.save(projectId);
     return p;
   }
 
@@ -1558,7 +1917,7 @@ class ProjectStore {
     p.productGuardHistory = [...(p.productGuardHistory ?? []), ...events.map((event) => ({
       ...event, excerpt: event.excerpt.slice(0, 500), replacement: event.replacement?.slice(0, 500),
     }))].slice(-20);
-    this.save();
+    this.save(p.id);
   }
 
   // --- Drama Subtitle CRUD ---
@@ -1572,7 +1931,13 @@ class ProjectStore {
     if (p.id !== projectId || !changes.length) return false;
     const byId = new Map(p.dramaCues?.map(c => [c.id,c]));
     if (changes.some(c => !byId.has(c.id))) return false;
-    for (const {id,patch} of changes) this.applyCuePatch(p,byId.get(id)!,patch);
+    const updatedIndices: number[] = [];
+    for (const {id,patch} of changes) {
+      const target = byId.get(id)!;
+      this.applyCuePatch(p,target,patch);
+      updatedIndices.push(target.index);
+    }
+    this.syncRemakeDraftFromProject(p, { updatedCueIndices: updatedIndices });
     return this.save(projectId);
   }
 
@@ -1690,6 +2055,7 @@ class ProjectStore {
         cue.complianceOptionPreview = baseline;
         cue.note = "已选择「保留现有译文」（可随时切换方案）";
         if (cue.approvedText) delete cue.approvedText[lang];
+        this.syncRemakeDraftFromProject(p, { updatedCueIndices: [cue.index] });
       }
       p.zhihuFeedback = undefined;
       p.updatedAt = "已切换为「保留现有译文」并同步字幕";
@@ -1729,6 +2095,7 @@ class ProjectStore {
     cue.complianceExcerpt = finding.excerpt;
     cue.note = "已应用第 3 步方案「"+option.label+"」";
     if (cue.approvedText) delete cue.approvedText[lang];
+    this.syncRemakeDraftFromProject(p, { updatedCueIndices: paired && next ? [cue.index, next.index] : [cue.index] });
     p.zhihuFeedback = undefined;
     p.updatedAt = paired ? "已联动更新命令与反问" : `已切换为「${option.label}」并同步更新字幕`;
   }
@@ -1802,22 +2169,21 @@ class ProjectStore {
     market?: MarketKey,
     tone?: string,
     platform?: PlatformKey,
-    targetLang?: LangKey
+    _targetLang?: LangKey
   ): ProjectData {
     const p = this.get(projectId);
     if (p.scenario === "product") {
       if (market && MARKET_META[market]) p.market = market;
       if (tone) p.tone = tone;
-      this.save();
+      this.save(projectId);
       return p;
     }
+    // 短剧场景当前严格锁定英语（EN），切换目标市场绝不覆盖 46 句英文台词
+    p.targetLang = "en";
     let needRescan = false;
     if (market && MARKET_META[market] && p.market !== market) {
-      this.switchDramaLanguage(p, targetLang ?? defaultLangForMarket(market));
       p.market = market;
       needRescan = true;
-    } else if (targetLang && LANG_META[targetLang]) {
-      this.switchDramaLanguage(p, targetLang);
     }
     if (platform && PLATFORM_META[platform] && (p.platform ?? "general") !== platform) {
       p.platform = platform;
@@ -1828,7 +2194,7 @@ class ProjectStore {
       const scanned = scanComplianceRules(this.collectAllText(p), p.market, p.name, p.scenario, p.platform ?? "general");
       p.adLawFindings = [...p.adLawFindings.filter((f) => f.market !== p.market), ...scanned.adLaw];
       p.culturalFindings = [...p.culturalFindings.filter((f) => f.market !== p.market), ...scanned.cultural];
-      p.updatedAt = `已按 ${PLATFORM_META[p.platform ?? "general"].short} 重扫`;
+      p.updatedAt = `已按 ${MARKET_META[p.market].short} · ${PLATFORM_META[p.platform ?? "general"].short} 重扫（语种保持 EN）`;
     }
     this.save(projectId);
     return p;
@@ -1855,7 +2221,7 @@ class ProjectStore {
     source.note = "由人工粘贴补录";
     this.updateProductFacts(p, previous);
     p.updatedAt = "已补录素材";
-    this.save();
+    this.save(projectId);
     return true;
   }
 
@@ -1880,7 +2246,7 @@ class ProjectStore {
     fact.source = option?.source ?? "人工拍板";
     fact.status = "confirmed";
     p.updatedAt = "已更新事实拍板";
-    this.save();
+    this.save(projectId);
     return true;
   }
 
@@ -1986,6 +2352,11 @@ class ProjectStore {
       sync?: boolean;
       mockPreset?: string;
       unlockAll?: boolean;
+      zipMeta?: {
+        portraits?: { name: string; stem: string; size?: string; url: string }[];
+        videos?: { name: string; size?: string; url: string; isClean?: boolean }[];
+        primaryVideoUrl?: string;
+      };
     }
   ): ProjectData {
     const cleanName = name.trim() || (scenario === "drama" ? "未命名短剧" : "未命名产品广告");
@@ -2005,13 +2376,26 @@ class ProjectStore {
       const base = gateProject();
       base.name = cleanName || GATE_NAME;
       base.market = market;
-      base.targetLang = dramaSettings?.lang ?? "en";
+      base.targetLang = "en";
       base.platform = dramaSettings?.platform ?? "tiktok";
       base.tone = dramaSettings?.tone || "强冲突快节奏";
       base.productionStage = dramaSettings?.productionStage ?? "overseas_remake";
       base.updatedAt = "刚刚创建";
       base.demoOnboardingVersion = DEMO_ONBOARDING_VERSION;
       base.unlockedSteps = dramaSettings?.unlockAll ? ["materials", "insights", "review", "content"] : ["materials"];
+      if (uploadedFiles.length > 0) {
+        base.sources = uploadedFiles.map((f, i) => ({
+          id: i === 0 && /\.srt$/i.test(f.name) ? "gate-ep8" : `gate-up-${i + 1}`,
+          name: f.name,
+          size: f.size,
+          type: f.type,
+          content: f.content,
+          status: "parsed" as const,
+        }));
+      }
+      if (dramaSettings?.zipMeta?.primaryVideoUrl) {
+        base.dramaVideoUrl = dramaSettings.zipMeta.primaryVideoUrl;
+      }
       if (!dramaSettings?.unlockAll && base.facts[2]) {
         base.facts[2].status = "pending";
       }
@@ -2023,6 +2407,9 @@ class ProjectStore {
         // storage unavailable
       }
       this.projects = [base, ...this.projects.filter((p) => p.id !== GATE)];
+      if (dramaSettings?.zipMeta) {
+        this.applyDramaZipAssets(base.id, dramaSettings.zipMeta);
+      }
       this.save(base.id);
       return base;
     }
@@ -2064,9 +2451,15 @@ class ProjectStore {
         ]
       : uploadedFiles;
     const filesContent = allFiles.map((f) => f.content).filter(Boolean).join("\n\n").trim();
+    const rawClean = rawText.trim();
     const combinedRaw = scenario === "product"
-      ? [rawText.trim(), draftText.trim(), filesContent].filter(Boolean).join("\n\n")
-      : (rawText.trim() || filesContent).trim();
+      ? [rawClean, draftText.trim(), filesContent].filter(Boolean).join("\n\n")
+      : (rawClean && filesContent
+          ? filesContent.includes(rawClean.slice(0, 120))
+            ? filesContent
+            : [rawClean, filesContent].join("\n\n")
+          : rawClean || filesContent
+        ).trim();
 
     const sources: SourceFile[] =
       allFiles.length > 0
@@ -2140,12 +2533,14 @@ class ProjectStore {
       status: "confirmed",
     });
 
-    const targetLang = dramaSettings?.lang ?? defaultLangForMarket(market);
+    const targetLang: LangKey = scenario === "drama" ? "en" : (dramaSettings?.lang ?? defaultLangForMarket(market));
     const platform = dramaSettings?.platform ?? "tiktok";
-    const dramaCues = scenario === "drama" ? parseSrtOrScript(combinedRaw, targetLang) : undefined;
+    const srtFileContent = allFiles.find((f) => /\.srt$/i.test(f.name) && f.content)?.content;
+    const dramaCues = scenario === "drama" ? parseSrtOrScript(srtFileContent || combinedRaw, targetLang) : undefined;
     // Keyframe scenes are matched once the project reaches Step 04 (双语字幕) via unlockStep(..., "content")
     const dramaScenes = undefined;
     const dramaCover = undefined;
+    const dramaVideoUrl = scenario === "drama" ? dramaSettings?.zipMeta?.primaryVideoUrl : undefined;
 
     const productCopy =
       scenario === "product"
@@ -2173,11 +2568,15 @@ class ProjectStore {
       dramaCues,
       dramaScenes,
       dramaCover,
+      dramaVideoUrl,
       adLawFindings: scanned.adLaw,
       culturalFindings: scanned.cultural,
     };
 
     this.projects.unshift(proj);
+    if (scenario === "drama" && dramaSettings?.zipMeta) {
+      this.applyDramaZipAssets(proj.id, dramaSettings.zipMeta);
+    }
     this.save(proj.id);
     return proj;
   }

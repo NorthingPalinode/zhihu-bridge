@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import base64
 import binascii
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import httpx
 
@@ -32,15 +32,24 @@ class ArkImageClient:
         *,
         transport: Optional[httpx.BaseTransport] = None,
         api_key: Optional[str] = None,
+        offline_check: Optional[Callable[[], bool]] = None,
     ):
         self.s = settings
         self._transport = transport
         self._api_key = (api_key if api_key is not None else settings.ark_api_key).strip()
+        self._offline_check = offline_check
         self._client = httpx.AsyncClient(base_url=settings.ark_base_url, timeout=settings.ark_timeout_s, transport=transport)
+
+    def _is_offline(self) -> bool:
+        return bool(self._offline_check and self._offline_check())
+
+    @property
+    def configured(self) -> bool:
+        return bool(self._api_key)
 
     @property
     def enabled(self) -> bool:
-        return bool(self._api_key)
+        return bool(self._api_key) and not self._is_offline()
 
     @property
     def model(self) -> str:
@@ -75,6 +84,8 @@ class ArkImageClient:
         output_format: str = "jpeg",
     ) -> tuple[bytes, dict[str, Any]]:
         """生成单张图片，返回 (图片字节, {size, model, usage})。images 为 data URL 或公网 URL。"""
+        if self._is_offline():
+            raise ArkError("disabled", "当前处于离线模式，已拦截外部生图请求", 503)
         if not self._api_key:
             raise ArkError("disabled", "尚未配置火山引擎 API Key（ARK_API_KEY）", 503)
         payload: dict[str, Any] = {

@@ -18,14 +18,15 @@ function reconcileCarryOver(p: ProjectData): string {
     .filter(([, n]) => n)
     .map(([label, n]) => `${label} ${n}`)
     .join(" · ");
+  const pid = encodeURIComponent(p.id);
   return `<p class="zb-guide zb-tone-warn" data-reconcile-carry>${icon("layers", "mt-0.5 size-4")}<span>
     <strong>第 1 步已拦下初稿中 ${result.findings.length} 处问题</strong>（${esc(counts)}）。最终英文文案只采用官方核实过的事实，不会沿用这些说法；这里继续排查成稿的措辞与当地礼节。
-    <a class="font-semibold underline underline-offset-2" hx-get="/hx/workbench/${esc(p.id)}/materials" ${target} href="#/workbench/${esc(p.id)}/materials">回看对账明细</a>
+    <a class="font-semibold underline underline-offset-2" hx-get="/hx/workbench/${pid}/materials" ${target} href="#/workbench/${pid}/materials">回看对账明细</a>
   </span></p>`;
 }
 
 function findingCard(p: ProjectData, finding: Finding, tab: ReviewTab): string {
-  const base = "/hx/workbench/" + esc(p.id) + "/review/" + tab + "/" + encodeURIComponent(finding.id);
+  const base = "/hx/workbench/" + encodeURIComponent(p.id) + "/review/" + tab + "/" + encodeURIComponent(finding.id);
   const numeric = "category" in finding && finding.category === "numeric_guard";
   const blocker = finding.severity === "blocker" && !finding.selectedOption;
   const done = Boolean(finding.selectedOption);
@@ -68,13 +69,17 @@ function findingCard(p: ProjectData, finding: Finding, tab: ReviewTab): string {
       <div class="zb-ev-step is-fix">
         <div class="zb-ev-step-tag"><span class="zb-ev-step-num" aria-hidden="true">4</span><span>改法 · 选择合规处理方案（支持随时切换，海报实时更新）</span></div>
         <div class="mt-1.5 grid gap-2.5 @lg:grid-cols-2" role="group" aria-label="处理方案">
-          ${finding.options.map((option) => {
+          ${finding.options.map((option, optIdx) => {
             const checked = finding.selectedOption === option.id;
+            const isRec = option.label.includes("推荐") || (!finding.options.some((o) => o.label.includes("推荐")) && optIdx === 0);
             return `<button type="button" aria-pressed="${checked}" hx-post="${base}?option=${encodeURIComponent(option.id)}" ${target}
               class="zb-option">
               <span aria-hidden="true" class="zb-radio"></span>
               <span class="min-w-0 break-words">
-                <span class="block text-sm font-semibold text-foreground">${esc(option.label)}</span>
+                <span class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <span>${esc(option.label)}</span>
+                  ${isRec && !option.label.includes("推荐") ? '<span class="zb-chip zb-tone-info text-[10px] py-0 px-1.5">推荐</span>' : ""}
+                </span>
                 ${option.preview ? '<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">' + esc(option.preview) + '</span>' : ""}
               </span>
             </button>`;
@@ -124,7 +129,7 @@ export function renderProductReviewStep(p: ProjectData, tab: ReviewTab): string 
   const blockers = all.filter((finding) => finding.severity === "blocker" && !finding.selectedOption).length;
   const pending = open(all) - blockers;
   const resolved = all.length - open(all);
-  const base = "/hx/workbench/" + esc(p.id) + "/review";
+  const base = "/hx/workbench/" + encodeURIComponent(p.id) + "/review";
   const active = tab === "adlaw" ? law : customs;
   const tabs = [["adlaw", "当地广告法排查", law], ["customs", "当地礼节习俗排查", customs]] as const;
   const usFt = p.market === "US" && p.productCopy
@@ -151,6 +156,12 @@ export function renderProductReviewStep(p: ProjectData, tab: ReviewTab): string 
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
           <span class="zb-chip zb-chip-mono zb-tone-neutral max-w-full" title="${esc(PRODUCT_MARKET_FRAMEWORK[p.market])}"><span>适用 · ${esc(PRODUCT_MARKET_FRAMEWORK[p.market])}</span></span>
+          ${
+            open(all) > 0
+              ? `<button type="button" hx-post="${base}/apply-best?tab=${tab}" hx-target="#main-view" hx-swap="innerHTML show:none"
+                  class="btn whitespace-nowrap" data-variant="primary" data-size="sm">${icon("sparkles", "size-3.5")}一键采纳推荐方案 (${open(all)})</button>`
+              : `<span class="zb-chip zb-tone-ok">${icon("check", "size-3")}已全部采纳方案</span>`
+          }
           <button type="button" hx-post="${base}/rescan?tab=${tab}" ${target}
             class="btn whitespace-nowrap" data-variant="outline" data-size="sm">${icon("refresh", "size-3.5")}重新扫描当前内容</button>
         </div>

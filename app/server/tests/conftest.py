@@ -12,6 +12,7 @@ for k in ("LLM_API_KEY", "SILICONFLOW_API_KEY", "ZHIHU_ACCESS_SECRET", "LLM_BASE
     os.environ.pop(k, None)
 os.environ["LLM_PROVIDER"] = "disabled"
 os.environ["ZHIHU_LIVE_ENABLED"] = "false"
+os.environ["BRIDGE_RUNTIME_MODE"] = "online"
 
 from bridge.api.app import build_deps  # noqa: E402
 from bridge.config import Settings  # noqa: E402

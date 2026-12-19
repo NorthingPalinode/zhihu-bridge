@@ -1,4 +1,4 @@
-import { getBackendCapabilities, loadLlmConfig } from "../engine/llm";
+import { getBackendCapabilities, isOfflineMode, loadLlmConfig } from "../engine/llm";
 import { store, type ProductAdCopy, type ProjectData, type ReviewTab, type StepKey } from "../mock/store";
 import { escapeHtml as esc } from "../ui/html";
 import { icon } from "../ui/icons";
@@ -8,7 +8,7 @@ import { assembleProductCopy } from "./generator";
 import { normalizeProductInsights } from "./insights";
 import {
   aiPosterFor, aiPosterTemplates, buildPosterSvg, defaultAiPosterTemplate, defaultAiPosterText, defaultPosterLayout,
-  productPosterLayouts, productPosterRatios, productPosterThemes, productReferenceImage,
+  isLocalConceptPoster, productPosterLayouts, productPosterRatios, productPosterThemes, productReferenceImage,
 } from "./posterPro";
 import { productFieldLabel, readProductField, scanProductCopyGuard } from "./relapseGuard";
 import { chosenTreatment, factDecision, readProductExportReview } from "./report";
@@ -60,8 +60,9 @@ export function renderLiveGuardRecord(p: ProjectData, copy: ProductAdCopy) {
 function renderChangeLog(p: ProjectData, copy: ProductAdCopy, review: ReturnType<typeof readProductExportReview>) {
   const link = (step: StepKey, label: string, tab?: ReviewTab) => {
     if (!store.isStepUnlocked(p, step)) return '<span class="text-muted-foreground">完成前序步骤后可处理</span>';
+    const pid = encodeURIComponent(p.id);
     return `<a data-right-panel-jump class="font-medium text-primary underline-offset-4 hover:underline"
-      href="#/workbench/${esc(p.id)}/${step}" hx-get="/hx/workbench/${esc(p.id)}/${step}${tab ? "?tab=" + tab : ""}" ${hx}>${label}</a>`;
+      href="#/workbench/${pid}/${step}" hx-get="/hx/workbench/${pid}/${step}${tab ? "?tab=" + tab : ""}" ${hx}>${label}</a>`;
   };
   const facts = p.facts.filter((fact) => fact.kind === "conflict" && fact.selectedOption);
   const insights = normalizeProductInsights(p.insights).filter((item) => item.enabled);
@@ -97,10 +98,11 @@ function renderChangeLog(p: ProjectData, copy: ProductAdCopy, review: ReturnType
     <div data-live-guard-record>${renderLiveGuardRecord(p, copy)}</div>`;
 }
 
-/** AI mode: style template, the text the model will draw, generate for the current ratio, then check the text. */
+/** AI / Concept mode: style template, the text to draw, generate for the current ratio (Seedream online or local high-precision engine offline / without Ark Key). */
 function renderAiPosterControls(p: ProjectData, copy: ProductAdCopy, posterBase: string, step: StepKey, reviewTab: ReviewTab) {
   const caps = getBackendCapabilities();
-  const ready = caps.arkPosterConfigured;
+  const offline = isOfflineMode();
+  const arkReady = !offline && caps.arkPosterConfigured;
   const template = copy.aiPosterTemplate ?? defaultAiPosterTemplate;
   const hint = aiPosterTemplates.find(([key]) => key === template)?.[2] ?? "";
   const text = copy.aiPosterText ?? defaultAiPosterText(copy);
@@ -108,13 +110,22 @@ function renderAiPosterControls(p: ProjectData, copy: ProductAdCopy, posterBase:
   const again = record?.template === template;
   const ratioLabel = productPosterRatios.find(([key]) => key === copy.posterRatio)?.[1] ?? "当前画幅";
   const id = esc(p.id);
+  const engineBadge = offline
+    ? `<p class="zb-chip zb-tone-info w-full justify-center">概念海报引擎 · 即时出图</p>`
+    : !arkReady
+      ? `<p class="zb-chip zb-tone-info w-full justify-center">未配火山生图 Key · 本地高精模式（即时出图）</p>`
+      : "";
+  const runLabel = arkReady
+    ? (again ? "重新生成" : "生成商业海报")
+    : (again ? "重新生成概念海报" : "生成概念海报");
+  const isLocalRecord = isLocalConceptPoster(record);
   const input = (name: string, label: string, value: string, placeholder = "") => `<label class="grid gap-0.5">
       <span class="text-[11px] text-muted-foreground">${label}</span>
       <input name="${name}" value="${esc(value)}" placeholder="${esc(placeholder)}" maxlength="120" class="input h-8 w-full text-xs"
         onchange="window.zbSaveAiPosterText?.('${id}')">
     </label>`;
   return `<div id="ai-poster-panel" class="space-y-2.5">
-    ${ready ? "" : `<p class="zb-chip zb-tone-warn w-full justify-center">${caps.checked ? "后端未配置火山引擎 Key（ARK_API_KEY），暂不能生成" : "正在连接后端服务…"}</p>`}
+    ${engineBadge}
     ${renderAiReference(p, copy, step, reviewTab)}
     <p class="text-[11px] font-semibold text-foreground">风格模板</p>
     <div class="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="海报风格模板">
@@ -124,7 +135,7 @@ function renderAiPosterControls(p: ProjectData, copy: ProductAdCopy, posterBase:
     </div>
     <p class="text-[11px] text-muted-foreground">${esc(hint)}</p>
     <details class="rounded-lg border border-border px-2.5 py-2">
-      <summary class="cursor-pointer font-semibold text-foreground">海报文字<span class="font-normal text-muted-foreground"> · 已按核验文案预填，模型会逐字绘制</span></summary>
+      <summary class="cursor-pointer font-semibold text-foreground">海报文字<span class="font-normal text-muted-foreground"> · 已按核验文案预填，支持自定义微调</span></summary>
       <div class="mt-2 grid gap-1.5">
         ${input("ai-name", "产品名", text.name)}
         ${input("ai-headline", "主标题", text.headline)}
@@ -132,12 +143,18 @@ function renderAiPosterControls(p: ProjectData, copy: ProductAdCopy, posterBase:
         ${input("ai-cta", "按钮文字", text.cta)}
       </div>
     </details>
-    <button type="button" id="ai-poster-run" class="btn zb-btn-glow h-9 w-full" data-variant="primary" ${ready ? "" : "disabled"}
-      onclick="window.zbGenerateAiPoster?.('${id}', '${step}', '${reviewTab}')">${icon("sparkles", "size-4")}${again ? "重新生成" : "生成商业海报"}</button>
-    <p class="text-center text-[11px] text-muted-foreground">${esc(ratioLabel)} · 约 20–40 秒 · Seedream 2048 px 级高清 · 文字由模型绘制</p>
+    <button type="button" id="ai-poster-run" class="btn zb-btn-glow h-9 w-full" data-variant="primary"
+      onclick="window.zbGenerateAiPoster?.('${id}', '${step}', '${reviewTab}')">${icon("sparkles", "size-4")}${runLabel}</button>
+    <p class="text-center text-[11px] text-muted-foreground">${arkReady
+      ? `${esc(ratioLabel)} · 约 20–40 秒 · Seedream 2048 px 级高清 · 文字由模型绘制`
+      : `${esc(ratioLabel)} · 本地高精概念海报引擎 · 6 套商业主题 + 产品实拍图 + 合规文案`}</p>
     ${record && record.texts.length ? `<details class="rounded-lg bg-[color-mix(in_srgb,var(--muted)_55%,var(--card))] px-2.5 py-2" open>
-      <summary class="cursor-pointer font-semibold text-foreground">${icon("check", "mr-1 inline size-3.5 align-[-2px] text-primary")}文字核对 · 模型按以下 ${record.texts.length} 段文字绘制</summary>
-      <p class="mt-1 text-muted-foreground">放大海报逐条对照；有拼写错误或多出的文字、参数时，点「重新生成」或换个模板。</p>
+      <summary class="cursor-pointer font-semibold text-foreground">${icon("check", "mr-1 inline size-3.5 align-[-2px] text-primary")}${isLocalRecord
+        ? `本地高精概念海报 · 已同步 ${record.texts.length} 段核验文案`
+        : `文字核对 · 模型按以下 ${record.texts.length} 段文字绘制`}</summary>
+      <p class="mt-1 text-muted-foreground">${isLocalRecord
+        ? "由本地高精概念海报引擎按当前核验文案与合规免责脚注即时排版，支持 4 种画幅高清 PNG/SVG/PDF 导出。"
+        : "放大海报逐条对照；有拼写错误或多出的文字、参数时，点「重新生成」或换个模板。"}</p>
       <ol class="mt-1.5 space-y-1">${record.texts.map((line, i) => `<li class="flex gap-2"><span class="zb-num w-4 shrink-0 text-muted-foreground">${i + 1}</span><span class="min-w-0 break-words font-medium text-foreground">${esc(line)}</span></li>`).join("")}</ol>
     </details>` : ""}
   </div>`;
@@ -154,7 +171,7 @@ function renderProductImageRow(p: ProjectData, copy: ProductAdCopy, base: string
     <span class="text-xs font-semibold text-foreground">产品图</span>
     <span class="zb-chip ${uploaded || official ? "zb-tone-ok" : "zb-tone-warn"} mr-auto">${status}</span>
     <input id="product-image-file" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" tabindex="-1" aria-label="上传产品图文件"
-      data-refresh-url="/hx/workbench/${id}/${step}?tab=${reviewTab}" onchange="window.zbUploadProductImage?.('${id}', this)">
+      data-refresh-url="/hx/workbench/${encodeURIComponent(p.id)}/${step}?tab=${reviewTab}" onchange="window.zbUploadProductImage?.('${id}', this)">
     <button type="button" id="product-image-pick" ${mini} onclick="document.getElementById('product-image-file')?.click()">${uploaded ? "更换产品图" : "上传产品图"}</button>
     ${uploaded ? `<button type="button" id="product-image-cutout" ${mini} onclick="window.zbCutoutProductImage?.('${id}', '${step}', '${reviewTab}')">智能去背</button>` : ""}
     ${uploaded ? `<button type="button" ${mini} hx-post="${base}/image/clear${query}" hx-confirm="确认移除当前已上传的产品图吗？移除后海报将恢复为默认产品图或图标。" ${hx}>移除产品图</button>` : ""}
@@ -196,7 +213,8 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
   const copy = draft ? assembleProductCopy(p, { preserveUserEdits: true }) : p.productCopy!;
   const review = readProductExportReview(p);
   const id = esc(p.id);
-  const base = `/hx/workbench/${id}/product`;
+  const pid = encodeURIComponent(p.id);
+  const base = `/hx/workbench/${pid}/product`;
   const query = `?step=${step}&tab=${reviewTab}`;
   const posterBase = base + "/poster" + query;
   const ratioLabel = productPosterRatios.find(([key]) => key === copy.posterRatio)?.[1] ?? "4:5 竖版";
@@ -204,18 +222,23 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
   const layoutLabel = productPosterLayouts.find(([key]) => key === (copy.posterLayout ?? defaultPosterLayout))?.[1] ?? "";
   const record = copy.aiPosters?.[copy.posterRatio];
   const shownAi = aiPosterFor(copy);
+  const shownLocal = isLocalConceptPoster(shownAi);
+  const arkReady = !isOfflineMode() && getBackendCapabilities().arkPosterConfigured;
   // One switch decides what the preview shows; without an explicit choice an existing AI poster wins.
   const mode: "ai" | "vector" = copy.posterSource ?? (record ? "ai" : "vector");
   const templateLabel = (key: string) => aiPosterTemplates.find(([k]) => k === key)?.[1] ?? key;
   // The selected template differs from the poster on screen until it is generated; say so on the poster itself.
   const chosenTemplate = copy.aiPosterTemplate ?? defaultAiPosterTemplate;
+  const actionHint = arkReady ? "生成商业海报" : "生成概念海报";
   const posterNotice = mode !== "ai" ? ""
-    : !shownAi ? `${ratioLabel}还没有 AI 海报 · 在下方选模板后生成`
+    : !shownAi ? `${ratioLabel}还没有概念海报 · 在下方选模板后点「${actionHint}」`
     : shownAi.template !== chosenTemplate
-      ? `「${templateLabel(chosenTemplate)}」还没有生成 · 当前画面是「${templateLabel(shownAi.template)}」· 点下方「生成商业海报」` : "";
+      ? `「${templateLabel(chosenTemplate)}」还没有生成 · 当前画面是「${templateLabel(shownAi.template)}」· 点下方「${actionHint}」` : "";
   const previewLabel = shownAi
-    ? `AI · ${templateLabel(shownAi.template)} · ${ratioLabel}`
-    : mode === "ai" ? `AI 海报待生成 · 当前为矢量预览 · ${ratioLabel}` : `${layoutLabel} · ${themeLabel} · ${ratioLabel}`;
+    ? shownLocal
+      ? `${shownAi.model === "local-concept-offline" ? "概念海报引擎" : "高清概念海报"} · ${templateLabel(shownAi.template)} · ${ratioLabel}`
+      : `AI · ${templateLabel(shownAi.template)} · ${ratioLabel}`
+    : mode === "ai" ? `概念海报待生成 · 当前为矢量预览 · ${ratioLabel}` : `${layoutLabel} · ${themeLabel} · ${ratioLabel}`;
   return `
     <div class="zb-header flex shrink-0 items-center gap-2 px-3 py-2.5 sm:px-4">
       <div role="tablist" aria-label="实时预览" class="zb-seg-group grid min-w-0 flex-1 grid-cols-2">
@@ -249,7 +272,9 @@ export function renderProductLivePanel(p: ProjectData, step: StepKey, reviewTab:
               <span class="rounded-full bg-[#04102a]/80 px-3 py-1.5 text-center text-[11px] font-semibold text-white ring-1 ring-white/20">${esc(posterNotice)}</span>
             </div>` : ""}
           </div>
-          <figcaption class="mt-2 text-center text-[11px] text-[#bcd3f5]">${shownAi ? "点击画面放大查看 · 图中文字由模型绘制，请在下方逐条核对" : "点击画面放大查看 · 点击标题、卖点或脚注可反查左侧出处"}</figcaption>
+          <figcaption class="mt-2 text-center text-[11px] text-[#bcd3f5]">${shownAi
+            ? (shownLocal ? "点击画面放大查看 · 本地高精概念海报引擎渲染（文案与合规脚注已同步）" : "点击画面放大查看 · 图中文字由模型绘制，请在下方逐条核对")
+            : "点击画面放大查看 · 点击标题、卖点或脚注可反查左侧出处"}</figcaption>
         </figure>
         <section class="surface-card space-y-3 rounded-xl p-3 text-xs" aria-label="海报设置">
           ${control(posterBase, "ratio", "画幅", productPosterRatios, copy.posterRatio)}
